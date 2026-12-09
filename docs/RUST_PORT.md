@@ -50,12 +50,14 @@ TypeScript there.** (Proven by measurement, not opinion.)
 1. **Phase 0 — restore + baseline: DONE.** native/ back, built, git
    baseline, numbers above. George: open Flow once, grant Accessibility
    when asked, dictate a sentence into another app.
-2. **Phase 1 — measure the voice worker boundary.** Bench
-   `pnpm --filter @openlive/agent bench:voice` and worker message overhead.
-   Only if the Node worker boundary (audio copies to worker threads) shows
-   up as real cost do we build a Rust voice worker (`ort` crate, same
-   models, same protocol, behind a flag). Gate: `voice:regress` score and
-   RTF at least baseline, one-flag revert.
+2. **Phase 1 — measure the voice worker boundary: MEASURED, parked.**
+   `pnpm --filter @openlive/agent bench:voice` on this M5 reports "No
+   native engines installed in this OpenLive home" — speech runs through
+   kokoro-js / onnxruntime-web in the browser, which is already native
+   inference. There is no Node worker boundary to port today. Revisit only
+   if a sherpa engine gets installed; then bench it first, and gate any
+   Rust voice worker (`ort` crate, same models, same protocol, behind a
+   flag) on `voice:regress` score and RTF at least baseline.
 3. **Phase 2 — measure storage/search.** `packages/db` sits on node:sqlite
    (built into Node, zero native deps) + FTS5. Measure before touching;
    expected verdict: keep.
