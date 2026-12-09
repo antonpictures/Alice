@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { HistoryKeep } from "@openlive/flow-store/shared";
+import type { HistoryKeep } from "@companion/flow-store/shared";
 import { ConfirmButton, ListGroup, ListRow, Select } from "@/components/ui";
 import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";

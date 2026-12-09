@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { patchUiState, readUiState, UI_PATCH_LIMIT, validUiPatch } from "@openlive/db";
+import { patchUiState, readUiState, UI_PATCH_LIMIT, validUiPatch } from "@companion/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

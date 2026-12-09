@@ -7,7 +7,7 @@ import { join } from "node:path";
 const queue = vi.hoisted(() => ({ next: [] as number[][] }));
 vi.mock("./native.js", () => ({ embed: async () => Float32Array.from(queue.next.shift()!) }));
 
-// DATA_DIR is resolved when @openlive/db loads, so point it at a temp dir first.
+// DATA_DIR is resolved when @companion/db loads, so point it at a temp dir first.
 let dir: string;
 let vp: typeof import("./voiceprint.js");
 const SECOND = new Float32Array(16000);

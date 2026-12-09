@@ -1,16 +1,17 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { listWslDistros } from "@openlive/shared/node";
-import { getAllSettings, getSetting, listProviders, setSetting } from "@openlive/db";
-import { isLoopbackUrl, normalizeOllamaUrl, resolveApiMode } from "@openlive/harness/registry";
+import { cleanAssistantName, DEFAULT_ASSISTANT_NAME } from "@companion/shared";
+import { listWslDistros } from "@companion/shared/node";
+import { getAllSettings, getSetting, listProviders, setSetting } from "@companion/db";
+import { isLoopbackUrl, normalizeOllamaUrl, resolveApiMode } from "@companion/harness/registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Provider + model are chosen live in Settings; nothing hardcoded. Live effort
 // defaults to "auto" (lowest the model supports → smoothest voice).
-const DEFAULTS = { liveEffort: "auto" };
-const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "visionProviderId", "visionModel", "agentCwd", "customInstructions", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
+const DEFAULTS = { liveEffort: "auto", assistantName: DEFAULT_ASSISTANT_NAME };
+const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "visionProviderId", "visionModel", "agentCwd", "customInstructions", "assistantName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
 // Per-agent config keys (acpCommand:<id> ACP override, agentHidden:<id>
 // visibility toggle) are also readable/writable.
 const PREFIXES = ["acpCommand:", "agentHidden:"];
@@ -75,6 +76,12 @@ export async function PUT(req: Request) {
     if (typeof v !== "string" || !isExposed(k)) continue;
     if (k.startsWith("acpCommand:") && v.trim() && !isSafeAcpCommand(v)) {
       return NextResponse.json({ error: `Rejected unsafe command for ${k}` }, { status: 400 });
+    }
+    // The assistant's name lands in system prompts on both servers, so it is
+    // cleaned (frame characters out, length capped) exactly as readers clean it.
+    if (k === "assistantName") {
+      await setSetting(k, cleanAssistantName(v));
+      continue;
     }
     // Names the distro every agent is launched in: only one wsl.exe lists, and never an option-looking name.
     if (k === "wslDistro" && v.trim() && (v.trim().startsWith("-") || !(await listWslDistros()).includes(v.trim()))) {

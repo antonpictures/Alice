@@ -1,4 +1,4 @@
-import type { LanguageCode } from "@openlive/shared";
+import type { LanguageCode } from "@companion/shared";
 import { buildLivePrompt, withLanguage } from "../prompt.js";
 import { buildFlowPrompt } from "../flow/prompt.js";
 import { askEach, consentApprove, type ConsentOpts } from "./approval.js";

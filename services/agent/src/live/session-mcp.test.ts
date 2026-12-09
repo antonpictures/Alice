@@ -18,7 +18,7 @@ const dir = mkdtempSync(join(tmpdir(), "ol-call-mcp-"));
 const work = mkdtempSync(join(tmpdir(), "ol-call-mcp-work-"));
 process.env.OPENLIVE_HOME = dir;
 const { LiveSession } = await import("./session.ts");
-const { closeDbForTests, listMessages, setSetting, updateMemory } = await import("@openlive/db");
+const { closeDbForTests, listMessages, setSetting, updateMemory } = await import("@companion/db");
 const { readNotes } = await import("../memory/notes.ts");
 
 afterAll(() => {
@@ -195,7 +195,7 @@ test("a coding agent hears on its next turn that a switch changed OpenLive's too
 
 test("a coding agent keeps what it learns about the user in OpenLive's memory, which every brain reads", async () => {
   const { callPreamble } = await import("../agents/acp-agent.ts");
-  expect(callPreamble(["look", "remember"])).toContain("save it with OpenLive's remember tool, never your own memory");
+  expect(callPreamble(["look", "remember"])).toContain("save it with Companion's remember tool, never your own memory");
   expect(callPreamble(["look"])).not.toContain("remember tool");
 });
 

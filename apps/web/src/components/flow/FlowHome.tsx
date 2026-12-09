@@ -10,7 +10,7 @@ import { useFlowConfig, type FlowConfigPatch } from "@/lib/flow/useFlowConfig";
 import { useFlowVoiceSetup } from "@/lib/flow/useVoiceSetup";
 import { readyAgent } from "@/lib/live/lobbyGap";
 import { api } from "@/lib/api";
-import { flowBrain } from "@openlive/flow-store/shared";
+import { flowBrain } from "@companion/flow-store/shared";
 import { useAnswerLine, useDefaultBrain } from "@/components/settings/WhoAnswers";
 import {
   deleteWithUndo, refreshFlowSessions, renameFlowSession, sessionLine, useFlowSessionPages, pendingSessionKey, type FlowSessionSummary,

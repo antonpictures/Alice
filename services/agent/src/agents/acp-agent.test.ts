@@ -10,13 +10,13 @@ import { afterEach, test, vi } from "vitest";
 import type { AgentMeta } from "./types.ts";
 
 const FIXTURE = fileURLToPath(new URL("./fake-acp-agent.fixture.mjs", import.meta.url));
-vi.mock("@openlive/db", async (importOriginal) => ({
+vi.mock("@companion/db", async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   // The driver's own override hook runs the fixture in place of the real adapter.
   getSetting: (k: string) => (k === "acpCommand:codex" || k === "acpCommand:pi" ? adapter.command ?? `${process.execPath} ${FIXTURE}` : k === "disabledToolGroups" ? adapter.off : k === "wslDistro" ? adapter.wsl : undefined),
 }));
 // A WSL host for the adapter test runs, standing in for the Windows probe. Real behavior off Windows stays real while `host` is unset.
-vi.mock("@openlive/shared/node", async (importOriginal) => {
+vi.mock("@companion/shared/node", async (importOriginal) => {
   const real = await importOriginal<Record<string, any>>();
   return {
     ...real,
@@ -92,7 +92,7 @@ test("advertised commands reach meta, and one is sent alone as the first text bl
   // The preamble was held for the next spoken turn, not spent on the command.
   const next = await said(a, { text: "hello" });
   assert.equal(next.length, 1);
-  assert.match(next[0]!, /OpenLive[\s\S]*hello$/);
+  assert.match(next[0]!, /Companion[\s\S]*hello$/);
   // Not advertised: ordinary speech.
   assert.deepEqual(await said(a, { text: "/nope", command: "/nope" }), ["/nope"]);
 }, 20_000);

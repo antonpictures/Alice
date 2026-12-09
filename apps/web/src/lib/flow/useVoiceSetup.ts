@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import { log } from "../log";
 import { useVoicePrefs } from "../prefs";
 import { useLiveStore } from "../live/liveStore";

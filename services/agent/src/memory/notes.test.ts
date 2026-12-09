@@ -5,8 +5,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "ol-notes-"));
 process.env.OPENLIVE_HOME = dir;
-const { getMemory, updateMemory } = await import("@openlive/db");
-const { NOTES_BUDGET_CHARS, NOTES_MAX, noteCost } = await import("@openlive/shared");
+const { getMemory, updateMemory } = await import("@companion/db");
+const { NOTES_BUDGET_CHARS, NOTES_MAX, noteCost } = await import("@companion/shared");
 const notes = await import("./notes.ts");
 const { rememberedNotes } = await import("../prompt.ts");
 const { ASSISTANT_TOOLS } = await import("../capabilities/assistant.ts");

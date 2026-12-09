@@ -2,7 +2,7 @@
 // before it is sent, and how full the prompt budget reads. No React, no DOM,
 // so it tests on its own.
 
-import { NOTE_MAX_CHARS, noteCost, noteKey, type MemoryWire, type NoteWire } from "@openlive/shared";
+import { NOTE_MAX_CHARS, noteCost, noteKey, type MemoryWire, type NoteWire } from "@companion/shared";
 
 /** Notes whose text holds the query, case-insensitive. O(notes). */
 export function filterNotes(notes: readonly NoteWire[], query: string): NoteWire[] {

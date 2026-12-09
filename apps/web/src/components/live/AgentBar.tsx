@@ -3,8 +3,8 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Folder, ChevronDown, Cpu, SlidersHorizontal, FolderOpen, Gauge } from "lucide-react";
-import { BUILTIN_PROVIDERS } from "@openlive/harness/registry";
-import { allowedEfforts } from "@openlive/harness/types";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { allowedEfforts } from "@companion/harness/types";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { setConversationFolder, setConversationModel, setConversationMode, recentFolders, cachedAgentMeta } from "@/lib/live/useLiveSession";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";

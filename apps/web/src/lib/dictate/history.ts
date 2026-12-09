@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Dictation } from "@openlive/flow-store";
+import type { Dictation } from "@companion/flow-store";
 import { deferDelete } from "../deferredDelete";
 
 // Dictate's kept history as the window reads and deletes it: listed on

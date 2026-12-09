@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { listProviders, getProviderApiKey, getSetting } from "@openlive/db";
-import { BUILTIN_PROVIDERS, envKeyFor, fetchModels, withSettings } from "@openlive/harness";
+import { listProviders, getProviderApiKey, getSetting } from "@companion/db";
+import { BUILTIN_PROVIDERS, envKeyFor, fetchModels, withSettings } from "@companion/harness";
 import { classifyModelsError } from "@/lib/modelsError";
 
 export const runtime = "nodejs";

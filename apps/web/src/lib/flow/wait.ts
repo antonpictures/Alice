@@ -1,5 +1,5 @@
-import type { FlowConfig } from "@openlive/flow-store";
-import { flowTurn } from "@openlive/flow-store/shared";
+import type { FlowConfig } from "@companion/flow-store";
+import { flowTurn } from "@companion/flow-store/shared";
 import { sharedWait, type PipelineConfig, type TurnPresetValues } from "../live/pipelineConfig";
 
 // "Wait before answering" is set once for Chat and Flow; Flow may keep its own.

@@ -1,5 +1,5 @@
 import { AlarmClock, AppWindow, ArrowLeftRight, BookOpen, Bookmark, BookPlus, Brain, Camera, Clipboard, ExternalLink, Eye, FilePen, FileSearch, FileText, FolderInput, FolderOpen, Globe, Hammer, Hourglass, Keyboard, LayoutGrid, ListTodo, LogIn, MousePointerClick, PackageSearch, Pencil, Plug, RefreshCw, ScanText, Search, Sparkles, Terminal, TextCursorInput, Trash2, Undo2, Users, Wrench } from "lucide-react";
-import type { ToolKind } from "@openlive/shared";
+import type { ToolKind } from "@companion/shared";
 
 // Human labels + icon per tool, shared by the transcript (chips), the in-call
 // status line and Flow, so "Searching the web" reads the same everywhere.

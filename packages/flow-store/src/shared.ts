@@ -1,8 +1,8 @@
-import { isAgentId } from "@openlive/shared";
+import { isAgentId } from "@companion/shared";
 import type { FlowConfig } from "./config";
 
 // What Flow actually runs on where it can follow the default. No node imports, so the
-// renderer can use it too ("@openlive/flow-store/shared").
+// renderer can use it too ("@companion/flow-store/shared").
 
 export type FlowBrain = Omit<FlowConfig["brain"], "override">;
 

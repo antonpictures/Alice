@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { FlowSession, loadSession } from "@openlive/flow-store";
+import { FlowSession, loadSession } from "@companion/flow-store";
 import { cancelledText } from "../turn.ts";
 import { priorTurns, transcriptOf } from "./flow-ws.ts";
 

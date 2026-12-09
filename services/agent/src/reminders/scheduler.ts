@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ReminderKind, ReminderRepeat, ReminderWire } from "@openlive/shared";
+import type { ReminderKind, ReminderRepeat, ReminderWire } from "@companion/shared";
 import { log } from "../log.js";
 import { nextOccurrence } from "./time.js";
 

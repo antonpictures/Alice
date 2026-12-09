@@ -1,4 +1,4 @@
-import { expandHome, widenedPath } from "@openlive/shared/node";
+import { expandHome, widenedPath } from "@companion/shared/node";
 
 // How a stdio connector is started on each OS.
 //

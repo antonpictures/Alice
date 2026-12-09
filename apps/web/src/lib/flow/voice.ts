@@ -1,4 +1,4 @@
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import type { SurfaceVoice } from "../live/pipelineConfig";
 
 // Flow and Dictate hear with what Chat does, and Flow speaks with it, unless a

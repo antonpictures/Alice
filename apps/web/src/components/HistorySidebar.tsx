@@ -17,8 +17,8 @@ import { Button, Tooltip, Input, SidePanelHeader, sidePanel, Segmented, type Seg
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, isNonMacDesktop, basename } from "@/lib/platform";
 import type { AgentId } from "@/lib/live/liveClient";
-import { agentLabel, isAgentId } from "@openlive/shared";
-import type { HistoryChat } from "@openlive/shared";
+import { agentLabel, isAgentId } from "@companion/shared";
+import type { HistoryChat } from "@companion/shared";
 import { canDelete, flattenHistory, folderSessions, groupHistory, relativeTime, spanLabel } from "@/lib/historyList";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";

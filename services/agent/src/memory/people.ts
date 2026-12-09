@@ -3,7 +3,7 @@
 // a hunch; two independent signals are a name. Biometrics only ever match
 // people who were enrolled on purpose — public figures, or a human the
 // owner introduced and confirmed.
-import { readPeopleIndex, upsertPerson, type PersonEntry } from "@openlive/db";
+import { readPeopleIndex, upsertPerson, type PersonEntry } from "@companion/db";
 import type { FaceInfo } from "../capabilities/device.js";
 
 /** Distances at or under this count as the same face. Vision's own spacing:

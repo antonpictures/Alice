@@ -36,7 +36,7 @@ export function collapseRepeat(s: string): string {
   return out;
 }
 
-import type { Mood } from "@openlive/shared";
+import type { Mood } from "@companion/shared";
 
 /** A leading mood tag: shown by the orb, never spoken or stored. */
 const MOOD_TAG = /^\s*\[(warm|playful|serious|curious|tired|excited)\]\s*/i;

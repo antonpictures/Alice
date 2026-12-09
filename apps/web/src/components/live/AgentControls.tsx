@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { agentLabel, isAgentId } from "@openlive/shared";
+import { agentLabel, isAgentId } from "@companion/shared";
 import { api, type AgentStatus } from "@/lib/api";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { agentState, API_KEY, CODING_AGENT } from "@/components/settings/WhoAnswers";

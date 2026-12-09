@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FLOW_CONFIG, parseFlowConfig } from "@openlive/flow-store";
-import { flowBrain } from "@openlive/flow-store/shared";
+import { DEFAULT_FLOW_CONFIG, parseFlowConfig } from "@companion/flow-store";
+import { flowBrain } from "@companion/flow-store/shared";
 import { DEFAULT_PIPELINE_CONFIG, TURN_PRESETS, activeTurnPreset, turnPresetOf, withWait } from "../live/pipelineConfig";
 import { effectiveWait, settleTurnOverride } from "./wait";
 

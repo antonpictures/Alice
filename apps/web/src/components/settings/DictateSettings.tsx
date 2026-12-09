@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Keyboard } from "lucide-react";
-import type { DictateTone, FlowConfig } from "@openlive/flow-store";
+import type { DictateTone, FlowConfig } from "@companion/flow-store";
 import { Keycaps, ListGroup, ListRow, Segmented, Select, Switch } from "@/components/ui";
 import { desktopPlatform } from "@/lib/platform";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
@@ -11,7 +11,7 @@ import { cleanup, type CleanupRules } from "@/lib/dictate/cleanup";
 import { POLISH_MS } from "@/lib/dictate/run";
 import { hotkeyKeys, keyName, liveKeys } from "@/lib/dictate/hotkey";
 import { CURATED_LANGUAGES, loadPipelineConfig, onPipelineConfig } from "@/lib/live/pipelineConfig";
-import { dictateBrain, flowBrain } from "@openlive/flow-store/shared";
+import { dictateBrain, flowBrain } from "@companion/flow-store/shared";
 import { AddonCard } from "@/components/flow/AddonCard";
 import { TalkLinks } from "@/components/flow/FlowSettings";
 import { Section } from "./Section";

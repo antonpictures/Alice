@@ -1,4 +1,4 @@
-import { telemetrySchema } from "@openlive/shared";
+import { telemetrySchema } from "@companion/shared";
 
 // A closed id from a string the app holds: the schema's own member when there
 // is one, undefined otherwise, so a value outside the set never reaches an event.

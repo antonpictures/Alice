@@ -1,6 +1,6 @@
-import { replyLanguageLine, type LanguageCode } from "@openlive/shared";
-import { layout, resolveHome } from "@openlive/shared/home";
-import { clockLine, COMPUTER_FIRST_PERSON, customInstructions, identityLine, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, SHARED_MEMORY } from "../prompt.js";
+import { replyLanguageLine, type LanguageCode } from "@companion/shared";
+import { layout, resolveHome } from "@companion/shared/home";
+import { assistantName, clockLine, computerFirstPerson, customInstructions, identityLine, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, sharedMemory } from "../prompt.js";
 import { toolGuidelines } from "../capabilities/dispatch.js";
 import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import type { FlowContext, Tool } from "../capabilities/types.js";
@@ -51,7 +51,7 @@ const files = (tools: readonly Tool[]) => tools.some((t) => t.name === "list_dir
 export function buildFlowPrompt(p: { tools: readonly Tool[]; lang?: LanguageCode }): string {
   const custom = customInstructions();
   const persona = custom && `How the user wants you to behave and speak, in their own words. Follow it within reason:\n${custom}`;
-  return [BASE, COMPUTER_FIRST_PERSON, OWNER_FIRST_VISION, identityLine(), clockLine().trim(), toolGuidelines(p.tools), files(p.tools), rememberedNotes().trim(), persona, replyLanguageLine(p.lang)].filter(Boolean).join("\n\n");
+  return [BASE, computerFirstPerson(), OWNER_FIRST_VISION, identityLine(), clockLine().trim(), toolGuidelines(p.tools), files(p.tools), rememberedNotes().trim(), persona, replyLanguageLine(p.lang)].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -65,13 +65,13 @@ export function buildFlowPrompt(p: { tools: readonly Tool[]; lang?: LanguageCode
  */
 export function buildFlowAcpPreamble(p: { tools: readonly Tool[] }): string {
   const names = p.tools.map((t) => t.name).join(", ");
-  return `[You are being used through OpenLive Flow, a hands-free voice interface on the user's own machine. They tap Control twice anywhere on the machine and talk; their speech is transcribed and sent as their message, and your reply is read back to them out loud. There is no window and no chat: the only thing on screen is a small orb at the bottom of the screen, so nothing you do is visible to them unless you say it or type it.
+  return `[You are being used through ${assistantName()} Flow, a hands-free voice interface on the user's own machine. They tap Control twice anywhere on the machine and talk; their speech is transcribed and sent as their message, and your reply is read back to them out loud. There is no window and no chat: the only thing on screen is a small orb at the bottom of the screen, so nothing you do is visible to them unless you say it or type it.
 
-You are not limited to text here. OpenLive has attached its own tools to this session over MCP, from a server called "${MCP_SERVER_NAME}": they let you look at the screen, read what the user has selected and what is on their clipboard, type into whatever app their cursor is already in, and click and drive apps for them. Use them.
+You are not limited to text here. ${assistantName()} has attached its own tools to this session over MCP, from a server called "${MCP_SERVER_NAME}": they let you look at the screen, read what the user has selected and what is on their clipboard, type into whatever app their cursor is already in, and click and drive apps for them. Use them.
 
 Those tools are: ${names}. Your harness namespaces them under that server name, so "insert_text" reaches your tool list as something like ${namespaced("insert_text").join(" or ")}; wherever these rules name a tool, they mean whichever of those forms your own list shows. If they are not immediately callable, that is your harness holding MCP tools back until something asks for them, not their absence: load them, then call them. They are there, on this machine, every turn. Never tell the user you cannot see their screen or cannot act on their machine, never say the tools are not wired up, and never ask them to share or paste something you could have gone and read yourself.
 
-${buildFlowPrompt({ tools: p.tools })}]${p.tools.some((t) => t.name === "remember") ? SHARED_MEMORY : ""}`;
+${buildFlowPrompt({ tools: p.tools })}]${p.tools.some((t) => t.name === "remember") ? sharedMemory() : ""}`;
 }
 
 /** The names the model actually sees. Every harness namespaces an MCP tool

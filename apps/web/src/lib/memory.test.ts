@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MemoryWire, NoteWire } from "@openlive/shared";
+import type { MemoryWire, NoteWire } from "@companion/shared";
 import { budgetMeter, budgetSegments, filterNotes, noteProblem } from "./memory";
 
 const n = (text: string, inUse = true, id = text): NoteWire => ({ id, text, inUse });

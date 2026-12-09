@@ -3,7 +3,7 @@ import { latencyPercentiles, SAMPLE_CAP } from "./sessionStats";
 import { applyDictionary, snippetFor, spokenCommand, type Snippet, type SpokenCommand } from "./words";
 import type { DictateSnapshot } from "@/lib/flow/types";
 import type { HoldEnd } from "@/lib/live/voiceEngine";
-import { DICTATE_BODY_MAX, DICTATE_TEXT_MAX } from "@openlive/shared";
+import { DICTATE_BODY_MAX, DICTATE_TEXT_MAX } from "@companion/shared";
 import { MIC_COPY } from "../live/micCopy";
 import type { RewriteContext } from "./recent";
 import { BEFORE_MAX, needsSpace } from "./spacing";

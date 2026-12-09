@@ -1,4 +1,4 @@
-import { AGENT_REGISTRY, isAgentId, type HistoryChat, type HistoryWorkspace } from "@openlive/shared";
+import { AGENT_REGISTRY, isAgentId, type HistoryChat, type HistoryWorkspace } from "@companion/shared";
 
 // The session drawer's list: every workspace's chats as one newest-first list,
 // grouped by how long ago, each row saying when and for how long. `now` is a

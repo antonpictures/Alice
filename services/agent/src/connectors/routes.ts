@@ -3,8 +3,8 @@ import { z } from "zod";
 import {
   clearConnectorOAuth, connectorProblems, consentToSpawn, createConnector, getConnectorRow, hasConnectorTokens, listConnectorRows,
   McpFileError, removeConnector, setConnectorToolsEnabled, transportWire, updateConnector, type ConnectorRow,
-} from "@openlive/db";
-import type { ConnectorWire } from "@openlive/shared";
+} from "@companion/db";
+import type { ConnectorWire } from "@companion/shared";
 import { log } from "../log.js";
 import { connectors, errText } from "./manager.js";
 import { finishSignIn, OAUTH_CALLBACK_PATH, startSignIn } from "./oauth.js";

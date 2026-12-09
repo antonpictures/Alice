@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "ol-memory-routes-"));
 process.env.OPENLIVE_HOME = dir;
-const { getMemory, updateMemory } = await import("@openlive/db");
+const { getMemory, updateMemory } = await import("@companion/db");
 const { memoryRoutes } = await import("./routes.ts");
 
 afterAll(() => {

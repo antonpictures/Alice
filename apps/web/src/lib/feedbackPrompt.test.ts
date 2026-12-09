@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hideAfter, REASONS, SCALE, step } from "./feedbackPrompt";
-import { telemetrySchema } from "@openlive/shared";
+import { telemetrySchema } from "@companion/shared";
 
 const session = { kind: "session_rating", surface: "call" } as const;
 const nps = { kind: "nps", surface: "main" } as const;

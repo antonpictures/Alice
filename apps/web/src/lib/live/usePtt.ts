@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import type { TalkMode } from "@openlive/flow-store";
+import type { TalkMode } from "@companion/flow-store";
 import { useLiveStore } from "./liveStore";
 import { isControlTarget, isTextTarget } from "./keyTargets";
 import { openliveBridge } from "./panelBridge";

@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { languageSchema } from "@openlive/shared";
+import { languageSchema } from "@companion/shared";
 import { LiveSession } from "./session.js";
 import { FlowLiveSession } from "./flow-ws.js";
 import { upgradeAsrStream } from "../voice/native.js";

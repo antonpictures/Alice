@@ -1,4 +1,4 @@
-import type { LiveServerMsg, ReminderWire } from "@openlive/shared";
+import type { LiveServerMsg, ReminderWire } from "@companion/shared";
 import { log } from "../log.js";
 import { spokenTime } from "./time.js";
 

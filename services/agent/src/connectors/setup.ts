@@ -1,5 +1,5 @@
-import { connectorSecrets, getConnectorRow, listConnectorRows, type ConnectorRow } from "@openlive/db";
-import type { ConnectorWire } from "@openlive/shared";
+import { connectorSecrets, getConnectorRow, listConnectorRows, type ConnectorRow } from "@companion/db";
+import type { ConnectorWire } from "@companion/shared";
 import type { TextPart, Tool } from "../capabilities/types.js";
 import { errText } from "./manager.js";
 import { startSignIn } from "./oauth.js";

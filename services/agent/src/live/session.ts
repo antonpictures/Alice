@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
-import type { SseEvent, MessageBlock, LiveServerMsg } from "@openlive/shared";
-import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@openlive/shared";
-import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore } from "@openlive/db";
-import { historyKeep, KEEP_MS } from "@openlive/flow-store/shared";
-import type { Message } from "@openlive/harness";
+import type { SseEvent, MessageBlock, LiveServerMsg } from "@companion/shared";
+import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
+import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore } from "@companion/db";
+import { historyKeep, KEEP_MS } from "@companion/flow-store/shared";
+import type { Message } from "@companion/harness";
 import type { Approve, Emit, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ProviderEvent } from "@openlive/harness";
-import type { SseEvent } from "@openlive/shared";
+import type { ProviderEvent } from "@companion/harness";
+import type { SseEvent } from "@companion/shared";
 import { agentRewrite, apiRewrite, asTyped, contextBlock, rewritePrompt, typedStream } from "./rewrite.js";
 
 const provider = { id: "openai", name: "OpenAI", protocol: "openai-chat" as const, baseURL: "http://x" };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { historyKeep } from "@openlive/flow-store/shared";
+import { historyKeep } from "@companion/flow-store/shared";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { chatOnScreen, useUi } from "@/lib/uiStore";

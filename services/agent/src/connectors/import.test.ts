@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { ConnectorRow } from "@openlive/db";
+import type { ConnectorRow } from "@companion/db";
 import { fromClaudeCode, fromCodex, fromGemini, fromMcpServers, fromVsCode, importSources, preview, readSource } from "./import.js";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");

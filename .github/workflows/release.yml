@@ -92,16 +92,16 @@ jobs:
       # into dist/ (these are what Electron packages as unpacked resources).
       - name: Pack web + agent + native
         run: |
-          pnpm --filter @openlive/desktop pack:web
-          pnpm --filter @openlive/desktop pack:agent
-          pnpm --filter @openlive/desktop pack:native
-          pnpm --filter @openlive/desktop pack:licenses
+          pnpm --filter @companion/desktop pack:web
+          pnpm --filter @companion/desktop pack:agent
+          pnpm --filter @companion/desktop pack:native
+          pnpm --filter @companion/desktop pack:licenses
 
       # Stamps where usage telemetry goes into the build. These are public values,
       # so repository variables, not secrets. If any of the three is unset nothing
       # is written and this release sends no telemetry (see RELEASING.md).
       - name: Stamp telemetry settings
-        run: pnpm --filter @openlive/desktop pack:telemetry
+        run: pnpm --filter @companion/desktop pack:telemetry
         env:
           OPENLIVE_TELEMETRY_ENDPOINT: ${{ vars.OPENLIVE_TELEMETRY_ENDPOINT }}
           OPENLIVE_TELEMETRY_CLIENT_ID: ${{ vars.OPENLIVE_TELEMETRY_CLIENT_ID }}
@@ -110,7 +110,7 @@ jobs:
       # Only a build marked here runs the auto-updater. A local build is signed with
       # another identity, so it could not install the update it downloads.
       - name: Mark as a release build
-        run: pnpm --filter @openlive/desktop pack:release-marker
+        run: pnpm --filter @companion/desktop pack:release-marker
         env:
           OPENLIVE_RELEASE_BUILD: "1"
 
@@ -122,7 +122,7 @@ jobs:
         shell: bash
         run: |
           for i in 1 2 3; do
-            pnpm --filter @openlive/desktop exec electron-builder --mac --publish always && exit 0
+            pnpm --filter @companion/desktop exec electron-builder --mac --publish always && exit 0
             echo "::warning::electron-builder attempt $i failed (likely flaky notarization); retrying in 30s…"
             sleep 30
           done
@@ -139,13 +139,13 @@ jobs:
 
       - name: Build & publish (Windows)
         if: matrix.name == 'win'
-        run: pnpm --filter @openlive/desktop exec electron-builder --win --publish always
+        run: pnpm --filter @companion/desktop exec electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build & publish (Linux — unsigned AppImage)
         if: matrix.name == 'linux'
-        run: pnpm --filter @openlive/desktop exec electron-builder --linux --publish always
+        run: pnpm --filter @companion/desktop exec electron-builder --linux --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

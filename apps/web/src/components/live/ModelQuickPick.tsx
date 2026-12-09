@@ -2,8 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Brain, Eye, Zap } from "lucide-react";
-import { BUILTIN_PROVIDERS } from "@openlive/harness/registry";
-import { allowedEfforts } from "@openlive/harness/types";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { allowedEfforts } from "@companion/harness/types";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";

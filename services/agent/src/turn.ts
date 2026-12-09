@@ -1,5 +1,5 @@
-import type { ProviderEvent, ToolCall } from "@openlive/harness";
-import type { SseEvent } from "@openlive/shared";
+import type { ProviderEvent, ToolCall } from "@companion/harness";
+import type { SseEvent } from "@companion/shared";
 
 export type Emit = (e: SseEvent) => Promise<void> | void;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HistoryChat } from "@openlive/shared";
+import type { HistoryChat } from "@companion/shared";
 import { flattenHistory, folderSessions, groupHistory, historyGroup, relativeTime, spanLabel } from "./historyList";
 
 // A fixed local "now": Sunday 27 Sep 2026, 15:00.

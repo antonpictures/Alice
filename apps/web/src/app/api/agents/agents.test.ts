@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGENT_REGISTRY } from "@openlive/shared";
+import { AGENT_REGISTRY } from "@companion/shared";
 import { actionCommand, installDisplay, installHint } from "./agents";
 
 describe("install hints", () => {

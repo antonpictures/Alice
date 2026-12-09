@@ -1,4 +1,4 @@
-import { DICTATE_CONTEXT_RECENT_CHARS, DICTATE_CONTEXT_RECENT_MAX } from "@openlive/shared";
+import { DICTATE_CONTEXT_RECENT_CHARS, DICTATE_CONTEXT_RECENT_MAX } from "@companion/shared";
 
 // What AI polish may be told of the field it types into besides the text
 // before the cursor (which the native side reads): the last few dictations

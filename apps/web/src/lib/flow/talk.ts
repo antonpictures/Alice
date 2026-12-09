@@ -1,5 +1,5 @@
-import type { FlowConfig, TalkMode } from "@openlive/flow-store";
-import type { FlowCloseReason } from "@openlive/shared";
+import type { FlowConfig, TalkMode } from "@companion/flow-store";
+import type { FlowCloseReason } from "@companion/shared";
 import type { Dictate } from "@/lib/dictate/run";
 import { DICTATE_BINDING, FLOW_BINDING, PTT_BINDING, type HookEffect } from "./bridge";
 

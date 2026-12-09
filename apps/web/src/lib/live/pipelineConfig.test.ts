@@ -2,7 +2,7 @@
 // language rules: the only non-trivial logic here.
 import assert from "node:assert";
 import { test } from "vitest";
-import { LANGUAGE_CODES } from "@openlive/shared";
+import { LANGUAGE_CODES } from "@companion/shared";
 import {
   mergePipelineConfig, clampPipelineConfig, PRONUNCIATION_LIMITS, workerTag, tagCached, DEFAULT_PIPELINE_CONFIG, KOKORO_VOICES, SUPERTONIC_VOICES,
   STT_FAMILIES, TTS_FAMILIES, CURATED_LANGUAGES, LANGUAGE_DEFAULTS, languageSupport, pickCompatible, chooseFamily, chooseVariant,

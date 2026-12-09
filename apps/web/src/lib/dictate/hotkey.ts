@@ -1,5 +1,5 @@
-import type { FlowConfig } from "@openlive/flow-store";
-import { narrowToggle, pttKeyOk, sameKey, toggleKeyOk } from "@openlive/flow-store/shared";
+import type { FlowConfig } from "@companion/flow-store";
+import { narrowToggle, pttKeyOk, sameKey, toggleKeyOk } from "@companion/flow-store/shared";
 
 // The talk keys (Flow's, Dictate's and push to talk's), between ol-input's
 // binding grammar ("option_right") and what a person reads ("Right ⌥", "Right

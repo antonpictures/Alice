@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { buildFlowPrompt } from "./flow/prompt.js";
+import { afterAll, describe, expect, it } from "vitest";
+import { setSetting } from "@companion/db";
+import { buildFlowAcpPreamble, buildFlowPrompt } from "./flow/prompt.js";
 import { buildLivePrompt, clockLine } from "./prompt.js";
 
 describe("clockLine", () => {
@@ -22,5 +23,25 @@ describe("clockLine", () => {
       expect(said).toContain("RIGHT NOW IT IS");
       expect(said).toContain("never announce, mention or confirm");
     }
+  });
+});
+
+describe("assistantName", () => {
+  afterAll(async () => {
+    await setSetting("assistantName", "Companion");
+  });
+
+  it("defaults to Companion in every prompt, and follows the setting when renamed", async () => {
+    for (const said of [buildLivePrompt([]), buildFlowPrompt({ tools: [] })]) {
+      expect(said).toContain("Your name is Companion.");
+    }
+    expect(buildLivePrompt([])).toContain("You are Companion,");
+    expect(buildFlowAcpPreamble({ tools: [] })).toContain("through Companion Flow");
+
+    await setSetting("assistantName", "Chad");
+    expect(buildLivePrompt([])).toContain("Your name is Chad.");
+    expect(buildLivePrompt([])).toContain("You are Chad,");
+    expect(buildFlowPrompt({ tools: [] })).toContain("Your name is Chad.");
+    expect(buildFlowAcpPreamble({ tools: [] })).toContain("through Chad Flow");
   });
 });

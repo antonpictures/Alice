@@ -1,7 +1,7 @@
-import { streamProvider } from "@openlive/harness";
-import { DICTATE_CONTEXT_BEFORE_MAX, DICTATE_CONTEXT_RECENT_CHARS, DICTATE_CONTEXT_RECENT_MAX, isAgentId, type SseEvent } from "@openlive/shared";
-import { getAllSettings } from "@openlive/db";
-import { dictateBrain, readFlowConfig, type DictateTone, type FlowBrain } from "@openlive/flow-store";
+import { streamProvider } from "@companion/harness";
+import { DICTATE_CONTEXT_BEFORE_MAX, DICTATE_CONTEXT_RECENT_CHARS, DICTATE_CONTEXT_RECENT_MAX, isAgentId, type SseEvent } from "@companion/shared";
+import { getAllSettings } from "@companion/db";
+import { dictateBrain, readFlowConfig, type DictateTone, type FlowBrain } from "@companion/flow-store";
 import { liveReasoning, resolveLive, type ResolvedLive } from "../providers.js";
 import { AcpAgent } from "../agents/acp-agent.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type Agent, type AgentMeta } from "../agents/index.js";

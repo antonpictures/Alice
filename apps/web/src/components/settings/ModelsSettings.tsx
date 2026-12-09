@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Brain, Zap, AlertTriangle, ChevronDown, KeyRound } from "lucide-react";
 // Pure subpaths only — the barrel pulls in catalog/models (node:fs), which can't
 // bundle into this client component.
-import { BUILTIN_PROVIDERS } from "@openlive/harness/registry";
-import { allowedEfforts } from "@openlive/harness/types";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { allowedEfforts } from "@companion/harness/types";
 import { effortName } from "@/components/live/SetupControls";
-import { modelVision } from "@openlive/shared";
+import { modelVision } from "@companion/shared";
 import { api, type ModelInfo } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { ProviderKeyField } from "./ProviderKeyField";

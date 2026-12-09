@@ -1,13 +1,13 @@
 // Recall is a code path: past questions read disk, never the camera, and an
 // empty result is an honest "I don't have it" — not a guess.
 import { expect, test, vi } from "vitest";
-import type { ChatRequest, Message } from "@openlive/harness";
-import type { SseEvent } from "@openlive/shared";
+import type { ChatRequest, Message } from "@companion/harness";
+import type { SseEvent } from "@companion/shared";
 
 const h = vi.hoisted(() => ({ hits: [] as { seq: number; chatId: string; role: "user" | "assistant"; createdAt: string; text: string }[], next: "I found it on my saved screen." }));
 
-vi.mock("@openlive/harness", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@openlive/harness")>()),
+vi.mock("@companion/harness", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@companion/harness")>()),
   streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(req); return req; },
 }));
 const asked: ChatRequest[] = [];
@@ -24,8 +24,8 @@ vi.mock("../turn.js", async (importOriginal) => ({
   },
 }));
 vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m }));
-vi.mock("@openlive/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@openlive/db")>()),
+vi.mock("@companion/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@companion/db")>()),
   listChats: () => [{ id: "c1", title: "Old chat" }],
   searchMessages: () => h.hits,
   searchFacts: () => [],

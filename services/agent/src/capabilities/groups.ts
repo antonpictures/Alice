@@ -1,5 +1,5 @@
-import { getSetting, updateSetting } from "@openlive/db";
-import type { BuiltinToolWire, ToolGroupWire } from "@openlive/shared";
+import { getSetting, updateSetting } from "@companion/db";
+import type { BuiltinToolWire, ToolGroupWire } from "@companion/shared";
 import type { Tool } from "./types.js";
 
 // The groups OpenLive's own tools come in, as Settings shows and switches them.

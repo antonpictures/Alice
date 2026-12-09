@@ -1,7 +1,7 @@
 // Capabilities settings, the pure half: how the Tools subtab narrows and shows
 // OpenLive's own tool groups. No React, no DOM, so it tests on its own.
 
-import type { OnDemandWire, ToolGroupWire } from "@openlive/shared";
+import type { OnDemandWire, ToolGroupWire } from "@companion/shared";
 
 /** The first `max` items and how many are left for a "+N". */
 export function chipOverflow<T>(items: readonly T[], max: number): { shown: T[]; more: number } {

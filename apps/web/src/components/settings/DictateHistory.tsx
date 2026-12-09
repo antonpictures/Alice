@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import { dropDictations, historyQuery } from "@/lib/dictate/history";
 import { HistorySection } from "./HistorySection";
 

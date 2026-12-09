@@ -53,7 +53,7 @@ export function limitPeak(samples: Float32Array): Float32Array {
   return samples;
 }
 
-const SILENCE = 10 ** (-50 / 20); // trimSilence's floor (@openlive/shared/speech/trim)
+const SILENCE = 10 ** (-50 / 20); // trimSilence's floor (@companion/shared/speech/trim)
 
 /** `wav` cut to its speech, the first to the last 10 ms frame above -50 dBFS
  *  RMS, with exactly `leadS` seconds before it and `tailS` after: the render's

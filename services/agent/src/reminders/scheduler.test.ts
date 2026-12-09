@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReminderWire } from "@openlive/shared";
+import type { ReminderWire } from "@companion/shared";
 import { LATE_MS, PENDING_MAX, RECHECK_MS, Scheduler, type NewItem } from "./scheduler.js";
 
 const LA = "America/Los_Angeles";

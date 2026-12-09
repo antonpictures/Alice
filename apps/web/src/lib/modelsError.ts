@@ -1,5 +1,5 @@
-import { providerAddress } from "@openlive/harness/registry";
-import type { ProviderInfo } from "@openlive/harness/types";
+import { providerAddress } from "@companion/harness/registry";
+import type { ProviderInfo } from "@companion/harness/types";
 
 export type ModelsFailure = { status: number; reason: "key_rejected" | "timeout" | "network" | "upstream"; error: string };
 

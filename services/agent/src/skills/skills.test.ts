@@ -15,7 +15,7 @@ const { skillTools, slashSkill } = await import("./tools.ts");
 const { carriedSkills } = await import("./content.ts");
 const { previewSkills, skillImportSources, copySkill } = await import("./import.ts");
 const { scanRoot } = await import("./catalog.ts");
-const { setSkillEnabled } = await import("@openlive/db");
+const { setSkillEnabled } = await import("@companion/db");
 const { ToolSet } = await import("../capabilities/dispatch.ts");
 
 afterAll(() => {

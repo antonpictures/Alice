@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectorImportSource, ConnectorStatus, ConnectorWire } from "@openlive/shared";
+import type { ConnectorImportSource, ConnectorStatus, ConnectorWire } from "@companion/shared";
 import { STATUS, bulkTools, draftOf, editPatch, initialPicks, monogram, pickKey, pickedItems, secretPatch, signInPollMs, signInsPollMs, transportLine } from "./connectors";
 
 const base = { enabled: true, source: "manual", createdAt: "", spawnConsent: true, signedIn: false, status: "connected", tools: [] } as const;

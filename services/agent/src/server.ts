@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { watch } from "node:fs";
 import { dirname } from "node:path";
-import { listConnectorRows, loadEnv, PATHS } from "@openlive/db";
+import { listConnectorRows, loadEnv, PATHS } from "@companion/db";
 import { ensureSeedProviders } from "./providers.js";
 import { attachLiveWs, foreignRequest } from "./live/ws.js";
 import type { Server } from "node:http";

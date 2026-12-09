@@ -3,7 +3,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { AlertCircle, AppWindow, ChevronRight, CircleDashed, Hand, MessageSquareText, Slash, Volume2 } from "lucide-react";
-import { AGENT_REGISTRY, isAgentId } from "@openlive/shared";
+import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
 import { cn } from "@/lib/cn";
 import type { Part } from "@/lib/chatStore";
 import { ToolGlyph } from "@/components/live/ToolGlyph";

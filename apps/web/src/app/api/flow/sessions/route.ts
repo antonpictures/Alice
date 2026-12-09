@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { countSessions, keepSessions, listSessions, pruneSessions, searchSessions } from "@openlive/flow-store";
+import { countSessions, keepSessions, listSessions, pruneSessions, searchSessions } from "@companion/flow-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

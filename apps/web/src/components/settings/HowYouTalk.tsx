@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Settings2 } from "lucide-react";
-import type { TalkMode } from "@openlive/flow-store";
-import { defaultPttKey } from "@openlive/flow-store/shared";
+import type { TalkMode } from "@companion/flow-store";
+import { defaultPttKey } from "@companion/flow-store/shared";
 import { Button, Keycaps, ListGroup, ListRow, Notice, Segmented, Select, type SegOption } from "@/components/ui";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { useFlowCapabilities } from "@/lib/flow/useCapabilities";

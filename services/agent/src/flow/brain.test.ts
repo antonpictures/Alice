@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ProviderEvent } from "@openlive/harness";
-import type { SseEvent } from "@openlive/shared";
+import type { ProviderEvent } from "@companion/harness";
+import type { SseEvent } from "@companion/shared";
 import { acpEventToBrain, acpTurnInput, createProviderMapper, LocalBrain } from "./brain.js";
 import type { BrainEvent } from "./types.js";
 import { cancelledText } from "../turn.js";

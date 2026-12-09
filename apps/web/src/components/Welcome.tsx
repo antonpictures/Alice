@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import type { TalkMode } from "@openlive/flow-store";
+import type { TalkMode } from "@companion/flow-store";
 import { Button, ListGroup, Radio } from "@/components/ui";
 import { SkipSetup } from "@/components/SkipSetup";
 import { telemetry } from "@/lib/telemetry";

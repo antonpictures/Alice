@@ -4,7 +4,7 @@
 // One long-lived client, reconnected on failure; callers fall back to a plain
 // "couldn't reach the web" message if this throws.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { getSetting } from "@openlive/db";
+import { getSetting } from "@companion/db";
 
 let client: Client | null = null;
 let connecting: Promise<Client> | null = null;

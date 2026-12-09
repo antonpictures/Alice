@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import type { CachedTool, ConnectorRow } from "@openlive/db";
+import type { CachedTool, ConnectorRow } from "@companion/db";
 import type { Approve, Tool } from "./types.js";
 import type { Brain, Msg, TurnRequest } from "../flow/types.js";
 

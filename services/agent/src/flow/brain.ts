@@ -1,5 +1,5 @@
-import { streamProvider, unreachableMessage, type Message, type ProviderEvent, type ProviderInfo } from "@openlive/harness";
-import { classifyError, ClassedError, mergeToolCall, withReplyLanguage, type LanguageCode, type SseEvent, type ToolCallState } from "@openlive/shared";
+import { streamProvider, unreachableMessage, type Message, type ProviderEvent, type ProviderInfo } from "@companion/harness";
+import { classifyError, ClassedError, mergeToolCall, withReplyLanguage, type LanguageCode, type SseEvent, type ToolCallState } from "@companion/shared";
 import { liveReasoning, resolveLive, type ResolvedLive } from "../providers.js";
 import { prepareToolImages } from "../tool-images.js";
 import type { Agent, TurnInput } from "../agents/types.js";

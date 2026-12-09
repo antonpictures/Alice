@@ -1,5 +1,5 @@
-import { getSetting, setSetting } from "@openlive/db";
-import type { OnDemandMode } from "@openlive/shared";
+import { getSetting, setSetting } from "@companion/db";
+import type { OnDemandMode } from "@companion/shared";
 import { firstSentence } from "./groups.js";
 import type { TextPart, Tool } from "./types.js";
 

@@ -6,8 +6,8 @@
 // the next spoken sentence with no restart; VAD knobs are baked into MicVAD at
 // construction, so they apply on the next session start.
 
-import { LANGUAGE_CODES, type LanguageCode } from "@openlive/shared";
-import type { LexiconEntry } from "@openlive/shared/speech/lexicon";
+import { LANGUAGE_CODES, type LanguageCode } from "@companion/shared";
+import type { LexiconEntry } from "@companion/shared/speech/lexicon";
 import { useVoicePrefs } from "../prefs";
 
 export type WhisperSize = "tiny" | "base" | "small" | "large-v3-turbo";

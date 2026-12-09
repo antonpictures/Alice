@@ -1,5 +1,5 @@
 {
-  "name": "@openlive/voiceprint-eval",
+  "name": "@companion/voiceprint-eval",
   "version": "0.0.0",
   "private": true,
   "type": "module",

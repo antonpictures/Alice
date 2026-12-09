@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { listMessages, deleteChat, renameChat } from "@openlive/db";
+import { listMessages, deleteChat, renameChat } from "@companion/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,8 +1,8 @@
 import { Client, SSEClientTransport, StreamableHTTPClientTransport, UnauthorizedError, SdkError, SdkErrorCode, type CallToolResult, type ElicitRequestParams, type ElicitResult, type FetchLike, type Tool as McpTool, type Transport } from "@modelcontextprotocol/client";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { connectorSecrets, getConnectorRow, setConnectorTools, transportWire, type CachedTool, type ConnectorRow } from "@openlive/db";
-import type { ConnectorStatus } from "@openlive/shared";
+import { connectorSecrets, getConnectorRow, setConnectorTools, transportWire, type CachedTool, type ConnectorRow } from "@companion/db";
+import type { ConnectorStatus } from "@companion/shared";
 import type { Session } from "../capabilities/types.js";
 import { ConnectorOAuth, redirectUrl } from "./oauth.js";
 import { stdioParams } from "./spawn.js";

@@ -1,5 +1,5 @@
-import type { Message } from "@openlive/harness";
-import type { MessageBlock } from "@openlive/shared";
+import type { Message } from "@companion/harness";
+import type { MessageBlock } from "@companion/shared";
 import type { Emit } from "../capabilities/types.js";
 
 // An "agent" is an external coding agent (Claude Code / Codex / Cursor / …) driven
@@ -8,7 +8,7 @@ import type { Emit } from "../capabilities/types.js";
 // for free) and cancel is the same AbortSignal barge-in already uses, so LiveSession
 // treats an agent turn exactly like a provider turn.
 // Agent identity (ids, labels, adapters, install/auth) lives in the shared registry.
-import type { AgentId } from "@openlive/shared";
+import type { AgentId } from "@companion/shared";
 export type { AgentId };
 
 export type TurnFrame = { data: string; mime: string; source?: "camera" | "screen" | "attachment" };

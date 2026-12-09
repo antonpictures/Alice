@@ -9,7 +9,7 @@ import type { AgentId } from "@/lib/live/liveClient";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";
 import { Button, Tooltip, pill } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import type { HistoryChat } from "@openlive/shared";
+import type { HistoryChat } from "@companion/shared";
 
 // The conversation you are in, always on screen. Opens History; + starts a
 // fresh thread. A new thread has no history row until it has said something,

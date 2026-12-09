@@ -1,6 +1,6 @@
 import { renameSync } from "node:fs";
 import { basename } from "node:path";
-import { writeAtomic } from "@openlive/shared/home";
+import { writeAtomic } from "@companion/shared/home";
 import { PATHS } from "./paths";
 import { readText, withFileLock } from "./store";
 

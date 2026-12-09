@@ -1,4 +1,4 @@
-import type { AgentCommandWire, SkillWire } from "@openlive/shared";
+import type { AgentCommandWire, SkillWire } from "@companion/shared";
 
 // The typed composer's rules, kept pure so they are unit-tested: when the
 // slash menu is open and for what, which commands match, when a typed

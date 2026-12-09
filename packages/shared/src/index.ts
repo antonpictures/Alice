@@ -1,4 +1,5 @@
 export * from "./types";
+export * from "./identity";
 export * from "./tool-call";
 export * from "./agent-registry";
 export * from "./agent-start";

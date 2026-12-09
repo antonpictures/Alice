@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import { loadPipelineConfig } from "@/lib/live/pipelineConfig";
 import { useVoicePrefs } from "@/lib/prefs";
 import { flowConfigChanged } from "@/lib/settingChanges";

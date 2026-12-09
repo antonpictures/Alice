@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { auth, type FetchLike, type OAuthClientInformationContext, type OAuthClientMetadata, type OAuthClientProvider, type OAuthDiscoveryState, type StoredOAuthClientInformation, type StoredOAuthTokens } from "@modelcontextprotocol/client";
-import { clearConnectorOAuth, getConnectorOAuth, getConnectorRow, saveConnectorDiscovery, saveConnectorOAuth } from "@openlive/db";
+import { clearConnectorOAuth, getConnectorOAuth, getConnectorRow, saveConnectorDiscovery, saveConnectorOAuth } from "@companion/db";
 
 // OAuth for http connectors: authorization code with PKCE, the redirect landing
 // on this server's own loopback port. Tokens and client credentials live in the

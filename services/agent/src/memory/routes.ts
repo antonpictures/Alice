@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { NOTES_MAX } from "@openlive/shared";
-import { deletePersonProfile, listChats, readFacts, readPeopleIndex, listPeopleFiles } from "@openlive/db";
+import { NOTES_MAX } from "@companion/shared";
+import { deletePersonProfile, listChats, readFacts, readPeopleIndex, listPeopleFiles } from "@companion/db";
 import { ensureSeedPeople } from "./people.js";
 import { addNote, clearNotes, deleteNote, editNote, memoryWire, type NoteResult } from "./notes.js";
 

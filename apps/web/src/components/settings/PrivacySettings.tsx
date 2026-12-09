@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
-import type { TelemetryStatus } from "@openlive/shared";
+import type { TelemetryStatus } from "@companion/shared";
 import { Button, ListGroup, ListRow, Notice, Switch } from "@/components/ui";
 import { deletionRequestUrl, EVENTS_URL, PRIVACY_URL } from "@/lib/repo";
 import { reportProblemUrl } from "@/lib/reportProblem";

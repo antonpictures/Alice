@@ -1,4 +1,4 @@
-import type { ReminderRepeat } from "@openlive/shared";
+import type { ReminderRepeat } from "@companion/shared";
 
 // Wall-clock time in an IANA zone, with Intl alone: what a reminder's time says,
 // what a spoken "6pm" means, and when a repeat comes round again across a DST change.

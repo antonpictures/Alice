@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import { Check, ChevronRight, Loader2, ShieldQuestion, ShieldX, Slash, XCircle } from "lucide-react";
-import { visibleContent, type ToolCallState } from "@openlive/shared";
+import { visibleContent, type ToolCallState } from "@companion/shared";
 import { kindMeta } from "@/lib/live/toolMeta";
 import { useLiveStore } from "@/lib/live/liveStore";
 import type { PermissionOption } from "@/lib/live/liveClient";

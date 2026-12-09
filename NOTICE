@@ -1,7 +1,12 @@
-OpenLive
-Copyright 2026 Yashwanth Reddy Katipally
+Companion
 
-This product includes software developed by Yashwanth Reddy Katipally
-(https://github.com/katipally/openlive).
+Based on OpenLive by Yashwanth Reddy Katipally
+(https://github.com/katipally/openlive), Copyright 2026 Yashwanth
+Reddy Katipally, licensed under the Apache License, Version 2.0
+(see LICENSE). Heavily modified: renamed, its packages
+re-namespaced, and given a configurable assistant identity
+(Settings → General). The internal storage identity (data home,
+Electron profile name) is intentionally unchanged so existing
+installs keep their data where it is.
 
 Code adapted from other projects is credited in THIRD_PARTY_NOTICES.

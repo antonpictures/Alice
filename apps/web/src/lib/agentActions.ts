@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { isAgentId, telemetrySchema, type TelemetryEventProps } from "@openlive/shared";
+import { isAgentId, telemetrySchema, type TelemetryEventProps } from "@companion/shared";
 import { telemetry } from "./telemetry";
 
 // Install / uninstall / login run as a BACKGROUND process tracked here, not in a

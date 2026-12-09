@@ -2,7 +2,7 @@
 // RAM (LiveTurnRunner caps them at 30), but SQLite has all of them — this is the
 // read path that makes "did I ever mention X?" answerable from evidence.
 import { getDb, withBusyRetry } from "./sqlite";
-import type { MessageBlock, MessageRole } from "@openlive/shared";
+import type { MessageBlock, MessageRole } from "@companion/shared";
 
 export interface SearchHit {
   seq: number;

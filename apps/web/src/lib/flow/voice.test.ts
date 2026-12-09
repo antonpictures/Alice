@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DEFAULT_FLOW_CONFIG, parseFlowConfig } from "@openlive/flow-store";
+import { DEFAULT_FLOW_CONFIG, parseFlowConfig } from "@companion/flow-store";
 import { DEFAULT_PIPELINE_CONFIG, withSurfaceVoice, type PipelineConfig } from "../live/pipelineConfig";
 import { surfaceVoice } from "./voice";
 

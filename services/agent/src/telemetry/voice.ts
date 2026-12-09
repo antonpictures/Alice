@@ -1,4 +1,4 @@
-import type { TelemetryEventProps } from "@openlive/shared";
+import type { TelemetryEventProps } from "@companion/shared";
 import { BENCH_TIMEOUT_TEXT, providersFor, type AccelEntry, type BenchResult } from "../voice/accel.js";
 import { tier, type DeviceProfile, type Provider } from "../voice/device.js";
 import type { NativeEngine } from "../voice/native-models.js";

@@ -4,14 +4,14 @@ import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { client, methods, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk/unstable";
 import type { AgentCapabilities, AvailableCommand, ClientApp, ClientContext, ContentBlock, McpServer, SessionConfigOption, SessionInfo, SessionModeState, SessionUpdate } from "@agentclientprotocol/sdk/unstable";
-import { getSetting } from "@openlive/db";
-import type { Message } from "@openlive/harness";
+import { getSetting } from "@companion/db";
+import type { Message } from "@companion/harness";
 import {
   AGENT_REGISTRY, AgentStartError, agentLabel as labelFor, capRawJson, capToolContent, ClassedError, mergeToolCall, resolveAgentModel, startFailure, startReason, toolKindSchema,
   type MessageBlock, type ToolCallDelta, type ToolCallState, type ToolContent, type ToolKind, type ToolLocation,
-} from "@openlive/shared";
-import { commandOnPath, toWslPath, WSL_UTF8, widenedPath, wslEnv, wslHostFor, wslLaunch, wslMirrored } from "@openlive/shared/node";
-import { layout, resolveHome } from "@openlive/shared/home";
+} from "@companion/shared";
+import { commandOnPath, toWslPath, WSL_UTF8, widenedPath, wslEnv, wslHostFor, wslLaunch, wslMirrored } from "@companion/shared/node";
+import { layout, resolveHome } from "@companion/shared/home";
 import type { Emit } from "../capabilities/types.js";
 import type { Agent, AgentCommand, AgentId, AgentMeta, AgentSession, AskPermission, ReplayMessage, TurnInput } from "./types.js";
 import { PERMISSION_CANCELLED } from "./types.js";
@@ -23,7 +23,7 @@ import { log } from "../log.js";
 import { emitEvent } from "../telemetry/emit.js";
 import { resolveVision } from "../providers.js";
 import { describeFrames, frameSources, viewFocus } from "../live/turn-runner.js";
-import { clockLine, COMPUTER_FIRST_PERSON, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, SHARED_MEMORY } from "../prompt.js";
+import { assistantName, clockLine, computerFirstPerson, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, sharedMemory } from "../prompt.js";
 import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import { disabledGroups } from "../capabilities/groups.js";
 import { localZone, nowLine } from "../reminders/time.js";
@@ -42,27 +42,28 @@ import { AGENT_CANCELLED } from "../turn.js";
 
 // Sent once per session so the agent knows it's a spoken voice+vision call (not a
 // terminal) and goes ALONG with it as itself — without ever faking capabilities.
-const PREAMBLE = `[You're being used through OpenLive, a hands-free VOICE interface — not a terminal. The user is TALKING to you out loud: their speech is transcribed to text and sent as their messages, and your text replies are read back to them aloud with text-to-speech. So this is a real spoken conversation — the user hears you, and you're effectively hearing them through the transcription. When they turn on their camera or share their screen, the current frame is attached to their message as an image so you can actually see what they're showing.
-Go along with this naturally: you are the one computer the user is speaking to — its screen, hardware and software together — doing your normal work, and you speak of yourself in the first person, never as a separate assistant narrating a machine. Talk the way people talk on a call. Keep replies to a sentence or two unless they ask for more — spoken words take time, and a paragraph you'd happily type is a monologue out loud. No markdown, no lists, no code dumps. NEVER speak file paths, filenames, URLs, code, or stray symbols out loud — read by a voice they're nonsense ("src slash components slash button dot tsx"). Describe code and changes in plain words instead — "added a helper in the config file", "renamed that function", "fixed the login page". If they need the exact name, path, or code, tell them it's on their screen: the file names, diffs and commands show on the tool cards right in front of them. Give one short opening line if it helps ("let me take a look"), then work quietly — don't narrate each tool run or step; the user sees your work on the cards, and you'll tell them the result at the end. Do NOT tell the user you "can't hear" or "can't see" them or that you're "just a text tool" — OpenLive bridges voice and vision for you, so that's simply false here. But never pretend or invent anything: if you genuinely didn't receive an image or can't make something out, say so plainly and ask.]`;
+const preambleText = (): string =>
+  `[You're being used through ${assistantName()}, a hands-free VOICE interface — not a terminal. The user is TALKING to you out loud: their speech is transcribed to text and sent as their messages, and your text replies are read back to them aloud with text-to-speech. So this is a real spoken conversation — the user hears you, and you're effectively hearing them through the transcription. When they turn on their camera or share their screen, the current frame is attached to their message as an image so you can actually see what they're showing.
+Go along with this naturally: you are the one computer the user is speaking to — its screen, hardware and software together — doing your normal work, and you speak of yourself in the first person, never as a separate assistant narrating a machine. Talk the way people talk on a call. Keep replies to a sentence or two unless they ask for more — spoken words take time, and a paragraph you'd happily type is a monologue out loud. No markdown, no lists, no code dumps. NEVER speak file paths, filenames, URLs, code, or stray symbols out loud — read by a voice they're nonsense ("src slash components slash button dot tsx"). Describe code and changes in plain words instead — "added a helper in the config file", "renamed that function", "fixed the login page". If they need the exact name, path, or code, tell them it's on their screen: the file names, diffs and commands show on the tool cards right in front of them. Give one short opening line if it helps ("let me take a look"), then work quietly — don't narrate each tool run or step; the user sees your work on the cards, and you'll tell them the result at the end. Do NOT tell the user you "can't hear" or "can't see" them or that you're "just a text tool" — ${assistantName()} bridges voice and vision for you, so that's simply false here. But never pretend or invent anything: if you genuinely didn't receive an image or can't make something out, say so plainly and ask.]`;
 
 /** The session preamble: the fixed voice-call context plus the user's own
  *  instructions from Settings → General, read fresh per session so an edit
  *  applies to the next call. Shared by every agent (Claude via system-prompt
  *  append, the rest via the first user message), and the rule every brain keeps. */
 export function preamble(): string {
-  return `${voiceCall()}\n[${COMPUTER_FIRST_PERSON}]\n[${OWNER_FIRST_VISION}]\n[${ONLY_DONE_WHEN_DONE}]${clockLine()}`;
+  return `${voiceCall()}\n[${computerFirstPerson()}]\n[${OWNER_FIRST_VISION}]\n[${ONLY_DONE_WHEN_DONE}]${clockLine()}`;
 }
 function voiceCall(): string {
   const custom = customInstructions();
-  if (!custom) return PREAMBLE;
-  return `${PREAMBLE}\n[How the user wants you to behave and speak, in their own words — follow within reason:\n${custom}]`;
+  if (!custom) return preambleText();
+  return `${preambleText()}\n[How the user wants you to behave and speak, in their own words — follow within reason:\n${custom}]`;
 }
 
 /** A call's preamble once OpenLive's tools ride along, with what `remember` kept so
  *  the agent knows it too, as the built-in brain does. */
 export function callPreamble(hosted: string[]): string {
   return `${preamble()}
-[OpenLive has attached tools of its own to this session over MCP, from a server called "${MCP_SERVER_NAME}": ${hosted.join(", ")}. Your harness lists them namespaced, like mcp__${MCP_SERVER_NAME}__${hosted[0]} or mcp.${MCP_SERVER_NAME}.${hosted[0]}, and may hold them back until something loads them: load them, then call them.]${hosted.includes("remember") ? SHARED_MEMORY : ""}${rememberedNotes()}`;
+[${assistantName()} has attached tools of its own to this session over MCP, from a server called "${MCP_SERVER_NAME}": ${hosted.join(", ")}. Your harness lists them namespaced, like mcp__${MCP_SERVER_NAME}__${hosted[0]} or mcp.${MCP_SERVER_NAME}.${hosted[0]}, and may hold them back until something loads them: load them, then call them.]${hosted.includes("remember") ? sharedMemory() : ""}${rememberedNotes()}`;
 }
 
 // Claude's adapter accepts Agent-SDK options via `_meta.claudeCode.options` on

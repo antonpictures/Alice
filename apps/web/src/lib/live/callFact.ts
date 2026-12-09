@@ -1,4 +1,4 @@
-import type { TelemetryFactProps } from "@openlive/shared";
+import type { TelemetryFactProps } from "@companion/shared";
 import { roundMs } from "./perf";
 
 // What the main window's hook knows about one call, kept as one plain object

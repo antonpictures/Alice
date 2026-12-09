@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Copy, CornerDownLeft, Search, Settings2, Trash2 } from "lucide-react";
-import type { Dictation, FlowConfig } from "@openlive/flow-store";
+import type { Dictation, FlowConfig } from "@companion/flow-store";
 import { Button, Chip, Input, Textarea, Tooltip, groupLabel } from "@/components/ui";
 import { OpenLiveOrb } from "@/components/OpenLiveOrb";
 import { ModeStart, ModeSteps, SwitchHole, modeCopy } from "@/components/flow/ModeSwitch";

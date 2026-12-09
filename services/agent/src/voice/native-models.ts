@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { extract } from "tar";
 import unbzip2 from "unbzip2-stream";
-import { DATA_DIR } from "@openlive/db";
+import { DATA_DIR } from "@companion/db";
 import { SAMPLE_RATE } from "./pcm.js";
 import type { Accel } from "./accel.js";
 

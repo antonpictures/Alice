@@ -1,4 +1,4 @@
-import type { FlowContentWire, FlowContextWire, SseEvent } from "@openlive/shared";
+import type { FlowContentWire, FlowContextWire, SseEvent } from "@companion/shared";
 import type { DevicePort } from "./device.js";
 import type { ComputerPort } from "../computer/helper.js";
 import type { ElicitationAnswer, ElicitationAsk } from "../agents/index.js";

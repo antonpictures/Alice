@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 const dir = mkdtempSync(join(tmpdir(), "ol-conn-setup-"));
 process.env.OPENLIVE_HOME = dir;
 process.env.OPENLIVE_ENC_KEY = "5a".repeat(32);
-const db = await import("@openlive/db");
+const db = await import("@companion/db");
 const { CONNECTOR_SETUP_TOOLS } = await import("./setup.ts");
 const { connectors } = await import("./manager.ts");
 const { ToolSet, dispatchAll } = await import("../capabilities/dispatch.ts");

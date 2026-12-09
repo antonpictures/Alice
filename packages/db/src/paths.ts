@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { layout, migrateHome, resolveHome } from "@openlive/shared/home";
+import { layout, migrateHome, resolveHome } from "@companion/shared/home";
 
 // Resolve repo-root-relative paths regardless of which workspace package
 // imports this module. `packages/db/src` → repo root is three levels up.

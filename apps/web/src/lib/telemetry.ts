@@ -10,7 +10,7 @@ import {
   type TelemetryFrom,
   type TelemetryRendererFactScope,
   type TelemetryStatus,
-} from "@openlive/shared";
+} from "@companion/shared";
 
 // The renderer's side of product-usage telemetry. Only the desktop shell can
 // send anything (the CSP blocks the renderer), so every call here hands a typed

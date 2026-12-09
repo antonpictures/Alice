@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { TelemetryEventProps } from "@openlive/shared";
-import { isAgentId } from "@openlive/shared";
+import type { TelemetryEventProps } from "@companion/shared";
+import { isAgentId } from "@companion/shared";
 import type { AgentStatus } from "../api";
 import { telemetry } from "../telemetry";
 import { useLiveStore } from "./liveStore";

@@ -37,10 +37,10 @@ const isTest = (f) => /\.test\.|\.selfcheck\.|__tests__/.test(f);
 
 // --- import graph ---------------------------------------------------------
 const PKG_SRC = {
-  "@openlive/shared": "packages/shared/src",
-  "@openlive/db": "packages/db/src",
-  "@openlive/flow-store": "packages/flow-store/src",
-  "@openlive/harness": "packages/harness/src",
+  "@companion/shared": "packages/shared/src",
+  "@companion/db": "packages/db/src",
+  "@companion/flow-store": "packages/flow-store/src",
+  "@companion/harness": "packages/harness/src",
 };
 function resolveImport(fromFile, spec) {
   let base = null;
@@ -82,12 +82,15 @@ const orphans = files.filter((f) => {
 // --- unused exports -------------------------------------------------------
 // Value exports only: unused exported *types* are erased at compile time
 // and cost nothing; an unused exported function/const is dead weight.
+// Next.js calls these by convention; they are entry points, not dead exports.
+const NEXT_CONVENTIONS = new Set(["metadata", "generateMetadata", "generateStaticParams", "generateViewport", "viewport", "default"]);
 const exportRe = /^export\s+(?:declare\s+)?(const|function|class|enum|let|var)\s+([A-Za-z_$][\w$]*)/gm;
 const unusedExports = [];
 for (const f of files) {
   if (isTest(f)) continue;
   for (const m of text.get(f).matchAll(exportRe)) {
     const name = m[2];
+    if (NEXT_CONVENTIONS.has(name)) continue;
     const word = new RegExp(`\\b${name}\\b`, "g");
     let elsewhere = 0;
     for (const [other, t] of text) {
@@ -107,7 +110,7 @@ for (const rel of ["apps/web", "apps/desktop", "services/agent", "packages/db", 
   const deps = { ...JSON.parse(readFileSync(pj, "utf8")).dependencies };
   const hay = files.filter((f) => f.startsWith(join(root, rel) + "/")).map((f) => text.get(f)).join("\n");
   for (const dep of Object.keys(deps)) {
-    if (dep.startsWith("@openlive/") || dep.startsWith("@types/") || dep === "typescript") continue;
+    if (dep.startsWith("@companion/") || dep.startsWith("@types/") || dep === "typescript") continue;
     const stem = dep.startsWith("@") ? dep.split("/")[1] : dep;
     if (!hay.includes(dep) && !hay.includes(stem)) unusedDeps.push(`${rel}: ${dep}`);
   }

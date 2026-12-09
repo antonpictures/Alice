@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ToolGroupWire } from "@openlive/shared";
+import type { ToolGroupWire } from "@companion/shared";
 import { asksFirst, chipOverflow, filterGroups, onDemandCaption, toolCount } from "./capabilities";
 
 const group = (id: string, name: string, tools: [string, boolean][]): ToolGroupWire =>

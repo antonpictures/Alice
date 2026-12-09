@@ -1,6 +1,6 @@
 // Side talk eval: how well each candidate sentence embedding model, with a
 // logistic head fitted on the training split and the context rules of
-// @openlive/shared/speech/addressee, tells speech said to the app from side talk.
+// @companion/shared/speech/addressee, tells speech said to the app from side talk.
 //   tsx src/run.ts [--models id,id] [--rate 0.01] [--json <file>] [--write]
 // Data (data/*.json) is synthetic, written for this eval: no openly licensed
 // corpus of people talking to a voice assistant and to each other in the same

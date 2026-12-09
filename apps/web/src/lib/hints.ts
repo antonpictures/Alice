@@ -1,6 +1,6 @@
 "use client";
 
-import type { AgentMetaWire, ErrorClass } from "@openlive/shared";
+import type { AgentMetaWire, ErrorClass } from "@companion/shared";
 import { useUi } from "@/lib/uiStore";
 
 // One small hints engine: a PURE selector from live-session state to at most

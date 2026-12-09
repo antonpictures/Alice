@@ -3,8 +3,8 @@
 import assert from "node:assert";
 import { test } from "vitest";
 import { isJunk, isBackchannel, classifyInterruption, endsMidThought, stripMarkdown, toSpeech, speechPieces, SentenceChunker, MIN_TTS_CHARS, FIRST_TTS_CHARS, MAX_CHUNK_CHARS, splitLong, joinChunks, estimateSpeechMs, captionWindow, LISTENING, asksQuestion, stallWorthy } from "./voiceText.ts";
-import type { LanguageCode } from "@openlive/shared";
-import { captionWords } from "@openlive/shared/speech/timing";
+import type { LanguageCode } from "@companion/shared";
+import { captionWords } from "@companion/shared/speech/timing";
 
 test("isJunk: silence artifacts dropped, real short answers kept", () => {
   assert.equal(isJunk("thank you for watching"), true);

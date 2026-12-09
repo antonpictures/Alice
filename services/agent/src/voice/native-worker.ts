@@ -7,9 +7,9 @@ import { parentPort } from "node:worker_threads";
 import { SAMPLE_RATE, fitSilence, limitPeak, splitAtPauses } from "./pcm.js";
 import type { ModelType } from "./native-models.js";
 import type { Provider } from "./device.js";
-import { Supertonic, type Ort } from "@openlive/shared/speech/supertonic";
-import { KEEP_S, trimSilence } from "@openlive/shared/speech/trim";
-import { tokenOnsets } from "@openlive/shared/speech/timing";
+import { Supertonic, type Ort } from "@companion/shared/speech/supertonic";
+import { KEEP_S, trimSilence } from "@companion/shared/speech/trim";
+import { tokenOnsets } from "@companion/shared/speech/timing";
 
 // Worker thread that owns every native speech engine handle (native.ts spawns
 // one for ASR and one for TTS). sherpa's streaming decode() is synchronous, so
@@ -17,7 +17,7 @@ import { tokenOnsets } from "@openlive/shared/speech/timing";
 // A benchmark runs this same file as a short-lived child process instead, so a
 // provider that crashes natively takes down only that child.
 // Supertonic runs here too, on onnxruntime-node rather than sherpa, through
-// the synthesis the browser runs (@openlive/shared/speech/supertonic), and so
+// the synthesis the browser runs (@companion/shared/speech/supertonic), and so
 // does the side talk check's sentence embedding model (addressee.ts).
 // Every sherpa call that returns audio passes enableExternalBuffer false:
 // Electron's V8 memory cage rejects external buffers ("External buffers are

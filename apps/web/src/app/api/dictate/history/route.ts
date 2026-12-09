@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addDictation, clearDictations, deleteDictation, readDictations, readFlowConfig } from "@openlive/flow-store";
+import { addDictation, clearDictations, deleteDictation, readDictations, readFlowConfig } from "@companion/flow-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

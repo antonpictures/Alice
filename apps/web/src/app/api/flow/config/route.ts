@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { dictateBrain, flowBrain, readFlowConfig, updateFlowConfig, type FlowConfig, type FlowBrain } from "@openlive/flow-store";
-import { getAllSettings, listProviders } from "@openlive/db";
-import { envKeyFor, resolveApiMode } from "@openlive/harness";
+import { dictateBrain, flowBrain, readFlowConfig, updateFlowConfig, type FlowConfig, type FlowBrain } from "@companion/flow-store";
+import { getAllSettings, listProviders } from "@companion/db";
+import { envKeyFor, resolveApiMode } from "@companion/harness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

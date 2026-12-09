@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Check, Trash2, Server, RotateCcw } from "lucide-react";
 // Pure subpath only — the barrel pulls in catalog/models (node:fs), which cannot
 // bundle into a client component.
-import { BUILTIN_PROVIDERS, DEFAULT_OLLAMA_URL, isLoopbackUrl, normalizeOllamaUrl } from "@openlive/harness/registry";
+import { BUILTIN_PROVIDERS, DEFAULT_OLLAMA_URL, isLoopbackUrl, normalizeOllamaUrl } from "@companion/harness/registry";
 import { api, type AppSettings } from "@/lib/api";
 import { serverSettingsChanged } from "@/lib/settingChanges";
 import { cn } from "@/lib/cn";

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseFlowConfig } from "@openlive/flow-store";
+import { parseFlowConfig } from "@companion/flow-store";
 import { createTalk, settleTalkMode } from "./talk";
 
 describe("how you talk, after the move from Chat's own switch", () => {

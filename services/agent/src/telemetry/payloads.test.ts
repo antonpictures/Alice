@@ -2,7 +2,7 @@
 // schema would drop, or a name it does not know, fails here and not in the field.
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ERROR_CLASSES } from "@openlive/shared";
+import { ERROR_CLASSES } from "@companion/shared";
 import { NATIVE_ENGINES, NATIVE_FAMILIES } from "../voice/native-models.ts";
 import type { BenchResult } from "../voice/accel.ts";
 import type { DeviceProfile } from "../voice/device.ts";

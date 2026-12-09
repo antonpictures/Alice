@@ -1,4 +1,4 @@
-import { decrypt, encrypt, loadKey } from "@openlive/shared/home";
+import { decrypt, encrypt, loadKey } from "@companion/shared/home";
 import { PATHS } from "./paths";
 
 // AES-256-GCM for every secret at rest. Key precedence:

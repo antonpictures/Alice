@@ -2,7 +2,7 @@
 // the PATCH the agent takes, and which import candidates start checked. No
 // React, no DOM, so it tests on its own.
 
-import type { ConnectorImportSource, ConnectorPatch, ConnectorStatus, ConnectorToolWire, ConnectorTransportWire, ConnectorWire } from "@openlive/shared";
+import type { ConnectorImportSource, ConnectorPatch, ConnectorStatus, ConnectorToolWire, ConnectorTransportWire, ConnectorWire } from "@companion/shared";
 
 export const STATUS: Record<ConnectorStatus, { text: string; dot: "success" | "arc" | "accent" | "muted" | "danger" }> = {
   connected: { text: "Connected", dot: "success" },

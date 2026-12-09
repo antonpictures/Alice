@@ -1,4 +1,4 @@
-import type { AgentMetaWire, AgentOptionWire } from "@openlive/shared";
+import type { AgentMetaWire, AgentOptionWire } from "@companion/shared";
 
 // The words behind the pre-call "How it runs" row: one line that says what the
 // call will run on, and which agent options are really an on/off switch. Every

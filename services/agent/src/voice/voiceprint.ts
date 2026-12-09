@@ -1,5 +1,5 @@
-import { getSetting, setSetting } from "@openlive/db";
-import { bestScore, fold, informative, type Print } from "@openlive/shared/speech/voiceprint";
+import { getSetting, setSetting } from "@companion/db";
+import { bestScore, fold, informative, type Print } from "@companion/shared/speech/voiceprint";
 import { engineInstalled, NATIVE_FAMILIES } from "./native-models.js";
 import { embed } from "./native.js";
 import { SAMPLE_RATE } from "./pcm.js";

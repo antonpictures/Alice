@@ -169,7 +169,7 @@ a planted cue the sound features should find. Point it at a standalone agent
 with a scratch home, never your own:
 
 ```bash
-AGENT_PORT=48787 OPENLIVE_HOME=/tmp/ol-sim pnpm --filter @openlive/agent start   # needs the side talk model and the STT engine in that home
+AGENT_PORT=48787 OPENLIVE_HOME=/tmp/ol-sim pnpm --filter @companion/agent start   # needs the side talk model and the STT engine in that home
 AGENT_URL=http://127.0.0.1:48787 pnpm addressee:simulate --cue none
 OPENLIVE_HOME=/tmp/ol-sim pnpm addressee:train --dry
 ```
@@ -190,7 +190,7 @@ latency, and the listening sounds with any overlap with the user's speech. Each
 turn is a real model call: run it against a scratch agent.
 
 ```bash
-OPENLIVE_HOME=/tmp/ol-eval AGENT_PORT=47901 pnpm --filter @openlive/agent start   # the model and Nemotron set up there
+OPENLIVE_HOME=/tmp/ol-eval AGENT_PORT=47901 pnpm --filter @companion/agent start   # the model and Nemotron set up there
 AGENT_URL=http://127.0.0.1:47901 ROUNDS=2 CONVERSE_OUT=out.json pnpm converse:eval
 ```
 

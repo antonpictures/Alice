@@ -1,4 +1,4 @@
-import { brainErrorReason, classifyError, httpClassOf, httpStatus, modelFamilyOf, SUPERVISED_CLASSES, type BrainErrorReason, type ErrorClass, type HttpClass, type StartReason, type TelemetryEventProps } from "@openlive/shared";
+import { brainErrorReason, classifyError, httpClassOf, httpStatus, modelFamilyOf, SUPERVISED_CLASSES, type BrainErrorReason, type ErrorClass, type HttpClass, type StartReason, type TelemetryEventProps } from "@companion/shared";
 import { PERMISSION_CANCELLED } from "../agents/types.js";
 import { emitEvent, emitFact, type AgentFactProps } from "./emit.js";
 import { limits } from "./limits.js";

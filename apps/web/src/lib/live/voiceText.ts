@@ -3,8 +3,8 @@
 // Whisper silence-hallucinations, spotting a mid-thought pause, cleaning text
 // before TTS, and chunking the reply stream into stable-length speakable pieces.
 
-export { normalizeSpeech as toSpeech } from "@openlive/shared/speech/normalize";
-import type { LanguageCode } from "@openlive/shared";
+export { normalizeSpeech as toSpeech } from "@companion/shared/speech/normalize";
+import type { LanguageCode } from "@companion/shared";
 
 export const MIN_TTS_CHARS = 40; // don't hand Kokoro a tiny fragment — short
                                  // snippets render with an unstable timbre.

@@ -10,18 +10,18 @@ import { holdVerdict, micWaitMs } from "./holdLive";
 import { perf } from "./perf";
 import { capturePart, nextCaptureReply } from "./ttsCapture";
 import { loadPipelineConfig, variantInfo } from "./pipelineConfig";
-import type { LanguageCode } from "@openlive/shared";
-import { compileLexicon, type Lexicon } from "@openlive/shared/speech/lexicon";
-import { normalizeAligned } from "@openlive/shared/speech/normalize";
-import { captionOnsets, heardText, paceWords, placeWords, spokenWords } from "@openlive/shared/speech/timing";
+import type { LanguageCode } from "@companion/shared";
+import { compileLexicon, type Lexicon } from "@companion/shared/speech/lexicon";
+import { normalizeAligned } from "@companion/shared/speech/normalize";
+import { captionOnsets, heardText, paceWords, placeWords, spokenWords } from "@companion/shared/speech/timing";
 import { AsrStream } from "./asrStream";
 import { FrameRing } from "./pcm";
 import { speechFrom, tapeVad } from "./tapeSpeech";
 import { log } from "@/lib/log";
 import { verifyVoice, voiceprintStatus, type Verdict } from "./voiceprint";
-import { OtherVoices } from "@openlive/shared/speech/voiceprint";
+import { OtherVoices } from "@companion/shared/speech/voiceprint";
 import { labelJudgment, sideTalk } from "./addressee";
-import { type Feats } from "@openlive/shared/speech/addressee";
+import { type Feats } from "@companion/shared/speech/addressee";
 import { speechStatsFast } from "./dspStats";
 
 // The on-device conversation loop (replaces the old server pipeline). Silero VAD

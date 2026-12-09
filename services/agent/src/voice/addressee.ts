@@ -1,14 +1,14 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { DATA_DIR } from "@openlive/db";
-import { isSideTalk, sideScore, FEATURES, type Feats, type Head, type Scene } from "@openlive/shared/speech/addressee";
-import { HEAD } from "@openlive/shared/speech/addressee-head";
+import { DATA_DIR } from "@companion/db";
+import { isSideTalk, sideScore, FEATURES, type Feats, type Head, type Scene } from "@companion/shared/speech/addressee";
+import { HEAD } from "@companion/shared/speech/addressee-head";
 import { engineInstalled, NATIVE_FAMILIES } from "./native-models.js";
 import { embed } from "./native.js";
 
 // The side talk check (apps/web voiceEngine.ts asks it about each finished
 // sentence): the sentence's embedding, scored by the head tools/addressee
-// fitted (@openlive/shared/speech/addressee), or by the user's own head once
+// fitted (@companion/shared/speech/addressee), or by the user's own head once
 // `pnpm addressee:train` wrote one that passed its eval. Nothing it hears is
 // stored unless the page asks for the judgment log (Settings, off by default):
 // then each judgment is kept in DATA_DIR only, for that training, and never sent anywhere.

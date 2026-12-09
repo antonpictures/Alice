@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { listWslDistros } from "@openlive/shared/node";
+import { listWslDistros } from "@companion/shared/node";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SkillImportSource, SkillWire } from "@openlive/shared";
+import type { SkillImportSource, SkillWire } from "@companion/shared";
 import { filterSkills, initialPicks, newSkillProblem, pickKey, pickedItems, skillRole, splitSkills } from "./skills";
 
 const s = (name: string, description: string): SkillWire => ({ name, description, source: "user", dir: `/s/${name}`, enabled: true, resources: 0, warnings: [] });

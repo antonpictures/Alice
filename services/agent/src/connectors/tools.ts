@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { ProtocolError, ProtocolErrorCode, type CallToolResult } from "@modelcontextprotocol/client";
-import { listConnectorRows, type CachedTool, type ConnectorRow } from "@openlive/db";
+import { listConnectorRows, type CachedTool, type ConnectorRow } from "@companion/db";
 import type { ToolProvider } from "../capabilities/registry.js";
 import type { ImagePart, Session, TextPart, Tool, ToolResult } from "../capabilities/types.js";
 import { connectors, type ConnectorManager } from "./manager.js";

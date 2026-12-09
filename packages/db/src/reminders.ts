@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { ReminderWire } from "@openlive/shared";
+import type { ReminderWire } from "@companion/shared";
 import { readJson, updateJson } from "./store";
 import { PATHS } from "./paths";
 

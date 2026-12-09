@@ -1,11 +1,11 @@
 import {
   listProviders, createProvider, updateProvider,
   getProviderApiKey, getSetting, getAllSettings,
-} from "@openlive/db";
+} from "@companion/db";
 import {
   BUILTIN_PROVIDERS, envKeyFor, isReasoningModel, resolveApiMode, withSettings,
   type ChatRequest, type ProviderInfo, type Effort,
-} from "@openlive/harness";
+} from "@companion/harness";
 
 // Provider-neutral resolution. Keys live in the DB `providers` table (kind =
 // harness provider id) or fall back to the provider's declared env vars.

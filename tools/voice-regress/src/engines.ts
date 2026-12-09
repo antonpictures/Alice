@@ -76,7 +76,7 @@ function native(id: string, variant: string, family: string, license: string, ti
   return {
     id, license, tier, slack, limits,
     async open(cache, accel: Accel = { provider: "cpu", numThreads: 1 }) {
-      // The agent's catalog places engines under the home's data/, read once when @openlive/db loads.
+      // The agent's catalog places engines under the home's data/, read once when @companion/db loads.
       process.env.OPENLIVE_HOME = join(cache, "sherpa");
       const m = await import("../../../services/agent/src/voice/native-models");
       const e = m.nativeEngine(variant)!;

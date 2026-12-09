@@ -38,7 +38,7 @@ pnpm desktop:build:win    # → NSIS installer (run this on Windows / CI)
 An unsigned build (for local testing) — skips code signing:
 
 ```bash
-CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @openlive/desktop exec electron-builder --mac dmg
+CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @companion/desktop exec electron-builder --mac dmg
 ```
 
 ## Sign + notarize for distribution (macOS, Apple Developer account)

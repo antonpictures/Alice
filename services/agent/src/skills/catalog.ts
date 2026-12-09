@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { skillsDir } from "@openlive/db";
-import type { SkillSource } from "@openlive/shared";
+import { skillsDir } from "@companion/db";
+import type { SkillSource } from "@companion/shared";
 import { parseSkill, type Parsed, type Skill } from "./parse.js";
 
 // Finding skills: the ones OpenLive ships, OpenLive's own folder, and a bound

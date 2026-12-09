@@ -12,7 +12,7 @@ exports.default = async function checkNative({ electronPlatformName, arch }) {
   const platform = electronPlatformName === "mas" ? "darwin" : electronPlatformName;
   const binary = path.join(__dirname, "..", "dist", "ol-input", `ol-input.${platform}-${Arch[arch]}.node`);
   if (!fs.existsSync(binary)) {
-    throw new Error(`[check-native] ${binary} is missing. Run \`pnpm --filter @openlive/desktop pack:native\` on a ${platform} ${Arch[arch]} machine before packaging.`);
+    throw new Error(`[check-native] ${binary} is missing. Run \`pnpm --filter @companion/desktop pack:native\` on a ${platform} ${Arch[arch]} machine before packaging.`);
   }
   const staged = path.join(__dirname, "..", "dist", "computer-use");
   const helper = {
@@ -21,6 +21,6 @@ exports.default = async function checkNative({ electronPlatformName, arch }) {
     linux: path.join(staged, "openlive-cu"),
   }[platform];
   if (helper && !fs.existsSync(helper)) {
-    throw new Error(`[check-native] ${helper} is missing. Run \`pnpm --filter @openlive/desktop pack:native\` before packaging.`);
+    throw new Error(`[check-native] ${helper} is missing. Run \`pnpm --filter @companion/desktop pack:native\` before packaging.`);
   }
 };

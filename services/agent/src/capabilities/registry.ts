@@ -11,7 +11,7 @@ import { saveSkill } from "../skills/tools.js";
 import { CONNECTOR_SETUP_TOOLS } from "../connectors/setup.js";
 import { REMINDER_TOOLS } from "../reminders/tools.js";
 import { disabledGroups } from "./groups.js";
-import type { OnDemandMode } from "@openlive/shared";
+import type { OnDemandMode } from "@companion/shared";
 import { onDemandActive, onDemandMode, onDemandTools } from "./on-demand.js";
 import type { DevicePort } from "./device.js";
 import { computer, type ComputerPort } from "../computer/helper.js";

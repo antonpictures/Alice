@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
 // Supertonic TTS (Supertone) in the browser: the shared synthesis
-// (@openlive/shared/speech/supertonic) on onnxruntime-web. 44.1 kHz output.
+// (@companion/shared/speech/supertonic) on onnxruntime-web. 44.1 kHz output.
 // Runs inside models.worker.ts and shares its onnxruntime-web module instance.
 import * as ort from "onnxruntime-web";
-import { Supertonic } from "@openlive/shared/speech/supertonic";
+import { Supertonic } from "@companion/shared/speech/supertonic";
 import { hubUrl, SUPERTONIC_REPO } from "./weights";
 
 export const SUPERTONIC_SAMPLE_HINT = 44100; // real rate comes from tts.json

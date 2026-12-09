@@ -1,8 +1,8 @@
 // A live turn streams each model step on its own and the session stores the turn as
 // one text, so two steps' words must not run together: "On it.No workspace…".
 import { expect, test, vi } from "vitest";
-import type { ChatRequest, Message } from "@openlive/harness";
-import type { MessageBlock, SseEvent } from "@openlive/shared";
+import type { ChatRequest, Message } from "@companion/harness";
+import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
@@ -20,8 +20,8 @@ let fillerOnce: string | null = null;
 // The next N collectTurn calls fail the way Ollama refuses an over-long
 // request at its loaded context size.
 let ctxRejects = 0;
-vi.mock("@openlive/harness", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@openlive/harness")>()),
+vi.mock("@companion/harness", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@companion/harness")>()),
   streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); return req; },
 }));
 vi.mock("../turn.js", async (importOriginal) => ({

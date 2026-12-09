@@ -3,13 +3,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-vi.mock("@openlive/shared/node", async (orig) => ({ ...(await orig<Record<string, unknown>>()), listWslDistros: async () => ["Ubuntu", "-d"] }));
+vi.mock("@companion/shared/node", async (orig) => ({ ...(await orig<Record<string, unknown>>()), listWslDistros: async () => ["Ubuntu", "-d"] }));
 
 process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-settings-"));
 const SECRET = "per-launch-secret";
 process.env.OPENLIVE_SETTINGS_SECRET = SECRET;
 const { GET, PUT } = await import("./route");
-const { getSetting, upsertProviderByKind } = await import("@openlive/db");
+const { getSetting, upsertProviderByKind } = await import("@companion/db");
 
 const put = (body: Record<string, string>, headers: Record<string, string> = {}) =>
   PUT(new Request("http://x/api/settings", { method: "PUT", body: JSON.stringify(body), headers }));

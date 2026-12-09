@@ -3,7 +3,7 @@
 // final answer. If the throttle/gating breaks, it talks over the agent or goes silent;
 // if the gate breaks, mid-work commentary leaks into speech.
 import { expect, test, vi } from "vitest";
-import type { SseEvent } from "@openlive/shared";
+import type { SseEvent } from "@companion/shared";
 import { wrapEmitWithNarration, createCommentaryGate } from "./narrator.ts";
 
 function harness() {

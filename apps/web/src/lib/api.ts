@@ -1,4 +1,4 @@
-import type { Provider, ChatMessage, HistoryWorkspace, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire } from "@openlive/shared";
+import type { Provider, ChatMessage, HistoryWorkspace, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire } from "@companion/shared";
 import { providerKeyChanged, seedServerSettings, serverSettingsChanged } from "./settingChanges";
 
 export interface ModelInfo {
@@ -17,7 +17,7 @@ export interface AppSettings {
   ollamaBaseUrl?: string;
   /** Working directory a bound coding agent runs in (its file-access scope). */
   agentCwd?: string;
-  /** Who answers by default (defaultBrain in @openlive/flow-store/shared): a coding agent's id, or unset for the API key. */
+  /** Who answers by default (defaultBrain in @companion/flow-store/shared): a coding agent's id, or unset for the API key. */
   defaultAgent?: string;
   defaultAgentModel?: string;
   defaultAgentEffort?: string;

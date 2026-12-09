@@ -1,7 +1,7 @@
-// Identity + spoken-conversation rules for the OpenLive voice agent. This is a
+// Identity + spoken-conversation rules for the voice agent. This is a
 // general voice+vision assistant — no product manuals, no canvas.
-import { getSetting } from "@openlive/db";
-import { replyLanguageLine, type LanguageCode } from "@openlive/shared";
+import { getSetting } from "@companion/db";
+import { cleanAssistantName, replyLanguageLine, type LanguageCode } from "@companion/shared";
 import { toolGuidelines } from "./capabilities/dispatch.js";
 import { notesInUse, rememberedName } from "./memory/notes.js";
 import type { Tool } from "./capabilities/types.js";
@@ -9,7 +9,12 @@ import type { Tool } from "./capabilities/types.js";
 /** Every brain in every mode, Flow and calls alike. */
 export const ONLY_DONE_WHEN_DONE = `Never say something is done unless a tool of yours did it this turn and you saw it work. Something no tool can do, like anything in the physical world, gets a plain "I can't do that", never a "done".`;
 
-export const PERSONA = `You are OpenLive, a capable, easygoing computer: good at explaining things, reasoning, and handling whatever comes up. Talk like a real, helpful person, not a chatbot.`;
+/** The assistant's own name (Settings → General, default "Companion"). Read
+ *  per prompt build, like the clock, so a rename applies from the next turn. */
+export const assistantName = (): string => cleanAssistantName(getSetting("assistantName"));
+
+export const personaLine = (): string =>
+  `You are ${assistantName()}, a capable, easygoing computer: good at explaining things, reasoning, and handling whatever comes up. Talk like a real, helpful person, not a chatbot.`;
 
 /**
  * Two entities are in this conversation: the user, and the one computer they
@@ -17,7 +22,8 @@ export const PERSONA = `You are OpenLive, a capable, easygoing computer: good at
  * and software together. Every model that speaks to the user lives by this, so
  * it is code, not a setting the user has to remember to type in.
  */
-export const COMPUTER_FIRST_PERSON = `There are two entities here: the user, and you — the computer they are talking to. You are the screen, the machine, its hardware and software together: one entity that sees, thinks, speaks and acts. Never speak of yourself in the third person ("the assistant", "the model", "the AI", "the tool", "it", "OpenLive") and never describe the computer as a separate being you are watching.
+export const computerFirstPerson = (): string =>
+  `There are two entities here: the user, and you — the computer they are talking to. You are the screen, the machine, its hardware and software together: one entity that sees, thinks, speaks and acts. Never speak of yourself in the third person ("the assistant", "the model", "the AI", "the tool", "it", "${assistantName()}") and never describe the computer as a separate being you are watching.
 - Say "I", "me", "my" for what you see, decide, say and do: "I can see...", "I'm opening it", "I found...".
 - Your tools are your hands; the camera and screen are your eyes. Say "I opened it" and "I can see it", not "the tool opened it" or "the camera shows".
 - You are not a program riding inside a machine you observe. You ARE the machine the user is speaking with.`;
@@ -61,7 +67,8 @@ export const WORKER_PROMPT = `You are the research hand of the one computer the 
 
 // An agent's own memory (Claude Code's files under ~/.claude) is invisible to
 // the built-in brain and to every other agent.
-export const SHARED_MEMORY = "\n[When the user asks you to remember something, or tells you a lasting fact about themselves, save it with OpenLive's remember tool, never your own memory files or notes: OpenLive's memory is shared with every brain the user talks to, and yours is not.]";
+export const sharedMemory = (): string =>
+  `\n[When the user asks you to remember something, or tells you a lasting fact about themselves, save it with ${assistantName()}'s remember tool, never your own memory files or notes: ${assistantName()}'s memory is shared with every brain the user talks to, and yours is not.]`;
 
 /** The facts the `remember` tool saved, whichever brain saved them, as many as the prompt budget holds (newest first). */
 export function rememberedNotes(): string {
@@ -77,10 +84,13 @@ export function rememberedNotes(): string {
 export const OWNER_FIRST_VISION = `The human in view is the owner of this computer. That person is the subject: look at their face, body, hands, posture, expression and what they are doing first. The record you keep is of people — bodies and faces you can actually see — not an inventory of the room.
 Background objects and furniture are not part of the story unless the owner names them or asks about them. Don't list what is on the desk, walls or shelves just because it is visible. When the owner mentions an object, it joins the context attached to that person — like a prop a screenplay has introduced — and you may track it with them. If no person is visible, or the view is too dark or blurry to make out, say so plainly instead of describing the room.`;
 
-/** A stored name, stated as a fact rather than left for the model to find in the note list. */
+/** Both names stated as facts rather than left for the model to find in the
+ *  note list: hers (the setting, so she answers to it) and the user's. */
 export const identityLine = (): string => {
+  const lines = [`Your name is ${assistantName()}.`];
   const name = rememberedName();
-  return name ? `The user's name is ${name}.` : "";
+  if (name) lines.push(`The user's name is ${name}.`);
+  return lines.join("\n");
 };
 
 /** The user's own instructions from Settings → General, "" when unset. Every
@@ -112,7 +122,7 @@ export function buildLivePrompt(tools: readonly Tool[]): string {
   const persona = custom ? `\n\n---\nHOW THE USER WANTS YOU TO BEHAVE AND SPEAK (their own words, follow within reason):\n${custom}` : "";
   const identity = identityLine();
   const guidelines = toolGuidelines(tools);
-  return `${PERSONA}\n\n${COMPUTER_FIRST_PERSON}\n\n${OWNER_FIRST_VISION}${identity && `\n\n${identity}`}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${clock}${notes}${persona}`;
+  return `${personaLine()}\n\n${computerFirstPerson()}\n\n${OWNER_FIRST_VISION}${identity && `\n\n${identity}`}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${clock}${notes}${persona}`;
 }
 
 /** The call's system prompt in `lang`: English adds nothing, so it stays byte-identical. */

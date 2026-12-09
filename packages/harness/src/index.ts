@@ -1,4 +1,4 @@
-import { brainErrorReason } from "@openlive/shared"
+import { brainErrorReason } from "@companion/shared"
 import type { ChatRequest, ProviderEvent, ProviderInfo } from "./types"
 import { streamAnthropic } from "./anthropic"
 import { streamOpenAIResponses } from "./openai-responses"

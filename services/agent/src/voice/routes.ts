@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { extract } from "tar";
 import unbzip2 from "unbzip2-stream";
-import { PATHS, listVoiceProfiles, createVoiceProfile, deleteVoiceProfile, renameVoiceProfile } from "@openlive/db";
+import { PATHS, listVoiceProfiles, createVoiceProfile, deleteVoiceProfile, renameVoiceProfile } from "@companion/db";
 import { modelInstalled, modelDiskBytes, synthesize, unloadEngine, VOICE_MODEL_DIR, VOICE_PROFILE_DIR } from "./engine.js";
 import { NATIVE_ENGINES, NATIVE_FAMILIES, nativeEngine, onOrt, engineInstalled, engineDiskBytes, engineDir, downloadEngine, langCode, speakable, type EngineVoice, type NativeEngine } from "./native-models.js";
 import { pcmBytes, pcmFromBytes, SAMPLE_RATE } from "./pcm.js";
@@ -16,7 +16,7 @@ import { accelStatus, currentDevice, providersFor, setOverride, type Override } 
 import { ortProbe, threadsFor, tier } from "./device.js";
 import { enroll, forgetVoiceprint, SPEAKER_MODEL, verify, voiceprintStatus } from "./voiceprint.js";
 import { ADDRESSEE_MODEL, addresseeStatus, deleteLog, judge, labelJudgment } from "./addressee.js";
-import { FEATURES, type Feats } from "@openlive/shared/speech/addressee";
+import { FEATURES, type Feats } from "@companion/shared/speech/addressee";
 import { log } from "../log.js";
 
 // Voice Studio REST surface, mounted at /voice (behind the same shared-secret

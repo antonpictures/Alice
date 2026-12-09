@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import { Keyboard } from "lucide-react";
-import { flowBrain, flowTurn } from "@openlive/flow-store/shared";
+import { flowBrain, flowTurn } from "@companion/flow-store/shared";
 import { desktopPlatform, isDesktop, isMac } from "@/lib/platform";
 import { Keycaps, Switch, Select, Button, ListGroup, ListRow, Segmented, type DotTone } from "@/components/ui";
 import { flowBridge, type FlowPermissionName, type PermissionAskedFrom } from "@/lib/flow/bridge";

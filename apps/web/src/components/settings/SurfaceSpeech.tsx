@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import { Mic, Volume2 } from "lucide-react";
 import { DeviceSelect } from "@/components/live/LiveStage";
 import { ListGroup, ListRow, Select } from "@/components/ui";

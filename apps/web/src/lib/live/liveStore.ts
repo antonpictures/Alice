@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import type { ModelProgress } from "./models";
-import type { ErrorClass, Mood } from "@openlive/shared";
+import type { ErrorClass, Mood } from "@companion/shared";
 import type { AgentId, AgentMeta, ElicitationWire, PermissionOption } from "./liveClient";
-import type { TalkMode } from "@openlive/flow-store";
+import type { TalkMode } from "@companion/flow-store";
 
 export type LivePhase = "off" | "connecting" | "loading" | "reconnecting" | "idle" | "listening" | "thinking" | "speaking";
 

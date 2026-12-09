@@ -1,19 +1,14 @@
 appId: com.openlive.desktop
-productName: OpenLive
+productName: Companion
 copyright: Copyright © 2026 Yashwanth Reddy Katipally
 
 directories:
   output: release
   buildResources: build
 
-# Where `--publish` uploads and where auto-update metadata (latest.yml /
-# latest-mac.yml) points. electron-builder creates a *draft* GitHub Release named
-# v<version> and attaches the installers; release.yml publishes it once every
-# platform has uploaded.
-publish:
-  provider: github
-  owner: katipally
-  repo: openlive
+# No publish/update feed: this fork has no release repo of its own yet, so
+# packaged builds do not auto-update (and never check the upstream author's).
+# Add a `publish:` block (and the matching release workflow) when one exists.
 
 # Fails the build when the ol-input addon for the platform and arch being packed is missing.
 beforePack: scripts/check-native.cjs
@@ -191,7 +186,7 @@ linux:
     - target: AppImage
       arch: [x64]
   category: AudioVideo
-  # Otherwise it comes from the package name, @openlive/desktop, which
+  # Otherwise it comes from the package name, @companion/desktop, which
   # electron-builder 26 refuses as a file name.
   executableName: openlive
   artifactName: ${productName}-${version}-linux.${ext}

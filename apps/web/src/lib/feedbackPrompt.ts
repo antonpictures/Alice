@@ -1,4 +1,4 @@
-import type { FeedbackAnswer, FeedbackOffer, TelemetryEventProps } from "@openlive/shared";
+import type { FeedbackAnswer, FeedbackOffer, TelemetryEventProps } from "@companion/shared";
 
 // The feedback prompt as a pure state machine, so its rules can be tested
 // without a window: what each tap reports, and when each step goes away by itself.

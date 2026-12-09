@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // Nothing is on the PATH, and the WSL distro has Claude Code and the adapter, so claude-code is the one WSL-hosted row.
-vi.mock("@openlive/shared/node", async (orig) => ({
+vi.mock("@companion/shared/node", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   widenedPath: () => "/nonexistent",
   wslHostFor: async (_d: string, bins: string[]) => bins.includes("claude") ? { distro: "Ubuntu", path: "/p", bins: {} } : null,

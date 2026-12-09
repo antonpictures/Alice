@@ -1,4 +1,4 @@
-import { telemetrySchema } from "@openlive/shared";
+import { telemetrySchema } from "@companion/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { featureUsed, tourClosed, tourRun, tourSettled, TOUR_IDS } from "./featureUse";
 import { CAPABILITY_TABS, SETTINGS_TABS } from "./settingsSearch";

@@ -4,7 +4,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Check, CornerDownLeft, Paperclip, X } from "lucide-react";
-import { agentLabel } from "@openlive/shared";
+import { agentLabel } from "@companion/shared";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { api } from "@/lib/api";
 import { featureUsed } from "@/lib/featureUse";

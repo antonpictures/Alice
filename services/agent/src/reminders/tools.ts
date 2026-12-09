@@ -1,5 +1,5 @@
-import { getReminders, updateReminders } from "@openlive/db";
-import type { ReminderRepeat, ReminderWire } from "@openlive/shared";
+import { getReminders, updateReminders } from "@companion/db";
+import type { ReminderRepeat, ReminderWire } from "@companion/shared";
 import { deliver } from "./fire.js";
 import { Scheduler } from "./scheduler.js";
 import { afterDuration, firstOccurrence, localZone, nowLine, parseAt, parseDuration, spokenDuration, spokenTime } from "./time.js";

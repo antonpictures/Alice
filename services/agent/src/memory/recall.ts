@@ -1,6 +1,6 @@
 // Recall over what OpenLive actually stored, in code. A question about the past
 // must never be answered from the camera or from the model's parameters.
-import { listChats, readFacts, searchFacts, searchMessages, type SearchHit, type Fact } from "@openlive/db";
+import { listChats, readFacts, searchFacts, searchMessages, type SearchHit, type Fact } from "@companion/db";
 
 /** A question about earlier turns, a named entity we may have seen, or an exact count. */
 const PAST = /\b(did|do|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:mention|say|said|tell|show|showed|see|seen|keep|kept|remember|talk|look|share|shared)\b|\bwhat\s+did\s+(?:i|we|you)\s+(?:say|tell|show|mention|call)\b|\bwhen\s+did\s+(?:i|we)\b|\bwhat\s+was\s+the\s+(?:first|last)\b|\bname\s+(?:any|a|the)\b|\bwhat\s+(?:brand|account|handle|swimsuit|swimwear)\b|\bhow\s+many\b|\bbefore\b|\bearlier\b|\byesterday\b/i;

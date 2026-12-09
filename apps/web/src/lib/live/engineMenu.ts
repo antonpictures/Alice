@@ -1,7 +1,7 @@
 // What the Voice settings say about engines, languages and licenses: the pure
 // half of the Language picker, the Model menus and the switch notice.
 
-import type { LanguageCode } from "@openlive/shared";
+import type { LanguageCode } from "@companion/shared";
 import { CURATED_LANGUAGES, variantInfo, isNativeVariant, browserTtsFallback, type EngineChange, type NativeCatalog, type PipelineConfig, type Stage } from "./pipelineConfig";
 
 const LANGUAGE = new Map<string, (typeof CURATED_LANGUAGES)[number]>(CURATED_LANGUAGES.map((l) => [l.code, l]));

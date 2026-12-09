@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlarmClock, Bell, Blocks, BookOpen, Folder, Globe, Monitor, Plug, Search, ShieldQuestion, Sparkles, SquareTerminal, Type, Undo2, Zap, type LucideIcon } from "lucide-react";
 import { ToolGlyph } from "@/components/live/ToolGlyph";
-import type { CapabilitiesWire, EditWire, OnDemandMode, ReminderWire, ToolGroupWire } from "@openlive/shared";
+import type { CapabilitiesWire, EditWire, OnDemandMode, ReminderWire, ToolGroupWire } from "@companion/shared";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { telemetry } from "@/lib/telemetry";

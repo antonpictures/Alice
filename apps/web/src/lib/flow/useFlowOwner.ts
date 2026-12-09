@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { toolSummary, type ErrorClass, type FlowCloseReason, type FlowContextWire, type FlowEventWire } from "@openlive/shared";
+import { toolSummary, type ErrorClass, type FlowCloseReason, type FlowContextWire, type FlowEventWire } from "@companion/shared";
 import { LiveClient, type PermissionOption, type ToolBridgeOp } from "@/lib/live/liveClient";
 import { VoiceEngine, type EnginePhase } from "@/lib/live/voiceEngine";
 import { agreeToDownload, downloadAsk, loadModels, modelsCached, modelsMatchConfig, onDownloadAsk, voiceDownloadPlan, type DownloadAsk } from "@/lib/live/models";
@@ -34,8 +34,8 @@ import { deriveFailure, forOrb, modelsDownloading, modelsFailed, modelsOffer, se
 import { decideQuiet, NO_SIGNALS, type QuietRules, type QuietSignals } from "./quiet";
 import { cardWatch, openFact, ownerFactProps, trayAsk, type FailureOrigin, type OpenedBy } from "./ownerFact";
 import { IDLE_FLOW, type FlowFailure, type FlowFixId, type FlowPhase, type FlowSnapshot } from "./types";
-import { defaultBrainSettings, flowTurn } from "@openlive/flow-store/shared";
-import type { FlowConfig, TalkMode } from "@openlive/flow-store";
+import { defaultBrainSettings, flowTurn } from "@companion/flow-store/shared";
+import type { FlowConfig, TalkMode } from "@companion/flow-store";
 
 // Flow's owner renderer. It holds the microphone, the voice cascade, the Flow
 // socket and every decision; the orb is a display and command surface fed from

@@ -14,6 +14,7 @@ import { AgentSelect } from "@/components/live/AgentControls";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { Button, Tooltip } from "@/components/ui";
 import { useAppVersion } from "@/lib/useAppVersion";
+import { useAssistantName } from "@/lib/assistantName";
 import { useHydrated } from "@/lib/useHydrated";
 import { SETTINGS_KEYS } from "@/lib/platform";
 import { setConversationBind } from "@/lib/live/useLiveSession";
@@ -53,6 +54,7 @@ const VIEW = {
 
 export default function Home() {
   const appVersion = useAppVersion();
+  const assistantName = useAssistantName();
   const liveOpen = useUi((s) => s.liveOpen);
   const setLiveOpen = useUi((s) => s.setLiveOpen);
   const openSettings = useUi((s) => s.openSettings);
@@ -180,7 +182,7 @@ export default function Home() {
               <div ref={heroRef} className="my-auto flex max-w-full flex-col items-center gap-7">
                 <div className="ol-hero-mark"><OpenLiveMark paused={liveOpen || settingsOpen} /></div>
                 <div className="space-y-2">
-                  <h1 className="ol-hero-title text-display font-semibold tracking-tight">OpenLive</h1>
+                  <h1 className="ol-hero-title text-display font-semibold tracking-tight">{assistantName}</h1>
                   <p className="ol-hero-tag max-w-sm text-callout leading-relaxed text-muted-foreground">
                     Ears, eyes, and a voice for your AI.
                   </p>
@@ -208,14 +210,12 @@ export default function Home() {
               </div>
 
               <footer className="mt-6 flex shrink-0 items-center justify-center text-caption text-faint">
-                <a href="https://github.com/katipally/openlive/releases" target="_blank" rel="noreferrer" className="transition hover:text-muted-foreground">
-                  {appVersion ? `v${appVersion}` : "dev"}
-                </a>
+                <span>{appVersion ? `v${appVersion}` : "dev"}</span>
               </footer>
 
               <SpotlightTour id="home" active={!liveOpen} steps={[
                 { target: "mode", concept: "modes", title: "Three ways to talk", body: `${MODES.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` },
-                { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: "OpenLive voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings." },
+                { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
                 { target: "new", title: "Start a conversation", body: "New opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
                 { target: "resume", title: "Everything is saved", body: "History lists every conversation by project folder, including sessions from the agent's own CLI." },
               ]} />

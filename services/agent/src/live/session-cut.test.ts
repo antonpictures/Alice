@@ -18,7 +18,7 @@ const dir = mkdtempSync(join(tmpdir(), "ol-cut-"));
 const work = mkdtempSync(join(tmpdir(), "ol-cut-work-"));
 process.env.OPENLIVE_HOME = dir;
 const { LiveSession } = await import("./session.ts");
-const { closeDbForTests, getSetting, listMessages, setSetting } = await import("@openlive/db");
+const { closeDbForTests, getSetting, listMessages, setSetting } = await import("@companion/db");
 const { cancelledText, sentAside } = await import("../turn.ts");
 
 // A local OpenAI Responses stub, reached as the keyless Ollama provider.

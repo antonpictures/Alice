@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import type {
   Provider, ChatSummary, ChatMessage,
   ProviderKind, MessageBlock, MessageRole,
-} from "@openlive/shared";
+} from "@companion/shared";
 import { join } from "node:path";
-import { SECRET_SETTINGS } from "@openlive/shared/home";
+import { SECRET_SETTINGS } from "@companion/shared/home";
 import { readJson, updateJson } from "./store";
 import { encryptSecret, decryptSecret } from "./crypto";
 import { getDb, scrubDeleted, withBusyRetry } from "./sqlite";

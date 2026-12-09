@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { listProviders, upsertProviderByKind } from "@openlive/db";
-import { BUILTIN_PROVIDERS } from "@openlive/harness";
-import type { ProviderKind } from "@openlive/shared";
+import { listProviders, upsertProviderByKind } from "@companion/db";
+import { BUILTIN_PROVIDERS } from "@companion/harness";
+import type { ProviderKind } from "@companion/shared";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

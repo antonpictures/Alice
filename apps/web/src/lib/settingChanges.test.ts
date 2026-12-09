@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_FLOW_CONFIG, type FlowConfig } from "@openlive/flow-store";
+import { DEFAULT_FLOW_CONFIG, type FlowConfig } from "@companion/flow-store";
 
 const ui = vi.hoisted(() => ({ settingsOpen: false, liveOpen: false, mode: "chat" }));
 vi.mock("./uiStore", () => ({ useUi: { getState: () => ui } }));

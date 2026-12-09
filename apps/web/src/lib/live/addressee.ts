@@ -1,6 +1,6 @@
 // The page's side of the side talk check (services/agent/src/voice/addressee.ts):
 // the agent holds the model; the page sends it each finished sentence.
-import type { Feats } from "@openlive/shared/speech/addressee";
+import type { Feats } from "@companion/shared/speech/addressee";
 
 // The check takes ~5-10 ms on the agent (docs/ARCHITECTURE.md). One slower than
 // this is no use to a turn that waits on it: the sentence goes through.

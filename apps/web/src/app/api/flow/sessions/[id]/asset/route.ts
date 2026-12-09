@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { NextResponse } from "next/server";
-import { sessionAssetFile } from "@openlive/flow-store";
+import { sessionAssetFile } from "@companion/flow-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

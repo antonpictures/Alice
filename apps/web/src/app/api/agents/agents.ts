@@ -3,8 +3,8 @@
 // user's own login; OpenLive just reports status and can install/remove the CLI
 // or open its sign-in/sign-out flow.
 
-import { AGENT_REGISTRY, isAgentId, type AgentDef } from "@openlive/shared";
-import { terminalCommand } from "@openlive/shared/node";
+import { AGENT_REGISTRY, isAgentId, type AgentDef } from "@companion/shared";
+import { terminalCommand } from "@companion/shared/node";
 
 export type Action = "install" | "uninstall" | "login" | "logout" | "update";
 

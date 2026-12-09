@@ -10,11 +10,11 @@
 import { pipeline, env, LogLevel } from "@huggingface/transformers";
 import { KokoroTTS } from "kokoro-js";
 import * as ort from "onnxruntime-web";
-import type { Supertonic } from "@openlive/shared/speech/supertonic";
+import type { Supertonic } from "@companion/shared/speech/supertonic";
 import { loadSupertonic } from "./supertonic";
 import { whisperMaxTokens } from "./pipelineConfig";
 import { KOKORO_REPO, ModelsNotDownloaded, refuseUnagreed, voiceWeights, whisperWeights } from "./weights";
-import { trimSilence, KEEP_S } from "@openlive/shared/speech/trim";
+import { trimSilence, KEEP_S } from "@companion/shared/speech/trim";
 
 env.allowLocalModels = false; // fetch from the hub, then cache
 env.useBrowserCache = true;   // persist weights in the Cache API across sessions

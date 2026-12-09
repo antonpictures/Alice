@@ -8,8 +8,8 @@ import { api } from "@/lib/api";
 import { useUi } from "@/lib/uiStore";
 import { desktopPlatform, isDesktop, MOD } from "@/lib/platform";
 import { toast } from "@/lib/toast";
-import type { InsertionMethod } from "@openlive/flow-store";
-import { Switch, Button, ListGroup, ListRow, Segmented, type SegOption, Select, Textarea, Advanced, Slider } from "@/components/ui";
+import type { InsertionMethod } from "@companion/flow-store";
+import { Switch, Button, Input, ListGroup, ListRow, Segmented, type SegOption, Select, Textarea, Advanced, Slider } from "@/components/ui";
 import { GLASS_REASON, setLook, useAppearance, type Look } from "@/lib/look";
 import { setZoom, useZoom, zoomLabel } from "@/lib/zoom";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
@@ -99,6 +99,38 @@ function EndOnLockToggle() {
         info="Flow closes and a call ends on lock. Turn this off to keep going while the screen is locked. Flow keeps listening then and can still act on this computer.">
         <Switch on={on} onFlip={flip} />
       </ListRow>
+    </div>
+  );
+}
+
+/** What the assistant is called. Ships as "Companion"; the person's name for
+ *  it reaches the window title, the tray and About, and the name every brain
+ *  answers to in its prompt. Debounced save, like the instructions below. */
+function AssistantName() {
+  const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const [text, setText] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const value = text ?? (data as Record<string, string> | undefined)?.assistantName ?? "";
+
+  const onChange = (v: string) => {
+    setText(v);
+    setSaved(false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void api.updateSettings({ assistantName: v })
+        .then(() => { setSaved(true); setTimeout(() => setSaved(false), 1500); })
+        .catch(() => toast("Couldn’t save the name. Keep typing to try again."));
+    }, 600);
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Companion" aria-label="Assistant name" />
+      <div className="flex items-center gap-3 text-caption text-faint">
+        <OneLine text="What she answers to, everywhere: the title bar, the tray, and her own prompts. Renaming moves nothing on disk." className="flex-1" />
+        <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : ""}</span>
+      </div>
     </div>
   );
 }
@@ -200,7 +232,8 @@ export function GeneralSettings() {
         <TypingAtCursor />
       </Section>
 
-      <Section id="set-general-style" title="Assistant style" desc="Your words, passed to whoever answers.">
+      <Section id="set-general-style" title="Assistant style" desc="Her name, and your words, passed to whoever answers.">
+        <AssistantName />
         <CustomInstructions />
       </Section>
 

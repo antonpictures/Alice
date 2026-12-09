@@ -1,4 +1,4 @@
-import { telemetrySchema, type FeatureCounterKey, type TelemetryEventProps } from "@openlive/shared";
+import { telemetrySchema, type FeatureCounterKey, type TelemetryEventProps } from "@companion/shared";
 import { telemetry } from "./telemetry";
 
 type Step = TelemetryEventProps<"onboarding_step">["step"];

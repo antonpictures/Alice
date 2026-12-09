@@ -1,4 +1,4 @@
-import { telemetryEvent, telemetryFact, type TelemetryEventName, type TelemetryEventProps, type TelemetryFactProps } from "@openlive/shared";
+import { telemetryEvent, telemetryFact, type TelemetryEventName, type TelemetryEventProps, type TelemetryFactProps } from "@companion/shared";
 
 // The agent's one channel to Electron main. Only enums, booleans and rounded
 // numbers named in the shared schema go through it, and main validates them

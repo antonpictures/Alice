@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import type { FlowConfig } from "@openlive/flow-store";
-import { DICTATE_LIMITS } from "@openlive/flow-store/shared";
+import type { FlowConfig } from "@companion/flow-store";
+import { DICTATE_LIMITS } from "@companion/flow-store/shared";
 import { Button, Input, ListGroup, Textarea, Tooltip } from "@/components/ui";
 import { toast } from "@/lib/toast";
 import type { Snippet } from "@/lib/dictate/words";

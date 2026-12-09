@@ -23,7 +23,7 @@ test("the day-one public roster exists, print-free", async () => {
 });
 
 test("words alone suggest; words plus a print name", async () => {
-  const db = await import("@openlive/db");
+  const db = await import("@companion/db");
   const { identify, verdictOf } = await import("./people.js");
   const print = Array.from({ length: 16 }, (_, i) => (i % 5) / 7);
   db.upsertPerson({ name: "Taylor Swift", kind: "public", handles: ["taylorswift"], prints: [{ feature: print, at: "2026-12-08T00:00:00.000Z" }] });
@@ -58,8 +58,8 @@ test("confirmation and admiration are read from the owner's own words", async ()
 });
 
 test("sightings journal with timestamps, and a deleted thread takes its lines", async () => {
-  const db = await import("@openlive/db");
-  const q = await import("@openlive/db");
+  const db = await import("@companion/db");
+  const q = await import("@companion/db");
   const c1 = await q.createChat("chat-a", "A");
   const c2 = await q.createChat("chat-b", "B");
   db.upsertPerson({ name: "Taylor Swift", kind: "public" });

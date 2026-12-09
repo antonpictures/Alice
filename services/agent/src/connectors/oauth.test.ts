@@ -10,7 +10,7 @@ const dir = mkdtempSync(join(tmpdir(), "ol-oauth-"));
 process.env.OPENLIVE_HOME = dir;
 process.env.OPENLIVE_ENC_KEY = "ef".repeat(32);
 process.env.AGENT_PORT = "47999";
-const db = await import("@openlive/db");
+const db = await import("@companion/db");
 const { finishSignIn, startSignIn, redirectUrl, ConnectorOAuth } = await import("./oauth.ts");
 
 afterAll(() => {

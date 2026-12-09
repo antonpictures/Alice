@@ -1,4 +1,4 @@
-import type { TelemetryFactProps } from "@openlive/shared";
+import type { TelemetryFactProps } from "@companion/shared";
 import { sttFamilyOf, ttsFamilyOf } from "../telemetryIds";
 import { hasWebGPU } from "./models";
 import { latencyFact, perf } from "./perf";

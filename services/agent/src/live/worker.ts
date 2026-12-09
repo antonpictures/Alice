@@ -1,4 +1,4 @@
-import { streamProvider, isReasoningModel, type Message } from "@openlive/harness";
+import { streamProvider, isReasoningModel, type Message } from "@companion/harness";
 import { WORKER_TOOLS } from "../capabilities/web.js";
 import { allowAll } from "../capabilities/approval.js";
 import { asMessage, dispatchAll, toolSpecs, ToolSet } from "../capabilities/dispatch.js";

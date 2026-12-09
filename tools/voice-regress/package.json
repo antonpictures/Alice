@@ -1,5 +1,5 @@
 {
-  "name": "@openlive/voice-regress",
+  "name": "@companion/voice-regress",
   "version": "0.0.0",
   "private": true,
   "type": "module",

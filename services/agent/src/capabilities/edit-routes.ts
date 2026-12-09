@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { EditsWire } from "@openlive/shared";
+import type { EditsWire } from "@companion/shared";
 import { recentEdits, undoById } from "./checkpoints.js";
 
 // The /edits REST surface, behind the agent's shared-secret gate: the recent

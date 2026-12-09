@@ -48,7 +48,7 @@ const store = {
   archive: async () => { fake.archived++; },
 };
 
-vi.mock("@openlive/flow-store", async (importOriginal) => {
+vi.mock("@companion/flow-store", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   return {
     ...real,
@@ -118,7 +118,7 @@ const dataDir = mkdtempSync(join(tmpdir(), "ol-flow-ws-"));
 process.env.OPENLIVE_HOME = dataDir;
 afterAll(() => { delete process.env.OPENLIVE_HOME; rmSync(dataDir, { recursive: true, force: true }); });
 const { FlowLiveSession, CLOSED_ROLL_MS, quietModeId, agentEffortOption, brainMeta, formChoice } = await import("./flow-ws.js");
-const { setSetting, updateMemory } = await import("@openlive/db");
+const { setSetting, updateMemory } = await import("@companion/db");
 const { readNotes } = await import("../memory/notes.js");
 const { cancelledText, sentAside } = await import("../turn.js");
 const { limits } = await import("../telemetry/limits.js");
@@ -649,7 +649,7 @@ describe("OpenLive's memory in Flow", () => {
     ws2.say("hi");
     await until(() => turnsDone(ws2) === 1);
     expect(fake.preamble).toContain("They drink tea.");
-    expect(fake.preamble).toContain("save it with OpenLive's remember tool, never your own memory files");
+    expect(fake.preamble).toContain("save it with Companion's remember tool, never your own memory files");
     const remember = fake.mcp!.tools.resolve("remember")!;
     await remember.execute({ note: "They live in Oslo." }, {} as never);
     expect(readNotes().map((n) => n.text)).toContain("They live in Oslo.");

@@ -7,7 +7,7 @@ import { benchEngine } from "./native.js";
 // Developer tool: times every installed native engine on each execution
 // provider this device has, the same benchmark the agent runs on each user's
 // machine (accel.ts), and prints it. Writes nothing; the app never reads these.
-//   pnpm --filter @openlive/agent bench:voice [--engine id,id] [--providers cpu,coreml] [--threads 1,2,4]
+//   pnpm --filter @companion/agent bench:voice [--engine id,id] [--providers cpu,coreml] [--threads 1,2,4]
 // OPENLIVE_HOME points it at another OpenLive home's models.
 
 const { values } = parseArgs({ options: { engine: { type: "string" }, providers: { type: "string" }, threads: { type: "string" } } });

@@ -1,5 +1,5 @@
 import { parse as parseYaml } from "yaml";
-import { SKILL_DESCRIPTION_MAX, SKILL_NAME_MAX, skillNameProblem } from "@openlive/shared";
+import { SKILL_DESCRIPTION_MAX, SKILL_NAME_MAX, skillNameProblem } from "@companion/shared";
 
 // SKILL.md: YAML frontmatter between `---` lines, then the instructions.
 // Lenient where the client guide says to be (agentskills.io, "Adding skills

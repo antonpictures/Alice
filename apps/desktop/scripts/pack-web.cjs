@@ -14,7 +14,7 @@ const dist = path.resolve(__dirname, "..", "dist", "web");
 //    agent's port at launch and hands it to the renderer, which connects
 //    straight to the local agent (no proxy).
 console.log("[pack-web] next build (standalone)…");
-execSync("pnpm --filter @openlive/web build", {
+execSync("pnpm --filter @companion/web build", {
   cwd: root,
   stdio: "inherit",
   env: { ...process.env, NODE_ENV: "production" },

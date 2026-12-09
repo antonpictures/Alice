@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@openlive/shared";
+import type { ErrorClass } from "@companion/shared";
 import type { FlowFailure, FlowSnapshot } from "./types";
 import { aboutSize, listed, WEIGHTS_WHERE } from "../live/weights";
 

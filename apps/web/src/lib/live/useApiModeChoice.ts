@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 // Pure subpath only: the barrel pulls in catalog/models (node:fs).
-import { resolveApiMode } from "@openlive/harness/registry";
+import { resolveApiMode } from "@companion/harness/registry";
 import { api } from "@/lib/api";
 
 /** The one API-mode pick Chat and Flow share, set in Settings > Models, resolved

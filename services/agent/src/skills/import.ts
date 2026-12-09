@@ -3,8 +3,8 @@ import { existsSync, mkdirSync } from "node:fs";
 import { cp, rename, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { skillsDir } from "@openlive/db";
-import type { SkillImportSource, SkillImportSourceId } from "@openlive/shared";
+import { skillsDir } from "@companion/db";
+import type { SkillImportSource, SkillImportSourceId } from "@companion/shared";
 import { catalog, scanRoot, type SkillEntry } from "./catalog.js";
 
 // Bringing skills over from the other tools on this machine, by copying their

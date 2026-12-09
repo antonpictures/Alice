@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { updateProvider, clearProviderKey } from "@openlive/db";
+import { updateProvider, clearProviderKey } from "@companion/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

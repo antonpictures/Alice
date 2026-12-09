@@ -27,7 +27,7 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
         <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
           <h2 style={{ fontWeight: 600, marginBottom: 8 }}>Something went wrong</h2>
           <p style={{ color: "var(--muted)", fontSize: 14, marginBottom: 20 }}>
-            OpenLive hit an unexpected error. You can reload without losing your saved settings or chats.
+            The app hit an unexpected error. You can reload without losing your saved settings or chats.
           </p>
           <button onClick={() => reset()} style={{ background: "#2f6fed", color: "#fff", border: 0,
             borderRadius: 999, padding: "10px 18px", fontSize: 14, cursor: "pointer" }}>

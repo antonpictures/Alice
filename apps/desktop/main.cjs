@@ -40,7 +40,7 @@ process.on("uncaughtException", (e) => {
   crashNoticeShown = true;
   void app.whenReady().then(() => {
     if (!Notification.isSupported()) return;
-    new Notification({ title: "OpenLive hit an unexpected error", body: "It is still running. If something stops working, quit and reopen OpenLive.", silent: true }).show();
+    new Notification({ title: `${DISPLAY_NAME} hit an unexpected error`, body: `It is still running. If something stops working, quit and reopen ${DISPLAY_NAME}.`, silent: true }).show();
   }).catch(() => {});
 });
 process.on("unhandledRejection", (e) => { console.error("[main] unhandled rejection:", e); });
@@ -66,6 +66,27 @@ const WEB_PORT = Number(process.env.WEB_PORT) || (DEV ? 47834 : 47824);
 // socket blocks hydration → the UI renders but nothing is clickable.
 const WEB_HOST = "localhost";
 const WEB_URL = `http://${WEB_HOST}:${WEB_PORT}`;
+
+// The name the person gave their assistant (Settings → General in the web UI,
+// served at /api/settings). Display only: the Electron profile name stays
+// "OpenLive" (app.setName below) so renaming never moves a profile or a byte
+// of data. Refreshed once the servers answer; the neutral default shows until
+// then, and stands if they never do.
+let DISPLAY_NAME = "Companion";
+async function refreshDisplayName() {
+  try {
+    const r = await fetch(`${WEB_URL}/api/settings`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      const s = await r.json();
+      const n = typeof s?.assistantName === "string" ? s.assistantName.trim().replace(/\s+/g, " ").slice(0, 60) : "";
+      if (n) DISPLAY_NAME = n;
+    }
+  } catch { /* the default name stands */ }
+  tray?.setToolTip(DISPLAY_NAME);
+  trayShows = ""; // force the tray menu to rebuild under the (possibly new) name
+  refreshTray();
+  buildMenu();
+}
 
 // Per-launch auth token for the local agent. Loopback binding keeps remote
 // attackers out, but any LOCAL process could otherwise open the agent's socket
@@ -292,9 +313,9 @@ async function ensurePortsFree() {
     }
     if (!free) {
       const who = portHolder(port);
-      dialog.showErrorBox("OpenLive can't start",
+      dialog.showErrorBox(`${DISPLAY_NAME} can't start`,
         `Port ${port} is being used by another program${who?.name ? ` (${who.name})` : ""}. ` +
-        `Close it and relaunch OpenLive.`);
+        `Close it and relaunch ${DISPLAY_NAME}.`);
       return false;
     }
   }
@@ -363,7 +384,7 @@ function spawnServer(name, scriptRel, env) {
     const h = portHolder(port);
     if (h && !h.ours) {
       crashed("port_taken_by_other");
-      dialog.showErrorBox("OpenLive can't start", `Port ${port} is being used by another program${h.name ? ` (${h.name})` : ""}. Close it and relaunch OpenLive.`);
+      dialog.showErrorBox(`${DISPLAY_NAME} can't start`, `Port ${port} is being used by another program${h.name ? ` (${h.name})` : ""}. Close it and relaunch ${DISPLAY_NAME}.`);
       return;
     }
     const r = (restarts[name] ||= { count: 0 });
@@ -371,8 +392,8 @@ function spawnServer(name, scriptRel, env) {
     if (delay === null) {
       crashed("gave_up", r.count);
       void dialog.showMessageBox(mainWin ?? undefined, {
-        type: "error", buttons: ["Retry", "Quit OpenLive"], defaultId: 0, cancelId: 1,
-        message: "OpenLive stopped",
+        type: "error", buttons: ["Retry", `Quit ${DISPLAY_NAME}`], defaultId: 0, cancelId: 1,
+        message: `${DISPLAY_NAME} stopped`,
         detail: `The ${name} service keeps crashing. Retry starts it again. If it keeps happening, check that nothing else is using ports ${AGENT_PORT} and ${WEB_PORT}, and attach any console output to a GitHub issue.`,
       }).then(({ response }) => {
         if (app.isQuitting) return;
@@ -1280,7 +1301,7 @@ function closeToMenuBar() {
   if (!tray) { quitApp("app_menu"); return; } // nowhere to live on
   if (mainWin) mainWin.close();
   if (firstTime("closedToMenuBar") && Notification.isSupported()) {
-    const n = new Notification({ title: `OpenLive is still running in the ${TRAY_PLACE}`, body: `Flow stays ready. Quit from the ${TRAY_PLACE} icon.`, silent: true });
+    const n = new Notification({ title: `${DISPLAY_NAME} is still running in the ${TRAY_PLACE}`, body: `Flow stays ready. Quit from the ${TRAY_PLACE} icon.`, silent: true });
     n.on("click", () => restoreMainWindow());
     n.show();
   }
@@ -1306,7 +1327,7 @@ function createTray() {
     // templates mean nothing, so the tray gets the colour mark. Both load their @2x.
     const img = nativeImage.createFromPath(path.join(__dirname, "build", process.platform === "darwin" ? "trayTemplate.png" : "tray.png"));
     tray = new Tray(img);
-    tray.setToolTip("OpenLive");
+    tray.setToolTip(DISPLAY_NAME);
     refreshTray();
     // A grant, or a key listener dying, is never announced, so the state is
     // re-read and the menu rebuilt only when it would say something different.
@@ -1346,7 +1367,7 @@ function refreshTray() {
     allowAccess: fromTray("allow_accessibility", () => void flowInput.request("accessibility", "other").catch((e) => console.error("[main] tray access:", e))),
     settings: fromTray("settings", openSettings),
     quit: fromTray("quit", () => quitApp("tray_menu")),
-  })));
+  }, DISPLAY_NAME)));
 }
 
 function wireNotifyIpc() {
@@ -1416,7 +1437,7 @@ function loginItem(enable) {
         fs.mkdirSync(path.dirname(AUTOSTART_FILE), { recursive: true });
         const exec = process.env.APPIMAGE || process.execPath;
         fs.writeFileSync(AUTOSTART_FILE,
-          `[Desktop Entry]\nType=Application\nName=OpenLive\nExec="${exec}" ${HIDDEN_ARG}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`);
+          `[Desktop Entry]\nType=Application\nName=${DISPLAY_NAME}\nExec="${exec}" ${HIDDEN_ARG}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`);
       } else {
         fs.rmSync(AUTOSTART_FILE, { force: true });
       }
@@ -1448,7 +1469,7 @@ function wireWindowIpc() {
   // dialog at a time, so a script cannot stack them.
   let confirmingOllama = false;
   ipcMain.handle("openlive:confirm-ollama-url", async (e, raw) => {
-    if (!SETTINGS_TOKEN) return { error: "Only the installed OpenLive app can use an Ollama address off this computer." };
+    if (!SETTINGS_TOKEN) return { error: `Only the installed ${DISPLAY_NAME} app can use an Ollama address off this computer.` };
     if (confirmingOllama) return { cancelled: true };
     const value = String(raw ?? "").trim();
     let u = null;
@@ -1557,14 +1578,14 @@ function onSessionEnd() {
 // (~/.claude, ~/.codex and the like), which sit outside the home and are never touched.
 function wireResetIpc() {
   ipcMain.handle("openlive:reset-data", async (e) => {
-    if (!sentBy(e, mainWin)) return { error: "Only OpenLive's window can reset its data." };
-    if (DEV) return { error: `A dev checkout's servers run from pnpm, so OpenLive cannot stop them. Stop them and empty ${HOME} yourself.` };
+    if (!sentBy(e, mainWin)) return { error: `Only ${DISPLAY_NAME}'s window can reset its data.` };
+    if (DEV) return { error: `A dev checkout's servers run from pnpm, so ${DISPLAY_NAME} cannot stop them. Stop them and empty ${HOME} yourself.` };
     const refused = home.wipeRefusal(HOME);
     if (refused) return { error: `Reset refused: ${refused}` };
     const { response } = await dialog.showMessageBox(mainWin, {
       type: "warning", buttons: ["Erase everything", "Cancel"], defaultId: 1, cancelId: 1,
-      message: "Erase all of OpenLive's data on this computer?",
-      detail: `Everything in ${HOME} goes: chats, Dictate history, memory, settings, skills, saved keys, logs, downloaded voice models and the files in Flow's workspace. It cannot be undone, and OpenLive starts again fresh.\n\nYour coding agents keep their own sessions and logins. If usage data is off, it stays off, and Open at login keeps your setting.`,
+      message: `Erase all of ${DISPLAY_NAME}'s data on this computer?`,
+      detail: `Everything in ${HOME} goes: chats, Dictate history, memory, settings, skills, saved keys, logs, downloaded voice models and the files in Flow's workspace. It cannot be undone, and ${DISPLAY_NAME} starts again fresh.\n\nYour coding agents keep their own sessions and logins. If usage data is off, it stays off, and Open at login keeps your setting.`,
     });
     if (response !== 0) return { cancelled: true };
     const { enabled, noticeSeen } = telemetry.getStatus();
@@ -1586,7 +1607,7 @@ function wireResetIpc() {
     if (loginDefaultDone) {
       try { home.privateDir(PATHS.state); fs.writeFileSync(onceFile(), JSON.stringify({ loginItemDefault: true })); } catch { /* best-effort */ }
     }
-    if (failed) dialog.showErrorBox("OpenLive could not erase everything", `${failed.message || failed}\n\nWhat is left is in ${HOME}. OpenLive starts again now.`);
+    if (failed) dialog.showErrorBox(`${DISPLAY_NAME} could not erase everything`, `${failed.message || failed}\n\nWhat is left is in ${HOME}. ${DISPLAY_NAME} starts again now.`);
     app.relaunch();
     app.exit(0);
   });
@@ -1679,7 +1700,7 @@ function buildMenu() {
   // ⌘Q keeps OpenLive (and Flow) in the menu bar; quitting is a deliberate act.
   const closeItems = [
     { label: `Close to ${isMac ? "Menu Bar" : "Tray"}`, accelerator: "CmdOrCtrl+Q", click: closeToMenuBar },
-    { label: "Quit OpenLive", click: () => quitApp("app_menu") },
+    { label: `Quit ${DISPLAY_NAME}`, click: () => quitApp("app_menu") },
   ];
   // The role's Zoom In wants Shift (its accelerator is Ctrl+Plus), which left Ctrl+= dead.
   // The key itself is handled in createMainWindow, so a click is all this item answers.
@@ -1691,7 +1712,7 @@ function buildMenu() {
   });
   const template = [
     ...(isMac ? [{ role: "appMenu", submenu: [
-      { role: "about", label: "About OpenLive" },
+      { role: "about", label: `About ${DISPLAY_NAME}` },
       { label: "Check for Updates…", click: checkForUpdatesNow },
       { type: "separator" },
       { label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => openSettings() },
@@ -1713,14 +1734,13 @@ function buildMenu() {
     ] },
     { role: "windowMenu" },
     { role: "help", submenu: [
-      { label: "OpenLive on GitHub", click: () => shell.openExternal("https://github.com/katipally/openlive") },
       ...(isMac ? [] : [{ label: "Check for Updates…", click: checkForUpdatesNow },
                         { label: "Settings", accelerator: "CmdOrCtrl+,", click: () => openSettings() },
-                        { type: "separator" }, { role: "about", label: "About OpenLive" }]),
+                        { type: "separator" }, { role: "about", label: `About ${DISPLAY_NAME}` }]),
     ] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  app.setAboutPanelOptions({ applicationName: "OpenLive", applicationVersion: app.getVersion(), copyright: "Copyright © 2026 Yashwanth Reddy Katipally" });
+  app.setAboutPanelOptions({ applicationName: DISPLAY_NAME, applicationVersion: app.getVersion(), copyright: "Copyright © 2026 Yashwanth Reddy Katipally" });
 }
 
 // ── auto-update (packaged prod only; needs the published latest*.yml) ─────────
@@ -1755,7 +1775,7 @@ function initAutoUpdate() {
     if (!manualCheck) return;
     manualCheck = false;
     telemetry.track("update_result", { stage: "up_to_date", manual: true });
-    if (mainWin) dialog.showMessageBox(mainWin, { type: "info", message: "You're up to date", detail: `OpenLive ${app.getVersion()} is the latest version.` });
+    if (mainWin) dialog.showMessageBox(mainWin, { type: "info", message: "You're up to date", detail: `${DISPLAY_NAME} ${app.getVersion()} is the latest version.` });
   });
   updater.on("download-progress", (p) => console.log(`[updater] downloading ${Math.round(p?.percent || 0)}%`));
   updater.on("update-downloaded", async ({ version }) => {
@@ -1765,7 +1785,7 @@ function initAutoUpdate() {
     if (process.platform === "darwin" && !mainWin?.isVisible()) app.focus({ steal: true });
     const { response } = await dialog.showMessageBox(mainWin, {
       type: "info", buttons: ["Restart now", "Later"], defaultId: 0, cancelId: 1,
-      message: `OpenLive ${version} is ready`, detail: "Restart to finish updating.",
+      message: `${DISPLAY_NAME} ${version} is ready`, detail: "Restart to finish updating.",
     });
     telemetry.track("update_result", { stage: response === 0 ? "restart_now" : "restart_later", to_version: version });
     if (response === 0) {
@@ -1865,11 +1885,12 @@ async function boot() {
   const ok = await waitForServers();
   if (!ok) {
     reportLaunch(launchKind, "servers_timeout", startedAt);
-    dialog.showErrorBox("OpenLive couldn't start", `The local servers didn't come up. Try relaunching.`);
+    dialog.showErrorBox(`${DISPLAY_NAME} couldn't start`, `The local servers didn't come up. Try relaunching.`);
     quitApp("boot_failed");
     return;
   }
   serversUp = true;
+  void refreshDisplayName();
   reportLaunch(launchKind, "ok", startedAt);
   if (!hidden && !mainWin) createMainWindow();
   // Flow is armed whenever the app runs, with or without a visible window.

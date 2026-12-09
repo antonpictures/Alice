@@ -1,4 +1,4 @@
-import type { FlowCloseReason, FlowContextWire, TelemetryEventProps } from "@openlive/shared";
+import type { FlowCloseReason, FlowContextWire, TelemetryEventProps } from "@companion/shared";
 import type { InputAccess } from "./failure";
 import type { QuietSignals } from "./quiet";
 import type { FlowSettingsPage } from "./types";

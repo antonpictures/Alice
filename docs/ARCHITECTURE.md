@@ -51,7 +51,7 @@ location + parser, and credential probe lives in one table. The server driver, t
 API routes, the History sidebar, and every selector read it — adding an agent is one
 entry, and the whole UI (including History discovery) picks it up automatically.
 Node-only helpers (credential probing, PATH widening, terminal launch) live in
-`@openlive/shared/node`.
+`@companion/shared/node`.
 
 The npx adapter versions are **pinned** on purpose (guarded by unit tests):
 `claude-agent-acp@0.100.0` (OpenLive relies on its `_meta.claudeCode.options`
@@ -388,7 +388,7 @@ retired for that engine and the next load runs on CPU. Settings → Voice shows 
 device, and per engine where it runs, the numbers behind it, an Auto / CPU /
 accelerator override and "Re-run benchmark" (`GET /voice/perf`,
 `PUT /voice/perf/engines/:id`, `POST /voice/perf/engines/:id/bench`).
-`pnpm --filter @openlive/agent bench:voice` prints the same benchmark for every
+`pnpm --filter @companion/agent bench:voice` prints the same benchmark for every
 installed engine, for developers; the app never reads it.
 
 The **voiceprint** (opt-in under Settings → Voice → VAD: Off by default,
@@ -474,7 +474,7 @@ Apache-2.0, int8 ONNX export by Xenova, 296 MB; 50+ languages, every one of the
 app's) on onnxruntime-node in the native worker (`addressee` kind, P0's
 benchmark and accelerator choice like any engine: CPU on this M4, 8 ms per
 sentence against 30 ms on CoreML), and scores it with a logistic head
-(`@openlive/shared/speech/addressee-head`, written by the eval). Rules come
+(`@companion/shared/speech/addressee-head`, written by the eval). Rules come
 first, and only ever toward answering: a sentence after a reply that ended on a
 question is its answer unless another voice says it, a sentence naming
 OpenLive is for it, an open ask takes every sentence as its answer, and
@@ -560,7 +560,7 @@ append is O(1) amortized and the file stays under about 10 MB. Settings shows th
 count and how many the user marked, and deletes the log together with the head
 trained on it.
 
-How a sentence sounded (`Feats`, `@openlive/shared/speech/addressee`), from
+How a sentence sounded (`Feats`, `@companion/shared/speech/addressee`), from
 audio the engine already holds, in the page: loudness against the user's
 running speech level (an average moving a fifth of the way to each of the
 user's sentences), the spread of frame loudness, median and spread of pitch
@@ -1427,7 +1427,7 @@ models' cache and its flag (see ui.json below).
   still move their one folder.
 - **One paths module.** `index.mjs` is plain ESM on Node builtins, so the same file
   serves every process: the db, flow-store, agent and web packages import
-  `@openlive/shared/home`, Electron main loads it from the packaged resources
+  `@companion/shared/home`, Electron main loads it from the packaged resources
   (`electron-builder.yml`, `extraResources`), and the Rust helper is handed its one
   path in `OPENLIVE_CU_PORTAL_TOKEN`. The agent copies everything it writes to
   stderr into `logs/agent.log` (`teeStderr` in `services/agent/src/log.ts`).

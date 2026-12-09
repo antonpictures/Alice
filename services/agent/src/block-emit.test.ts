@@ -2,7 +2,7 @@
 // acp_tool merge or the terminal snapshot breaks, saved conversations lose the
 // coding agent's work (or keep "in_progress" ghosts forever).
 import { expect, test } from "vitest";
-import type { MessageBlock, ToolCallState } from "@openlive/shared";
+import type { MessageBlock, ToolCallState } from "@companion/shared";
 import { finalizeToolBlocks, foldBlock, newFoldCtx } from "./block-emit.ts";
 
 const call: ToolCallState = {

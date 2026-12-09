@@ -12,7 +12,7 @@ import { StreamableHTTPClientTransport as AgentTransport } from "@modelcontextpr
 const dir = mkdtempSync(join(tmpdir(), "ol-connectors-"));
 process.env.OPENLIVE_HOME = dir;
 process.env.OPENLIVE_ENC_KEY = "cd".repeat(32);
-const db = await import("@openlive/db");
+const db = await import("@companion/db");
 const { ConnectorManager, ConsentRequired } = await import("./manager.ts");
 const { connectorTools } = await import("./tools.ts");
 const { ToolRegistry } = await import("../capabilities/registry.ts");

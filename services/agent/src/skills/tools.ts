@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
-import { disabledSkills, skillKey } from "@openlive/db";
+import { disabledSkills, skillKey } from "@companion/db";
 import type { ToolProvider } from "../capabilities/registry.js";
 import type { ToolSet } from "../capabilities/dispatch.js";
 import { confine } from "../capabilities/files.js";

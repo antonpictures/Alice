@@ -5,7 +5,7 @@ import { Mic, MessageSquare, Waves } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
-import { defaultPttKey } from "@openlive/flow-store/shared";
+import { defaultPttKey } from "@companion/flow-store/shared";
 import { desktopPlatform, isDesktop } from "@/lib/platform";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";

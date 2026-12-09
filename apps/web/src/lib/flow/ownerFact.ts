@@ -1,4 +1,4 @@
-import type { TelemetryEventProps, TelemetryFactProps } from "@openlive/shared";
+import type { TelemetryEventProps, TelemetryFactProps } from "@companion/shared";
 import { roundMs } from "../live/perf";
 import type { QuietReason } from "./quiet";
 import type { FlowFailureCode } from "./types";

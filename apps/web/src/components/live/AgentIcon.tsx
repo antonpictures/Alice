@@ -1,4 +1,4 @@
-import { AGENT_REGISTRY } from "@openlive/shared";
+import { AGENT_REGISTRY } from "@companion/shared";
 import type { AgentId } from "@/lib/live/liveClient";
 
 // Real brand marks for the coding agents, inlined so they inherit `currentColor`

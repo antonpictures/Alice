@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AudioWaveform, Cpu, Languages, MessageSquareText, TextCursorInput } from "lucide-react";
-import type { FlowConfig } from "@openlive/flow-store";
+import type { FlowConfig } from "@companion/flow-store";
 import { api } from "@/lib/api";
 import { CURATED_LANGUAGES, familyInfo, loadPipelineConfig, onPipelineConfig, type PipelineConfig } from "@/lib/live/pipelineConfig";
 import { ListGroup } from "@/components/ui";

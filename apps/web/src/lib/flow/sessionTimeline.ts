@@ -1,6 +1,6 @@
 import type { Part } from "../chatStore";
 import { segmentTurn, type Segment } from "../live/timeline";
-import { toolSummary } from "@openlive/shared";
+import { toolSummary } from "@companion/shared";
 import { agentToolLabel, toolMeta } from "../live/toolMeta";
 import type { FlowSessionEntry } from "./sessions";
 

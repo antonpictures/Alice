@@ -5,9 +5,9 @@
 // worker is kept warm for the whole tab (never torn down between calls) — so opening
 // Live a second time reuses the loaded pipelines with zero download and no shader recompile.
 import { loadPipelineConfig, isNativeVariant, type PipelineConfig, variantInfo, workerTag, tagCached, whisperCheckpoint, browserTtsFallback, languageSupport, CURATED_LANGUAGES, ADDRESSEE_ENGINE } from "./pipelineConfig";
-import type { LanguageCode, TelemetryEventProps } from "@openlive/shared";
-import { normalizeAligned } from "@openlive/shared/speech/normalize";
-import { heardOnsets } from "@openlive/shared/speech/timing";
+import type { LanguageCode, TelemetryEventProps } from "@companion/shared";
+import { normalizeAligned } from "@companion/shared/speech/normalize";
+import { heardOnsets } from "@companion/shared/speech/timing";
 import type { StreamedFinal } from "./asrStream";
 import { pcmDecoder } from "./pcm";
 import { failureIsLasting, notDownloaded } from "./nativeFailure";

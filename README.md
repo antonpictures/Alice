@@ -2,26 +2,23 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.gif" />
-  <img src="assets/logo-light.gif" alt="OpenLive" width="96" height="96" />
+  <img src="assets/logo-light.gif" alt="Companion" width="96" height="96" />
 </picture>
 
-# OpenLive
+# Companion
 
 ### The open voice and vision layer for AI agents.
 
-Your AI can think. OpenLive gives it ears, a mouth, and eyes.
+Your AI can think. Companion gives it ears, a mouth, and eyes.
 Bring your own model, or talk to the coding agents you already use, with the whole
 voice loop running on your own machine. An open alternative to ElevenLabs Agents,
 Gemini Live, and OpenAI Realtime.
 
-[![Release](https://img.shields.io/github/v/release/katipally/openlive?color=2f6fed)](https://github.com/katipally/openlive/releases/latest)
-[![CI](https://github.com/katipally/openlive/actions/workflows/ci.yml/badge.svg)](https://github.com/katipally/openlive/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/katipally/openlive?color=2f6fed)](LICENSE)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-2f6fed.svg)](CONTRIBUTING.md)
 
-[![Download for macOS](https://img.shields.io/badge/Download-macOS-0b0b0c?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/katipally/openlive/releases/latest)
-&nbsp;
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0b0b0c?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0zIDVsNy0xdjdIM3ptMCAxNGw3IDF2LTdIM3ptOC0xNXY4aDEwVjNsLTEwIDF6bTAgMTZsMTAgMVYxM0gxMXoiLz48L3N2Zz4=&logoColor=white)](https://github.com/katipally/openlive/releases/latest)
+> A personal, heavily modified fork of [OpenLive](https://github.com/katipally/openlive)
+> by Yashwanth Reddy Katipally (Apache-2.0; see NOTICE). The assistant's name is
+> configurable in Settings → General — "Companion" is only the neutral default.
+
 &nbsp;
 [![Download for Linux](https://img.shields.io/badge/Download-Linux-0b0b0c?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/katipally/openlive/releases/latest)
 

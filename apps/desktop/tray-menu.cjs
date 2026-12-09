@@ -70,7 +70,7 @@ function talkItems({ talk, platform }, act) {
 }
 
 /** `act` holds the click handlers: open, newCall, startFlow, flowOn, flowOff, dictateOn, dictateOff, talkHandsFree, talkPtt, allowAccess, settings, quit. */
-function trayTemplate(state, act) {
+function trayTemplate(state, act, name = "Companion") {
   const dictateOn = !!state.dictate?.on;
   return [
     // Flow and Dictate run with no window at all, so the menu bar is the only
@@ -81,7 +81,7 @@ function trayTemplate(state, act) {
     // Always enabled: `isVisible()` stays true for a window that's merely BEHIND
     // another app, so gating on it would grey out the one control that brings
     // OpenLive forward, the commonest reason to reach for the tray at all.
-    { label: "Open OpenLive", click: act.open },
+    { label: `Open ${name}`, click: act.open },
     // Chat's call setup, which asks about anything missing before a call can start.
     { label: "New call", click: act.newCall },
     // Always enabled: when a double tap would not work it opens Flow's home, which says why.
@@ -98,7 +98,7 @@ function trayTemplate(state, act) {
     { label: "Settings…", accelerator: "CmdOrCtrl+,", click: act.settings },
     { type: "separator" },
     // No accelerator: ⌘Q and Ctrl+Q close to the menu bar, and only this item quits.
-    { label: "Quit OpenLive", click: act.quit },
+    { label: `Quit ${name}`, click: act.quit },
   ];
 }
 

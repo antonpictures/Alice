@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Hono } from "hono";
-import { AGENT_REGISTRY, isAgentId } from "@openlive/shared";
-import { getSetting } from "@openlive/db";
-import { widenedPath, wslHostFor } from "@openlive/shared/node";
+import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
+import { getSetting } from "@companion/db";
+import { widenedPath, wslHostFor } from "@companion/shared/node";
 import { AcpAgent } from "./acp-agent.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type AgentId } from "./index.js";
 import type { AgentMeta, AgentSession } from "./types.js";

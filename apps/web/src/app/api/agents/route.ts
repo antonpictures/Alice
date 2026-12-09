@@ -3,9 +3,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { AGENT_LIST, agentVersion } from "@openlive/shared";
-import { widenedPath, evalCredProbe, readJsonHome, wslHostFor, type CredState } from "@openlive/shared/node";
-import { getSetting } from "@openlive/db";
+import { AGENT_LIST, agentVersion } from "@companion/shared";
+import { widenedPath, evalCredProbe, readJsonHome, wslHostFor, type CredState } from "@companion/shared/node";
+import { getSetting } from "@companion/db";
 import { installDisplay } from "./agents";
 
 export const runtime = "nodejs";

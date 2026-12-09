@@ -22,7 +22,7 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-recall-")); process.env.
 afterEach(() => { delete process.env.OPENLIVE_HOME; rmSync(dir, { recursive: true, force: true }); });
 
 test("memoryHeader lists recent kept facts, nothing invented; empty when none", async () => {
-  const { appendFacts } = await import("@openlive/db");
+  const { appendFacts } = await import("@companion/db");
   const { memoryHeader } = await import("./recall.js");
   expect(memoryHeader()).toBe("");
   appendFacts([
@@ -44,7 +44,7 @@ test("remember that name picks up the name and handle said a turn earlier", asyn
 });
 
 test("salience keeps people and reacted-to facts warm over newer trivia", async () => {
-  const { appendFacts } = await import("@openlive/db");
+  const { appendFacts } = await import("@companion/db");
   const { memoryHeader, salienceOf } = await import("./recall.js");
   const now = Date.now();
   const day = 86_400_000;
@@ -54,7 +54,7 @@ test("salience keeps people and reacted-to facts warm over newer trivia", async 
     { kind: "fact", text: "The owner mentioned a bus timetable.", at: new Date(now).toISOString() },
     { kind: "preference", text: "The owner loves black tea.", at: new Date(now - day).toISOString() },
   ]);
-  const facts = (await import("@openlive/db")).readFacts();
+  const facts = (await import("@companion/db")).readFacts();
   const byText = (t: string) => facts.find((f) => f.text.includes(t))!;
   expect(salienceOf(byText("Jade"), now)).toBeGreaterThan(salienceOf(byText("bus timetable"), now));
   expect(salienceOf(byText("loves black tea"), now)).toBeGreaterThan(salienceOf(byText("bus timetable"), now));

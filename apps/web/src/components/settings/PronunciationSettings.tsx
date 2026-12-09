@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ChevronRight, Loader2, Pencil, Play, Plus, Search, Trash2 } from "lucide-react";
-import type { LanguageCode } from "@openlive/shared";
-import type { LexiconEntry } from "@openlive/shared/speech/lexicon";
+import type { LanguageCode } from "@companion/shared";
+import type { LexiconEntry } from "@companion/shared/speech/lexicon";
 import { loadPipelineConfig, savePipelineConfig, onPipelineConfig, CURATED_LANGUAGES, PRONUNCIATION_LIMITS } from "@/lib/live/pipelineConfig";
 import { languageLabel } from "@/lib/live/engineMenu";
 import { toast } from "@/lib/toast";

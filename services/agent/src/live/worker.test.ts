@@ -1,6 +1,6 @@
 // A slow lookup's spoken cue must fill the wait, not land inside the answer.
 import { expect, test, vi } from "vitest";
-import type { SseEvent } from "@openlive/shared";
+import type { SseEvent } from "@companion/shared";
 
 vi.mock("../providers.js", () => ({ resolveLive: () => ({ provider: { keyless: true, protocol: "anthropic" }, model: "m", apiKey: null }) }));
 let step = 0;

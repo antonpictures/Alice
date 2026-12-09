@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-prov-"));
 
-const { setSetting } = await import("@openlive/db");
+const { setSetting } = await import("@companion/db");
 const { liveReasoning, providerInfo, resolveLive } = await import("./providers");
 
 // A local provider is keyless — picking it must not fall through to a keyed

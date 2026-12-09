@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import type { SseEvent } from "@openlive/shared";
+import type { SseEvent } from "@companion/shared";
 import { TerminalManager } from "./terminal-manager.ts";
 
 const mk = (events?: SseEvent[]) =>

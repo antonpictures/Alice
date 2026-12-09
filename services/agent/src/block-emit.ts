@@ -1,4 +1,4 @@
-import { mergeToolCall, type MessageBlock, type SseEvent } from "@openlive/shared";
+import { mergeToolCall, type MessageBlock, type SseEvent } from "@companion/shared";
 
 // Fold one agent event into an ordered MessageBlock[] so a turn replays in order on
 // reload. Pure — the live session owns forwarding over the wire + any gating.

@@ -4,8 +4,8 @@
 import { expect, test, vi } from "vitest";
 
 const settings = new Map<string, string>();
-vi.mock("@openlive/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@openlive/db")>()),
+vi.mock("@companion/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@companion/db")>()),
   getSetting: (k: string) => settings.get(k),
 }));
 import { preamble } from "../agents/acp-agent.js";

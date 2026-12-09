@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DATA_DIR } from "@openlive/db";
+import { DATA_DIR } from "@companion/db";
 import { baseProfile, fingerprint, probeDevice, threadsFor, type DeviceProfile, type Provider } from "./device.js";
 import { engineDir, nativeEngine, onOrt, type NativeEngine } from "./native-models.js";
 import { SAMPLE_RATE } from "./pcm.js";

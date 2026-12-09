@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import { parse as parseToml } from "smol-toml";
-import { looksSecret, type ConnectorRow } from "@openlive/db";
-import type { ConnectorImportCandidate, ConnectorImportSource, ConnectorTransportInput, ConnectorTransportWire } from "@openlive/shared";
+import { looksSecret, type ConnectorRow } from "@companion/db";
+import type { ConnectorImportCandidate, ConnectorImportSource, ConnectorTransportInput, ConnectorTransportWire } from "@companion/shared";
 
 // Bringing MCP servers over from the other tools on this machine. Only the
 // definitions come over (command, args, env, URL, headers); no tool's stored

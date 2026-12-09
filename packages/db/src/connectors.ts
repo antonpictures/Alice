@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { ConnectorPatch, ConnectorSource, ConnectorTransportInput, ConnectorTransportWire } from "@openlive/shared";
-import { readMcp, uniqueName, uniqueSlug, writeMcp, type CachedTool, type ConnectorRow, type ConnectorSecrets, type StoredTransport } from "@openlive/shared/home";
+import type { ConnectorPatch, ConnectorSource, ConnectorTransportInput, ConnectorTransportWire } from "@companion/shared";
+import { readMcp, uniqueName, uniqueSlug, writeMcp, type CachedTool, type ConnectorRow, type ConnectorSecrets, type StoredTransport } from "@companion/shared/home";
 import { readJson, readText, withFileLock, writeJson } from "./store";
 import { encryptSecret, decryptSecret } from "./crypto";
 import { PATHS } from "./paths";
@@ -12,8 +12,8 @@ import { PATHS } from "./paths";
 // decrypted only here, on the server, at the moment it is used. Read fresh on
 // every call, so a hand edit counts at once; written under one cross-process lock.
 
-export { slugify } from "@openlive/shared/home";
-export type { CachedTool, ConnectorRow } from "@openlive/shared/home";
+export { slugify } from "@companion/shared/home";
+export type { CachedTool, ConnectorRow } from "@companion/shared/home";
 
 export interface ConnectorInput {
   name: string;

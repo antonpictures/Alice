@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { chatExists, readUiState } from "@openlive/db";
+import { chatExists, getSetting, readUiState } from "@companion/db";
+import { cleanAssistantName } from "@companion/shared";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "./providers";
 import { WindowControls } from "@/components/WindowControls";
@@ -15,10 +16,15 @@ const geistMono = Geist_Mono({ subsets: ["latin", "cyrillic"], variable: "--font
 
 const BOOT_LOOK = `try{var a=window.openlive&&window.openlive.appearance&&window.openlive.appearance.get();if(a&&a.look==="glass")document.documentElement.dataset.look="glass"}catch(e){}`;
 
-export const metadata: Metadata = {
-  title: "OpenLive",
-  description: "Ears, eyes, and a voice for your AI. Bring your own model or talk to your coding agents. The whole voice loop runs on your device.",
-};
+/** The window title is the assistant's name (Settings → General), read per
+ *  request like the rest of this layout; the client hook keeps it current
+ *  after a rename without a reload. */
+export function generateMetadata(): Metadata {
+  return {
+    title: cleanAssistantName(getSetting("assistantName")),
+    description: "Ears, eyes, and a voice for your AI. Bring your own model or talk to your coding agents. The whole voice loop runs on your device.",
+  };
+}
 
 /** What ui.json remembers, minus an open chat that has since been deleted:
  *  the window comes back to the home instead. */

@@ -26,7 +26,7 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@openlive/flow-store':
+      '@companion/flow-store':
         specifier: workspace:*
         version: link:../../packages/flow-store
       electron-updater:
@@ -48,24 +48,24 @@ importers:
 
   apps/web:
     dependencies:
+      '@companion/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@companion/flow-store':
+        specifier: workspace:*
+        version: link:../../packages/flow-store
+      '@companion/harness':
+        specifier: workspace:*
+        version: link:../../packages/harness
+      '@companion/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@3.15.0)(react@19.3.0)
       '@huggingface/transformers':
         specifier: 4.3.0
         version: 4.3.0(@types/node@22.20.4)
-      '@openlive/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@openlive/flow-store':
-        specifier: workspace:*
-        version: link:../../packages/flow-store
-      '@openlive/harness':
-        specifier: workspace:*
-        version: link:../../packages/harness
-      '@openlive/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@ricky0123/vad-web':
         specifier: ^0.0.31
         version: 0.0.31
@@ -143,7 +143,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@openlive/shared':
+      '@companion/shared':
         specifier: workspace:*
         version: link:../shared
       proper-lockfile:
@@ -165,7 +165,7 @@ importers:
 
   packages/flow-store:
     dependencies:
-      '@openlive/shared':
+      '@companion/shared':
         specifier: workspace:*
         version: link:../shared
       proper-lockfile:
@@ -184,7 +184,7 @@ importers:
 
   packages/harness:
     dependencies:
-      '@openlive/shared':
+      '@companion/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -216,6 +216,18 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: ^2.4.0
         version: 2.4.0(@modelcontextprotocol/server@2.2.0)(zod@4.6.5)
+      '@companion/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@companion/flow-store':
+        specifier: workspace:*
+        version: link:../../packages/flow-store
+      '@companion/harness':
+        specifier: workspace:*
+        version: link:../../packages/harness
+      '@companion/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@hono/node-server':
         specifier: ^2.1.1
         version: 2.1.1(hono@4.13.9)
@@ -228,18 +240,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.2.0
         version: 2.2.0
-      '@openlive/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@openlive/flow-store':
-        specifier: workspace:*
-        version: link:../../packages/flow-store
-      '@openlive/harness':
-        specifier: workspace:*
-        version: link:../../packages/harness
-      '@openlive/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       hono:
         specifier: ^4.13.9
         version: 4.13.9

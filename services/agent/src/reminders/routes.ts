@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import type { RemindersWire } from "@openlive/shared";
+import type { RemindersWire } from "@companion/shared";
 import { reminders } from "./tools.js";
 
 // The /reminders REST surface, behind the agent's shared-secret gate: what is

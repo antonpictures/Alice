@@ -1,7 +1,7 @@
 import { mkdirSync, realpathSync } from "node:fs";
-import { getSetting, setSetting, setChatAgentSession } from "@openlive/db";
-import { isAgentId } from "@openlive/shared";
-import { layout, resolveHome } from "@openlive/shared/home";
+import { getSetting, setSetting, setChatAgentSession } from "@companion/db";
+import { isAgentId } from "@companion/shared";
+import { layout, resolveHome } from "@companion/shared/home";
 import { AcpAgent, callPreamble, type AcpOpts } from "./acp-agent.js";
 import type { McpServerWire } from "./mcp-config.js";
 import { AgentSupervisor } from "./supervisor.js";

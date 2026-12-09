@@ -2,7 +2,7 @@
 // new one before it is sent, and which import candidates start checked. No
 // React, no DOM, so it tests on its own.
 
-import { SKILL_DESCRIPTION_MAX, skillNameProblem, type SkillImportSource, type SkillSource, type SkillWire } from "@openlive/shared";
+import { SKILL_DESCRIPTION_MAX, skillNameProblem, type SkillImportSource, type SkillSource, type SkillWire } from "@companion/shared";
 
 /** What a skill's card offers. Only OpenLive's own folder is edited or removed;
  *  a built-in one and a project's are read in place, and every one switches. */

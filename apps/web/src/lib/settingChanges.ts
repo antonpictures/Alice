@@ -1,7 +1,7 @@
-import { telemetrySchema, type TelemetryEventProps } from "@openlive/shared";
-import { isLoopbackUrl } from "@openlive/harness/registry";
-import type { FlowConfig } from "@openlive/flow-store";
-import { dictateBrain, flowBrain, historyKeep, type FlowBrain } from "@openlive/flow-store/shared";
+import { telemetrySchema, type TelemetryEventProps } from "@companion/shared";
+import { isLoopbackUrl } from "@companion/harness/registry";
+import type { FlowConfig } from "@companion/flow-store";
+import { dictateBrain, flowBrain, historyKeep, type FlowBrain } from "@companion/flow-store/shared";
 import { activeTurnPreset, loadPipelineConfig, onPipelineConfig, turnPresetOf, variantInfo, type PipelineConfig } from "./live/pipelineConfig";
 import { telemetry } from "./telemetry";
 import { sttFamilyOf, ttsFamilyOf } from "./telemetryIds";

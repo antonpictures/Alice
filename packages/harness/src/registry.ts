@@ -1,4 +1,4 @@
-import { liveRecsFor } from "@openlive/shared"
+import { liveRecsFor } from "@companion/shared"
 import { EFFORTS, type Effort, type ProviderInfo } from "./types"
 
 /**

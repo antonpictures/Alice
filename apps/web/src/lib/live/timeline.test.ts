@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Part } from "@/lib/chatStore";
-import type { ToolCallState } from "@openlive/shared";
+import type { ToolCallState } from "@companion/shared";
 import { formatDuration, segmentTurn, summarizeWork } from "./timeline";
 
 const call = (id: string, kind: ToolCallState["kind"]): ToolCallState => ({ id, title: id, kind, status: "completed", content: [], locations: [] });

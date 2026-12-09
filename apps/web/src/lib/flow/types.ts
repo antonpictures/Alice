@@ -1,4 +1,4 @@
-import type { TalkMode } from "@openlive/flow-store";
+import type { TalkMode } from "@companion/flow-store";
 
 // What the orb shows and what it can ask the owner renderer to do. The orb is a
 // display and command surface only: every decision in here was already made by

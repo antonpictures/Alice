@@ -4,7 +4,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DATA_DIR } from "./paths";
-import type { MessageRole } from "@openlive/shared";
+import type { MessageRole } from "@companion/shared";
 
 export const MEMORY_DIR = resolve(DATA_DIR, "memory");
 const CHATS = resolve(MEMORY_DIR, "chats");

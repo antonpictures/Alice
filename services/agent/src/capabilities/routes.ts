@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { getSetting, setSetting } from "@openlive/db";
-import type { CapabilitiesWire } from "@openlive/shared";
+import { getSetting, setSetting } from "@companion/db";
+import type { CapabilitiesWire } from "@companion/shared";
 import { builtinCatalog, unavailableTools } from "./registry.js";
 import { disabledGroups, GROUPS, groupTools, setGroupEnabled, type ToolGroupId } from "./groups.js";
 import { AUTO_THRESHOLD, onDemandActive, onDemandMode, setOnDemandMode } from "./on-demand.js";

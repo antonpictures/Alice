@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain, Loader2, Pencil, Search, Trash2 } from "lucide-react";
-import { NOTE_MAX_CHARS, type MemoryWire, type NoteWire } from "@openlive/shared";
+import { NOTE_MAX_CHARS, type MemoryWire, type NoteWire } from "@companion/shared";
 import { api } from "@/lib/api";
 import { useUi } from "@/lib/uiStore";
 import { toast } from "@/lib/toast";

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { HEAD } from "@openlive/shared/speech/addressee-head";
+import { HEAD } from "@companion/shared/speech/addressee-head";
 import { dirname, join } from "node:path";
 
-// DATA_DIR is resolved when @openlive/db loads, so point it at a temp dir first.
+// DATA_DIR is resolved when @companion/db loads, so point it at a temp dir first.
 let dir: string;
 let m: typeof import("./native-models.js");
 

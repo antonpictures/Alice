@@ -27,7 +27,7 @@ import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { animateAll, EXIT, FADE, GENTLE, useMotionTokens } from "@/lib/motion";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, basename, bridge, SETTINGS_KEYS } from "@/lib/platform";
-import { BUILTIN_PROVIDERS } from "@openlive/harness/registry";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
 import { ProviderKeyField } from "@/components/settings/ProviderKeyField";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { log } from "@/lib/log";

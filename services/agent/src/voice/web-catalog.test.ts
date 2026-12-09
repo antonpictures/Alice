@@ -7,9 +7,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
-import { LANGUAGE_CODES } from "@openlive/shared";
+import { LANGUAGE_CODES } from "@companion/shared";
 
-// DATA_DIR is resolved when @openlive/db loads, so point it at a temp dir first.
+// DATA_DIR is resolved when @companion/db loads, so point it at a temp dir first.
 const dir = mkdtempSync(join(tmpdir(), "ol-webcat-"));
 process.env.OPENLIVE_HOME = dir;
 const { NATIVE_FAMILIES } = await import("./native-models.ts");

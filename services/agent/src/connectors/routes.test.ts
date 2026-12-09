@@ -9,7 +9,7 @@ process.env.OPENLIVE_HOME = dir;
 process.env.OPENLIVE_ENC_KEY = "12".repeat(32);
 const { connectorRoutes } = await import("./routes.ts");
 const { connectors } = await import("./manager.ts");
-const { listConnectorRows } = await import("@openlive/db");
+const { listConnectorRows } = await import("@companion/db");
 const mcpFile = join(dir, "mcp.json");
 
 afterAll(async () => {

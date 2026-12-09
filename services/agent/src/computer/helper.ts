@@ -5,7 +5,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PATHS } from "@openlive/db";
+import { PATHS } from "@companion/db";
 import { log } from "../log.js";
 
 // The computer-use helper, one per server, shared by every session.

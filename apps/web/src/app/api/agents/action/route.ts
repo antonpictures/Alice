@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { spawn } from "node:child_process";
-import { widenedPath } from "@openlive/shared/node";
-import type { TelemetryEventProps } from "@openlive/shared";
+import { widenedPath } from "@companion/shared/node";
+import type { TelemetryEventProps } from "@companion/shared";
 import { actionCommand, agentById, installHint, type Action } from "../agents";
 
 export const runtime = "nodejs";

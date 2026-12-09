@@ -1,6 +1,6 @@
 // Fast path for speechStats: the ol-dsp Rust/WASM kernel
 // (native/ol-dsp) behind NEXT_PUBLIC_ORB_DSP=1, falling back to the
-// TypeScript original in @openlive/shared until the module is loaded
+// TypeScript original in @companion/shared until the module is loaded
 // or if anything goes wrong. Measured in the Electron page 2026-12-09:
 // WASM ~3.0 ms vs TS ~6.5 ms on 8 s of audio (gate: >=2x).
 //
@@ -8,7 +8,7 @@
 // (public/dsp/ol_dsp.wasm); word counting stays in JS (Intl.Segmenter),
 // the Rust kernel returns the audio stats plus speech_secs.
 
-import { speechStats } from "@openlive/shared/speech/addressee";
+import { speechStats } from "@companion/shared/speech/addressee";
 
 type Stats = ReturnType<typeof speechStats>;
 

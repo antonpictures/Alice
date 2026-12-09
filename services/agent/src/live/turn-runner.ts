@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { streamProvider, unreachableMessage, type ImagePart, type Message, type ProviderInfo } from "@openlive/harness";
-import { brainErrorReason, classifyError, type LanguageCode } from "@openlive/shared";
+import { streamProvider, unreachableMessage, type ImagePart, type Message, type ProviderInfo } from "@companion/harness";
+import { brainErrorReason, classifyError, type LanguageCode } from "@companion/shared";
 import type { Approve, Emit, Session } from "../capabilities/types.js";
 import { asMessage, asStateTail, dispatchAll, newestState, toolSpecs, type ToolSet, type ToolTally } from "../capabilities/dispatch.js";
 import { CHAT } from "../capabilities/profiles.js";
@@ -13,7 +13,7 @@ import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
 import { rememberedName } from "../memory/notes.js";
 import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN, stripReasoning } from "../memory/recall.js";
-import { bumpAdmiration, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@openlive/db";
+import { bumpAdmiration, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@companion/db";
 import { admirationCue, confirmationName, ensureSeedPeople, identify, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
 import { classifySpeechAct, rhythmCue } from "./speechAct.js";

@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, FolderOpen, Loader2, Pencil, Plus, RotateCcw, Search, Sparkles, Trash2, TriangleAlert } from "lucide-react";
-import { SKILL_DESCRIPTION_MAX, type SkillImportSource, type SkillListWire, type SkillWire } from "@openlive/shared";
+import { SKILL_DESCRIPTION_MAX, type SkillImportSource, type SkillListWire, type SkillWire } from "@companion/shared";
 import { api } from "@/lib/api";
 import { bridge, isDesktop } from "@/lib/platform";
 import { toast } from "@/lib/toast";

@@ -1,6 +1,6 @@
 // Node-only agent helpers (credential probing, PATH widening, terminal launch).
-// Imported via "@openlive/shared/node" by the agent service and Next API routes —
-// NEVER by browser code (the root "@openlive/shared" entry stays node-free).
+// Imported via "@companion/shared/node" by the agent service and Next API routes —
+// NEVER by browser code (the root "@companion/shared" entry stays node-free).
 
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

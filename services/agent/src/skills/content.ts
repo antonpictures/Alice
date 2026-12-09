@@ -1,4 +1,4 @@
-import type { Message } from "@openlive/harness";
+import type { Message } from "@companion/harness";
 
 // An activated skill as the model reads it, and how a compaction keeps it.
 // The tags are what lets a loop find skill instructions in a transcript.

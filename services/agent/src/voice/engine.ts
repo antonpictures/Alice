@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { DATA_DIR } from "@openlive/db";
+import { DATA_DIR } from "@companion/db";
 import { log } from "../log.js";
 import { currentDevice } from "./accel.js";
 import { threadsFor } from "./device.js";

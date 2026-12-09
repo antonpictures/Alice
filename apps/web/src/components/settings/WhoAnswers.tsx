@@ -3,8 +3,8 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { AGENT_REGISTRY, isAgentId, resolveAgentModel, type AgentId } from "@openlive/shared";
-import { defaultBrain, defaultBrainSettings, type FlowBrain } from "@openlive/flow-store/shared";
+import { AGENT_REGISTRY, isAgentId, resolveAgentModel, type AgentId } from "@companion/shared";
+import { defaultBrain, defaultBrainSettings, type FlowBrain } from "@companion/flow-store/shared";
 import { api, type AgentStatus } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { usePersistedOpen } from "@/lib/disclosure";

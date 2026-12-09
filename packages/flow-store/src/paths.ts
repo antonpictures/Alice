@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { layout, resolveHome } from "@openlive/shared/home";
+import { layout, resolveHome } from "@companion/shared/home";
 
 // Flow is deliberately global: one store per OpenLive home, shared by the agent
 // service and the web app, with no workspace anywhere in it. Every path is

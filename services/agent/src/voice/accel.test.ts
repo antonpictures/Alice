@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { DeviceProfile } from "./device.js";
 
-// DATA_DIR is resolved when @openlive/db loads, so point it at a temp dir first.
+// DATA_DIR is resolved when @companion/db loads, so point it at a temp dir first.
 let dir: string;
 let a: typeof import("./accel.js");
 let m: typeof import("./native-models.js");

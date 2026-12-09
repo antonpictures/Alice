@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { mergeToolCall, type SseEvent, type ToolCallState } from "@openlive/shared";
+import { mergeToolCall, type SseEvent, type ToolCallState } from "@companion/shared";
 
 // Minimal transcript store for the live call. useLiveSession drives it
 // imperatively (liveUserTurn / liveText / liveReason / liveEvent / liveFinish);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deleteSession, loadSession, readSessionState, renameSession, sessionPath } from "@openlive/flow-store";
+import { deleteSession, loadSession, readSessionState, renameSession, sessionPath } from "@companion/flow-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

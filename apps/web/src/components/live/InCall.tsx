@@ -9,7 +9,7 @@ import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveSto
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { captionWindow } from "@/lib/live/voiceText";
 import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/lib/live/models";
-import { captionWords, wordsHeard } from "@openlive/shared/speech/timing";
+import { captionWords, wordsHeard } from "@companion/shared/speech/timing";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { Orb } from "./Orb";

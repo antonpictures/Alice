@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, ExternalLink, Loader2, LogIn, LogOut, Pencil, Plug, Plus, RotateCcw, Search, ShieldCheck, Trash2, X } from "lucide-react";
-import type { ConnectorImportSource, ConnectorWire } from "@openlive/shared";
+import type { ConnectorImportSource, ConnectorWire } from "@companion/shared";
 import { api } from "@/lib/api";
 import { bridge, isDesktop } from "@/lib/platform";
 import { toast } from "@/lib/toast";

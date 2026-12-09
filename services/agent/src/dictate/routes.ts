@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { DICTATE_BODY_MAX, DICTATE_TEXT_MAX } from "@openlive/shared";
+import { DICTATE_BODY_MAX, DICTATE_TEXT_MAX } from "@companion/shared";
 import { log } from "../log.js";
 import { rewrite, warm, type RewriteAsk } from "./rewrite.js";
 

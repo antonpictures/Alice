@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReminderWire } from "@openlive/shared";
+import type { ReminderWire } from "@companion/shared";
 import type { Tool } from "../capabilities/types.js";
 
 // Its own home and a fixed zone, so "6 PM" means the same thing on every machine.

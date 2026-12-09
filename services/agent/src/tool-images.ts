@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { catalogModels, providerAddress, streamProvider, type ImagePart, type Message, type ProviderInfo } from "@openlive/harness";
-import { modelVision } from "@openlive/shared";
+import { catalogModels, providerAddress, streamProvider, type ImagePart, type Message, type ProviderInfo } from "@companion/harness";
+import { modelVision } from "@companion/shared";
 import { collectTurn } from "./turn.js";
 import { resolveVision, type ResolvedLive } from "./providers.js";
 

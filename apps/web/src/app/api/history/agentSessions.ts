@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync, existsSync, rmSync, openSync, readSync, closeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { AGENT_LIST, type AgentDef } from "@openlive/shared";
+import { AGENT_LIST, type AgentDef } from "@companion/shared";
 
 // Discover each coding agent's OWN prior sessions from its on-disk storage (the
 // same ones its `/resume` would show), so History can surface them alongside

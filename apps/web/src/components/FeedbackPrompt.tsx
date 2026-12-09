@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ThumbsDown, ThumbsUp, X } from "lucide-react";
-import type { FeedbackOffer } from "@openlive/shared";
+import type { FeedbackOffer } from "@companion/shared";
 import { Button } from "@/components/ui";
 import { hideAfter, REASONS, SCALE, step, type Action, type Phase } from "@/lib/feedbackPrompt";
 import { telemetry } from "@/lib/telemetry";

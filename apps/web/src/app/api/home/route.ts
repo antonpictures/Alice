@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { resolveHome } from "@openlive/shared/home";
+import { resolveHome } from "@companion/shared/home";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

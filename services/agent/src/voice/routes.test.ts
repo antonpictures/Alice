@@ -13,7 +13,7 @@ const speak = vi.fn((_e: unknown, _t: string, _v: unknown, _s: number, onChunk: 
   return { started, done, cancel };
 });
 // A sentence embedding pointing along the side talk head: it scores as side talk.
-const embed = vi.fn(async () => { const { HEAD } = await import("@openlive/shared/speech/addressee-head"); const n = Math.hypot(...HEAD.w); return Float32Array.from(HEAD.w, (w) => w / n); });
+const embed = vi.fn(async () => { const { HEAD } = await import("@companion/shared/speech/addressee-head"); const n = Math.hypot(...HEAD.w); return Float32Array.from(HEAD.w, (w) => w / n); });
 vi.mock("./native.js", () => ({ transcribe, speak, embed, unloadNative: vi.fn() }));
 // Whether onnxruntime-node loads here (it ships no binary for Intel Macs).
 const ort = vi.hoisted(() => ({ loads: true }));
@@ -147,7 +147,7 @@ describe("POST /addressee", () => {
 
   it("judges with the user's own head only once it passed its eval", async () => {
     install("addressee-mpnet-multi-int8");
-    const { HEAD } = await import("@openlive/shared/speech/addressee-head");
+    const { HEAD } = await import("@companion/shared/speech/addressee-head");
     const file = join(dir, "data", "addressee-head.json");
     // Turned around from the embedding: calls the sentence addressed.
     const own = (pass: boolean, mtime: number) => {

@@ -12,7 +12,7 @@ import {
   familyVariant, isRestricted, permitted,
 } from "@/lib/live/pipelineConfig";
 import { languageLabel, languagesNote, licenseTag, variantGroups, engineName, switchNotice, missingEngines, slowHere } from "@/lib/live/engineMenu";
-import type { LanguageCode } from "@openlive/shared";
+import type { LanguageCode } from "@companion/shared";
 import {
   tts, modelsReady, modelsCached, modelsCachedSettled, loadModels, removeModel, hasWebGPU, resetNativeFallbacks, voiceDownloadPlan,
   listNativeEngines, downloadModel, deleteNativeEngine, type NativeEngineStatus, type NativeFamilyStatus,
@@ -24,7 +24,7 @@ import { addresseeStatus, deleteJudgmentLog } from "@/lib/live/addressee";
 import { Switch, Select, Slider, Button, Tooltip, Badge, Segmented, type SegOption, Advanced, InfoTip, notice, Notice } from "@/components/ui";
 import { MicVAD } from "@ricky0123/vad-web";
 import { useLiveStore } from "@/lib/live/liveStore";
-import { compileLexicon } from "@openlive/shared/speech/lexicon";
+import { compileLexicon } from "@companion/shared/speech/lexicon";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { toast } from "@/lib/toast";
@@ -197,7 +197,7 @@ function AccelRow({ id }: { id: string }) {
     running: "Benchmarking on this device…",
     queued: "Benchmarks once no call is running.",
     pending: "Benchmarked on this device after its first use; CPU until then.",
-    "cpu-only": "No accelerator on this device that OpenLive's speech runtime supports.",
+    "cpu-only": "No accelerator on this device that this app's speech runtime supports.",
     done: a.results.map(resultLine).join(" · "),
   }[a.bench];
   const errors = a.results.map((r) => ("error" in r ? `${r.provider}: ${r.error}` : "")).filter(Boolean).join("\n");
@@ -352,7 +352,7 @@ function NativeEngineRow({ id, fallback, accel = true }: { id: string; fallback:
 
   if (!e) return data || isError ? (
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="min-w-0 flex-1 basis-48"><StatusDot tone="danger">Couldn&apos;t reach the voice engine, so calls use {fallback} for now. Is OpenLive&apos;s agent running?</StatusDot></span>
+      <span className="min-w-0 flex-1 basis-48"><StatusDot tone="danger">Couldn&apos;t reach the voice engine, so calls use {fallback} for now. Is the local agent running?</StatusDot></span>
       <Button size="sm" onClick={() => void refetch()} disabled={isFetching}>
         {isFetching ? <Loader2 className="animate-spin" /> : <RotateCcw />} Retry
       </Button>
@@ -479,7 +479,7 @@ export function AllowRestricted({ family, onAllow, onCancel }: { family: EngineF
           </a>
         )}
       </p>
-      <p className="text-caption">Allowing restricted models unlocks them here, for you to pick. OpenLive never switches to one on its own.</p>
+      <p className="text-caption">Allowing restricted models unlocks them here, for you to pick. The app never switches to one on its own.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" size="sm" onClick={onAllow}>Allow restricted models</Button>
         {onCancel && <Button size="sm" onClick={onCancel}>Not now</Button>}
@@ -594,7 +594,7 @@ function VoiceprintPicker({ cfg, update }: { cfg: PipelineConfig; update: Update
           onChange={(v) => update({ ...cfg, voiceprint: v })} />
       </fieldset>
       <p className="text-caption text-faint">
-        {isError ? "Needs OpenLive's local agent, which the desktop app runs." : VOICEPRINT_COPY[cfg.voiceprint]}
+        {isError ? "Needs the local agent, which the desktop app runs." : VOICEPRINT_COPY[cfg.voiceprint]}
       </p>
       {on && <NativeEngineRow id={VOICEPRINT_ENGINE} fallback="no voiceprint and hear everyone" />}
       {on && model && <p className="text-caption text-faint">{model.name} · {model.license}</p>}
@@ -732,7 +732,7 @@ function SideTalkPicker({ cfg, update }: { cfg: PipelineConfig; update: Update }
           onChange={(v) => update({ ...cfg, sideTalk: v })} />
       </fieldset>
       <p className="text-caption text-faint">
-        {isError ? "Needs OpenLive's local agent, which the desktop app runs." : SIDE_TALK_COPY[cfg.sideTalk]}
+        {isError ? "Needs the local agent, which the desktop app runs." : SIDE_TALK_COPY[cfg.sideTalk]}
       </p>
       {on && <NativeEngineRow id={ADDRESSEE_ENGINE} fallback="no check and answer everything" />}
       {on && model && <p className="text-caption text-faint">{model.name} · {model.license}{status?.head === "personal" && " · judging with your own trained head"}</p>}
@@ -841,7 +841,7 @@ export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
           <div className="space-y-2">
             <p className="text-label text-foreground">On this computer</p>
             <p className="text-caption text-faint">
-              {engine.name} can also run in OpenLive&apos;s agent, on this computer&apos;s CPU or GPU, whichever it measures faster here. Same voice; the browser copy above stays the fallback. {mb(copy.sizeBytes)}, {copy.license}.
+              {engine.name} can also run in the local agent, on this computer&apos;s CPU or GPU, whichever it measures faster here. Same voice; the browser copy above stays the fallback. {mb(copy.sizeBytes)}, {copy.license}.
             </p>
             <NativeEngineRow id={copy.id} fallback={`${engine.name} in the browser`} />
           </div>
@@ -858,7 +858,7 @@ export function NoticeDownload({ id }: { id: string }) {
   const { data } = useNativeEngines();
   const job = useEngineJobs((s) => s[id]);
   const e = variantStatus(data, id);
-  if (!e) return <span className="text-caption">Start OpenLive&apos;s agent to download it.</span>;
+  if (!e) return <span className="text-caption">Start the local agent to download it.</span>;
   if (e.installed) return <span className="flex items-center gap-1.5 text-success"><Check className="size-3.5" /> Downloaded</span>;
   if (job?.pct !== undefined || e.downloading) {
     return <span className="flex items-center gap-1.5 tabular-nums"><Loader2 className="size-3.5 animate-spin" /> Downloading{job?.pct === undefined ? "…" : ` ${Math.round(job.pct * 100)}%`}</span>;

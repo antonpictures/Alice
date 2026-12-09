@@ -6,7 +6,7 @@ import type { Approve, Session } from "../capabilities/types.js";
 import { trimImages } from "./retention.js";
 import { formatContext } from "./prompt.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
-import type { ErrorClass } from "@openlive/shared";
+import type { ErrorClass } from "@companion/shared";
 import type { Brain, FlowEvent, Msg, Usage } from "./types.js";
 
 // The only control flow in Flow. Two levels: turns, and the events inside a

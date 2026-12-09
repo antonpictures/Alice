@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUILTIN_PROVIDERS, withSettings, type Message } from "@openlive/harness";
+import { BUILTIN_PROVIDERS, withSettings, type Message } from "@companion/harness";
 
 process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-toolimg-"));
 const { prepareToolImages, takesImages } = await import("./tool-images");

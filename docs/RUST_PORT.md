@@ -51,7 +51,7 @@ TypeScript there.** (Proven by measurement, not opinion.)
    baseline, numbers above. George: open Flow once, grant Accessibility
    when asked, dictate a sentence into another app.
 2. **Phase 1 — measure the voice worker boundary: MEASURED, parked.**
-   `pnpm --filter @openlive/agent bench:voice` on this M5 reports "No
+   `pnpm --filter @companion/agent bench:voice` on this M5 reports "No
    native engines installed in this OpenLive home" — speech runs through
    kokoro-js / onnxruntime-web in the browser, which is already native
    inference. There is no Node worker boundary to port today. Revisit only

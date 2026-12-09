@@ -61,13 +61,13 @@ jobs:
 
       - name: Pack web + agent + native
         run: |
-          pnpm --filter @openlive/desktop pack:web
-          pnpm --filter @openlive/desktop pack:agent
-          pnpm --filter @openlive/desktop pack:native
-          pnpm --filter @openlive/desktop pack:licenses
+          pnpm --filter @companion/desktop pack:web
+          pnpm --filter @companion/desktop pack:agent
+          pnpm --filter @companion/desktop pack:native
+          pnpm --filter @companion/desktop pack:licenses
 
       - name: Build macOS app (unsigned)
-        run: pnpm --filter @openlive/desktop exec electron-builder --mac --publish never
+        run: pnpm --filter @companion/desktop exec electron-builder --mac --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
@@ -121,16 +121,16 @@ jobs:
 
       - name: Pack web + agent + native
         run: |
-          pnpm --filter @openlive/desktop pack:web
-          pnpm --filter @openlive/desktop pack:agent
-          pnpm --filter @openlive/desktop pack:native
-          pnpm --filter @openlive/desktop pack:licenses
+          pnpm --filter @companion/desktop pack:web
+          pnpm --filter @companion/desktop pack:agent
+          pnpm --filter @companion/desktop pack:native
+          pnpm --filter @companion/desktop pack:licenses
 
       # --publish never: this is a build-only smoke test. Without it,
       # electron-builder's publish auto-detection demands a GH_TOKEN in
       # pull_request runs and fails the job after a successful build.
       - name: Build Windows installer (unsigned)
-        run: pnpm --filter @openlive/desktop exec electron-builder --win --publish never
+        run: pnpm --filter @companion/desktop exec electron-builder --win --publish never
 
       - if: github.ref == 'refs/heads/main' && steps.next-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -193,13 +193,13 @@ jobs:
 
       - name: Pack web + agent + native
         run: |
-          pnpm --filter @openlive/desktop pack:web
-          pnpm --filter @openlive/desktop pack:agent
-          pnpm --filter @openlive/desktop pack:native
-          pnpm --filter @openlive/desktop pack:licenses
+          pnpm --filter @companion/desktop pack:web
+          pnpm --filter @companion/desktop pack:agent
+          pnpm --filter @companion/desktop pack:native
+          pnpm --filter @companion/desktop pack:licenses
 
       - name: Build Linux AppImage (unsigned)
-        run: pnpm --filter @openlive/desktop exec electron-builder --linux --publish never
+        run: pnpm --filter @companion/desktop exec electron-builder --linux --publish never
 
       - if: github.ref == 'refs/heads/main' && steps.next-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

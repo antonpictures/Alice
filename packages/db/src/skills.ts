@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { SkillSource } from "@openlive/shared";
+import type { SkillSource } from "@companion/shared";
 import { readJson, updateJson } from "./store";
 import { PATHS } from "./paths";
 

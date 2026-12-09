@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { chatStore } from "@/lib/chatStore";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
-import { isAgentId, agentLabel, initialAgentModel } from "@openlive/shared";
+import { isAgentId, agentLabel, initialAgentModel } from "@companion/shared";
 import { notifyDesktop, openScreenSettings, screenPermissionStatus } from "@/lib/platform";
 import { LiveClient, type AgentId, type AgentMeta } from "./liveClient";
 import { CameraCapture } from "./cameraCapture";
@@ -26,7 +26,7 @@ import { useUi } from "../uiStore";
 import { telemetry } from "../telemetry";
 import { MIC_COPY } from "./micCopy";
 import { agentPrefsOf, chatPrefsOf, setAgentPrefs, setChatPrefs, useSessionPrefs } from "../prefs";
-import { captionWords, heardText, wordsHeard } from "@openlive/shared/speech/timing";
+import { captionWords, heardText, wordsHeard } from "@companion/shared/speech/timing";
 
 const NO_BANDS = [0, 0, 0, 0, 0];
 

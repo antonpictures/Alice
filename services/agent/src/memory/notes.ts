@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { getMemory, updateMemory } from "@openlive/db";
-import { cleanNote, noteCost, noteKey, NOTES_BUDGET_CHARS, NOTES_MAX, type MemoryWire } from "@openlive/shared";
+import { getMemory, updateMemory } from "@companion/db";
+import { cleanNote, noteCost, noteKey, NOTES_BUDGET_CHARS, NOTES_MAX, type MemoryWire } from "@companion/shared";
 
 // The notes behind the `remember` tool: one JSON array in memory.json, oldest
 // first. Every brain's prompt reads it through notesInUse.

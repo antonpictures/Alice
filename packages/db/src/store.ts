@@ -1,7 +1,7 @@
 import { readFileSync, mkdirSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import lockfile from "proper-lockfile";
-import { writeAtomic } from "@openlive/shared/home";
+import { writeAtomic } from "@companion/shared/home";
 import { PATHS } from "./paths";
 
 // Tiny JSON-file store. Replaces SQLite for the single-user app: no native

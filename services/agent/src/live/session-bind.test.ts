@@ -12,7 +12,7 @@ import { afterAll, expect, test } from "vitest";
 const dir = mkdtempSync(join(tmpdir(), "ol-bind-"));
 process.env.OPENLIVE_HOME = dir;
 const { LiveSession } = await import("./session.ts");
-const { closeDbForTests, listChats } = await import("@openlive/db");
+const { closeDbForTests, listChats } = await import("@companion/db");
 
 afterAll(() => {
   delete process.env.OPENLIVE_HOME;
@@ -39,7 +39,7 @@ test("binds the setup screen's folder for API mode on a new chat", async () => {
 });
 
 test("re-pointing a chat at another agent forgets the old agent's ACP session, rebinding the same one keeps it", async () => {
-  const { setSetting, getSetting } = await import("@openlive/db");
+  const { setSetting, getSetting } = await import("@companion/db");
   const workspace = join(dir, "repoint");
   mkdirSync(workspace);
   const bind = async (chat: string, agentId: string | null) => {
@@ -64,7 +64,7 @@ test("re-pointing a chat at another agent forgets the old agent's ACP session, r
 });
 
 test("a bind superseded before it commits leaves the original agent's ACP session alone", async () => {
-  const { setSetting, getSetting } = await import("@openlive/db");
+  const { setSetting, getSetting } = await import("@companion/db");
   const workspace = join(dir, "flipflop");
   mkdirSync(workspace);
   await setSetting("bind:flip-chat", "");

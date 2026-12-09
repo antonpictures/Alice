@@ -8,13 +8,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
-import { liveClientMsgSchema, withReplyLanguage } from "@openlive/shared";
+import { liveClientMsgSchema, withReplyLanguage } from "@companion/shared";
 
 // The db resolves its data dir at import time, so this has to be set first.
 const dir = mkdtempSync(join(tmpdir(), "ol-lang-"));
 process.env.OPENLIVE_HOME = dir;
 const { LiveSession, stripInjectedContext } = await import("./session.ts");
-const { closeDbForTests, setSetting } = await import("@openlive/db");
+const { closeDbForTests, setSetting } = await import("@companion/db");
 const { buildLivePrompt } = await import("../prompt.ts");
 
 // A local OpenAI Responses stub, reached as the keyless Ollama provider; it keeps each request's system prompt.

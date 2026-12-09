@@ -1,4 +1,4 @@
-import type { SseEvent, AgentIdWire, AgentMetaWire, ErrorClass, FlowContextWire, FlowEventWire } from "@openlive/shared";
+import type { SseEvent, AgentIdWire, AgentMetaWire, ErrorClass, FlowContextWire, FlowEventWire } from "@companion/shared";
 import { reconnectDelay, useLinkStatus, type LinkState } from "./linkStatus";
 import { loadPipelineConfig } from "./pipelineConfig";
 

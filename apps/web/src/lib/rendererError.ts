@@ -1,4 +1,4 @@
-import type { TelemetryEventProps } from "@openlive/shared";
+import type { TelemetryEventProps } from "@companion/shared";
 import { useUi } from "@/lib/uiStore";
 import { telemetry } from "./telemetry";
 

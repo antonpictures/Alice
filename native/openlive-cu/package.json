@@ -1,5 +1,5 @@
 {
-  "name": "@openlive/openlive-cu",
+  "name": "@companion/openlive-cu",
   "version": "0.1.0",
   "private": true,
   "description": "The computer-use helper OpenLive's server drives over a local socket",

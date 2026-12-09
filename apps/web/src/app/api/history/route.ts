@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { listChats, chatMessageCounts, deleteChatsBefore, getSetting } from "@openlive/db";
-import { historyKeep, KEEP_MS } from "@openlive/flow-store";
-import { AGENT_LIST, type HistoryChat, type HistoryWorkspace } from "@openlive/shared";
+import { listChats, chatMessageCounts, deleteChatsBefore, getSetting } from "@companion/db";
+import { historyKeep, KEEP_MS } from "@companion/flow-store";
+import { AGENT_LIST, type HistoryChat, type HistoryWorkspace } from "@companion/shared";
 import { mergeListed, readExternalAgentSessions, readListedAgentSessions } from "./agentSessions";
 
 export const runtime = "nodejs";

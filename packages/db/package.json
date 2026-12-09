@@ -1,5 +1,5 @@
 {
-  "name": "@openlive/db",
+  "name": "@companion/db",
   "version": "0.2.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@openlive/shared": "workspace:*",
+    "@companion/shared": "workspace:*",
     "proper-lockfile": "^4.1.2"
   },
   "devDependencies": {

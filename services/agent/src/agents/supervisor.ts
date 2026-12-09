@@ -1,5 +1,5 @@
-import type { Message } from "@openlive/harness";
-import { agentLabel, startFailure, supervisorClass } from "@openlive/shared";
+import type { Message } from "@companion/harness";
+import { agentLabel, startFailure, supervisorClass } from "@companion/shared";
 import type { Emit } from "../capabilities/types.js";
 import type { Agent, AgentId, AskPermission, TurnInput } from "./types.js";
 import { emitFact } from "../telemetry/emit.js";

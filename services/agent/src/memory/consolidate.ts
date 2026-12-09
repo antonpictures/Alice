@@ -4,8 +4,8 @@
 // completion costs the conversation nothing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { DATA_DIR, appendFacts, chatExists, compactFacts, durableFact, listChats, recentTurns, type Fact } from "@openlive/db";
-import { streamProvider } from "@openlive/harness";
+import { DATA_DIR, appendFacts, chatExists, compactFacts, durableFact, listChats, recentTurns, type Fact } from "@companion/db";
+import { streamProvider } from "@companion/harness";
 import { collectTurn } from "../turn.js";
 import { resolveLive } from "../providers.js";
 import { log } from "../log.js";
