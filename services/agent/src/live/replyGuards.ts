@@ -1,0 +1,455 @@
+// Deterministic checks on what a brain says, applied before it is spoken or
+// stored. The prompt asks for variety and brevity; a small local model ignores
+// it ("Yeah, you're right -" three turns running, a swimwear description three
+// times, a stage direction read aloud). These patterns are enforced here.
+
+/** How many past turn openers are remembered. */
+const OPENERS_KEPT = 5;
+/** Sentences allowed in one step; more when the person asked for detail. */
+const SHORT = 2;
+const LONG = 4;
+
+const normalize = (s: string): string =>
+  s.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, " ").replace(/\s+/g, " ").trim();
+
+/** The first three words: what makes two openers "the same way". */
+export const openerKey = (s: string): string => normalize(s).split(" ").slice(0, 3).join(" ");
+
+/** A request that expects a long answer, so the voice budget relaxes. */
+export const asksForDetail = (text: string): boolean =>
+  text.length > 240 || /\b(explain|in detail|more about|elaborate|walk me through|step by step|why (?:does|do|did|is)|how (?:does|do|did) .{5,})\b/i.test(text);
+
+/** A request for the clock, where repeating the time is the answer, not an echo. */
+export const asksForTime = (text: string): boolean =>
+  /\b(?:what|which)\s+(?:time|date|day)\b|\btime is it\b|\btoday'?s date\b|\bwhat day\b/i.test(text);
+
+/** "around us all around us" → "around us". Two or more words, never "very very". */
+export function collapseRepeat(s: string): string {
+  let prev = "";
+  let out = s;
+  for (let i = 0; i < 3 && out !== prev; i++) {
+    prev = out;
+    out = out.replace(/\b((?:\w+\s+){1,2}\w+)\s+\1\b/gi, "$1");
+    // "around us all around us": two words, one short filler, then the same two.
+    out = out.replace(/\b((?:\w+\s+)\w+)\s+\w{1,5}\s+\1\b/gi, "$1");
+  }
+  return out;
+}
+
+import type { Mood } from "@openlive/shared";
+
+/** A leading mood tag: shown by the orb, never spoken or stored. */
+const MOOD_TAG = /^\s*\[(warm|playful|serious|curious|tired|excited)\]\s*/i;
+const MOOD_MAYBE = /^\s*\[[a-z]{0,9}$/i;
+
+/** A sentence that is pure instruction-handling: obeying a rule out loud
+ * ("I won't mention the time", "I'll only use that for calculations") instead
+ * of saying anything. Dropped whole; content sentences never match these —
+ * each pattern needs the policy object (time/that/it) beside the verb. */
+const META_SENTENCE: readonly RegExp[] = [
+  /\bwon'?t (?:mention|read|say|bring up)\b[^.]{0,60}\b(?:time|clock|date|that|it)\b/i,
+  /\b(?:will not|never) (?:mention|read out|say|repeat)\b[^.]{0,60}\b(?:time|clock|date|that|it)\b/i,
+  /\bread it out unless\b/i,
+  /\buse (?:that|the) time only\b/i,
+  /\buse (?:it|that) (?:for|to) (?:work out|calculate|figure out)\b/i,
+  /\bwork out (?:the )?times?\b[^.]{0,40}\bmention/i,
+  /\bkeep (?:that|it) in (?:mind|the background)\b/i,
+  /\bi'?ll keep (?:that|it) in mind\b/i,
+  /\bremember that time is\b/i,
+  /\bfor (?:calculations?|scheduling) only\b/i,
+  /\bi'?ll follow (?:that|the|your) (?:instruction|rule|guideline|lead)\b/i,
+  /\bwon'?t bring (?:that|it) up again\b/i,
+  /\bnot going to (?:mention|read|say)\b[^.]{0,50}\b(?:time|clock|date|that|it)\b/i,
+];
+/** A bare acknowledgment sentence: dropped only when a meta sentence follows,
+ *  or when the sentence right after it opens with the same word ("Yeah. Yeah,
+ *  that's very instagram." — the first Yeah adds nothing). */
+const BARE_ACK = /^(understood|got it|okay|ok|noted|right|sure|fine|alright|yeah|yep|yup|yes|aha|oh|oops|hmm|mm)[.!]?$/i;
+/** The sentence's first word, lowercased: what "opens with the same word" compares. */
+const firstWord = (s: string): string => normalize(s).split(" ").filter(Boolean)[0] ?? "";
+/** Both short and word-for-word the same: "Right. Right." said twice. */
+const sameShortSentence = (a: string, b: string): boolean => {
+  const w = (s: string) => normalize(s).split(" ").filter(Boolean);
+  const wa = w(a), wb = w(b);
+  return wa.length > 0 && wa.length <= 5 && wa.length === wb.length && wa.join(" ") === wb.join(" ");
+};
+/** A partial sentence that could still become meta: hold, don't emit yet. */
+const META_MAYBE = /\b(won'?t|will not|never|read it out|use that time|keep (?:that|it) in mind|follow that|work out times?|as you asked|instructed)\b/i;
+
+export const isMetaSentence = (sentence: string): boolean => {
+  const s = sentence.trim();
+  return META_SENTENCE.some((re) => re.test(s));
+};
+
+const STAGE = /^\s*(?:\([^)]*\)[\s,]*)+/;
+const CLOCK_PREFIX = [
+  /^(?:the\s+)?time is\s+\d{1,2}:\d{2}[^.!?\n]*[.!?]\s*/i,
+  /^\d{1,2}:\d{2}\s*(?:[ap]m)?[^.!?\n]*[.!?]\s*/i,
+  /^(?:it'?s|it is)\s+(?:now\s+)?\d{1,2}:\d{2}\s*(?:[ap]m)?[^.!?\n]*[.!?]\s*/i,
+];
+const CLOCK_MAYBE = /^(?:\d{1,2}:?\d{0,2}|the time|time is|it'?s|it is)/i;
+/** Instruction text that leaked into an answer, and timer meta-commentary. */
+const CLOCK_META = /(?:[A-Z][a-z]+,\s*)?I remember that time is [^.]*\.\s*(?:I won'?t mention the time[^.]*\.\s*)?|I won'?t mention the time[^.]*\.\s*|Scheduling reference only[,:]?[^.]*\.\s*/g;
+const DISCLAIMER = /^I'?m a language model,?\s*(?:so\s*)?I don'?t (?:experience|have) feelings[^.!?\n]*[.!?]\s*/i;
+const DISCLAIMER_MAYBE = /^I'?m a(?: language model)?$/i;
+const AI_MAYBE = /^As an A(?:I)?$/i;
+
+export interface GuardOpts {
+  /** Past turn openers, newest last. The guard reads it and the caller keeps it. */
+  openers: string[];
+  userText: string;
+  /** A mood tag the brain opened with: shown by the orb, stripped from speech. */
+  onMood?: (mood: Mood) => void;
+  /** Sentences already said in recent turns: a near-repeat is dropped, not re-said. */
+  recentSentences?: readonly string[];
+  /** Recent turn texts (user and assistant): a quote attributed to the
+   *  conversation must actually appear in one of them. */
+  recentTexts?: readonly string[];
+  /** The owner is correcting the brain: descriptions stay dropped. */
+  repair?: boolean;
+  /** Sentence budget override (a short emotional bid gets one sentence). */
+  maxSentences?: number;
+  /** Live visual sources this turn ("camera"/"screen"); undefined = unknown. */
+  liveSources?: readonly string[];
+  /** A scene/bid turn (speechAct): filler-only replies are held for one retry. */
+  scene?: boolean;
+  /** The owner's first name, for the name-frequency cap. */
+  ownerName?: string;
+  /** The previous reply already used the owner's name. */
+  ownerNameRecently?: boolean;
+}
+
+/** A present-tense seeing claim about a source that is not live this turn:
+ *  the phantom-vision tell ("I'm seeing the Instagram page…" with share off). */
+export const unseenClaim = (sentence: string, liveSources: readonly string[]): boolean => {
+  if (!liveSources.includes("screen") && /\b(i can see|i'm seeing|i see|looking at)\b[^.]{0,60}\b(screen|instagram|post|page|browser|safari)\b/i.test(sentence)) return true;
+  if (!liveSources.includes("camera") && /\b(i can see|i'm seeing|i see) you\b/i.test(sentence)) return true;
+  return false;
+};
+
+/** Two sentences saying the same thing (word-set overlap), scene descriptions
+ *  included. Short fragments never count: they are cheap to say again. */
+export const sameSentence = (a: string, b: string): boolean => {
+  const words = (s: string) => new Set(normalize(s).split(" ").filter(Boolean));
+  const wa = words(a), wb = words(b);
+  if (wa.size < 4 || wb.size < 4) return false;
+  let inter = 0;
+  for (const w of wa) if (wb.has(w)) inter++;
+  const union = wa.size + wb.size - inter;
+  return union > 0 && inter / union >= 0.7;
+};
+
+/** A sentence that puts quoted words in the conversation's mouth ("The words
+ *  are: \"…\"", "you said \"…\"") when those words appear in no recent turn:
+ *  the brain inventing what it supposedly just said, instead of remembering.
+ *  Quotes with no attribution (describing text on screen) are not checked. */
+const QUOTE_ATTRIBUTION = /\b(?:the words are|the phrase is|you said|you told me|i said|you called|words were)\b/i;
+export const isFabricatedQuote = (sentence: string, recentTexts: readonly string[], userText = ""): boolean => {
+  if (!QUOTE_ATTRIBUTION.test(sentence)) return false;
+  const quotes = [...sentence.matchAll(/["“]([^"”]{4,})["”]/g)].map((m) => normalize(m[1]!)).filter(Boolean);
+  if (!quotes.length) return false;
+  const hay = normalize([...recentTexts, userText].join("\n"));
+  return quotes.some((q) => !hay.includes(q));
+};
+
+/** The owner reacted, asked, or declared: the reply must answer that first,
+ *  not re-describe the screen. */
+const REACTIVE_USER = /\b(i am|i'm|i was|i would|i want|i like|i love|i feel|i think|my|me|do you|did you|are you|can you|what|why|how|really)\b/i;
+/** The owner reacted or corrected: they come first, the view in one clause. */
+export const reactsTo = (text: string, repair = false): boolean => repair || REACTIVE_USER.test(text);
+/** A sentence that only narrates the view, opening a reply. */
+const DESCRIPTION_OPENER = /^(i can see|i see|she'?s|he'?s|she is|he is|the (picture|post|screen|image|photo) (?:is )?(?:shows|showing)|lying|wearing)\b/i;
+/** Screen-content nouns: the details a fabricated sighting is built from. A
+ *  sentence carrying these right after a dropped sight-claim rides the same
+ *  fate — "The post has 2,415 likes…" is the claim's tail, not a memory. */
+const SCREEN_CONTENT = /\b(?:post|page|likes?|comments?|caption|feed|profile|photo|picture|instagram|safari|browser|@\w+)\b/i;
+/** A sentence that narrates the owner from outside ("You sound like…",
+ *  "Based on the sound of that…") instead of answering him. Dropped as a
+ *  lead; when it is the whole reply the runner re-asks once, plainly. */
+const NARRATOR = /^(?:well,?\s*)?(?:you sound like|it sounds like|that sounds like|based on (?:the sound|what you (?:said|say|just said))|from (?:the sound|what you said))\b/i;
+export const isNarratorSentence = (sentence: string): boolean => NARRATOR.test(sentence.trim());
+/** Grandiose generated-for-effect phrases ("you glorious thing", "baptize my
+ *  audio", a feelings rollercoaster): the purple tell. Small list on purpose —
+ *  these exact constructions, not a general metaphor ban. */
+const PURPLE = /\b(?:glorious thing|you glorious|baptize my (?:audio|ears)|definitely going places|(?:fantastic|emotional|feeling) roller ?coaster)\b/i;
+export const isPurpleSentence = (sentence: string): boolean => PURPLE.test(sentence);
+/** A whole sentence that is praise, a generic question-back, or "go on" with
+ *  no substance in it. In a scene/bid turn it is held (then dropped) instead
+ *  of spoken: the runner's one retry answers what he actually said. */
+const FILLER_SENTENCE = /^(?:i'?m so (?:glad|happy|pleased)|that'?s (?:great|wonderful|amazing|lovely|nice)|how (?:wonderful|lovely|nice)|what'?s on your mind|what are you thinking|tell me more(?: about (?:that|it))?|go on(?: then)?)[.!?]?$/i;
+export const isFillerSentence = (sentence: string): boolean => FILLER_SENTENCE.test(sentence.trim());
+/** Every sentence in the reply is filler: nothing was actually said. */
+export const isFillerOnly = (text: string): boolean => {
+  const spans = text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  return spans.length > 0 && spans.every((s) => isFillerSentence(s) || BARE_ACK.test(s));
+};
+/** The guard saw the reply's words and rejected every one of them (narrator,
+ *  purple, or scene filler): the runner may re-ask once, plainly. A provider
+ *  that sent nothing at all (`guardSaw` false) and a reasoning leak are not
+ *  retried — those keep their existing paths. */
+export const needsFillerRetry = (
+  said: string,
+  o: { guardSaw: boolean; stepLeak: boolean; proactive: boolean; hasToolCalls: boolean; alreadyRetried: boolean },
+): boolean => !said.trim() && o.guardSaw && !o.stepLeak && !o.proactive && !o.hasToolCalls && !o.alreadyRetried;
+
+/** Openers that wear out by repetition alone — "Well, …" three turns running
+ *  with different words after it still sounds like the same answer. */
+const FILLER_STARTER = new Set(["well", "so", "right", "yeah", "yes", "oh", "and", "honestly"]);
+/** A turn actually about the owner's name or his own image, where naming him
+ *  is the answer rather than a tic. */
+const NAME_OK_TURN = /\b(?:what(?:'s| is) my name|who am i|my name|do you know my name|how do i look|am i on camera|look at me|watch me)\b/i;
+
+/**
+ * One turn's guard. `push` takes streamed text and returns the part to speak
+ * now; `endStep` flushes a step and resets the sentence budget (a tool bridge
+ * must not spend the final answer's budget); `endTurn` records the opener.
+ */
+export class ReplyGuard {
+  private prefixDone = false;
+  private prefixBuf = "";
+  private spoken = "";
+  private sentences = 0;
+  private cut = false;
+  /** The last allowed sentence, held until it ends. */
+  private pending = "";
+  /** This step's mood already announced (decidePrefix may re-run while held). */
+  private moodSent = false;
+
+  constructor(private readonly opts: GuardOpts) {}
+
+  push(chunk: string): string {
+    if (this.cut) return "";
+    let text = chunk;
+    if (!this.prefixDone) {
+      this.prefixBuf += text;
+      const decided = this.decidePrefix(this.prefixBuf);
+      if (decided === null) return "";
+      this.prefixDone = true;
+      this.prefixBuf = "";
+      text = decided;
+    }
+    return this.budget(collapseRepeat(text));
+  }
+
+  /** End of a model step: flush what was held, then give the next step a full budget. */
+  endStep(): string {
+    let out = "";
+    if (!this.prefixDone && this.prefixBuf) {
+      const decided = this.decidePrefix(this.prefixBuf, true);
+      this.prefixDone = true;
+      this.prefixBuf = "";
+      if (decided) out += this.budget(collapseRepeat(decided));
+    }
+    // The turn ended mid-sentence: speak what is there, it is the natural end.
+    if (this.pending) {
+      out += this.pending;
+      this.spoken += this.pending;
+      this.pending = "";
+    }
+    this.sentences = 0;
+    this.cut = false;
+    this.moodSent = false;
+    this.prefixDone = false;
+    return out;
+  }
+
+  /** End of the turn: remember how it opened so the next turn can differ. */
+  endTurn(): void {
+    const key = openerKey(this.spoken);
+    if (key) {
+      this.opts.openers.push(key);
+      if (this.opts.openers.length > OPENERS_KEPT) this.opts.openers.splice(0, this.opts.openers.length - OPENERS_KEPT);
+    }
+  }
+
+  /** Everything actually emitted this turn. */
+  get said(): string { return this.spoken; }
+
+  // Decide the leading noise as early as it can be decided, holding only while
+  // the buffer could still turn into one of the patterns.
+  private decidePrefix(buf: string, force = false): string | null {
+    let t = buf;
+    const mood = t.match(MOOD_TAG);
+    if (mood) {
+      if (!this.moodSent) { this.moodSent = true; this.opts.onMood?.(mood[1]!.toLowerCase() as Mood); }
+      t = t.slice(mood[0].length);
+    } else if (!force && MOOD_MAYBE.test(t) && t.length < 16) return null;
+    const stage = t.match(STAGE);
+    if (stage) t = t.slice(stage[0].length);
+    else if (!force && /^\s*\(/.test(t) && t.length < 200) return null;
+
+    const askedTime = asksForTime(this.opts.userText);
+    if (!askedTime) {
+      let stripped = false;
+      for (const re of CLOCK_PREFIX) {
+        const m = t.match(re);
+        if (m) { t = t.slice(m[0].length); stripped = true; break; }
+      }
+      if (!stripped && !force && !/[.!?\n]/.test(t) && CLOCK_MAYBE.test(t.trim()) && t.length < 90) return null;
+    }
+    // Meta first: stripping the clock patterns first would orphan the bare
+    // acknowledgment in front of them ("Got it. " with nothing after it).
+    const meta = this.stripMetaLead(t, force);
+    if (meta === null) return null;
+    t = meta.replace(CLOCK_META, "");
+    const repeated = this.dropRepeatedLead(t, force);
+    if (repeated === null) return null;
+    t = repeated;
+
+    if (DISCLAIMER.test(t)) {
+      t = "I don't have feelings like you do. " + t.replace(DISCLAIMER, "");
+    } else if (!force && !/[.!?\n]/.test(t) && (DISCLAIMER_MAYBE.test(t.trim()) || AI_MAYBE.test(t.trim()))) {
+      return null;
+    }
+
+    // The opener: compare once there are enough words to compare.
+    const words = t.trimStart().split(/\s+/).filter(Boolean);
+    if (words.length < 4 && !force && !/[.!?]/.test(t)) return null;
+    const key = openerKey(t);
+    if (key && this.opts.openers.includes(key)) {
+      // Only the matched opener goes; the words after it are the content.
+      const rest = words.slice(3).join(" ").replace(/^[-–—,:;.!?]+\s*/, "");
+      t = rest.length >= 3 ? rest.charAt(0).toUpperCase() + rest.slice(1) : "Right.";
+    } else {
+      // No exact opener repeat, but a filler starter ("Well,") opening the
+      // last replies wears the same way: strip it when it already opened one
+      // of the last three turns. The stripped turn records no opener, so the
+      // streak breaks instead of rolling on.
+      const first = words[0] ?? "";
+      const firstNorm = normalize(first);
+      const recentFirsts = this.opts.openers.slice(-3).map((k) => k.split(" ")[0]);
+      if (FILLER_STARTER.has(firstNorm) && recentFirsts.includes(firstNorm)) {
+        const rest = words.slice(1).join(" ").replace(/^[-–—,:;.!?]+\s*/, "");
+        if (rest.length >= 3) t = rest.charAt(0).toUpperCase() + rest.slice(1);
+      }
+    }
+    t = this.capOwnerName(t);
+    return t;
+  }
+
+  // The owner's name at most once per reply, and not in back-to-back replies
+  // (unless the turn is about his name or his own image). A name every
+  // sentence is a tic, not address.
+  private capOwnerName(t: string): string {
+    const name = this.opts.ownerName?.trim();
+    if (!name) return t;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const dropAll = !!this.opts.ownerNameRecently && !NAME_OK_TURN.test(this.opts.userText);
+    const re = new RegExp(`(?:,\\s*)?\\b${esc}\\b(?:\\s*,)?\\s*`, "gi");
+    let seen = 0;
+    let removedAtStart = false;
+    const out = t.replace(re, (m, offset: number) => {
+      seen++;
+      if (dropAll || seen > 1) {
+        if (!t.slice(0, offset).trim()) removedAtStart = true;
+        const before = t[offset - 1] ?? "";
+        const after = t[offset + m.length] ?? "";
+        return /\w/.test(before) && /\w/.test(after) ? " " : "";
+      }
+      return m;
+    });
+    let cleaned = out.replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "");
+    if (removedAtStart) cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+    return cleaned;
+  }
+
+  // Drop leading instruction-echo sentences ("Understood. I won't mention the
+  // time…"): bare acknowledgments count only when a meta sentence follows.
+  // Holds (null) while an unfinished sentence could still turn meta, or while
+  // everything seen so far is meta and content may yet arrive.
+  private stripMetaLead(t: string, force: boolean): string | null {
+    const spans = [...t.matchAll(/[^.!?\n]+(?:[.!?]+)?/g)].map((m) => ({ text: m[0]!, start: m.index }));
+    if (!spans.length) return t;
+    if (!force) {
+      const last = spans.at(-1)!;
+      if (!/[.!?]/.test(last.text) && (META_MAYBE.test(last.text) || BARE_ACK.test(last.text.trim()))) return null;
+    }
+    let drop = 0;
+    while (drop < spans.length) {
+      const s = spans[drop]!.text.trim();
+      if (isMetaSentence(s)) { drop++; continue; }
+      if (BARE_ACK.test(s) && spans[drop + 1] && isMetaSentence(spans[drop + 1]!.text)) { drop++; continue; }
+      break;
+    }
+    if (!drop) return t;
+    if (drop >= spans.length) return force ? "" : null;
+    const rest = t.slice(spans[drop]!.start).replace(/^\s+/, "");
+    if (!rest.trim() && !force) return null;
+    return rest;
+  }
+
+  // Drop leading sentences already said (scene descriptions re-read verbatim),
+  // a bare acknowledgment the next sentence repeats the word of, a stuttered
+  // short sentence ("Right. Right."), and a pure view-description opening when
+  // the owner just reacted or asked and real content follows it. A lone
+  // description is kept: something beats silence. Holds while the opening
+  // sentence is still arriving.
+  private dropRepeatedLead(t: string, force: boolean): string | null {
+    const recent = this.opts.recentSentences ?? [];
+    const reactive = !!this.opts.repair || REACTIVE_USER.test(this.opts.userText);
+    // A closing quote after the full stop stays with its sentence, or a
+    // quoted span would be split across two of these.
+    const spans = [...t.matchAll(/[^.!?\n]+(?:[.!?]+["”']?)?/g)].map((m) => ({ text: m[0]!, start: m.index }));
+    if (!spans.length) return t;
+    let drop = 0;
+    let cascade = 0; // sentences riding on a phantom claim share its fate
+    while (drop < spans.length) {
+      const s = spans[drop]!.text.trim();
+      if (this.opts.liveSources && unseenClaim(s, this.opts.liveSources)) { drop++; cascade = 2; continue; }
+      if (cascade > 0 && SCREEN_CONTENT.test(s)) { drop++; cascade--; continue; }
+      cascade = 0;
+      // Narrating him ("You sound like…") or purple ("you glorious thing") as
+      // the lead: dropped, the content after it stands. Alone, it is dropped
+      // whole (force) or held for what may follow (streaming).
+      if (isNarratorSentence(s) || isPurpleSentence(s)) { drop++; continue; }
+      // A fabricated self-quote as the lead ("The words are: \"…\"") when no
+      // recent turn contains those words: dropped, what follows stands.
+      if (this.opts.recentTexts && isFabricatedQuote(s, this.opts.recentTexts, this.opts.userText)) { drop++; continue; }
+      // A filler-only sentence in a scene/bid turn ("I'm so glad!", a generic
+      // question-back): dropped when content follows; held when it stands
+      // alone, so nothing empty is spoken before the runner's one retry.
+      if (this.opts.scene && isFillerSentence(s)) {
+        if (drop < spans.length - 1) { drop++; continue; }
+        return force ? "" : null;
+      }
+      const dup = recent.some((r) => sameSentence(s, r));
+      const narrateFirst = reactive && DESCRIPTION_OPENER.test(s) && drop < spans.length - 1;
+      const next = spans[drop + 1]?.text.trim() ?? "";
+      // "Yeah. Yeah, that's very instagram." — the bare ack the next sentence
+      // opens the same way as adds nothing. "Right. Right." never needed saying twice.
+      const ackDup = !!next && BARE_ACK.test(s) && firstWord(next) === firstWord(s);
+      const stutter = !!next && sameShortSentence(s, next);
+      if (dup || narrateFirst || ackDup || stutter) { drop++; continue; }
+      break;
+    }
+    if (!drop) return t;
+    if (drop >= spans.length) return force ? "" : null;
+    return t.slice(spans[drop]!.start).replace(/^\s+/, "");
+  }
+
+  // Stop speaking once the step has spent its sentences, always at a sentence
+  // boundary: the last allowed sentence is held until it ends, so nothing is
+  // ever cut mid-word.
+  private budget(s: string): string {
+    if (!s || this.cut) return "";
+    const max = this.opts.maxSentences ?? (asksForDetail(this.opts.userText) ? LONG : SHORT);
+    let out = "";
+    for (const ch of s) {
+      if (this.cut) break;
+      if (this.sentences >= max - 1) {
+        this.pending += ch;
+        if (/[.!?]/.test(ch)) {
+          this.sentences++;
+          out += this.pending;
+          this.pending = "";
+          this.cut = true;
+        }
+      } else {
+        out += ch;
+        if (/[.!?]/.test(ch)) this.sentences++;
+      }
+    }
+    this.spoken += out;
+    return out;
+  }
+}

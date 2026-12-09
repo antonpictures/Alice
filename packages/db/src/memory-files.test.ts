@@ -1,0 +1,73 @@
+// One human, one roster entry: a stated short name merges into the kept full
+// one instead of becoming a second person ("avaryana" → Avaryana Rose).
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+let dir: string;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-merge-")); process.env.OPENLIVE_HOME = dir; vi.resetModules(); });
+afterEach(() => { delete process.env.OPENLIVE_HOME; rmSync(dir, { recursive: true, force: true }); });
+
+test("samePersonName: equal, fuller, or one first name a prefix of the other — never a 2-letter match", async () => {
+  const { samePersonName } = await import("./memory-files");
+  expect(samePersonName("Avaryana Rose", "avaryana")).toBe(true);
+  expect(samePersonName("Lindsay Lora", "Lindsay")).toBe(true);
+  expect(samePersonName("Taylor Swift", "taylor")).toBe(true);
+  expect(samePersonName("avaryana", "Avaryana Rose")).toBe(true);
+  expect(samePersonName("Al", "Alva")).toBe(false);   // min length: "Al" would match everything
+  expect(samePersonName("Lindsay Lora", "Maisie Williams")).toBe(false);
+  expect(samePersonName("", "avaryana")).toBe(false);
+});
+
+test("a stated short name merges into the kept person instead of opening a third", async () => {
+  const { upsertPerson, readPeopleIndex } = await import("./memory-files");
+  upsertPerson({ name: "Avaryana Rose" });
+  const merged = upsertPerson({ name: "avaryana", slug: "avaryana" });
+  const entries = readPeopleIndex();
+  expect(entries).toHaveLength(1);
+  expect(merged.slug).toBe("avaryana-rose");       // the kept slug, stable for prints and journal
+  expect(merged.name).toBe("Avaryana Rose");       // the fuller name stays canonical
+  expect(merged.aliases.map((a) => a.toLowerCase())).toContain("avaryana");
+});
+
+test("the fuller name becomes canonical when it arrives second", async () => {
+  const { upsertPerson, readPeopleIndex } = await import("./memory-files");
+  upsertPerson({ name: "avaryana" });
+  const full = upsertPerson({ name: "Avaryana Rose", slug: "avaryana-rose" });
+  expect(readPeopleIndex()).toHaveLength(1);
+  expect(full.name).toBe("Avaryana Rose");
+  expect(full.aliases.map((a) => a.toLowerCase())).toContain("avaryana");
+  // Sightings and prints still land on the one entry.
+  upsertPerson({ name: "avaryana" }, { chatId: "c1" });
+  expect(readPeopleIndex()[0]!.sightings).toBe(1);
+});
+
+test("durableFact rejects junk person records, keeps real stated-name ones", async () => {
+  const { durableFact } = await import("./memory-files");
+  expect(durableFact({ kind: "person", text: "Enjoy came up when the owner said: That's the receipt I wanted. Enjoy the call." })).toBe(false);
+  expect(durableFact({ kind: "person", text: "Would you be able to tell of how hard I am?" })).toBe(false);
+  expect(durableFact({ kind: "fact", text: "The subject sometimes slips from participant into narrator." })).toBe(false);
+  expect(durableFact({ kind: "person", text: "Arunva came up when the owner said: Her name is Arunva." })).toBe(true);
+  expect(durableFact({ kind: "person", text: "Alva came up when the owner said: A-L-V-A." })).toBe(true);
+  expect(durableFact({ kind: "person", text: "Jade is jade.syret on Instagram." })).toBe(true);
+  expect(durableFact({ kind: "person", text: "The user's name is George." })).toBe(true);
+});
+
+test("compactFacts drops junk facts and their derived people lines", async () => {
+  const { appendFacts, compactFacts, readFacts, findPerson } = await import("./memory-files");
+  // Written straight to disk the way the old, looser gate allowed.
+  appendFacts([{ kind: "person", text: "Arunva came up when the owner said: Her name is Arunva." }]);
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { DATA_DIR } = await import("./paths");
+  mkdirSync(join(DATA_DIR, "memory", "people"), { recursive: true });
+  writeFileSync(join(DATA_DIR, "memory", "people", "owner.md"), "# Owner\n\nThe human who owns this computer.\n- Enjoy came up when the owner said: That's the receipt I wanted. Enjoy the call.\n");
+  // The junk fact on disk (appendFacts would reject it now, so seed directly).
+  const { appendFileSync } = await import("node:fs");
+  appendFileSync(join(DATA_DIR, "memory", "facts.jsonl"), JSON.stringify({ kind: "person", text: "Enjoy came up when the owner said: That's the receipt I wanted. Enjoy the call." }) + "\n", "utf8");
+  expect(compactFacts()).toBeGreaterThan(0);
+  expect(readFacts().map((f) => f.text)).not.toContain("Enjoy came up when the owner said: That's the receipt I wanted. Enjoy the call.");
+  expect(readFacts().map((f) => f.text)).toContain("Arunva came up when the owner said: Her name is Arunva.");
+  expect(findPerson("Enjoy") ?? "").not.toContain("Enjoy came up");
+});

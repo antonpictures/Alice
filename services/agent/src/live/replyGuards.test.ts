@@ -1,0 +1,221 @@
+// The exact un-human patterns from a real call, replayed through the guard.
+import { expect, test } from "vitest";
+import { ReplyGuard, asksForDetail, asksForTime, collapseRepeat, isMetaSentence, openerKey, sameSentence } from "./replyGuards.ts";
+
+const turn = (openers: string[], userText: string, ...chunks: string[]): string => {
+  const g = new ReplyGuard({ openers, userText });
+  const said = chunks.map((c) => g.push(c)).join("") + g.endStep();
+  g.endTurn();
+  return said;
+};
+
+test("never opens three turns the same way", () => {
+  const openers: string[] = [];
+  expect(turn(openers, "hey", "Yeah, you're right - it's interesting.")).toContain("Yeah, you're right");
+  expect(turn(openers, "hmm", "Yeah, you're right - that's a big topic.")).toBe("That's a big topic.");
+  expect(turn(openers, "ok", "Yeah, you're right, I can check that.")).toBe("I can check that.");
+  expect(openers).toEqual([openerKey("Yeah, you're right - it's interesting."), openerKey("That's a big topic."), openerKey("I can check that.")]);
+});
+
+test("a mood tag is shown, never spoken or stored — even split across chunks", () => {
+  const moods: string[] = [];
+  const g = new ReplyGuard({ openers: [], userText: "hi", onMood: (m) => { moods.push(m); } });
+  const said = g.push("[war") + g.push("m] Hey, good to see you. Nice screen.") + g.endStep();
+  g.endTurn();
+  expect(moods).toEqual(["warm"]);
+  expect(said).toBe("Hey, good to see you. Nice screen.");
+  expect(said).not.toContain("[");
+});
+
+test("an unknown bracket word is not a mood and survives the hold", () => {
+  const moods: string[] = [];
+  const g = new ReplyGuard({ openers: [], userText: "hi", onMood: (m) => { moods.push(m); } });
+  const said = g.push("[note] One thing to tell you here now.") + g.endStep();
+  expect(moods).toEqual([]);
+  expect(said).toContain("One thing");
+});
+
+test("a stage direction is never read aloud", () => {
+  expect(turn([], "wow", "(A little gasp, impressed) Wow, look at that whole screen!")).toBe("Wow, look at that whole screen!");
+});
+
+test("the language-model disclaimer becomes one human line", () => {
+  const said = turn([], "do you have feelings?", "I'm a language model, so I don't experience feelings in the human sense. I don't feel happy or sad.");
+  expect(said.startsWith("I don't have feelings like you do.")).toBe(true);
+  expect(said).not.toContain("language model");
+});
+
+test("a volunteered clock reading is not repeated, but an asked one is", () => {
+  expect(turn([], "tell me about bitcoin", "Time is 1:54 PM on Tuesday, December 8, 2026. Things move fast.")).toBe("Things move fast.");
+  expect(asksForTime("what time is it?")).toBe(true);
+  expect(turn([], "what time is it?", "It is now 1:54 PM on Tuesday, December 8, 2026.")).toContain("1:54 PM");
+  expect(turn([], "thanks", "George, I remember that time is 3:54 PM on Tuesday. I won't mention the time unless you ask.")).toBe("");
+});
+
+test("instruction-echo acknowledgments are dropped, content survives — the exact loop string", () => {
+  const said = turn([], "look at my screen",
+    "Understood. I will use that time only to work out times you mention like \"at 6pm\" and won't read it out unless you ask for it. Nice screen though.");
+  expect(said).toBe("Nice screen though.");
+  expect(isMetaSentence("I won't read it out unless you ask.")).toBe(true);
+  expect(isMetaSentence("I'll keep that photo safe for you.")).toBe(false);
+  expect(isMetaSentence("I won't mention your name again, promise.")).toBe(false);
+});
+
+test("a meta sentence split across chunks is held, then dropped whole", () => {
+  const said = turn([], "look at my screen",
+    "Understood. I will use that time only to work out times you mention like ",
+    "\"at 6pm\" and won't read it out unless you ask for it. ",
+    "Great lighting today.");
+  expect(said).toBe("Great lighting today.");
+});
+
+test("the mention loop replays to silence, then to content", () => {
+  expect(turn([], "thanks", "Got it. I won't mention the time unless you ask.")).toBe("");
+  expect(turn([], "you don't need to mention that", "Understood. I won't mention it again. Anyway, lovely photo.")).toBe("Anyway, lovely photo.");
+  // A bare ack in front of real content is kept: it is the answer's opener, not a policy.
+  expect(turn([], "done?", "Got it. The file is ready now.")).toBe("Got it. The file is ready now.");
+});
+
+test("a scene description already said is not said again; a reaction is answered first", () => {
+  const recent = ["She's in a black bikini, lying down in the grass, looking down at her phone.", "The post is from @chixit."];
+  const g = new ReplyGuard({ openers: [], userText: "I would like to tap on that", recentSentences: recent });
+  const said = g.push("She's in a black bikini, lying down in the grass, looking down at her phone. Go on then.") + g.endStep();
+  expect(said).toBe("Go on then.");
+  // A pure description opener in front of a reaction is dropped...
+  const g2 = new ReplyGuard({ openers: [], userText: "I am stroking and absorbed by her", recentSentences: [] });
+  expect(g2.push("I can see her lying in the field. Tell me more about that curve.") + g2.endStep()).toBe("Tell me more about that curve.");
+  // ...but a lone description is kept: something beats silence.
+  const g3 = new ReplyGuard({ openers: [], userText: "I am here", recentSentences: [] });
+  expect(g3.push("I can see her lying in the field.") + g3.endStep()).toBe("I can see her lying in the field.");
+  expect(sameSentence("She's in a black bikini, lying down in the grass, looking down at her phone", recent[0]!)).toBe(true);
+  expect(sameSentence("Go on then", recent[0]!)).toBe(false);
+});
+
+test("a seeing-claim about a source that is off is dropped, live ones stay", () => {
+  const off = new ReplyGuard({ openers: [], userText: "what's on my screen right now?", liveSources: [] });
+  expect(off.push("I'm seeing the Instagram page for chixit. The share is off, so that's from memory.") + off.endStep())
+    .toBe("The share is off, so that's from memory.");
+  const on = new ReplyGuard({ openers: [], userText: "what's on my screen right now?", liveSources: ["screen"] });
+  expect(on.push("I'm seeing the Instagram page for chixit.") + on.endStep()).toBe("I'm seeing the Instagram page for chixit.");
+});
+
+test("stops speaking after the voice budget, and a new step gets a new budget", () => {
+  const openers: string[] = [];
+  const g = new ReplyGuard({ openers, userText: "hi" });
+  const first = g.push("One thing. A second thing. A third thing.") + g.endStep();
+  expect(first).toBe("One thing. A second thing.");
+  const second = g.push("Next answer.") + g.endStep();
+  expect(second).toBe("Next answer.");
+  g.endTurn();
+});
+
+test("a request for detail relaxes the budget", () => {
+  expect(asksForDetail("explain in detail")).toBe(true);
+  expect(asksForDetail("hi")).toBe(false);
+  const g = new ReplyGuard({ openers: [], userText: "walk me through it" });
+  expect(g.push("One. Two. Three. Four. Five.") + g.endStep()).toBe("One. Two. Three. Four.");
+});
+
+test("a phrase repeated with one filler word is said once", () => {
+  expect(collapseText("changing everything around us all around us and everyone else")).toBe("changing everything around us and everyone else");
+});
+
+// collapseRepeat works on the tail, so give it enough trailing text to settle.
+function collapseText(s: string): string {
+  const g = new ReplyGuard({ openers: [], userText: "hi" });
+  return g.push(s) + g.endStep();
+}
+
+test("a bare ack the next sentence opens the same way as is dropped — \"Yeah. Yeah, that's very instagram.\"", () => {
+  expect(turn([], "oh god look at that body", "Yeah. Yeah, that's very instagram.")).toBe("Yeah, that's very instagram.");
+  expect(turn([], "right", "Right. Right, she's having a great time.")).toBe("Right, she's having a great time.");
+  // A lone ack with nothing after it still stands: silence is worse.
+  expect(turn([], "hi", "Yeah.")).toBe("Yeah.");
+  // An ack whose next sentence opens differently is real speech.
+  expect(turn([], "hi", "Yeah, that outfit works.")).toBe("Yeah, that outfit works.");
+});
+
+test("a short sentence stuttered twice is said once", () => {
+  expect(turn([], "wow", "Right. Right. That runway look is something.")).toBe("Right. That runway look is something.");
+  expect(turn([], "wow", "She is smiling. She is smiling.")).toBe("She is smiling.");
+  // Long sentences are not collapsed: same words, different length is content.
+  expect(turn([], "wow", "She is smiling at the camera. She is smiling at the camera tonight.")).toContain("She is smiling at the camera.");
+});
+
+test("narrator summaries and purple flourishes are dropped as leads", async () => {
+  const { isNarratorSentence, isPurpleSentence } = await import("./replyGuards.ts");
+  expect(isNarratorSentence("You sound like you're on a rollercoaster, George.")).toBe(true);
+  expect(isNarratorSentence("Based on the sound of that, I'd say you're doing well.")).toBe(true);
+  expect(isNarratorSentence("That curve is something tonight.")).toBe(false);
+  expect(isPurpleSentence("Then tell me, you glorious thing!")).toBe(true);
+  expect(isPurpleSentence("That curve is something tonight.")).toBe(false);
+  const g = new ReplyGuard({ openers: [], userText: "I feel amazing right now" });
+  expect(g.push("You sound like you're on a fantastic rollercoaster, George. That rhythm you described is yours to set.") + g.endStep())
+    .toBe("That rhythm you described is yours to set.");
+  const g2 = new ReplyGuard({ openers: [], userText: "I don't dare to say it" });
+  expect(g2.push("Then tell me, you glorious thing! I'm ready when you are.") + g2.endStep()).toBe("I'm ready when you are.");
+  // Alone, a narrator line says nothing: dropped whole.
+  const g3 = new ReplyGuard({ openers: [], userText: "I feel amazing" });
+  expect(g3.push("Well, based on the sound of that and your recent descriptions, I'd say you're definitely going places, George.") + g3.endStep()).toBe("");
+});
+
+test("scene filler is held, then dropped; outside a scene it stands", async () => {
+  const { isFillerOnly, needsFillerRetry } = await import("./replyGuards.ts");
+  expect(isFillerOnly("I'm so glad!")).toBe(true);
+  expect(isFillerOnly("What's on your mind?")).toBe(true);
+  expect(isFillerOnly("I'm so glad! That curve is something.")).toBe(false);
+  expect(isFillerOnly("That curve is something.")).toBe(false);
+  const scene = new ReplyGuard({ openers: [], userText: "oh my god, I love it", scene: true, maxSentences: 1 });
+  expect(scene.push("I'm so glad!") + scene.endStep()).toBe("");
+  const sceneLead = new ReplyGuard({ openers: [], userText: "oh god look at that", scene: true });
+  expect(sceneLead.push("I'm so glad! That curve is something tonight.") + sceneLead.endStep()).toBe("That curve is something tonight.");
+  // A lone bare ack is still real speech, even in a scene.
+  const ack = new ReplyGuard({ openers: [], userText: "just like me", scene: true, maxSentences: 1 });
+  expect(ack.push("Yeah.") + ack.endStep()).toBe("Yeah.");
+  // Without the scene flag the same glad line is kept (silence is worse).
+  expect(turn([], "hi", "I'm so glad!")).toBe("I'm so glad!");
+  // Retry predicate: only words the guard saw and rejected, once.
+  const base = { guardSaw: true, stepLeak: false, proactive: false, hasToolCalls: false, alreadyRetried: false };
+  expect(needsFillerRetry("", base)).toBe(true);
+  expect(needsFillerRetry("words", base)).toBe(false);
+  expect(needsFillerRetry("", { ...base, guardSaw: false })).toBe(false);
+  expect(needsFillerRetry("", { ...base, stepLeak: true })).toBe(false);
+  expect(needsFillerRetry("", { ...base, hasToolCalls: true })).toBe(false);
+  expect(needsFillerRetry("", { ...base, alreadyRetried: true })).toBe(false);
+});
+
+test("a filler starter opening recent turns is stripped, breaking the streak", () => {
+  const openers: string[] = [];
+  expect(turn(openers, "look at her", "Well, that curve is something.")).toBe("Well, that curve is something.");
+  // From the second recent "Well," on, the starter itself goes — the words
+  // after it are the content, as with the exact-opener rule.
+  expect(turn(openers, "and then", "Well, what's on your mind?")).toBe("What's on your mind?");
+  expect(turn(openers, "go on", "Well, looking at her is easy tonight.")).toBe("Looking at her is easy tonight.");
+  expect(openers.map((k) => k.split(" ")[0])).toEqual(["well", "what's", "looking"]);
+});
+
+test("the owner's name is capped per reply and not said back-to-back", () => {
+  const many = new ReplyGuard({ openers: [], userText: "describe her", ownerName: "George" });
+  const said = many.push("George, George, look at that curve, George.") + many.endStep();
+  expect(said.match(/\bGeorge\b/g)).toHaveLength(1);
+  expect(said).toContain("look at that curve");
+  const recent = new ReplyGuard({ openers: [], userText: "I feel amazing right now", ownerName: "George", ownerNameRecently: true });
+  expect(recent.push("That curve, George, is something else tonight.") + recent.endStep()).toBe("That curve is something else tonight.");
+  // A turn about himself may use the name once.
+  const self = new ReplyGuard({ openers: [], userText: "how do I look", ownerName: "George", ownerNameRecently: true });
+  expect(self.push("You look calm, George, tonight.") + self.endStep()).toBe("You look calm, George, tonight.");
+  // No owner configured: nothing is capped.
+  expect(turn([], "hi", "George, George, look at that.")).toBe("George, George, look at that.");
+});
+
+test("a fabricated self-quote is dropped; a real one stands", async () => {
+  const { isFabricatedQuote } = await import("./replyGuards.ts");
+  const recent = ["Don't hold back, I'll tell you the nasty, I promise I won't judge.", "You are my Judge."];
+  expect(isFabricatedQuote('The words are: "You are the judge, and I\'m ready to deliver the verdict."', recent, "What are the words?")).toBe(true);
+  expect(isFabricatedQuote('You said "I promise I won\'t judge" earlier.', recent, "hi")).toBe(false);
+  expect(isFabricatedQuote("The handle on screen is @alvainga.", recent, "hi")).toBe(false);
+  const g = new ReplyGuard({ openers: [], userText: "What are the words?", recentTexts: recent, liveSources: ["screen"] });
+  const said = g.push('The words are: "You are the judge, and I\'m ready to deliver the verdict." I can see her right there on the shared screen.') + g.endStep();
+  expect(said).toBe("I can see her right there on the shared screen.");
+  expect(said).not.toContain("verdict");
+});

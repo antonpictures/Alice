@@ -1,0 +1,536 @@
+// A live turn streams each model step on its own and the session stores the turn as
+// one text, so two steps' words must not run together: "On it.No workspace…".
+import { expect, test, vi } from "vitest";
+import type { ChatRequest, Message } from "@openlive/harness";
+import type { MessageBlock, SseEvent } from "@openlive/shared";
+import { foldBlock } from "../block-emit.ts";
+import { ToolSet } from "../capabilities/dispatch.ts";
+import { allowAll } from "../capabilities/approval.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, asksAboutView, asksAnything, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewFocus, viewKey } from "./turn-runner.ts";
+
+// A model that calls a tool on every step it is allowed to, and calls one anyway
+// when told not to, the worst a provider can do with the step cap.
+const asked: ChatRequest[] = [];
+// How the last, tool-free step goes: words, none, or an error over tool_choice "none".
+let final: "speak" | "silent" | "reject" = "speak";
+let protocol = "anthropic";
+// One-shot: the first collectTurn answers with this text and no tool call,
+// whatever the tools offered — a model that chose a filler reply over tools.
+let fillerOnce: string | null = null;
+// The next N collectTurn calls fail the way Ollama refuses an over-long
+// request at its loaded context size.
+let ctxRejects = 0;
+vi.mock("@openlive/harness", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@openlive/harness")>()),
+  streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); return req; },
+}));
+vi.mock("../turn.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../turn.ts")>()),
+  collectTurn: async (req: ChatRequest, emit: (e: SseEvent) => unknown) => {
+    if (ctxRejects > 0) {
+      ctxRejects--;
+      throw new Error('HTTP 400: {"error":{"message":"request (5939 tokens) exceeds the available context size (4096 tokens)"}}');
+    }
+    if (fillerOnce) {
+      const text = fillerOnce;
+      fillerOnce = null;
+      await emit({ type: "text_delta", text });
+      return { text, reasoning: "", toolCalls: [] as never[], usage: { input: 1, output: 1 } };
+    }
+    if (req.toolChoice === "none" && final === "reject") throw new Error("400 tool_choice none is not supported");
+    const text = (req.toolChoice === "none" && final === "speak") || !req.tools.length ? "Here is what I found." : "";
+    if (text) await emit({ type: "text_delta", text });
+    return { text, reasoning: "", toolCalls: [{ id: `c${asked.length}`, name: "look", arguments: "{}" }], usage: { input: 1, output: 1 } };
+  },
+}));
+vi.mock("../providers.js", () => ({
+  resolveLive: () => ({ provider: { keyless: true, protocol }, model: "m", apiKey: null }),
+  resolveVision: () => null,
+  liveReasoning: () => ({}),
+}));
+vi.mock("../prompt.js", async (importOriginal) => ({ ...(await importOriginal<typeof import("../prompt.ts")>()), buildLivePrompt: () => "SYSTEM" }));
+vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m }));
+vi.mock("../memory/notes.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../memory/notes.js")>()),
+  rememberedName: () => "George",
+}));
+const look = new ToolSet([{ name: "look", description: "", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: "seen" }], details: null }) }]);
+
+test("keeps a space between two steps' text in the saved turn", () => {
+  const blocks: MessageBlock[] = [];
+  foldBlock(blocks, { type: "text_delta", text: "On it." });
+  const next = "No workspace folder is set.";
+  foldBlock(blocks, { type: "text_delta", text: stepGap("On it.", next) + next });
+  expect(blocks).toEqual([{ type: "text", text: "On it. No workspace folder is set." }]);
+});
+
+test("adds nothing where the boundary already has whitespace or a side is empty", () => {
+  expect(stepGap("On it. ", "Next")).toBe("");
+  expect(stepGap("On it.", "\nNext")).toBe("");
+  expect(stepGap("", "Next")).toBe("");
+  expect(stepGap("On it.", "")).toBe("");
+});
+
+test("an identity question is answered from memory without asking the model or the camera", async () => {
+  expect(directNameQuestion("What is my name?")).toBe(true);
+  expect(directNameQuestion("What is my name written on this badge?")).toBe(false);
+  asked.length = 0;
+  final = "speak";
+  const events: SseEvent[] = [];
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("What is my name?", [], (e) => { events.push(e); }, new AbortController().signal);
+  expect(events.filter((e) => e.type === "text_delta")).toEqual([{ type: "text_delta", text: "You're George." }]);
+  expect(asked).toHaveLength(0);
+  expect((runner as unknown as { messages: Message[] }).messages.at(-1)).toMatchObject({ role: "assistant", text: "You're George." });
+});
+
+test("the same camera frame is not described again on an unrelated question", async () => {
+  expect(asksAboutView("What is two plus two?")).toBe(false);
+  expect(asksAboutView("Can you see me on camera?")).toBe(true);
+  const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
+  expect(viewKey(frame)).toBe(viewKey(frame));
+  expect(viewKey(frame)).not.toBe(viewKey([{ ...frame[0]!, data: "b3RoZXI=" }]));
+  // Perceptual: a moved cursor (2 bits) is the same view, a new scene is not,
+  // even with identical bytes underneath.
+  const hashed = (phash: string, data = "aGVsbG8=") => [{ data, mime: "image/jpeg", source: "screen" as const, phash }];
+  expect(hammingHex("ffffffffffffffff", "fffffffffffffffc")).toBe(2);
+  expect(hammingHex("ffffffffffffffff", "0000000000000000")).toBe(64);
+  expect(hammingHex("zz", "zz")).toBeNull();
+  expect(sameView(hashed("ffffffffffffffff"), hashed("fffffffffffffffc", "dGl0dGxl"))).toBe(true);
+  expect(sameView(hashed("ffffffffffffffff"), hashed("0000000000000000"))).toBe(false);
+  expect(sameView(hashed("ffffffffffffffff"), frame)).toBe(false); // hashless side falls back to bytes
+
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
+  expect(asked[0]!.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
+  expect(asked[0]!.messages.some((m) => m.text?.includes("The human in view is the owner of this computer"))).toBe(true);
+  const mark = asked.length;
+  await runner.runTurn("what is two plus two?", frame, () => {}, new AbortController().signal);
+  const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
+  expect(second.messages.at(-1)!.text).not.toContain("came with this");
+  expect(second.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(false);
+});
+
+test("an unchanged view leaves a last-glance note, not a re-description or an image", async () => {
+  const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
+  const mark = asked.length;
+  await runner.runTurn("what is two plus two?", frame, () => {}, new AbortController().signal);
+  const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
+  expect(second.messages.some((m) => m.text?.includes("Last glance"))).toBe(true);
+  expect(second.messages.some((m) => m.images?.length)).toBe(false);
+  expect(runner.stats).toEqual({ turns: 2, withImage: 1 });
+});
+
+test("a view question with no frame attached grabs one deterministically", async () => {
+  asked.length = 0;
+  final = "speak";
+  const session = { share: { showing: () => "screen" as const, frame: async () => ({ data: "aGVsbG8=", mime: "image/jpeg" }) } };
+  const runner = new LiveTurnRunner(look, session as never, { approve: allowAll });
+  await runner.runTurn("what is on my screen right now?", [], () => {}, new AbortController().signal);
+  expect(asked[0]!.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
+});
+
+test("a face in the camera keeps the view attached on unrelated turns", async () => {
+  const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
+  asked.length = 0;
+  final = "speak";
+  const session = { device: { detectFaces: async () => [{ x: 0, y: 0, width: 10, height: 10, confidence: 0.9, feature: [1, 2, 3] }] } };
+  const runner = new LiveTurnRunner(look, session as never, { approve: allowAll });
+  await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
+  const mark = asked.length;
+  await runner.runTurn("what is two plus two?", frame, () => {}, new AbortController().signal);
+  const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
+  expect(second.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
+  expect(runner.stats).toEqual({ turns: 2, withImage: 2 });
+});
+
+test("the call's prompt gains one language line outside English, and stays byte-identical in it", async () => {
+  const { withLanguage } = await import("../prompt.ts");
+  expect(withLanguage("PROMPT")).toBe("PROMPT");
+  expect(withLanguage("PROMPT", "en")).toBe("PROMPT");
+  expect(withLanguage("PROMPT", "ko")).toBe("PROMPT\n\n---\nAlways reply in Korean.");
+  expect(withLanguage("PROMPT", "uk")).toBe("PROMPT\n\n---\nAlways reply in Ukrainian.");
+  expect(withLanguage("PROMPT", "ru")).toBe("PROMPT\n\n---\nAlways reply in Russian.");
+});
+
+test("a turn that spends its tool budget still ends in a spoken reply, with every call answered", async () => {
+  asked.length = 0;
+  final = "speak";
+  const events: SseEvent[] = [];
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("dig into it", [], (e) => { events.push(e); }, new AbortController().signal);
+  expect(asked.map((r) => r.toolChoice)).toEqual([...Array(6).fill(undefined), "none"]);
+  expect(asked.at(-1)!.tools.map((t) => t.name)).toEqual(["look"]);
+  expect(events.filter((e) => e.type === "text_delta")).toEqual([{ type: "text_delta", text: "Here is what I found." }]);
+  const messages = (runner as unknown as { messages: Message[] }).messages;
+  expect(messages.at(-1)).toMatchObject({ role: "assistant", text: "Here is what I found.", toolCalls: undefined });
+  const called = messages.flatMap((m) => (m.role === "assistant" ? m.toolCalls ?? [] : []).map((c) => c.id));
+  const answered = messages.flatMap((m) => (m.role === "tool" ? [m.callId] : []));
+  expect(answered).toEqual(called);
+  expect(called).toHaveLength(6);
+});
+
+const spentTurn = async (how: typeof final, via = "anthropic") => {
+  asked.length = 0;
+  final = how;
+  protocol = via;
+  const events: SseEvent[] = [];
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  try { await runner.runTurn("dig into it", [], (e) => { events.push(e); }, new AbortController().signal); }
+  finally { final = "speak"; protocol = "anthropic"; }
+  const spoken = events.flatMap((e) => (e.type === "text_delta" ? [e.text] : []));
+  return { spoken, errors: events.filter((e) => e.type === "error"), last: (runner as unknown as { messages: Message[] }).messages.at(-1)! };
+};
+
+test("a last step that still says nothing ends in a short spoken line", async () => {
+  const { spoken, last } = await spentTurn("silent");
+  expect(spoken).toEqual([OUT_OF_STEPS]);
+  expect(last).toMatchObject({ role: "assistant", text: OUT_OF_STEPS, toolCalls: undefined });
+});
+
+test("a provider that refuses tool_choice none is asked once more without tools, where that is valid", async () => {
+  const { spoken, errors, last } = await spentTurn("reject", "openai-chat");
+  expect(asked.map((r) => [r.toolChoice, r.tools.length])).toEqual([...Array(6).fill([undefined, 1]), ["none", 1], [undefined, 0]]);
+  expect(spoken).toEqual(["Here is what I found."]);
+  expect(errors).toEqual([]);
+  expect(last).toMatchObject({ role: "assistant", text: "Here is what I found." });
+});
+
+test("over Anthropic, with tool calls in the history, a refusal is not retried without tools, and the line is spoken", async () => {
+  const { spoken, errors } = await spentTurn("reject");
+  expect(asked).toHaveLength(7);
+  expect(spoken).toEqual([OUT_OF_STEPS]);
+  expect(errors).toEqual([]);
+});
+
+test("sends only the newest three tool pictures, however many steps took one", async () => {
+  asked.length = 0;
+  final = "speak";
+  const shooting = new ToolSet([{ name: "look", description: "", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: "seen" }, { type: "image", data: "PNG", mime: "image/png" }], details: null }) }]);
+  const runner = new LiveTurnRunner(shooting, {}, { approve: allowAll });
+  await runner.runTurn("click through it", [], () => {}, new AbortController().signal);
+  const pictures = (r: ChatRequest) => r.messages.filter((m) => m.role === "tool" && m.images?.length).length;
+  expect(asked.map(pictures)).toEqual([0, 1, 2, 3, 3, 3, 3]);
+  expect(asked.at(-1)!.messages.filter((m) => m.role === "tool").map((m) => (m as { result: string }).result)).toEqual([
+    ...Array(3).fill("seen\n[screenshot removed]"), ...Array(3).fill("seen"),
+  ]);
+});
+
+test("keeps window state out of the stored turn and sends only the newest after it, every step", async () => {
+  asked.length = 0;
+  final = "speak";
+  let n = 0;
+  const watching = new ToolSet([{
+    name: "look", description: "", parameters: { type: "object", properties: {} },
+    execute: async () => { n++; return { content: [{ type: "text", text: "Done." }], state: [{ type: "text", text: `tree ${n}` }, { type: "image", data: `JPG${n}`, mime: "image/jpeg" }], details: null }; },
+  }]);
+  const runner = new LiveTurnRunner(watching, {}, { approve: allowAll });
+  await runner.runTurn("click through it", [], () => {}, new AbortController().signal);
+  const tails = asked.map((r) => r.messages.at(-1)!).map((m) => (m.role === "user" && m.transient ? m : null));
+  expect(tails[0]).toBeNull();
+  expect(tails.slice(1).map((m) => [/tree (\d+)/.exec(m!.text)?.[1], m!.images?.map((i) => i.data)])).toEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => [String(i), [`JPG${i}`]]),
+  );
+  // Each request repeats the one before it, tail aside, byte for byte.
+  const kept = (r: ChatRequest) => r.messages.filter((m) => !(m.role === "user" && m.transient));
+  for (let i = 1; i < asked.length; i++) {
+    expect(JSON.stringify(kept(asked[i]!).slice(0, kept(asked[i - 1]!).length))).toBe(JSON.stringify(kept(asked[i - 1]!)));
+  }
+  const stored = JSON.stringify((runner as unknown as { messages: Message[] }).messages);
+  expect(stored).not.toMatch(/tree \d|JPG/);
+});
+
+const screen = (n: number) => [{ data: `SCR${n}`, mime: "image/jpeg", source: "screen" as const }];
+const transients = (r: ChatRequest) => r.messages.filter((m) => m.role === "user" && m.transient);
+const stored = (runner: LiveTurnRunner) => (runner as unknown as { messages: Message[] }).messages;
+
+test("a shared screen never enters the stored turns: each request repeats the last byte for byte, and shows only this turn's frame", async () => {
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  const turns: number[] = [];
+  for (let n = 1; n <= 3; n++) {
+    await runner.runTurn(`turn ${n}`, screen(n), () => {}, new AbortController().signal);
+    turns.push(asked.length);
+  }
+  const kept = (r: ChatRequest) => r.messages.filter((m) => !(m.role === "user" && m.transient));
+  for (let i = 1; i < asked.length; i++) {
+    expect(JSON.stringify(kept(asked[i]!).slice(0, kept(asked[i - 1]!).length))).toBe(JSON.stringify(kept(asked[i - 1]!)));
+  }
+  // One transient per request, with one frame: the newest the user shared.
+  const frameOf = (i: number) => turns.findIndex((end) => i < end) + 1;
+  asked.forEach((r, i) => {
+    expect(transients(r)).toHaveLength(1);
+    expect(transients(r)[0]!.images).toEqual([{ data: `SCR${frameOf(i)}`, mime: "image/jpeg" }]);
+    expect(JSON.stringify(kept(r))).not.toMatch(/SCR\d/);
+  });
+  // As the last request had them: the history cap cuts the first turn after it.
+  expect(kept(asked.at(-1)!).filter((m) => m.role === "user").map((m) => (m as { text: string }).text)).toEqual(
+    [1, 2, 3].map((n) => `turn ${n}\n\n[The user's screen came with this. Only the newest view is shown, at the end, while they share.]`),
+  );
+});
+
+test("once the share stops, no frame is sent, and the earlier turns are untouched", async () => {
+  asked.length = 0;
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("look at this", screen(1), () => {}, new AbortController().signal);
+  const before = JSON.stringify(stored(runner));
+  const from = asked.length;
+  await runner.runTurn("never mind", [], () => {}, new AbortController().signal);
+  const reqs = asked.slice(from);
+  // Seven steps, no transient tail and no frame; then one plain-word retry:
+  // the mock's closing line repeats turn one's verbatim, the guard drops it,
+  // and the retry asks again without tools. Still no image anywhere.
+  expect(reqs.slice(0, 7).map((r) => transients(r).length)).toEqual(Array(7).fill(0));
+  expect(reqs.flatMap((r) => r.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images : [])))).toEqual([]);
+  expect(reqs).toHaveLength(8);
+  expect(JSON.stringify(stored(runner)).startsWith(before.slice(0, -1))).toBe(true);
+});
+
+test("an attached image stays on its turn for good, apart from the live view", async () => {
+  asked.length = 0;
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("this one", [{ data: "ATT", mime: "image/png", source: "attachment" }, ...screen(1)], () => {}, new AbortController().signal);
+  await runner.runTurn("and now", screen(2), () => {}, new AbortController().signal);
+  expect(stored(runner).find((m) => m.role === "user")).toMatchObject({ images: [{ data: "ATT", mime: "image/png" }] });
+  expect(transients(asked.at(-1)!)[0]!.images).toEqual([{ data: "SCR2", mime: "image/jpeg" }]);
+});
+
+test("the shared view and the window state ride in one transient message, the view first", async () => {
+  asked.length = 0;
+  let n = 0;
+  const watching = new ToolSet([{
+    name: "look", description: "", parameters: { type: "object", properties: {} },
+    execute: async () => { n++; return { content: [{ type: "text", text: "Done." }], state: [{ type: "text", text: `tree ${n}` }, { type: "image", data: `JPG${n}`, mime: "image/jpeg" }], details: null }; },
+  }]);
+  const runner = new LiveTurnRunner(watching, {}, { approve: allowAll });
+  await runner.runTurn("click through it", screen(1), () => {}, new AbortController().signal);
+  expect(asked.map((r) => transients(r).length)).toEqual(Array(7).fill(1));
+  expect(transients(asked[0]!)[0]!.images!.map((i) => i.data)).toEqual(["SCR1"]);
+  const tail = transients(asked.at(-1)!)[0]!;
+  expect(tail.images!.map((i) => i.data)).toEqual(["SCR1", "JPG6"]);
+  expect(tail.text).toMatch(/^\[You're viewing the user's screen live right now[^]*\n\nThe newest window state, left by look[^]*tree 6$/);
+});
+
+test("a call that can schedule is told the local time after the conversation, never in its stored turns or system prompt", async () => {
+  asked.length = 0;
+  final = "speak";
+  const scheduling = new ToolSet([{ ...look.list[0]!, group: "reminders" }]);
+  const runner = new LiveTurnRunner(scheduling, {}, { approve: allowAll });
+  await runner.runTurn("remind me at six", [], () => {}, new AbortController().signal);
+  expect(asked.length).toBeGreaterThan(1);
+  for (const r of asked) {
+    expect(transients(r)).toHaveLength(1);
+    expect(transients(r)[0]!.text).toMatch(/^It is now \d{1,2}:\d{2} [AP]M on \w+day, /);
+    expect(r.messages[0]).toEqual(asked[0]!.messages[0]);
+  }
+  expect(JSON.stringify(stored(runner))).not.toContain("It is now");
+});
+
+test("camera and screen both on: the model sees the shared screen, the camera stays local", () => {
+  const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
+  // The shared screen is the default subject: the two of them are watching it together.
+  expect(viewFocus([cam, scr], "oh god look at that")).toBe("screen");
+  expect(viewFocus([cam, scr], "what is she wearing")).toBe("screen");
+  expect(viewFocus([cam, scr], "what's on my screen")).toBe("screen");
+  expect(viewFocus([cam, scr], "make a correction")).toBe("screen");
+  // A turn about himself flips to the camera.
+  expect(viewFocus([cam, scr], "how do I look?")).toBe("camera");
+  expect(viewFocus([cam, scr], "am I on camera?")).toBe("camera");
+  expect(viewFocus([cam, scr], "what am I doing?")).toBe("camera");
+  // One source on: that source, whatever the turn says.
+  expect(viewFocus([cam], "what's on my screen")).toBe("none"); // no screen shared → never the camera as "your screen"
+  expect(viewFocus([scr], "how do I look?")).toBe("none"); // camera off → nothing to look at, said honestly
+  expect(viewFocus([scr], "what's on my screen")).toBe("screen");
+  expect(viewFocus([cam], "how do I look?")).toBe("camera");
+  expect(viewFocus([], "hello")).toBe("none");
+});
+
+test("the request carries only the focused frame: screen image in, camera out", async () => {
+  const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("what is that", [cam, scr], () => {}, new AbortController().signal);
+  const req = asked[0]!;
+  const images = req.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images : []));
+  expect(images.map((i) => i.data)).toEqual(["c2NyZWVu"]); // the screen only — the camera never leaves the machine
+  const note = req.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note).toContain("watching together"); // the shared screen is the subject, said in code
+});
+
+test("a moving shared screen is called moving; a still one is never called a video", async () => {
+  const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const, phash: "ffffffffffffffff", motion: true };
+  asked.length = 0;
+  final = "speak";
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's happening", [scr], () => {}, new AbortController().signal);
+  const note = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note).toContain("moving");
+  const still = { ...scr, motion: undefined };
+  asked.length = 0;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's happening", [still], () => {}, new AbortController().signal);
+  const note2 = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note2).not.toContain("moving");
+});
+
+test("nothing visual sent: the model is told it cannot see, on that request only", async () => {
+  asked.length = 0;
+  final = "speak";
+  // One runner, two turns: the note rides the request, never the stored conversation.
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("look at that", [], () => {}, new AbortController().signal);
+  const first = asked[0]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
+  expect(first).toContain("cannot see anything");
+  asked.length = 0;
+  await runner.runTurn("look at that", [], () => {}, new AbortController().signal);
+  const second = asked[0]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
+  expect(second.split("cannot see anything").length - 1).toBe(1); // this turn's note only, not accumulated
+});
+
+test("an idea about seeing is not a look: no frame, no describe, no deliberation", async () => {
+  // "Heartbeat from the camera ... she could pace to how hard you actually are"
+  expect(ideaTalk("Heartbeat from the camera (skin colour changes over seconds) → she could pace to how hard you actually are, not just what you say.")).toBe(true);
+  expect(ideaTalk("what if you could see my heartbeat")).toBe(true);
+  expect(ideaTalk("maybe someday the camera reads my pulse")).toBe(true);
+  // Real requests are not framed as ideas and stay looks.
+  expect(ideaTalk("could you read this?")).toBe(false);
+  expect(ideaTalk("I would like to see the picture")).toBe(false);
+  expect(ideaTalk("look at this")).toBe(false);
+  const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
+  asked.length = 0;
+  final = "speak";
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("she could pace to my heartbeat from the camera someday", [scr], () => {}, new AbortController().signal);
+  const req = asked[0]!;
+  const images = req.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images : []));
+  expect(images).toEqual([]); // the idea turn carries no view
+  const note = req.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note).not.toContain("You're viewing the user's");
+});
+
+test("the source that is on but not shown is named, so the model stops reconciling", async () => {
+  const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
+  asked.length = 0;
+  final = "speak";
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("the camera angle is weird", [cam, scr], () => {}, new AbortController().signal);
+  const note = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note).toContain("camera is on but is not part of this turn's view");
+  // And the flip: a self-turn shows the camera, names the screen.
+  asked.length = 0;
+  final = "speak";
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("am I on camera?", [cam, scr], () => {}, new AbortController().signal);
+  const note2 = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note2).toContain("screen is on but is not part of this turn's view");
+});
+
+test("a scene reply the guard rejects whole is re-asked once, bare and plain — never spoken", async () => {
+  const sceneLine = "I feel amazing right now. I'm stroking hard, taking a break, then stroking hard again";
+  const rejected = [
+    "I'm so glad!",
+    "You sound like you're on a fantastic rollercoaster, George.",
+    "Then tell me, you glorious thing!",
+  ];
+  for (const bad of rejected) {
+    asked.length = 0;
+    final = "speak";
+    fillerOnce = bad;
+    const events: SseEvent[] = [];
+    const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+    try {
+      await runner.runTurn(sceneLine, [], (e) => { events.push(e); }, new AbortController().signal);
+    } finally { fillerOnce = null; }
+    // The rejected line never reached the user; the retry's plain line did.
+    expect(events.filter((e) => e.type === "text_delta")).toEqual([{ type: "text_delta", text: "Here is what I found." }]);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]!.tools).toHaveLength(0); // bare: no tools on the retry
+    const retryText = asked[1]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
+    expect(retryText).toContain("That reply was dropped");
+    expect((runner as unknown as { messages: Message[] }).messages.at(-1)).toMatchObject({ role: "assistant", text: "Here is what I found." });
+  }
+  // The scene turn itself carried the rhythm note, in code.
+  expect(asked[0]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n")).toContain("mirror the rhythm");
+});
+
+test("a stated name is pinned: later, 'what's her name?' answers one name in code", async () => {
+  asked.length = 0;
+  final = "speak";
+  fillerOnce = null;
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  const ev1: SseEvent[] = [];
+  await runner.runTurn("Her name is Gigi.", [], (e) => { ev1.push(e); }, new AbortController().signal);
+  expect(ev1.filter((e) => e.type === "text_delta")).toEqual([{ type: "text_delta", text: "Saved Gigi to my notes." }]);
+  expect(asked).toHaveLength(0); // the save turn never reached a model
+  // Exchanges pass (the history cap would drop the naming turn)...
+  for (const t of ["tell me more", "look at that curve", "what else"]) {
+    final = "speak";
+    await runner.runTurn(t, [], () => {}, new AbortController().signal);
+  }
+  const beforeAsk = asked.length;
+  const ev2: SseEvent[] = [];
+  await runner.runTurn("What's her name?", [], (e) => { ev2.push(e); }, new AbortController().signal);
+  expect(ev2.filter((e) => e.type === "text_delta")).toEqual([{ type: "text_delta", text: "That's Gigi." }]);
+  expect(asked).toHaveLength(beforeAsk); // answered in code: no model, no candidate list
+  // ...and ordinary turns carry the pin so she is not forgotten mid-call.
+  final = "speak";
+  await runner.runTurn("describe her outfit", [{ data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const }], () => {}, new AbortController().signal);
+  const texts = asked.at(-1)!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
+  expect(texts).toContain("person on the shared screen is Gigi");
+  expect(texts).not.toContain("candidate");
+});
+
+test("a context-length refusal shrinks the request and asks again instead of erroring", async () => {
+  asked.length = 0;
+  final = "speak";
+  ctxRejects = 1;
+  const events: SseEvent[] = [];
+  try {
+    await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("hello there", [], (e) => { events.push(e); }, new AbortController().signal);
+  } finally { ctxRejects = 0; }
+  expect(events.filter((e) => e.type === "error")).toEqual([]);
+  expect(events.filter((e) => e.type === "text_delta")).toEqual([{ type: "text_delta", text: "Here is what I found." }]);
+  // One refused attempt, then the usual seven steps at the shrunk level.
+  expect(asked).toHaveLength(8);
+  expect(asked[1]!.maxTokens).toBe(1024); // the shrunk retry carries the smaller allowance
+});
+
+test("context refusals past the floor budget surface as the error, after every shrink level", async () => {
+  asked.length = 0;
+  final = "speak";
+  ctxRejects = 99;
+  const events: SseEvent[] = [];
+  try {
+    await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("hello there", [], (e) => { events.push(e); }, new AbortController().signal);
+  } finally { ctxRejects = 0; }
+  expect(events.filter((e) => e.type === "text_delta")).toEqual([]);
+  expect(events.filter((e) => e.type === "error")).toHaveLength(1);
+  expect(asked).toHaveLength(4); // full request + three shrunk levels, then it gives up
+});
+
+test("a question inside a feeling statement gets a second sentence, not the scene cap", () => {
+  // The exact turn: love + a question, but no "?" at the end, so it classifies as a scene.
+  const turn = "My heart is beating so hard in my chest and I'm stroking right now. I love you so much. Please tell me what am I looking at when I'm stroking. That is what's so important.";
+  expect(asksAnything(turn)).toBe(true);
+  expect(sceneSentences(turn)).toBe(2);
+  expect(sceneSentences("I'm stroking hard, taking a break, then stroking again")).toBe(1);
+  expect(sceneSentences("oh god I'm stroking")).toBe(1);
+  // A plain question is not a scene, but the helper agrees it asks.
+  expect(asksAnything("what is two plus two?")).toBe(true);
+  expect(asksAnything("mmm")).toBe(false);
+});
+
+test("'describe what I'm doing' is answered from the view, said in code", async () => {
+  asked.length = 0;
+  final = "speak";
+  const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("please describe in detail what I'm doing right now", [cam], () => {}, new AbortController().signal);
+  const note = asked[0]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
+  expect(note).toContain("not what he said he was doing");
+});

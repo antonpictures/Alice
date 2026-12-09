@@ -1,0 +1,442 @@
+// The filesystem half of memory: plain files a person can read, grep, edit and
+// back up. SQLite stays the write-ahead source of truth; these are projections
+// written as turns land and facts are consolidated.
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { DATA_DIR } from "./paths";
+import type { MessageRole } from "@openlive/shared";
+
+export const MEMORY_DIR = resolve(DATA_DIR, "memory");
+const CHATS = resolve(MEMORY_DIR, "chats");
+const PEOPLE = resolve(MEMORY_DIR, "people");
+const PROPS = resolve(MEMORY_DIR, "props");
+
+const dir = (p: string) => mkdirSync(p, { recursive: true });
+const stamp = (at: string | number) => new Date(at).toISOString();
+const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "item";
+const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+
+export const transcriptPath = (chatId: string): string => resolve(CHATS, `${slug(chatId)}.md`);
+
+/** One chat per file, in chronological order — `grep -n "bikini" data/memory/chats/*.md`. */
+export function appendTranscript(chatId: string, seq: number, role: MessageRole, text: string, createdAt: string): void {
+  const body = clean(text);
+  if (!body) return;
+  dir(CHATS);
+  appendFileSync(transcriptPath(chatId), `\n## ${seq} · ${role} · ${stamp(createdAt)}\n${body}\n`, "utf8");
+}
+
+export interface Fact {
+  kind: "person" | "object" | "event" | "preference" | "fact";
+  text: string;
+  at?: string;
+  chatId?: string;
+  seq?: number;
+  source?: string;
+}
+
+/** Rebuild the human-readable index from the append-only JSONL. Cheap: called
+ *  only by the background consolidator, never on the reply path. */
+function renderFacts(facts: Fact[]): void {
+  dir(MEMORY_DIR);
+  const byKind = new Map<Fact["kind"], Fact[]>();
+  for (const f of facts) byKind.set(f.kind, [...(byKind.get(f.kind) ?? []), f]);
+  const out = ["# What OpenLive remembers", "", "One fact per line in `facts.jsonl`. This file is a readable view of it.", ""];
+  for (const [kind, list] of byKind) {
+    out.push(`## ${kind}`, ...list.map((f) => `- ${f.text}${f.at ? `  \`${stamp(f.at)}\`` : ""}`), "");
+  }
+  writeFileSync(resolve(MEMORY_DIR, "facts.md"), out.join("\n"), "utf8");
+}
+
+/** A fact worth keeping: a whole sentence about someone or something, not a
+ *  fragment, a clock reading, or filler the model happened to emit. */
+export const durableFact = (f: Fact): boolean => {
+  const t = clean(f.text);
+  if (t.length < 15) return false;
+  if (/^\d{1,2}:\d{2}/.test(t)) return false; // a clock reading is not a memory
+  if (!/^[A-Z]/.test(t)) return false; // "the facts from the memory." is a fragment
+  if (/\blike right when like\b|\bthe facts from\b/i.test(t)) return false;
+  // Junk the consolidator used to keep: questions filed as people, facts about
+  // the assistant filed as facts about the owner, and "came up" records whose
+  // quote never actually states the name ("Enjoy came up when the owner said:
+  // That's the receipt I wanted…"). Arunva/Alba-style records pass — the quote
+  // really does say "her name is X", spelled-out quotes pass too.
+  if (f.kind === "person" && /\?\s*$/.test(t)) return false;
+  if (/^the subject\b/i.test(t)) return false;
+  if (/\bspeaker of\s*["“]/i.test(t)) return false;
+  const came = t.match(/^(.+?)\s+came up when the owner said:\s*(.*)$/s);
+  if (came) {
+    const name = came[1]!.trim();
+    const quote = came[2]!;
+    const first = name.split(/\s+/)[0]!.toLowerCase();
+    if (["enjoy", "right", "left", "yeah", "saved", "hello", "thanks", "the"].includes(first)) return false;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const stated = new RegExp(`\\b(?:her|his|their|our|jer)\\s+name(?:'s|\\s+is)\\s+${esc}\\b`, "i").test(quote);
+    const spelled = quote.replace(/[^A-Za-z]/g, "").toLowerCase() === name.replace(/[^A-Za-z]/g, "").toLowerCase() && /^[\w.\s-]+$/.test(quote.trim());
+    if (!stated && !spelled) return false;
+  }
+  return true;
+};
+
+function writeFacts(facts: Fact[]): void {
+  dir(MEMORY_DIR);
+  writeFileSync(resolve(MEMORY_DIR, "facts.jsonl"), facts.map((f) => JSON.stringify(f)).join("\n") + (facts.length ? "\n" : ""), "utf8");
+  renderFacts(facts);
+}
+
+/** Remove one chat's contributions from people/ and props/. What it added is
+ *  withdrawn; what other facts still name stays. Rebuilt, never patched halfway. */
+function rebuildDerived(kept: Fact[], removed: Fact[]): void {
+  for (const f of removed) {
+    if (f.kind === "person") {
+      const file = resolve(PEOPLE, `${personOf(f.text)}.md`);
+      if (existsSync(file)) {
+        const body = readFileSync(file, "utf8");
+        const lines = body.split("\n");
+        const line = `- ${clean(f.text)}`;
+        const filtered = lines.filter((l) => l.trimEnd() !== line);
+        if (filtered.length !== lines.length) writeFileSync(file, filtered.join("\n").replace(/\n+$/, "\n"), "utf8");
+      }
+    }
+    if (f.kind === "object") {
+      const stillWanted = kept.some((k) => k.kind === "object" && slug(clean(k.text)) === slug(clean(f.text)));
+      if (!stillWanted) { try { rmSync(resolve(PROPS, `${slug(clean(f.text))}.md`), { force: true }); } catch { /* */ } }
+    }
+  }
+}
+
+/**
+ * A conversation deleted is its memory deleted. The per-chat transcript, its
+ * facts, any person/prop lines it added, its consolidator watermark, its saved
+ * files on disk. What was learned elsewhere, or before, stays.
+ */
+export function purgeChatMemory(chatId: string): void {
+  if (!chatId) return;
+  try { rmSync(transcriptPath(chatId), { force: true }); } catch { /* */ }
+  const facts = readFacts();
+  const removed = facts.filter((f) => f.chatId === chatId);
+  const kept = facts.filter((f) => f.chatId !== chatId);
+  if (removed.length) { writeFacts(kept); rebuildDerived(kept, removed); }
+  // A remembered face contributed by this conversation goes with it; one
+  // recorded before attribution, or by no conversation, stays.
+  const face = resolve(PEOPLE, "owner-face.md");
+  if (existsSync(face)) {
+    try { if (readFileSync(face, "utf8").includes(`- Conversation: ${chatId}`)) rmSync(face, { force: true }); } catch { /* */ }
+  }
+  purgeJournalAndPrints(chatId);
+  // The idle consolidator's watermark for this chat.
+  const watermarks = resolve(MEMORY_DIR, "consolidated.json");
+  if (existsSync(watermarks)) {
+    try {
+      const seen = JSON.parse(readFileSync(watermarks, "utf8")) as Record<string, number>;
+      if (chatId in seen) { delete seen[chatId]; writeFileSync(watermarks, JSON.stringify(seen), "utf8"); }
+    } catch { /* */ }
+  }
+}
+
+// ─── People roster + explorer journal ──────────────────────────────────────
+// The roster is who OpenLive knows a human by: name, handles, works, local
+// face prints, sightings. Plain JSON a person can read, grep and delete.
+
+export type PersonKind = "owner" | "named" | "public";
+
+export interface FacePrint { feature: number[]; chatId?: string; at: string }
+
+export interface PersonEntry {
+  slug: string;
+  name: string;
+  kind: PersonKind;
+  aliases: string[];
+  handles: string[];
+  works: string[];
+  prints: FacePrint[];
+  sightings: number;
+  firstSeen?: string;
+  lastSeen?: string;
+  /** Private count of the owner's admiration cues. Never read out unasked. */
+  admiredByOwner: number;
+  sourceChatIds: string[];
+}
+
+const PEOPLE_INDEX = resolve(PEOPLE, "index.json");
+export const journalPath = (): string => resolve(MEMORY_DIR, "explorer-journal.md");
+
+export function readPeopleIndex(): PersonEntry[] {
+  if (!existsSync(PEOPLE_INDEX)) return [];
+  try {
+    const raw = JSON.parse(readFileSync(PEOPLE_INDEX, "utf8")) as PersonEntry[];
+    return Array.isArray(raw) ? raw.filter((p) => p && typeof p.slug === "string" && typeof p.name === "string") : [];
+  } catch { return []; }
+}
+
+export function writePeopleIndex(entries: PersonEntry[]): void {
+  dir(PEOPLE);
+  writeFileSync(PEOPLE_INDEX, JSON.stringify(entries, null, 2) + "\n", "utf8");
+}
+
+const union = (a: string[] = [], b: string[] = []): string[] => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const s of [...a, ...b]) {
+    const t = clean(s);
+    const k = t.toLowerCase();
+    if (t && !seen.has(k)) { seen.add(k); out.push(t); }
+  }
+  return out;
+};
+
+/** Two names for the same human: equal, or one's first name a prefix of the
+ *  other's ("avaryana" and "Avaryana Rose"). The fuller name becomes the
+ *  canonical one; the shorter stays as an alias, so one person is never two. */
+export function samePersonName(a: string, b: string): boolean {
+  const k = (s: string) => clean(s).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+  const x = k(a), y = k(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const wx = x.split(" ")[0]!, wy = y.split(" ")[0]!;
+  if (Math.min(wx.length, wy.length) < 4) return false; // "Al" matches too much
+  return wx === wy || wx.startsWith(wy) || wy.startsWith(wx);
+}
+
+/** Add or update one human by name. A sighting bumps the count and stamps. */
+export function upsertPerson(
+  incoming: Partial<PersonEntry> & { name: string },
+  sighting?: { chatId?: string; at?: string },
+): PersonEntry {
+  const entries = readPeopleIndex();
+  const id = slug(incoming.slug ?? incoming.name);
+  const at = sighting?.at ?? new Date().toISOString();
+  const incomingName = clean(incoming.name);
+  let entry = entries.find((p) => p.slug === id);
+  // A name that only differs from a kept one by fullness merges into that
+  // person: "Her name is avaryana" attaches to Avaryana Rose, not a third soul.
+  if (!entry) {
+    const near = entries.find((p) => samePersonName(p.name, incomingName) || p.aliases.some((al) => samePersonName(al, incomingName)));
+    if (near) entry = near;
+  }
+  const merged = !!entry && entry.slug !== id;
+  if (!entry) {
+    entry = {
+      slug: id, name: incomingName, kind: incoming.kind ?? "named",
+      aliases: [], handles: [], works: [], prints: [], sightings: 0,
+      admiredByOwner: 0, sourceChatIds: [],
+    };
+    entries.push(entry);
+  }
+  if (merged) {
+    // Canonical name is the fuller one; the shorter form becomes an alias.
+    if (incomingName.length > entry.name.length) {
+      entry.aliases = union(entry.aliases, [entry.name]);
+      entry.name = incomingName;
+    } else if (incomingName && incomingName.toLowerCase() !== entry.name.toLowerCase()) {
+      entry.aliases = union(entry.aliases, [incomingName]);
+    }
+  } else {
+    entry.name = incomingName || entry.name;
+  }
+  if (incoming.kind) entry.kind = incoming.kind;
+  entry.aliases = union(entry.aliases, incoming.aliases);
+  entry.handles = union(entry.handles, incoming.handles);
+  entry.works = union(entry.works, incoming.works);
+  for (const print of incoming.prints ?? []) {
+    if (print.feature.length >= 10) entry.prints.push({ ...print, feature: print.feature.map((n) => Math.round(n * 1e6) / 1e6) });
+  }
+  if (entry.prints.length > 5) entry.prints = entry.prints.slice(-5);
+  entry.admiredByOwner = Math.max(entry.admiredByOwner, incoming.admiredByOwner ?? 0);
+  if (sighting) {
+    entry.sightings += 1;
+    entry.firstSeen ??= at;
+    entry.lastSeen = at;
+    if (sighting.chatId && !entry.sourceChatIds.includes(sighting.chatId)) entry.sourceChatIds.push(sighting.chatId);
+  }
+  writePeopleIndex(entries);
+  return entry;
+}
+
+/** One private admiration cue from the owner, counted on their profile. */
+export function bumpAdmiration(slugId: string): void {
+  const entries = readPeopleIndex();
+  const entry = entries.find((p) => p.slug === slugId);
+  if (!entry) return;
+  entry.admiredByOwner += 1;
+  writePeopleIndex(entries);
+}
+
+/** Delete a human everywhere: index entry, profile file, journal lines. */
+export function deletePersonProfile(slugId: string): void {
+  const id = slug(slugId);
+  writePeopleIndex(readPeopleIndex().filter((p) => p.slug !== id));
+  try { rmSync(resolve(PEOPLE, `${id}.md`), { force: true }); } catch { /* */ }
+  const file = journalPath();
+  if (existsSync(file)) {
+    const kept = readFileSync(file, "utf8").split("\n").filter((l) => !l.includes(`person:${id} `) && !l.trimEnd().endsWith(`person:${id}`));
+    writeFileSync(file, kept.join("\n"), "utf8");
+  }
+}
+
+/** Append one timestamped sighting. Timestamps are for later calculation and
+ *  recall ("who did I see Friday?"), never read out unless asked. */
+export function recordSighting(input: { who: string; slug?: string; evidence: string; chatId?: string; at?: string }): void {
+  dir(MEMORY_DIR);
+  const file = journalPath();
+  if (!existsSync(file)) writeFileSync(file, "# Explorer journal\n\nOne line per sighting: when, which conversation, who, and the evidence. Private, on this machine.\n", "utf8");
+  const at = input.at ?? new Date().toISOString();
+  appendFileSync(file, `- ${at} · chat:${input.chatId ?? "-"} · person:${input.slug ?? "unknown"} · ${clean(input.who)} — ${clean(input.evidence).slice(0, 200)}\n`, "utf8");
+  if (input.slug) upsertPerson({ name: input.who, slug: input.slug }, { chatId: input.chatId, at });
+}
+
+function purgeJournalAndPrints(chatId: string): void {
+  const file = journalPath();
+  if (existsSync(file)) {
+    const lines = readFileSync(file, "utf8").split("\n");
+    const kept = lines.filter((l) => !l.includes(`chat:${chatId} ·`));
+    if (kept.length !== lines.length) writeFileSync(file, kept.join("\n"), "utf8");
+  }
+  const entries = readPeopleIndex();
+  let changed = false;
+  for (const entry of entries) {
+    const prints = entry.prints.filter((p) => p.chatId !== chatId);
+    if (prints.length !== entry.prints.length) { entry.prints = prints; changed = true; }
+    if (entry.sourceChatIds.includes(chatId)) { entry.sourceChatIds = entry.sourceChatIds.filter((c) => c !== chatId); changed = true; }
+  }
+  // Sightings are recountable from what journal lines remain.
+  if (existsSync(file)) {
+    const remaining = readFileSync(file, "utf8").split("\n");
+    for (const entry of entries) {
+      const hits = remaining.filter((l) => l.includes(`person:${entry.slug} ·`));
+      if (hits.length !== entry.sightings) {
+        entry.sightings = hits.length;
+        entry.firstSeen = hits[0]?.slice(2, 26);
+        entry.lastSeen = hits.at(-1)?.slice(2, 26);
+        changed = true;
+      }
+    }
+  }
+  if (changed) writePeopleIndex(entries);
+}
+
+/** Drop facts that never should have been kept, and rebuild the readable view. */
+export function compactFacts(): number {
+  const facts = readFacts();
+  const kept = facts.filter(durableFact);
+  if (kept.length === facts.length) return 0;
+  // The derived people/props lines a dropped fact added go with it, so a
+  // pruned junk person does not linger as an orphan profile file.
+  rebuildDerived(kept, facts.filter((f) => !durableFact(f)));
+  writeFileSync(resolve(MEMORY_DIR, "facts.jsonl"), kept.map((f) => JSON.stringify(f)).join("\n") + (kept.length ? "\n" : ""), "utf8");
+  renderFacts(kept);
+  return facts.length - kept.length;
+}
+
+export function readFacts(): Fact[] {
+  const file = resolve(MEMORY_DIR, "facts.jsonl");
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8").split("\n").filter(Boolean).flatMap((line) => {
+    try { return [JSON.parse(line) as Fact]; } catch { return []; }
+  });
+}
+
+/** Append durable facts, de-duplicated by their text. Returns how many were new. */
+export function appendFacts(incoming: Fact[]): number {
+  const facts = readFacts();
+  const seen = new Set(facts.map((f) => clean(f.text).toLowerCase()));
+  const written: Fact[] = [];
+  for (const f of incoming) {
+    const text = clean(f.text);
+    if (!text || seen.has(text.toLowerCase()) || !durableFact({ ...f, text })) continue;
+    seen.add(text.toLowerCase());
+    const fact: Fact = { ...f, text, at: f.at ?? new Date().toISOString() };
+    facts.push(fact);
+    written.push(fact);
+    if (fact.kind === "person") writePersonFile(fact.text);
+    if (fact.kind === "object") writePropFile(fact.text);
+  }
+  if (written.length) {
+    dir(MEMORY_DIR);
+    appendFileSync(resolve(MEMORY_DIR, "facts.jsonl"), written.map((f) => JSON.stringify(f)).join("\n") + "\n", "utf8");
+    renderFacts(facts);
+  }
+  return written.length;
+}
+
+/** The first name a fact is about: the owner for "the user/owner", else the
+ *  capitalized name it carries ("Jade is jade.syret on Instagram."). */
+export function personOf(text: string): string {
+  if (/\b(?:the\s+)?(?:user|owner)\b/i.test(text)) return "owner";
+  const name = text.match(/\b([A-Z][a-z]{2,})\b/)?.[1];
+  return name ? slug(name) : "owner";
+}
+
+function writePersonFile(text: string): void {
+  dir(PEOPLE);
+  const who = personOf(text);
+  const file = resolve(PEOPLE, `${who}.md`);
+  const head = existsSync(file)
+    ? readFileSync(file, "utf8").trimEnd()
+    : who === "owner" ? "# Owner\n\nThe human who owns this computer.\n" : `# ${who.charAt(0).toUpperCase()}${who.slice(1)}\n\nA human the owner introduced.\n`;
+  if (head.includes(text)) return;
+  writeFileSync(file, `${head}\n- ${text}\n`, "utf8");
+}
+
+/** A human the owner named, with whatever handle was actually on screen. A real
+ *  write, so "I have noted this information" is only said when it is true. */
+export function rememberPerson(name: string, handle?: string, note?: string, chatId?: string): void {
+  const facts: Fact[] = [];
+  if (handle) facts.push({ kind: "person", text: `${name} is ${handle} on Instagram.`, ...(chatId ? { chatId } : {}) });
+  const said = note ? clean(note) : "";
+  if (said) facts.push({ kind: "person", text: `${name} came up when the owner said: ${said.slice(0, 160)}`, ...(chatId ? { chatId } : {}) });
+  if (!facts.length) facts.push({ kind: "person", text: `${name} was introduced by the owner.`, ...(chatId ? { chatId } : {}) });
+  appendFacts(facts);
+}
+
+/** The human-readable people profile files, by name. */
+export function listPeopleFiles(): { name: string; body: string }[] {
+  if (!existsSync(PEOPLE)) return [];
+  return readdirSync(PEOPLE).filter((f) => f.endsWith(".md")).map((f) => ({
+    name: f.replace(/\.md$/, ""),
+    body: readFileSync(resolve(PEOPLE, f), "utf8").trim(),
+  }));
+}
+
+/** What is on disk about a human, by name or handle, or null. */
+export function findPerson(query: string): string | null {
+  if (!existsSync(PEOPLE)) return null;
+  const q = clean(query).toLowerCase();
+  for (const f of readdirSync(PEOPLE)) {
+    if (!f.endsWith(".md")) continue;
+    const body = readFileSync(resolve(PEOPLE, f), "utf8");
+    if (f.toLowerCase().includes(q) || body.toLowerCase().includes(q)) return body;
+  }
+  return null;
+}
+
+/** An object the owner introduced stays attached to them, like a prop in a scene. */
+function writePropFile(text: string): void {
+  dir(PROPS);
+  const file = resolve(PROPS, `${slug(text)}.md`);
+  if (!existsSync(file)) writeFileSync(file, `# ${text}\n\nIntroduced by the owner. Tracked with them.\n`, "utf8");
+}
+
+/** A face memory is only a memory once it has actually been written. */
+export function rememberOwnerFace(description: string, source: string, chatId?: string): void {
+  dir(PEOPLE);
+  const file = resolve(PEOPLE, "owner-face.md");
+  const from = chatId ? `- Conversation: ${clean(chatId)}\n` : "";
+  writeFileSync(file, `# Owner's face\n\n- ${clean(description)}\n- Source: ${clean(source)}\n- Recorded: ${new Date().toISOString()}\n${from}`, "utf8");
+}
+
+export function ownerFaceRemembered(): boolean {
+  return existsSync(resolve(PEOPLE, "owner-face.md"));
+}
+
+/** Substring/word search over consolidated facts. No FTS needed for hundreds of lines. */
+export function searchFacts(query: string, limit = 6): Fact[] {
+  const terms = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!terms.length) return [];
+  return readFacts()
+    .map((f) => ({ f, score: terms.filter((t) => f.text.toLowerCase().includes(t)).length }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((x) => x.f);
+}
