@@ -79,6 +79,27 @@ describe("face driver: eyes, brows, gaze", () => {
     expect(serious.browTilt).toBeGreaterThan(0.4);
   });
 
+  it("keeps eye contact like a conversation: averts while speaking, lands back on the listener at turn end", () => {
+    const d = createFaceDriver(seeded());
+    const speaking = drive(d, { ...base, low: 0.4, mid: 0.3, high: 0.2, all: 0.35 }, 1.5);
+    expect(speaking.gazeX).toBeLessThan(-0.25); // averted to her left, first utterance
+    expect(speaking.gazeY).toBeGreaterThan(0.15); // and down, gathering the thought
+    const landed = drive(d, { ...base, state: "listening" }, 1.2);
+    expect(Math.abs(landed.gazeX)).toBeLessThan(0.15); // back on you as the turn ends
+  });
+
+  it("glances back at the listener mid-speech, and averts to the other side next utterance", () => {
+    const held = drive(createFaceDriver(seeded()), { ...base, low: 0.4, mid: 0.3, high: 0.2, all: 0.35 }, 1);
+    const glancing = drive(createFaceDriver(seeded()), { ...base, low: 0.4, mid: 0.3, high: 0.2, all: 0.35 }, 2.55);
+    expect(glancing.gazeX).toBeGreaterThan(held.gazeX + 0.15); // the glance-back window
+
+    const d = createFaceDriver(seeded());
+    drive(d, { ...base, low: 0.4, mid: 0.3, high: 0.2, all: 0.35 }, 1);
+    drive(d, { ...base, state: "listening" }, 0.3);
+    const second = drive(d, { ...base, low: 0.4, mid: 0.3, high: 0.2, all: 0.35 }, 1);
+    expect(second.gazeX).toBeGreaterThan(0.2); // other side this time
+  });
+
   it("looks up and away while thinking, at you while listening", () => {
     const thinking = drive(createFaceDriver(seeded()), { ...base, state: "thinking" }, 2);
     const listening = drive(createFaceDriver(seeded()), { ...base, state: "listening" }, 2);

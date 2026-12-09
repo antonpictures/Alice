@@ -10,7 +10,10 @@
 // asymmetric like the wave's own bands: fast attack so closures land, slow
 // release so vowels do not snap. Mood drives the upper face at full weight
 // and the mouth's smile is attenuated while speaking, so a grin never fights
-// the shape the voice needs. Around the features, dashed energy threads
+// the shape the voice needs. The eyes keep a conversation rhythm: on the
+// listener while her turn is coming, averted to alternating sides while she
+// speaks with a brief glance back every few seconds, and back on the
+// listener as her turn ends. Around the features, dashed energy threads
 // travel in rings — the orb's wave gathers at the eyes and mouth — brightening
 // and hurrying with the voice.
 
@@ -86,6 +89,9 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
   let lid = NEUTRAL.lid, brow = 0, tilt = 0, smile = NEUTRAL.smile;
   let mouthOpen = 0, mouthWidth = 1;
   let gazeX = 0, gazeY = 0, gazeTX = 0, gazeTY = 0, gazeUntil = 0;
+  // Eye-contact cycle while speaking: avert to one side per utterance, glance
+  // back every few seconds, and return to the listener at the turn's end.
+  let prevState = "", speakClock = 0, avertSide = -1, utterances = 0;
   let energy = 0, flow = 0;
   let nextBlink = 1.2 + rng() * 2, blinkStart = -1;
   const BLINK_DUR = 0.22;
@@ -140,11 +146,21 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
       }
 
       // Gaze: thinking looks up and away, listening looks at you, the rest wander.
+      // While SHE speaks the eyes avert to one side (alternating per utterance)
+      // with a brief glance back every ~3.2 s — the eye-contact rhythm Nuance
+      // uses for turn-taking — and land back on the listener as the turn ends.
+      if (speaking && prevState !== state) { speakClock = 0; avertSide = utterances++ % 2 === 0 ? -1 : 1; }
+      if (speaking) speakClock += dt;
+      prevState = state;
       if (reduced) { gazeTX = 0; gazeTY = 0; }
       else if (state === "thinking") { gazeTX = -0.45; gazeTY = -0.5; }
+      else if (speaking) {
+        const phase = speakClock % 3.2;
+        if (phase >= 2.2 && phase < 2.9) { gazeTX = 0; gazeTY = 0.1; }
+        else { gazeTX = avertSide * 0.55; gazeTY = 0.35; }
+      }
       else if (listening) { gazeTX = 0; gazeTY = 0.15; }
       else if (clock >= gazeUntil) wander();
-      if (!speaking && !listening && state !== "thinking" && clock >= gazeUntil) wander();
       gazeX = tau(gazeX, gazeTX, 0.45);
       gazeY = tau(gazeY, gazeTY, 0.45);
 
