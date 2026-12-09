@@ -4,6 +4,10 @@
 // a 2D context) — so the face is testable without a browser and the WebGL
 // shader is never touched.
 //
+// The features are drawn shaded, not lined: sclera/iris/lids for the eyes and
+// gradient lips (teeth and tongue on wide opens) for the mouth — the orb
+// keeps its glass and rainbow, the face inside it reads as a face.
+//
 // The mouth follows the bands, not phonemes: low-band energy opens the jaw,
 // high-band energy spreads the lips, and a high-dominant moment (a hiss) is
 // clamped shut so the orb never screams "AH" at an "sss". Smoothing is
@@ -188,7 +192,7 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
   if (!(r > 0)) return;
   const faceY = cy + pose.nod * r * 0.08;
   const eyeDX = r * 0.34, eyeY = faceY - r * 0.14;
-  const eyeW = r * 0.17, eyeH = r * 0.085;
+  const eyeW = r * 0.2, eyeH = r * 0.105;
   const lid = clamp01(pose.lidOpen) * (1 - pose.blink);
   const line = Math.max(1.5, r * 0.038);
   const halfW = r * 0.17 * pose.mouthWidth;
@@ -227,68 +231,238 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
     ctx.lineDashOffset = 0;
   }
 
-  // Brows: short arcs above the eyes, raised or lowered flat by the mood.
+  // Brows: short arcs above the eyes, raised or lowered flat by the mood — a
+  // soft wide pass under a darker core, so they read as hair, not chalk.
   const browY = eyeY - eyeH - r * 0.12 - pose.browRaise * r * 0.07;
   const browW = eyeW * 1.2;
-  ctx.strokeStyle = "rgba(238,246,255,0.68)";
-  ctx.lineWidth = line;
   for (const side of [-1, 1] as const) {
     const ex = cx + side * eyeDX;
     const innerX = ex - side * browW * 0.55, outerX = ex + side * browW * 0.55;
     const innerY = browY + pose.browTilt * r * 0.05;
-    ctx.beginPath();
-    ctx.moveTo(outerX, browY - pose.browTilt * r * 0.02);
-    ctx.quadraticCurveTo(cx + side * eyeDX, browY - r * 0.035, innerX, innerY);
+    const browPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(outerX, browY - pose.browTilt * r * 0.02);
+      ctx.quadraticCurveTo(cx + side * eyeDX, browY - r * 0.035, innerX, innerY);
+    };
+    browPath();
+    ctx.strokeStyle = "rgba(98,74,55,0.32)";
+    ctx.lineWidth = line * 1.5;
+    ctx.stroke();
+    browPath();
+    ctx.strokeStyle = "rgba(60,42,30,0.55)";
+    ctx.lineWidth = line * 0.75;
     ctx.stroke();
   }
 
-  // Eyes: lit almonds with a pupil that follows the gaze; a closing lid
-  // collapses the almond to a curved line, like a blink.
+  // Eyes: shaded eyeballs — sclera gradient, a hazel iris with limbal
+  // ring and catchlights that follows the gaze, lash line and lid crease. A
+  // closing lid collapses the almond to a lash curve, like a blink: the same
+  // signals as before (lidOpen, blink, gaze), a realistic finish.
   const gx = pose.gazeX * eyeW * 0.38, gy = pose.gazeY * eyeH * 0.5;
   for (const side of [-1, 1] as const) {
     const ex = cx + side * eyeDX;
+    const w = eyeW * 0.78, h = Math.max(eyeH * Math.min(lid, 1.05), r * 0.012);
+    const almond = () => {
+      ctx.beginPath();
+      ctx.moveTo(ex - w, eyeY);
+      ctx.quadraticCurveTo(ex, eyeY - h * 1.15, ex + w, eyeY);
+      ctx.quadraticCurveTo(ex, eyeY + h * 0.95, ex - w, eyeY);
+      ctx.closePath();
+    };
     if (lid < 0.22) {
       ctx.beginPath();
-      ctx.moveTo(ex - eyeW * 0.7, eyeY);
-      ctx.quadraticCurveTo(ex, eyeY + eyeH * 0.55, ex + eyeW * 0.7, eyeY);
-      ctx.strokeStyle = "rgba(240,248,255,0.85)";
-      ctx.lineWidth = line;
+      ctx.moveTo(ex - w, eyeY);
+      ctx.quadraticCurveTo(ex, eyeY + h * 0.85, ex + w, eyeY);
+      ctx.strokeStyle = "rgba(48,34,30,0.65)";
+      ctx.lineWidth = line * 0.7;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex - w * 0.8, eyeY + h * 0.25);
+      ctx.quadraticCurveTo(ex, eyeY + h * 1.15, ex + w * 0.8, eyeY + h * 0.25);
+      ctx.strokeStyle = "rgba(150,102,92,0.35)";
+      ctx.lineWidth = line * 0.4;
       ctx.stroke();
       continue;
     }
     ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(ex, eyeY, eyeW * 0.72, Math.max(eyeH * lid, r * 0.012), 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(240,248,255,0.88)";
+    almond();
+    const sclera = ctx.createLinearGradient(0, eyeY - h, 0, eyeY + h);
+    sclera.addColorStop(0, "rgba(240,235,230,0.98)");
+    sclera.addColorStop(0.55, "rgba(253,253,251,0.98)");
+    sclera.addColorStop(1, "rgba(212,219,228,0.98)");
+    ctx.fillStyle = sclera;
     ctx.fill();
     ctx.clip();
+    const ix = ex + gx, iy = eyeY + gy;
+    const ir = Math.max(Math.min(eyeH * 0.72, h * 0.78), r * 0.01);
+    const iris = ctx.createRadialGradient(ix, iy, ir * 0.1, ix, iy, ir);
+    iris.addColorStop(0, "#b08a5a");
+    iris.addColorStop(0.55, "#85603c");
+    iris.addColorStop(0.85, "#5a3d24");
+    iris.addColorStop(1, "#382613");
     ctx.beginPath();
-    ctx.ellipse(ex + gx, eyeY + gy, eyeW * 0.3, eyeH * 0.52 * lid, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(10,16,28,0.9)";
+    ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+    ctx.fillStyle = iris;
     ctx.fill();
+    ctx.strokeStyle = "rgba(240,220,180,0.22)";
+    ctx.lineWidth = Math.max(0.6, ir * 0.05);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(ix + Math.cos(a) * ir * 0.45, iy + Math.sin(a) * ir * 0.45);
+      ctx.lineTo(ix + Math.cos(a) * ir * 0.88, iy + Math.sin(a) * ir * 0.88);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir * 0.44, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b0d0a";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir * 0.93, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(26,18,10,0.65)";
+    ctx.lineWidth = Math.max(0.7, ir * 0.14);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ix - ir * 0.34, iy - ir * 0.38, ir * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix + ir * 0.3, iy + ir * 0.34, ir * 0.08, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fill();
+    const lidShadow = ctx.createLinearGradient(0, eyeY - h * 1.15, 0, eyeY + h * 0.2);
+    lidShadow.addColorStop(0, "rgba(112,76,66,0.38)");
+    lidShadow.addColorStop(1, "rgba(112,76,66,0)");
+    ctx.fillStyle = lidShadow;
+    ctx.fillRect(ex - w, eyeY - h * 1.2, w * 2, h * 1.4);
     ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(ex - w, eyeY);
+    ctx.quadraticCurveTo(ex, eyeY - h * 1.15, ex + w, eyeY);
+    ctx.strokeStyle = "rgba(48,34,30,0.6)";
+    ctx.lineWidth = line * 0.62;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ex - w * 0.82, eyeY - h * 1.3);
+    ctx.quadraticCurveTo(ex, eyeY - h * 1.64, ex + w * 0.82, eyeY - h * 1.3);
+    ctx.strokeStyle = "rgba(122,84,72,0.28)";
+    ctx.lineWidth = line * 0.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ex - w * 0.85, eyeY + h * 0.18);
+    ctx.quadraticCurveTo(ex, eyeY + h * 1.02, ex + w * 0.85, eyeY + h * 0.18);
+    ctx.strokeStyle = "rgba(150,102,92,0.3)";
+    ctx.lineWidth = line * 0.4;
+    ctx.stroke();
   }
 
-  // Mouth: a smile arc at rest, a soft dark opening while speaking. The
-  // smile's sag survives only at the corners, so speech stays readable.
+  // Mouth: shaded lips, not lines — a darker upper lip and a fuller lighter
+  // lower one at rest; while speaking, a gradient lip body around a dark
+  // cavity with teeth (and tongue on wide opens) inside. The smile's sag
+  // survives only at the corners, so speech stays readable.
   const sag = r * (0.015 + pose.smile * 0.05);
+  const left = cx - halfW, right = cx + halfW;
   if (pose.mouthOpen < 0.05) {
+    const lipFull = r * 0.07 + Math.max(0, sag);
+    const seamY = my + sag * 1.2 + lipFull * 0.28;
+    const upper = ctx.createLinearGradient(0, my - r * 0.03, 0, my + lipFull * 0.4);
+    upper.addColorStop(0, "rgba(158,84,80,0.92)");
+    upper.addColorStop(1, "rgba(176,98,92,0.92)");
     ctx.beginPath();
-    ctx.moveTo(cx - halfW, my);
-    ctx.quadraticCurveTo(cx, my + sag * 2, cx + halfW, my);
-    ctx.strokeStyle = "rgba(240,248,255,0.8)";
-    ctx.lineWidth = line;
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(cx - halfW, my);
-    ctx.quadraticCurveTo(cx, my + sag + openH * 1.6, cx + halfW, my);
-    ctx.quadraticCurveTo(cx, my + sag * 0.3 + openH * 0.35, cx - halfW, my);
+    ctx.moveTo(left, my);
+    ctx.quadraticCurveTo(cx - halfW * 0.4, my - r * 0.02, cx, my - r * 0.004);
+    ctx.quadraticCurveTo(cx + halfW * 0.4, my - r * 0.02, right, my);
+    ctx.quadraticCurveTo(cx, seamY, left, my);
     ctx.closePath();
-    ctx.fillStyle = "rgba(10,16,28,0.45)";
+    ctx.fillStyle = upper;
     ctx.fill();
-    ctx.strokeStyle = "rgba(240,248,255,0.75)";
-    ctx.lineWidth = line * 0.8;
+    const lower = ctx.createLinearGradient(0, my, 0, my + lipFull * 1.4);
+    lower.addColorStop(0, "rgba(196,122,110,0.95)");
+    lower.addColorStop(1, "rgba(168,92,88,0.95)");
+    ctx.beginPath();
+    ctx.moveTo(left, my);
+    ctx.quadraticCurveTo(cx, seamY, right, my);
+    ctx.quadraticCurveTo(cx, my + sag * 1.2 + lipFull * 1.3, left, my);
+    ctx.closePath();
+    ctx.fillStyle = lower;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx, my + sag * 1.2 + lipFull * 0.75, halfW * 0.42, lipFull * 0.3, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,220,205,0.20)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(left, my);
+    ctx.quadraticCurveTo(cx, seamY, right, my);
+    ctx.strokeStyle = "rgba(90,42,36,0.72)";
+    ctx.lineWidth = line * 0.5;
+    ctx.stroke();
+    for (const x of [left, right]) {
+      ctx.beginPath();
+      ctx.arc(x, my, line * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(96,48,42,0.35)";
+      ctx.fill();
+    }
+  } else {
+    const outer = () => {
+      ctx.beginPath();
+      ctx.moveTo(left, my);
+      ctx.quadraticCurveTo(cx, my + sag + openH * 1.6, right, my);
+      ctx.quadraticCurveTo(cx, my + sag * 0.3 + openH * 0.35, left, my);
+      ctx.closePath();
+    };
+    const iw = halfW * 0.7;
+    const cavity = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - iw, my + openH * 0.45);
+      ctx.quadraticCurveTo(cx, my + sag * 0.3 + openH * 0.1, cx + iw, my + openH * 0.45);
+      ctx.quadraticCurveTo(cx, my + sag + openH * 1.45, cx - iw, my + openH * 0.45);
+      ctx.closePath();
+    };
+    outer();
+    const lipBody = ctx.createLinearGradient(0, my - r * 0.01, 0, my + openH * 1.3);
+    lipBody.addColorStop(0, "rgba(166,92,86,0.97)");
+    lipBody.addColorStop(0.5, "rgba(146,76,78,0.97)");
+    lipBody.addColorStop(1, "rgba(186,112,104,0.97)");
+    ctx.fillStyle = lipBody;
+    ctx.fill();
+    cavity();
+    const cavGrad = ctx.createLinearGradient(0, my, 0, my + openH * 1.5);
+    cavGrad.addColorStop(0, "#3d1218");
+    cavGrad.addColorStop(0.7, "#571a20");
+    cavGrad.addColorStop(1, "#6e2a30");
+    ctx.fillStyle = cavGrad;
+    ctx.fill();
+    if (pose.mouthOpen > 0.35) {
+      ctx.save();
+      cavity();
+      ctx.clip();
+      const teethH = openH * 0.34;
+      const teeth = ctx.createLinearGradient(0, my, 0, my + teethH * 1.6);
+      teeth.addColorStop(0, "#f6f1e8");
+      teeth.addColorStop(1, "#ddd5c8");
+      ctx.beginPath();
+      ctx.moveTo(cx - iw * 0.92, my + openH * 0.16);
+      ctx.quadraticCurveTo(cx, my + sag * 0.3 + openH * 0.02, cx + iw * 0.92, my + openH * 0.16);
+      ctx.lineTo(cx + iw * 0.8, my + openH * 0.16 + teethH);
+      ctx.quadraticCurveTo(cx, my + sag * 0.3 + openH * 0.02 + teethH * 1.35, cx - iw * 0.8, my + openH * 0.16 + teethH);
+      ctx.closePath();
+      ctx.fillStyle = teeth;
+      ctx.fill();
+      ctx.restore();
+    }
+    if (pose.mouthOpen > 0.55) {
+      ctx.save();
+      cavity();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(cx, my + openH * 1.08 + sag, iw * 0.62, openH * 0.4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(182,102,100,0.9)";
+      ctx.fill();
+      ctx.restore();
+    }
+    outer();
+    ctx.strokeStyle = "rgba(100,54,48,0.5)";
+    ctx.lineWidth = line * 0.42;
     ctx.stroke();
   }
 

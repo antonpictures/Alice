@@ -133,8 +133,10 @@ describe("drawFace", () => {
     const ctx = {
       save: vi.fn(() => calls.push("save")), restore: vi.fn(() => calls.push("restore")),
       beginPath: vi.fn(), closePath: vi.fn(), clip: vi.fn(),
-      moveTo: vi.fn(), quadraticCurveTo: vi.fn(), ellipse: vi.fn(),
+      moveTo: vi.fn(), quadraticCurveTo: vi.fn(), ellipse: vi.fn(), fillRect: vi.fn(), lineTo: vi.fn(),
       arc: vi.fn(() => calls.push("arc")), fill: vi.fn(() => calls.push("fill")), stroke: vi.fn(() => calls.push("stroke")),
+      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
       setLineDash: vi.fn(),
       lineCap: "", lineJoin: "", strokeStyle: "", fillStyle: "", lineWidth: 0, lineDashOffset: 0,
     };
@@ -143,20 +145,22 @@ describe("drawFace", () => {
 
   const neutral: FacePose = { lidOpen: 0.92, blink: 0, browRaise: 0, browTilt: 0, smile: 0.3, mouthOpen: 0, mouthWidth: 1, gazeX: 0, gazeY: 0, nod: 0, energy: 0, flow: 0, still: false };
 
-  it("draws brows, eyes and a smile arc inside a clip, and restores the context", () => {
+  it("draws shaded brows, eyes and lips inside a clip, and restores the context", () => {
     const { ctx, calls, raw } = stubCtx();
     drawFace(ctx, 100, 100, 80, neutral);
     expect(raw.clip).toHaveBeenCalled();
-    expect(calls.filter((c) => c === "stroke").length).toBeGreaterThanOrEqual(3); // 2 brows + mouth
-    expect(calls.filter((c) => c === "fill").length).toBeGreaterThanOrEqual(2); // 2 eyes (pupil clipped in)
+    expect(raw.createRadialGradient).toHaveBeenCalled(); // irises
+    expect(calls.filter((c) => c === "stroke").length).toBeGreaterThanOrEqual(10); // brows, lashes, seams
+    expect(calls.filter((c) => c === "fill").length).toBeGreaterThanOrEqual(10); // sclera, iris, pupil, lips
     expect(calls.at(-1)).toBe("restore");
   });
 
-  it("opens a filled mouth while speaking and collapses the eyes on a blink", () => {
-    const { ctx, raw } = stubCtx();
+  it("opens layered lips while speaking (body, cavity, teeth, tongue) and blinds the eyes on a blink", () => {
+    const { ctx, calls, raw } = stubCtx();
     drawFace(ctx, 100, 100, 80, { ...neutral, mouthOpen: 0.8, blink: 1 });
-    // The two almond fills are gone (eyes are lid lines now); the mouth fill is the one fill.
-    expect(raw.fill).toHaveBeenCalledTimes(1);
+    // No iris while blinking: the eyes are lid lines now.
+    expect(raw.createRadialGradient).not.toHaveBeenCalled();
+    expect(calls.filter((c) => c === "fill").length).toBeGreaterThanOrEqual(4);
   });
 
   it("orbits thread rings around the eyes and mouth while alive, and none when still", () => {
