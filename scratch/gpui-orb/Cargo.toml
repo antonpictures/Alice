@@ -1,0 +1,13 @@
+[package]
+name = "gpui-orb"
+version = "0.1.0"
+edition = "2024"
+description = "Native GPUI sibling of the OpenLive web orb (scratch prototype, not part of the app)"
+
+[dependencies]
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+
+[profile.release]
+lto = true
+codegen-units = 1

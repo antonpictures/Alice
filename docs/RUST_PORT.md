@@ -66,6 +66,27 @@ TypeScript there.** (Proven by measurement, not opinion.)
    ACP server-side does not — that part stays TypeScript or gets a thin
    bridge. Highest cost per line, last.
 
+## GPUI (evaluated 2026-12-09)
+
+Zed's GPU UI framework left the Zed repo today: own repo
+(`zed-industries/gpui`), Apache-2.0, crates.io `gpui` 0.3.0 (pre-1.0,
+breaking changes possible; Zed keeps merge rights). Two takeaways:
+
+- **Dual-target precedent (validates our current structure).** Delta
+  compiles the same Rust GPUI renderer to desktop and to WASM in a browser
+  tab — the same split OpenLive already has (Electron window + web on
+  47834), which we serve from one TypeScript codebase, the cheap correct
+  answer today. The precedent matters only if the orb renderer ever moves
+  to Rust+wgpu: then one Rust renderer serves both surfaces instead of
+  GLSL for the browser plus a second renderer for native.
+- **Verdict for the app: no dependency.** GPUI owns the window, the event
+  loop, and every pixel; it has no display-capture/webview path, and the
+  orb is a WebGL2 canvas fed by the browser audio graph. Adopting it means
+  rewriting the renderer and losing screen share, TCC flows, tray, and
+  the always-on-top Flow windows. A small standalone GPUI orb is kept as a
+  native sibling showcase under `scratch/gpui-orb/` — separate from the
+  app, no risk to it, sized/measured like everything else here.
+
 ## Keep the old tech (decided)
 
 - **Web UI + orb + WebGL** (`apps/web`): browsers render this; Rust has
