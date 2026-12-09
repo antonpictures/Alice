@@ -21,7 +21,8 @@ import { log } from "@/lib/log";
 import { verifyVoice, voiceprintStatus, type Verdict } from "./voiceprint";
 import { OtherVoices } from "@openlive/shared/speech/voiceprint";
 import { labelJudgment, sideTalk } from "./addressee";
-import { speechStats, type Feats } from "@openlive/shared/speech/addressee";
+import { type Feats } from "@openlive/shared/speech/addressee";
+import { speechStatsFast } from "./dspStats";
 
 // The on-device conversation loop (replaces the old server pipeline). Silero VAD
 // segments the user's speech; the selected STT engine transcribes it (Whisper in
@@ -512,7 +513,7 @@ export class VoiceEngine {
   /** How this segment sounded and when it came, for the side talk check.
    *  O(n) in its samples (speechStats). */
   private feats(audio: Float32Array, text: string, speaker?: string): Feats {
-    const s = speechStats(audio, text);
+    const s = speechStatsFast(audio, text);
     const relDb = s.db != null && this.userDb != null ? s.db - this.userDb : null;
     // The running level moves a fifth of the way to each sentence of the user's.
     if (s.db != null && (!speaker || speaker === "you")) this.userDb = this.userDb == null ? s.db : this.userDb + 0.2 * (s.db - this.userDb);

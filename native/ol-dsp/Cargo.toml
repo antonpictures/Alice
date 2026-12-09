@@ -5,6 +5,9 @@ edition = "2024"
 description = "Measured Rust proof for the speechStats audio kernel (see docs/RUST_PORT.md, Phase 1)"
 license = "Apache-2.0"
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [dependencies]
 
 [profile.release]

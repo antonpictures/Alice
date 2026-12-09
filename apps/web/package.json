@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-voice-assets.mjs",
+    "predev": "node scripts/copy-voice-assets.mjs && node scripts/copy-dsp-asset.mjs",
     "dev": "node scripts/dev.mjs",
-    "prebuild": "node scripts/copy-voice-assets.mjs",
+    "prebuild": "node scripts/copy-voice-assets.mjs && node scripts/copy-dsp-asset.mjs",
     "build": "next build --webpack",
     "typecheck": "tsc --noEmit"
   },

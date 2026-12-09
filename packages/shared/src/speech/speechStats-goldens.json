@@ -1,0 +1,58 @@
+{
+ "tone200_2s": {
+  "db": -23.016999020472166,
+  "energySd": 3.552713678800501e-14,
+  "pitch": 12,
+  "pitchSd": 0,
+  "rate": 0.5050505050505051
+ },
+ "tone150_8s": {
+  "db": -16.993467847802492,
+  "energySd": 1.4566126083082054e-13,
+  "pitch": 7.128091683889959,
+  "pitchSd": 4.1744385725905886e-14,
+  "rate": 0.12531328320802004
+ },
+ "modulated120_8s": {
+  "db": -18.84006268199725,
+  "energySd": 6.684612437912533,
+  "pitch": 3.3304077063469073,
+  "pitchSd": 0.07305299361403664,
+  "rate": 0.20920502092050208
+ },
+ "chirp_4s": {
+  "db": -23.406898513971925,
+  "energySd": 8.237731044374097,
+  "pitch": 17.567365197117482,
+  "pitchSd": 5.389249665988307,
+  "rate": 0.27322404371584696
+ },
+ "silence_2s": {
+  "db": null,
+  "energySd": null,
+  "pitch": null,
+  "pitchSd": null,
+  "rate": null
+ },
+ "short_50ms": {
+  "db": -23.016999020472163,
+  "energySd": null,
+  "pitch": null,
+  "pitchSd": null,
+  "rate": null
+ },
+ "empty": {
+  "db": null,
+  "energySd": null,
+  "pitch": null,
+  "pitchSd": null,
+  "rate": null
+ },
+ "long60_last8": {
+  "db": -16.993467847802492,
+  "energySd": 1.4566126083082054e-13,
+  "pitch": 7.128091683889959,
+  "pitchSd": 4.1744385725905886e-14,
+  "rate": 0.12531328320802004
+ }
+}

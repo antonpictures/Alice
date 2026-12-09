@@ -23,6 +23,7 @@ apps/desktop/release-build.json
 
 # vendored voice runtime assets (copied from node_modules by copy-voice-assets.mjs)
 apps/web/public/vad/
+apps/web/public/dsp/
 
 assets/milestone-200.png
 assets/milestone-200.svg

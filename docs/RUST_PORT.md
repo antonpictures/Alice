@@ -81,15 +81,31 @@ same instant). Remaining failure is the pre-existing Hindi golden.
 `pnpm typecheck` clean. Hotspot baselines: `speechStats` 5.71 ms,
 `normalizeSpeech` 0.057 ms/chunk, voice `pcm.ts` 0.06–0.5 ms/call.
 
-**Phase 1 — `native/ol-dsp` proof crate.** `speechStats` ported 1:1
-(word counting stays in JS — `Intl.Segmenter`; Rust returns the audio
+**Phase 1 — `native/ol-dsp`, wired behind a flag.** `speechStats` ported
+1:1 (word counting stays in JS — `Intl.Segmenter`; Rust returns the audio
 stats + `speech_secs`). Golden-output tests vs the TS original: 5/5 pass
-(tolerance 1e-3). Bench, same 8 s signal, this M5: **Rust 2.77 ms vs
-TS 5.71 ms = 2.06x** — passes the ≥2x gate natively. Compiles for
-`wasm32-unknown-unknown`. **Not wired into the app yet:** the gate that
-matters is the in-browser WASM number (WASM typically runs slower than
-native), measured before any flag lands. No napi binding — only the page
-calls this function.
+(tolerance 1e-3). Native bench: 2.77 ms vs TS 5.71 ms. In-page bench
+(Electron renderer, same signal): TS 5.65–6.63 ms vs WASM 3.01–4.35 ms;
+after f32 accumulation + slice-zip loops + simd128, **~2.1x** — passes the
+≥2x gate in the browser too. Wired as `speechStatsFast`
+(`apps/web/src/lib/live/dspStats.ts`): NEXT_PUBLIC_ORB_DSP=1 enables it,
+default off, TS fallback on any failure, word counting in JS. Module
+vendored same-origin to `public/dsp/` by `copy-dsp-asset.mjs` (39 KB).
+Drift guard: `packages/shared/src/speech/speechStats-goldens.json`
+asserted by `addressee-golden.test.ts` on the TS side and by the crate's
+golden tests on the Rust side. No napi binding — only the page calls
+this function.
+
+**Phase 2 — measured, all keep.** node:sqlite FTS5: insert 0.018 ms,
+MATCH over 2,000 docs 0.081 ms. flow-store JSONL: append 0.021 ms,
+read+fold 1,000 lines 0.33 ms total. Prompt assembly: `clockLine()`
+0.070 ms, `buildLivePrompt([])` 0.107 ms per turn. All noise against
+turn latencies of tens to hundreds of ms.
+
+**Bloat gate.** `pnpm audit:bloat` (`scripts/audit-bloat.mjs`, warn-only):
+baseline 0 orphan files, 0 unused dependencies, 77 unused value exports.
+Run before merging features; a new file must be imported from a real
+entry point or a test.
 
 ## GPUI (evaluated 2026-12-09)
 

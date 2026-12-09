@@ -16,6 +16,7 @@
     "db:reset": "pnpm --filter @openlive/db reset",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "audit:bloat": "node scripts/audit-bloat.mjs",
     "voice:regress": "pnpm --filter @openlive/voice-regress regress",
     "voice:bakeoff": "pnpm --filter @openlive/voice-regress bakeoff",
     "voice:capture": "pnpm --filter @openlive/voice-regress capture",

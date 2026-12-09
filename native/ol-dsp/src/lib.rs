@@ -82,20 +82,22 @@ pub fn speech_stats(pcm: &[f32]) -> SpeechStats {
         .map(|fi| fi * HOP)
         .collect();
 
-    // Pitch per speech frame by autocorrelation.
+    // Pitch per speech frame by autocorrelation. f32 accumulation here:
+    // the TS original (f64 in JS) vectorizes on Float32Array, and WASM
+    // f64 loops do not — f32 keeps the same lag choice except on exact
+    // ties. The frame-energy/db path above stays f64 like the original.
     let mut pitches: Vec<f64> = Vec::new();
     for &fat in &speech_at {
-        let mut e0 = 0.0f64;
-        for v in &x[fat..fat + WIN] {
-            e0 += f64::from(*v) * f64::from(*v);
-        }
-        let mut best = 0.0f64;
+        let frame = &x[fat..fat + WIN];
+        let e0: f32 = frame.iter().map(|v| v * v).sum();
+        let mut best = 0.0f32;
         let mut lag = 0usize;
         for l in MIN_LAG..=MAX_LAG {
-            let mut r = 0.0f64;
-            for i in 0..(WIN - l) {
-                r += f64::from(x[fat + i]) * f64::from(x[fat + i + l]);
-            }
+            let r: f32 = frame[..WIN - l]
+                .iter()
+                .zip(&frame[l..])
+                .map(|(a, b)| a * b)
+                .sum();
             let score = r / if e0 == 0.0 { 1.0 } else { e0 };
             if score > best {
                 best = score;
@@ -140,6 +142,48 @@ pub fn speech_stats(pcm: &[f32]) -> SpeechStats {
         speech_secs: n as f64 * HOP as f64 / SR,
         speech_frames: n,
     }
+}
+
+// ---- C ABI for the browser (wasm32) -------------------------------------
+// JS copies the 16 kHz samples into wasm memory, calls `ol_dsp_speech_stats`,
+// and reads six f64s back: db, energy_sd, pitch, pitch_sd, speech_secs,
+// speech_frames (NaN where the TS version returns null).
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ol_dsp_alloc(nbytes: usize) -> *mut u8 {
+    let layout = std::alloc::Layout::from_size_align(nbytes.max(1), 8).unwrap();
+    unsafe { std::alloc::alloc(layout) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ol_dsp_free(ptr: *mut u8, nbytes: usize) {
+    if ptr.is_null() {
+        return;
+    }
+    let layout = std::alloc::Layout::from_size_align(nbytes.max(1), 8).unwrap();
+    unsafe { std::alloc::dealloc(ptr, layout) };
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ol_dsp_speech_stats(
+    ptr: *const f32,
+    len: usize,
+    out: *mut f64,
+) {
+    if ptr.is_null() || out.is_null() {
+        return;
+    }
+    let pcm = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let s = speech_stats(pcm);
+    let vals = [
+        s.db.unwrap_or(f64::NAN),
+        s.energy_sd.unwrap_or(f64::NAN),
+        s.pitch.unwrap_or(f64::NAN),
+        s.pitch_sd.unwrap_or(f64::NAN),
+        s.speech_secs,
+        s.speech_frames as f64,
+    ];
+    unsafe { std::ptr::copy_nonoverlapping(vals.as_ptr(), out, vals.len()) };
 }
 
 #[cfg(test)]
