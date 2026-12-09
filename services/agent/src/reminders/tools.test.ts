@@ -142,9 +142,13 @@ describe("the tools in every session", () => {
     const chat = CHAT.prompt(list), flow = FLOW.prompt(list);
     vi.setSystemTime(NOW + 47 * 60_000);
     expect(clockNote(list)).toContain("3:47 PM");
+    // The prompts now carry the fresh clock on every build (by design, see
+    // clockLine in prompt.ts), so byte-identity is judged back at the same
+    // instant: adding the reminder tools must not change anything else.
+    vi.setSystemTime(NOW);
     expect(CHAT.prompt(list)).toBe(chat);
     expect(FLOW.prompt(list)).toBe(flow);
-    expect(chat).not.toContain("3:00 PM");
+    expect(chat).toContain("3:00 PM");
   });
 });
 

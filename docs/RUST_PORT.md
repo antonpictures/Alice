@@ -66,6 +66,31 @@ TypeScript there.** (Proven by measurement, not opinion.)
    ACP server-side does not — that part stays TypeScript or gets a thin
    bridge. Highest cost per line, last.
 
+## Phase 0/1 measured (2026-12-09)
+
+Full scan + plan: `~/.opencode/plan/rust-port-100-percent-plan.md`.
+
+**Phase 0 — frozen baseline.** Source totals 84,203 lines; Rust today
+(`native/` + `scratch/gpui-orb`) 18,375 = 21.8%. Even a full server
+rewrite caps at 53.9% — the web UI + Electron shell (46%) are the product
+surface, not porting candidates. Suite: 2724/2725 after fixing
+`services/agent/src/reminders/tools.test.ts`, whose byte-identical-prompt
+assertion predated the per-turn clock (the chat prompt now legitimately
+carries a fresh `clockLine()`; the test now judges byte-identity at the
+same instant). Remaining failure is the pre-existing Hindi golden.
+`pnpm typecheck` clean. Hotspot baselines: `speechStats` 5.71 ms,
+`normalizeSpeech` 0.057 ms/chunk, voice `pcm.ts` 0.06–0.5 ms/call.
+
+**Phase 1 — `native/ol-dsp` proof crate.** `speechStats` ported 1:1
+(word counting stays in JS — `Intl.Segmenter`; Rust returns the audio
+stats + `speech_secs`). Golden-output tests vs the TS original: 5/5 pass
+(tolerance 1e-3). Bench, same 8 s signal, this M5: **Rust 2.77 ms vs
+TS 5.71 ms = 2.06x** — passes the ≥2x gate natively. Compiles for
+`wasm32-unknown-unknown`. **Not wired into the app yet:** the gate that
+matters is the in-browser WASM number (WASM typically runs slower than
+native), measured before any flag lands. No napi binding — only the page
+calls this function.
+
 ## GPUI (evaluated 2026-12-09)
 
 Zed's GPU UI framework left the Zed repo today: own repo
