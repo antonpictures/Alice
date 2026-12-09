@@ -87,14 +87,24 @@ export const identityLine = (): string => {
  *  brain follows them, in calls and in Flow. Read per prompt build. */
 export const customInstructions = (): string => getSetting("customInstructions")?.trim().slice(0, 2000) ?? "";
 
+/** The real wall clock, pulled fresh on every prompt build (chat rebuilds its
+ *  system prompt per turn; Flow and ACP preambles get the same line). Grounding
+ *  only: the agent uses it so "today", "in five minutes" and scheduling resolve,
+ *  but never announces it unprompted — George, 2026-12-09, after an agent
+ *  confirmed a time instruction by stating the time. */
+export const clockLine = (now: Date = new Date()): string => {
+  const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const zone = Intl.DateTimeFormat("en-US", { timeZoneName: "short" }).formatToParts(now).find((p) => p.type === "timeZoneName")?.value ?? "";
+  return `\n\n---\nRIGHT NOW IT IS ${date}, ${time}${zone ? ` ${zone}` : ""}. This is background awareness only, pulled fresh every turn so "today", "tomorrow", "in five minutes", "tonight" and scheduling resolve correctly: never announce, mention or confirm the date or time out loud unless they ask what time or date it is, or you must state it to schedule something they asked for — not even while acknowledging an instruction about time. That is the real current time: use it, never guess or default to your training date. For anything that changes over time (news, weather, prices, scores, "latest", "current", "today"), the clock alone isn't enough: delegate to look it up.`;
+};
+
 /** Slim, spoken-conversation system prompt for live voice mode. Injects the real
  *  current date (so the agent never guesses "the date"), the lines each of
  *  `tools` brings, and any facts the user asked to be remembered (the `remember`
  *  tool) so they persist. */
 export function buildLivePrompt(tools: readonly Tool[]): string {
-  const now = new Date();
-  const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  const clock = `\n\n---\nRIGHT NOW IT IS ${date}. This is background awareness only, so "today", "tomorrow", "latest" and scheduling resolve correctly: never say the date or time out loud unless they ask for it or you need it to schedule something. That is the real current date: use it, never guess or default to your training date. For anything that changes over time (news, weather, prices, scores, "latest", "current", "today"), the date alone isn't enough: delegate to look it up.`;
+  const clock = clockLine();
   const notes = rememberedNotes();
   // The user's own instructions from Settings → General (same text every ACP
   // agent receives via its session preamble). Read per session build.

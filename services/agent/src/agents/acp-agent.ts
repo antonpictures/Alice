@@ -23,7 +23,7 @@ import { log } from "../log.js";
 import { emitEvent } from "../telemetry/emit.js";
 import { resolveVision } from "../providers.js";
 import { describeFrames, frameSources, viewFocus } from "../live/turn-runner.js";
-import { COMPUTER_FIRST_PERSON, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, SHARED_MEMORY } from "../prompt.js";
+import { clockLine, COMPUTER_FIRST_PERSON, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, SHARED_MEMORY } from "../prompt.js";
 import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import { disabledGroups } from "../capabilities/groups.js";
 import { localZone, nowLine } from "../reminders/time.js";
@@ -50,7 +50,7 @@ Go along with this naturally: you are the one computer the user is speaking to â
  *  applies to the next call. Shared by every agent (Claude via system-prompt
  *  append, the rest via the first user message), and the rule every brain keeps. */
 export function preamble(): string {
-  return `${voiceCall()}\n[${COMPUTER_FIRST_PERSON}]\n[${OWNER_FIRST_VISION}]\n[${ONLY_DONE_WHEN_DONE}]`;
+  return `${voiceCall()}\n[${COMPUTER_FIRST_PERSON}]\n[${OWNER_FIRST_VISION}]\n[${ONLY_DONE_WHEN_DONE}]${clockLine()}`;
 }
 function voiceCall(): string {
   const custom = customInstructions();
