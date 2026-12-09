@@ -7,7 +7,7 @@
     "predev": "node scripts/copy-voice-assets.mjs",
     "dev": "node scripts/dev.mjs",
     "prebuild": "node scripts/copy-voice-assets.mjs",
-    "build": "next build",
+    "build": "next build --webpack",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
