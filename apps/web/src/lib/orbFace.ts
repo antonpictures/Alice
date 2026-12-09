@@ -105,11 +105,19 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
 
       // Mouth from the bands. Silence (or a state that never sends bands) closes
       // it; a high-dominant hiss clamps the jaw so loud fricatives do not gape.
+      // The agent's own voice gets extra travel (QA: when SHE speaks the mouth
+      // must move more; the user's mic side already reads well at unity), and a
+      // backchannel "hmm" — low band humming, highs quiet — parts the lips a
+      // little and purses them instead of sitting perfectly still.
       const voice = clamp01(all);
-      let openTarget = reduced || voice < 0.03 ? 0 : clamp01(low * 1.1 + mid * 0.35 + all * 0.2);
+      const speakGain = speaking ? 1.45 : 1;
+      let openTarget = reduced || voice < 0.03 ? 0 : clamp01((low * 1.1 + mid * 0.35 + all * 0.2) * speakGain);
       if (high > 0.18 && high > low * 1.7) openTarget = Math.min(openTarget, 0.16);
+      const hum = speaking && voice >= 0.03 && low > 0.12 && high <= 0.12;
+      if (hum) openTarget = Math.max(openTarget, 0.3);
       mouthOpen = reduced ? 0 : spring(mouthOpen, openTarget, dt, 0.045, 0.12);
-      const widthTarget = clamp(1 + high * 0.55 - low * 0.18, 0.55, 1.55);
+      let widthTarget = clamp(1 + high * 0.55 - low * 0.18, 0.55, 1.55);
+      if (hum) widthTarget = Math.min(widthTarget, 0.78);
       mouthWidth = reduced ? 1 : spring(mouthWidth, widthTarget, dt, 0.08, 0.08);
 
       // Upper face takes the mood in full; the smile gives way while speaking.

@@ -35,6 +35,20 @@ describe("face driver: the mouth", () => {
     expect(hiss.mouthWidth).toBeGreaterThan(1.2); // spread, not open
   });
 
+  it("gives the agent's voice more mouth travel than the same bands on the mic side (QA)", () => {
+    const bands = { low: 0.35, mid: 0.3, high: 0.2, all: 0.32 };
+    const hers = drive(createFaceDriver(seeded()), { ...base, state: "speaking", ...bands }, 1);
+    const yours = drive(createFaceDriver(seeded()), { ...base, state: "listening", ...bands }, 1);
+    expect(hers.mouthOpen).toBeGreaterThan(yours.mouthOpen * 1.25);
+  });
+
+  it("moves during a backchannel hum: lips part a little and purse (QA)", () => {
+    const quiet = drive(createFaceDriver(seeded()), { ...base, low: 0.13, mid: 0.02, high: 0.03, all: 0.04 }, 1);
+    expect(quiet.mouthOpen).toBeGreaterThan(0.26); // floor, not the near-silent formula
+    const strong = drive(createFaceDriver(seeded()), { ...base, low: 0.3, mid: 0.1, high: 0.04, all: 0.2 }, 1);
+    expect(strong.mouthWidth).toBeLessThan(0.85); // pursed, not spread
+  });
+
   it("attenuates the smile while speaking, so a grin never fights the word", () => {
     const quiet = drive(createFaceDriver(seeded()), { ...base, state: "idle", mood: "excited" }, 1);
     const talking = drive(createFaceDriver(seeded()), { ...base, mood: "excited", low: 0.6, mid: 0.5, high: 0.3, all: 0.55 }, 1);
