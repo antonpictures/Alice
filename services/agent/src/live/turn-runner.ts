@@ -116,63 +116,6 @@ export const asksAnything = (text: string): boolean =>
 /** Sentences a scene turn gets: two when it carries a question, else one. */
 export const sceneSentences = (text: string): number => (asksAnything(text) ? 2 : 1);
 
-const ASKS_AGE = /\bhow\s+old\b/i;
-const STATED_AGE = /\b(\d{1,3})\s*(?:years?\s*old|y\/o|yo)\b/gi;
-const YEAR = /\b(19\d{2}|20\d{2})\b/g;
-/** "born in 2004" is the start of a life, not the year of a photo. */
-const birthYearNear = (text: string, at: number): boolean =>
-  /\b(?:born|birth(?:day|year)?)\b[^.]{0,24}$/i.test(text.slice(Math.max(0, at - 32), at));
-
-/** The sentence holding [at, at+len): a year in it pins everything age-like
- *  it says ("in 2019 she was 17 years old" is not today's age). */
-function sentenceAround(text: string, at: number, len: number): string {
-  const breaks = [".", "!", "?", "\n"];
-  const start = Math.max(0, ...breaks.map((c) => text.lastIndexOf(c, at - 1) + 1));
-  const ends = breaks.map((c) => text.indexOf(c, at + len)).filter((i) => i >= 0);
-  return text.slice(start, ends.length ? Math.min(...ends) : text.length);
-}
-
-/** The age this text states for the present, if any: the first "N years old"
- *  whose sentence carries no other year. */
-function statedAge(text: string, nowYear: number): number | null {
-  for (const m of text.matchAll(STATED_AGE)) {
-    const sentence = sentenceAround(text, m.index!, m[0].length);
-    const pinned = [...sentence.matchAll(YEAR)].some((y) => Number(y[1]) !== nowYear);
-    if (pinned) continue;
-    return Number(m[1]);
-  }
-  return null;
-}
-
-/** The year a text means by "in 2019": the newest year that is not this year
- *  said as "now", and never a birth year. */
-function statedYear(text: string, nowYear: number): number | null {
-  const years = [...text.matchAll(YEAR)]
-    .filter((m) => !birthYearNear(text, m.index!))
-    .map((m) => Number(m[1]))
-    .filter((y) => y <= nowYear);
-  return years.find((y) => y !== nowYear) ?? years[0] ?? null;
-}
-
-/** The age arithmetic, done here instead: with the clock in its prompt a small
- *  model still fumbles the subtraction ("22 - 7" answered as 19), so an age
- *  question with a year said anywhere in the recent turns gets one note with
- *  the answer already worked out. Missing either number, "" - never a guess. */
-export function ageNote(userText: string, earlier: readonly string[], nowYear: number): string {
-  if (!ASKS_AGE.test(userText)) return "";
-  let age: number | null = null;
-  let year: number | null = null;
-  for (const t of [userText, ...earlier]) {
-    age ??= statedAge(t, nowYear);
-    year ??= statedYear(t, nowYear);
-    if (age !== null && year !== null) break;
-  }
-  const years = year === null ? 0 : nowYear - year;
-  if (age === null || year === null || years <= 0 || years > age || age > 120) return "";
-  const past = age - years;
-  return `[Age arithmetic, already done for you - state it, do not recompute, and never restate the present age: ${nowYear} minus ${year} is ${years} year${years === 1 ? "" : "s"}. ${age} minus ${years} is ${past}. The subject was ${past} in ${year}.]`;
-}
-
 /** "Describe what I'm doing" / "what am I doing" while a view is live. */
 const ASKS_WHAT_DOING = /\bwhat\s+(?:am\s+i|i'?m)\s+doing\b|\bdescribe\s+(?:me|what\s+i'?m\s+doing)\b|\bwhat\s+do\s+you\s+see\s+me\s+doing\b/i;
 
@@ -840,13 +783,7 @@ export class LiveTurnRunner {
         // The local time and the newest window state ride after the conversation on this request only, so no stored message changes.
         const shown = newestState.get(this.messages);
         const clock = mentionsTime(userText) ? clockNote(this.tools.list) : "";
-        // The age subtraction, done here when the turn asks how old and a year
-        // was said: the model has the clock but still gets "22 minus 7" wrong.
-        const earlier = this.messages
-          .filter((m) => m.role === "user" && "text" in m && typeof m.text === "string")
-          .slice(-9, -1).reverse().map((m) => (m as { text: string }).text);
-        const ages = ageNote(userText, earlier, new Date().getFullYear());
-        const tail: { text: string; images?: ImagePart[] } | null = clock || ages || shown ? { text: [clock, ages, shown?.text].filter(Boolean).join("\n\n"), ...(shown?.images && { images: shown.images }) } : null;
+        const tail: { text: string; images?: ImagePart[] } | null = clock || shown ? { text: [clock, shown?.text].filter(Boolean).join("\n\n"), ...(shown?.images && { images: shown.images }) } : null;
         // This step's request, shrunk to a char budget once a context refusal
         // has raised ctxLevel: oldest turns fall away at a user boundary (tool
         // pairs stay intact), pictures are dropped, tail text rides alone.

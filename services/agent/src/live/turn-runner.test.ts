@@ -6,7 +6,7 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, ageNote, asksAboutView, asksAnything, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewFocus, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, asksAboutView, asksAnything, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewFocus, viewKey } from "./turn-runner.ts";
 
 // A model that calls a tool on every step it is allowed to, and calls one anyway
 // when told not to, the worst a provider can do with the step cap.
@@ -276,37 +276,6 @@ test("keeps window state out of the stored turn and sends only the newest after 
 const screen = (n: number) => [{ data: `SCR${n}`, mime: "image/jpeg", source: "screen" as const }];
 const transients = (r: ChatRequest) => r.messages.filter((m) => m.role === "user" && m.transient);
 const stored = (runner: LiveTurnRunner) => (runner as unknown as { messages: Message[] }).messages;
-
-test("age questions get the subtraction done for them, from the newest age and year said, and nothing is invented", () => {
-  const now = 2026;
-  // Both in one sentence, the year "now" skipped for the year of the photo.
-  expect(ageNote("2026 now, if the subject human guy is 22 years old. How old is the subject in a photo from 2019?", [], now))
-    .toContain("22 minus 7 is 15");
-  // The age from an earlier turn, the year from this one.
-  expect(ageNote("how old was Alva in this picture from 2019?", ["Alva is 22 years old"], now))
-    .toContain("The subject was 15 in 2019");
-  // A past age pinned to its year is not today's age: never subtracted twice.
-  expect(ageNote("how old is she now?", ["in 2019 she was 17 years old"], now)).toBe("");
-  // A birth year is not a photo year.
-  expect(ageNote("how old is she?", ["she was born in 2004"], now)).toBe("");
-  // Nothing stated, nothing guessed.
-  expect(ageNote("how old is she?", ["she is tall"], now)).toBe("");
-  // Not an age question at all.
-  expect(ageNote("nice photo", ["she is 22 years old"], now)).toBe("");
-});
-
-test("the age note rides the request only, never the stored turns", async () => {
-  asked.length = 0;
-  final = "speak";
-  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
-  await runner.runTurn("Alva is 22 years old", [], () => {}, new AbortController().signal);
-  await runner.runTurn("how old was Alva in this picture from 2019?", [], () => {}, new AbortController().signal);
-  const nowYear = new Date().getFullYear();
-  const tail = transients(asked.at(-1)!)[0]!;
-  expect(tail.text).toContain(`${nowYear} minus 2019 is ${nowYear - 2019} years`);
-  expect(tail.text).toContain(`22 minus ${nowYear - 2019} is ${22 - (nowYear - 2019)}`);
-  expect(JSON.stringify(stored(runner))).not.toContain("Age arithmetic");
-});
 
 test("a shared screen never enters the stored turns: each request repeats the last byte for byte, and shows only this turn's frame", async () => {
   asked.length = 0;
