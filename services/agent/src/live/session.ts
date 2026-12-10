@@ -400,7 +400,7 @@ export class LiveSession {
           code: this.boundCwd ? "agent_start_failed" : "agent_no_folder",
         });
       } else {
-        await this.runner.runTurn(said, frames, gate.emit, ac.signal, lang, proactive);
+        await this.runner.runTurn(said, frames, gate.emit, ac.signal, lang, proactive, typed ?? false);
         await gate.flush();
       }
     } catch (e) {

@@ -413,7 +413,7 @@ export class LiveTurnRunner {
     this.messages.splice(1, cut - 1, ...(carried ? [{ role: "user" as const, text: `[${CARRIED_HEAD}]\n${carried}` }] : []));
   }
 
-  async runTurn(userText: string, frames: Frame[], emit: Emit, signal: AbortSignal, lang?: LanguageCode, proactive = false): Promise<void> {
+  async runTurn(userText: string, frames: Frame[], emit: Emit, signal: AbortSignal, lang?: LanguageCode, proactive = false, typed = false): Promise<void> {
     const live = resolveLive();
     const { provider, model, apiKey, effort } = live;
     if (!model) { await emit({ type: "error", message: "No model selected. Open Settings and pick a provider + model.", code: "no_model" }); return; }
@@ -779,10 +779,11 @@ export class LiveTurnRunner {
     }
     // Per turn, so a language change in the middle of a call applies from the next turn.
     this.system.text = CHAT.prompt(this.tools.list, lang);
-    // Skill activation hint (opt-in): top matches for this request, names and
-    // one-line descriptions only — the playbook body costs tokens only when
-    // she chooses skill_read. Fail-open: no hint, no delay beyond ~800ms.
-    if (process.env.ALICE_SKILL_MATCH?.trim() === "1") {
+    // Skill activation hint (opt-in, typed chat only): top matches for this
+    // request, names and one-line descriptions only — the playbook body
+    // costs tokens only when she chooses skill_read. Voice calls never pay
+    // for it. Fail-open: no hint, no delay beyond ~800ms.
+    if (typed && process.env.ALICE_SKILL_MATCH?.trim() === "1") {
       const hint = await skillMatchHint(userText, this.session.workspace?.() || "/");
       if (hint) this.system.text += hint;
     }

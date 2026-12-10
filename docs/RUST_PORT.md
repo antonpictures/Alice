@@ -179,6 +179,9 @@ top), `skill_resource` (confined bundled-file reads), TS tools for both,
 and an opt-in per-turn hint (`ALICE_SKILL_MATCH=1`, top-3 names only,
 fail-open, ≤800 ms) injected in `turn-runner.ts`. Verify: actions
 crate 14 passed, harness crate 20 passed, TS targeted 65 passed.
+Latency bench (release, median incl. spawn, n=50): gate 1.8 ms,
+skill_match 3.5 ms over ~90 skills, skills_list 3.1 ms, skill_read
+2.0 ms. The hint is typed-chat only — voice calls never wait on it.
 
 ## Keep the old tech (decided)
 
