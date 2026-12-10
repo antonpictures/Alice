@@ -160,12 +160,12 @@ export class LiveSession {
   constructor(private ws: WebSocket, private chatId: string, private lang?: LanguageCode, device = false) {
     // What the call can reach. The client answers every bridge op; the camera
     // frame for the device comes from the share the call already holds.
-    // ALICE_FULL_COMPUTER=1 (the Desktop launcher sets it): the whole
-    // computer is the working folder — fence at /, and with no folder picked
+    // Whole-computer mode is the DEFAULT (ALICE_FULL_COMPUTER=0 opts out;
+    // the Desktop launcher sets =1): fence at /, and with no folder picked
     // the workspace is the home folder, so "Desktop/Pong" resolves the way a
     // person says it while absolute paths anywhere still work. Picking a
     // folder moves the relative start point; the fence stays /.
-    const wholeComputer = ["1", "true"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
+    const wholeComputer = !["0", "false"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
     this.toolSession = {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),

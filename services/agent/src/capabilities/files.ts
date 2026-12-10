@@ -79,7 +79,7 @@ async function matchOnce(abs: string, find: string): Promise<string> {
 const listDir: Tool<{ path?: string }, null> = {
   name: "list_dir",
   group: "files",
-  description: "List files and folders in the user's workspace project folder. Pass a subpath to look deeper (relative to the workspace), or omit for the workspace root. Read-only, no approval needed.",
+  description: "List files and folders in your workspace: the picked project folder, or (whole-computer mode, the usual launch) your home folder with the fence at the computer root — so Desktop, Documents and absolute paths all work. Pass a subpath to look deeper, or omit for the workspace root. Read-only, no approval needed.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Subpath, relative to the workspace (optional; default is the root)" } }, additionalProperties: false },
   readOnly: true,
   available: hasWorkspace,
@@ -102,7 +102,7 @@ const listDir: Tool<{ path?: string }, null> = {
 const readFileTool: Tool<{ path: string }, null> = {
   name: "read_file",
   group: "files",
-  description: "Read a text file inside the user's workspace folder and return its contents. Read-only, no approval needed.",
+  description: "Read a text file at a workspace-relative path (home folder when none is picked) or, in whole-computer mode, an absolute path anywhere. Read-only, no approval needed.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Relative path to the file inside the workspace" } }, required: ["path"], additionalProperties: false },
   readOnly: true,
   available: hasWorkspace,
@@ -119,7 +119,7 @@ const readFileTool: Tool<{ path: string }, null> = {
 const writeFileTool: Tool<{ path: string; content: string }, null> = {
   name: "write_file",
   group: "files",
-  description: "Create a new file or overwrite an existing one inside the user's workspace folder. The user is asked to approve before anything is written.",
+  description: "Create a new file or overwrite an existing one at a workspace-relative path (home folder when none is picked) or, in whole-computer mode, an absolute path anywhere. The user is asked to approve before anything is written.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Relative path inside the workspace" }, content: { type: "string", description: "The full file contents to write" } }, required: ["path", "content"], additionalProperties: false },
   available: hasWorkspace,
   confirm: (a) => `create or overwrite ${String(a.path ?? "").trim()} (${String(a.content ?? "").length} chars) in your workspace`,

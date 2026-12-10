@@ -76,7 +76,7 @@ function checkedRel(ctx: ToolCtx, rel: string): string {
 const deletePath: Tool<{ path: string }, null> = {
   name: "delete_path",
   group: "files",
-  description: "Move a file or folder inside the workspace to the workspace's .alice-trash folder. Nothing is permanently deleted, so it can be moved back. The user approves first.",
+  description: "Move a file or folder to the trash folder (.alice-trash; nothing is permanently deleted, so it can be moved back). The path is workspace-relative (home folder when none is picked — Desktop/DELETE ME works) or, in whole-computer mode, absolute anywhere. The user approves first.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Relative path inside the workspace" } }, required: ["path"], additionalProperties: false },
   available: inProject,
   confirm: (a) => `move ${relPath(a.path)} to the trash folder in your workspace (recoverable)`,
@@ -95,7 +95,7 @@ const deletePath: Tool<{ path: string }, null> = {
 const movePath: Tool<{ from: string; to: string }, null> = {
   name: "move_path",
   group: "files",
-  description: "Move or rename a file or folder inside the workspace. Fails if the destination already exists. The user approves first.",
+  description: "Move or rename a file or folder (workspace-relative, or absolute anywhere in whole-computer mode). Fails if the destination already exists. The user approves first.",
   parameters: {
     type: "object",
     properties: {
@@ -120,7 +120,7 @@ const movePath: Tool<{ from: string; to: string }, null> = {
 const makeDir: Tool<{ path: string }, null> = {
   name: "make_dir",
   group: "files",
-  description: "Create a folder (and any parents) inside the workspace. The user approves first.",
+  description: "Create a folder (and any parents): workspace-relative (home folder when none is picked) or absolute anywhere in whole-computer mode. The user approves first.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Relative folder path inside the workspace" } }, required: ["path"], additionalProperties: false },
   available: inProject,
   confirm: (a) => `create folder ${relPath(a.path)} in your workspace`,
