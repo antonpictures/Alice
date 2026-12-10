@@ -7,6 +7,7 @@ import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { defaultPttKey } from "@companion/flow-store/shared";
 import { desktopPlatform, isDesktop } from "@/lib/platform";
+import { isHosted } from "@/lib/hosted";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
 import { hotkeyKeys, keyName, liveKeys, silenceLabel, type Talk } from "@/lib/dictate/hotkey";
@@ -54,6 +55,9 @@ export type SwitchMode = (typeof MODES)[number];
  */
 export function useSwitchModes(): SwitchMode[] {
   const armed = useFlowConfig().config?.enabled ?? true; // until settings load: the shipped default
+  // The website is a call: Flow watches other apps and Dictate types into them,
+  // neither of which exists in a browser tab. Chat alone also means no switch at all.
+  if (isHosted()) return MODES.filter((m) => m.id === "chat");
   return MODES.filter((m) => m.id === "chat" || (m.id === "flow" && armed));
 }
 

@@ -213,7 +213,23 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
     worker = w;
     turnWorker = tw;
     let waiting = 2; // both workers say "ready"
+    // A worker that never answers (a browser too old to boot it, a hub fetch that
+    // hangs) must not leave the call on "Preparing…" forever. Any message proves
+    // it is alive; a long silence means it is not, so it is reset and the person
+    // gets a sentence they can act on. Downloads can be slow but they report
+    // progress, so silence, not slowness, is the signal.
+    const IDLE_MS = 120_000;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => { if (idle !== undefined) { clearTimeout(idle); idle = undefined; } };
+    const arm = () => {
+      settle();
+      idle = setTimeout(() => {
+        resetWorker();
+        reject(new Error("The voice models stopped responding. Check your connection, then try again."));
+      }, IDLE_MS);
+    };
     w.onmessage = tw.onmessage = (e: MessageEvent) => {
+      arm();
       const m = e.data;
       switch (m.type) {
         case "progress": {
@@ -241,6 +257,7 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
           if (e.target === tw) turnAvailable = !!m.turn;
           else { whisperLoaded = m.whisper; if (voice) voicesLoaded.add(workerVoice(voice)); }
           if (--waiting) break;
+          settle();
           ready = true; loadedTag = readyTag(needsVoice, cfg);
           warmNativeEngines();
           try { localStorage.setItem(READY_KEY, [...new Set([...loadedTags(), readyTag(needsVoice, cfg)])].join(" ")); } catch { /* private mode */ }
@@ -250,7 +267,7 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
         case "error":
           const err = m.missing ? new ModelsNotDownloaded(m.missing) : new Error(m.message);
           if (m.id != null) { const p = pending.get(m.id); if (p) { pending.delete(m.id); p.reject(err); } }
-          else { resetWorker(); reject(err); } // load failed → clean slate for a retry
+          else { settle(); resetWorker(); reject(err); } // load failed → clean slate for a retry
           break;
       }
     };
@@ -258,11 +275,13 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
       const err = new Error(e.message || "model worker crashed");
       // Terminate the dead worker + reject every in-flight inference (resetWorker),
       // so a retry starts clean instead of awaiting a corpse with stale progress.
+      settle();
       resetWorker();
       reject(err); // the load promise, if we never became ready
     };
     const tier = deviceTier();
     console.info(`[live] on-device compute: ${tier === "webgpu" ? "WebGPU (fast)" : "WASM/CPU (slow — no navigator.gpu)"}`);
+    arm();
     w.postMessage({
       type: "load", device: tier, whisperModel: whisperCheckpoint(cfg.stt.whisperSize, cfg.language, tier), whisper: !isNativeVariant(cfg.stt.variant),
       ttsEngine: voice, ttsNative: !voice, ttsVoice: cfg.tts.voice, lang: cfg.language, allow: [...agreed],

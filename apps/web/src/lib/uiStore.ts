@@ -2,6 +2,7 @@ import { useLiveStore } from "@/lib/live/liveStore";
 import { featureUsed } from "@/lib/featureUse";
 import { persisted, savedGroup, type Fields } from "@/lib/persist";
 import { capabilityTab, resolveSettingsTab, type CapabilityTab } from "@/lib/settingsSearch";
+import { isHosted } from "@/lib/hosted";
 
 const newId = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `chat-${Date.now()}`);
 
@@ -69,7 +70,7 @@ const mainWindow = () => typeof location !== "undefined" && location.pathname ==
 /** Saved fields into state. The layout has already dropped a chat that is gone. */
 function restore(f: Fields): Partial<UiState> {
   const out: Partial<UiState> = {};
-  const mode = APP_MODES.find((m) => m === f.mode);
+  const mode = APP_MODES.find((m) => m === f.mode && (!isHosted() || m === "chat"));
   if (mode) out.mode = mode;
   const sub = capabilityTab(typeof f.capabilitiesTab === "string" ? f.capabilitiesTab : null);
   if (sub) out.capabilitiesTab = sub;
@@ -135,7 +136,9 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
   resumeChat: (id) => set({ activeChatId: id }),
   newConversation: () => set({ activeChatId: newId() }),
   mode: "chat",
-  setMode: (mode) => set({ mode }),
+  // The website has only Chat (see useSwitchModes): a stale saved "flow" or a
+  // deep link must land on the call home, not a page the site does not have.
+  setMode: (mode) => set({ mode: isHosted() && mode !== "chat" ? "chat" : mode }),
   paletteOpen: false,
   setPaletteOpen: (v) => {
     if (v && !get().paletteOpen) featureUsed("n_palette_open");

@@ -13,6 +13,7 @@ import { deviceOptions } from "./devices";
 import { VoiceEngine, type EnginePhase } from "./voiceEngine";
 import { labelJudgment } from "./addressee";
 import { loadModels, modelsCachedSettled, modelsMatchConfig } from "./models";
+import { voiceGapMessage, voiceGaps } from "./capabilities";
 import { kindMeta, toolActive } from "./toolMeta";
 import { classifyYesNo, buildElicitationAnswer, optionForVerdict } from "./modalAnswer";
 import { log } from "@/lib/log";
@@ -27,6 +28,7 @@ import { telemetry } from "../telemetry";
 import { MIC_COPY } from "./micCopy";
 import { agentPrefsOf, chatPrefsOf, setAgentPrefs, setChatPrefs, useSessionPrefs } from "../prefs";
 import { captionWords, heardText, wordsHeard } from "@companion/shared/speech/timing";
+import { isHosted } from "@/lib/hosted";
 
 const NO_BANDS = [0, 0, 0, 0, 0];
 
@@ -547,10 +549,17 @@ export function useLiveSession(chatId: string) {
     if (!player.current) player.current = new AudioPlayer();
     player.current.resume();
     try {
+      // 0. What this browser can actually do. Sierra-era browsers fail inside the
+      //    worker with unreadable errors, so the gap is named before anything loads.
+      const gaps = voiceGaps();
+      if (gaps.length) throw new Error(voiceGapMessage(gaps));
+
       // 1. Models (download-on-demand, cached). Shows a progress bar the first time,
       //    and reloads if the pipeline config changed (e.g. a new Whisper size) so the
       //    warm worker doesn't keep serving the old weights.
-      if (!modelsMatchConfig()) { set({ phase: "loading" }); await loadModels((p) => set({ downloadPct: p.pct, downloadLoaded: p.loaded, downloadTotal: p.total, downloadModels: p.models })); }
+      //    The website has no lobby to ask in: New Call IS the agreement, so it
+      //    downloads itself there. The desktop app still asks first.
+      if (!modelsMatchConfig()) { set({ phase: "loading" }); await loadModels((p) => set({ downloadPct: p.pct, downloadLoaded: p.loaded, downloadTotal: p.total, downloadModels: p.models }), "call_start", isHosted()); }
       if (tornDown.current) return;
 
       // 2. Mic: the device chosen when the engine opens it (for the call

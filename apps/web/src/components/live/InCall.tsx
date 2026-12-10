@@ -9,6 +9,7 @@ import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveSto
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { captionWindow } from "@/lib/live/voiceText";
 import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/lib/live/models";
+import { aboutSize } from "@/lib/live/weights";
 import { captionWords, wordsHeard } from "@companion/shared/speech/timing";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
@@ -243,9 +244,9 @@ function CallDownloadAsk() {
 /** The live words (yours while you speak, the agent's as it says them) and the
  *  status line: on the stage under the orb, or as one line in the sharing pill. */
 function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
-  const { userCaption, userPartial, agentCaption, agentCaptionAt, agentCaptionStart, toolStatus, warming, pttActive, talk } = useLiveStore(useShallow((s) => ({
+  const { userCaption, userPartial, agentCaption, agentCaptionAt, agentCaptionStart, toolStatus, warming, pttActive, talk, downloadPct, downloadTotal } = useLiveStore(useShallow((s) => ({
     userCaption: s.userCaption, userPartial: s.userPartial, agentCaption: s.agentCaption, agentCaptionAt: s.agentCaptionAt, agentCaptionStart: s.agentCaptionStart,
-    toolStatus: s.toolStatus, warming: s.warming, pttActive: s.pttActive, talk: s.talk,
+    toolStatus: s.toolStatus, warming: s.warming, pttActive: s.pttActive, talk: s.talk, downloadPct: s.downloadPct, downloadTotal: s.downloadTotal,
   })));
   const [agentWindow, setAgentWindow] = useState("");
   // Revealed word by word even when it all fits: "$1,200.50 on 2026-09-25" is
@@ -281,8 +282,13 @@ function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
   // connecting (both blue shimmer), push-to-talk while held, what to hold while
   // push to talk waits for it, otherwise the phase label.
   const holdLabel = talk.keys.length ? `Hold ${talk.keys.join(" ")} to talk` : "Hold to talk";
+  // The first visit downloads the voice models; a bare "Preparing…" for minutes
+  // reads as a hang, so the bar's own numbers are shown while they load.
+  const preparing = phase === "loading" && downloadPct > 0
+    ? `Preparing voice · ${Math.round(downloadPct * 100)}%${downloadTotal ? ` of ${aboutSize(downloadTotal)}` : ""}`
+    : null;
   const statusLabel = pttActive ? "Listening, release to send" : toolStatus ? `${toolStatus}…` : warming ? "Warming up…"
-    : talk.mode === "ptt" && phase === "idle" ? holdLabel : PHASE_LABEL[phase];
+    : talk.mode === "ptt" && phase === "idle" ? holdLabel : preparing ?? PHASE_LABEL[phase];
   const statusBusy = !!toolStatus || warming;
 
   if (pill) return (

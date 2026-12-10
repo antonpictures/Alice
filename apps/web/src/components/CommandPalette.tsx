@@ -14,6 +14,7 @@ import { useFocusTrap } from "@/lib/useFocusTrap";
 import { filterCommands, type Command } from "@/lib/commandPalette";
 import { featureUsed } from "@/lib/featureUse";
 import { isDesktop, MOD } from "@/lib/platform";
+import { isHosted } from "@/lib/hosted";
 import { reportProblem } from "@/lib/reportProblem";
 import { useBrainId } from "@/lib/useBrainId";
 import { cn } from "@/lib/cn";
@@ -126,9 +127,11 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
     out.push({ id: "theme", label: "Toggle theme", group: "Actions", icon: SunMoon, keywords: "dark light appearance",
       hint: resolvedTheme === "dark" ? "Now dark" : "Now light", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") });
     // Each mode's History. The switch is hidden while the lobby or a call is up,
-    // so only Chat's, whose drawer opens over them, stays.
+    // so only Chat's, whose drawer opens over them, stays. The website has no
+    // Flow or Dictate at all, so it lists only Chat's.
     for (const m of ["chat", "flow", "dictate"] as const satisfies readonly AppMode[]) {
       if (liveOpen && m !== "chat") continue;
+      if (isHosted() && m !== "chat") continue;
       out.push({ id: `history-${m}`, label: m === "chat" ? "Open conversations" : `Open ${MODE_LABEL[m]} history`, group: "Actions", icon: History, keywords: "history past sessions conversations dictations resume search",
         run: () => { leaveSettings(); if (!chatShown || m !== "chat") ui.setMode(m); if (m === "chat") ui.setHistoryOpen(true); else focusHistorySearch(m); } });
     }
