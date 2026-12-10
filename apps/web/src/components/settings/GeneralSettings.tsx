@@ -257,13 +257,17 @@ export function GeneralSettings() {
         </Section>
       )}
 
-      <Section id="set-general-talk" title="How you talk" desc="Flow, Dictate and calls, alike.">
-        <HowYouTalk />
-      </Section>
+      {!hosted && (
+        <Section id="set-general-talk" title="How you talk" desc="Flow, Dictate and calls, alike.">
+          <HowYouTalk />
+        </Section>
+      )}
 
-      <Section id="set-general-typing" title="Typing at cursor" desc="How Flow and Dictate put text in other apps.">
-        <TypingAtCursor />
-      </Section>
+      {!hosted && (
+        <Section id="set-general-typing" title="Typing at cursor" desc="How Flow and Dictate put text in other apps.">
+          <TypingAtCursor />
+        </Section>
+      )}
 
       <Section id="set-general-style" title="Assistant style" desc="Her name, and your words, passed to whoever answers.">
         <AssistantName />

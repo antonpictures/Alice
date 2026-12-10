@@ -33,6 +33,7 @@ import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 import { DictateHome } from "@/components/dictate/DictateHome";
 import { Welcome } from "@/components/Welcome";
 import { ChatStatusChip } from "@/components/live/ChatStatus";
+import { isHosted } from "@/lib/hosted";
 
 // One home for the mode switch: top centre of the window, clear of the traffic
 // lights on the left and the window controls on the right, in every mode.
@@ -202,18 +203,22 @@ export default function Home() {
                   </Tooltip>
                 </div>
                 {/* Who a new conversation talks to: your API key or a coding agent. Carried
-                    into Call. Beside it, whether a call would start, as Flow's and Dictate's homes say. */}
-                <div className="ol-hero-sub flex max-w-full flex-wrap items-center justify-center gap-2 text-label text-faint">
-                  <span data-tour="talk-to" className="flex min-w-0 max-w-full items-center gap-2">Who answers <AgentSelect up pending={defaultPending} /></span>
-                  <ChatStatusChip />
-                </div>
+                    into Call. Beside it, whether a call would start, as Flow's and Dictate's homes say.
+                    The website always answers with the free local brain, so the row is the app's alone. */}
+                {!isHosted() && (
+                  <div className="ol-hero-sub flex max-w-full flex-wrap items-center justify-center gap-2 text-label text-faint">
+                    <span data-tour="talk-to" className="flex min-w-0 max-w-full items-center gap-2">Who answers <AgentSelect up pending={defaultPending} /></span>
+                    <ChatStatusChip />
+                  </div>
+                )}
+                {isHosted() && <HostedSignIn />}
               </div>
 
               <footer className="mt-6 flex shrink-0 items-center justify-center text-caption text-faint">
                 <span>built by #SIFTA{appVersion ? ` · v${appVersion}` : ""}</span>
               </footer>
 
-              <SpotlightTour id="home" active={!liveOpen} steps={[
+              <SpotlightTour id="home" active={!liveOpen && !isHosted()} steps={[
                 ...(switchModes.length > 1 ? [{ target: "mode" as const, concept: "modes" as const, title: "Two ways to talk", body: `${switchModes.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` }] : []),
                 { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
                 { target: "new", title: "Start a conversation", body: "New Call opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
@@ -230,9 +235,28 @@ export default function Home() {
       <CommandPalette onNewChat={startNew} />
       <ShortcutsSheet />
       <ConnectionBanner />
-      <Welcome onPending={setWelcomePending} />
+      {!isHosted() && <Welcome onPending={setWelcomePending} />}
       <PrivacyNotice onPending={setNoticePending} />
       <FeedbackPrompt hold={noticePending || welcomePending || liveOpen} />
     </div>
+  );
+}
+
+/** Hosted only: a quiet way to keep calls across visits (and to add an API key).
+ *  Nothing blocks the call itself; it is a link, not a door. Hidden once signed in. */
+function HostedSignIn() {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/me")
+      .then((r) => { if (live) setSignedIn(r.ok); })
+      .catch(() => { if (live) setSignedIn(false); });
+    return () => { live = false; };
+  }, []);
+  if (signedIn !== false) return null;
+  return (
+    <a href="/signin" className="text-label text-faint underline-offset-4 hover:underline">
+      Sign in to keep your calls, or call free right now
+    </a>
   );
 }

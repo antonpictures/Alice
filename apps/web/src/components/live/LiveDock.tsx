@@ -11,6 +11,7 @@ import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
 import { keyName } from "@/lib/dictate/hotkey";
 import { desktopPlatform } from "@/lib/platform";
+import { isHosted } from "@/lib/hosted";
 import { useUi } from "@/lib/uiStore";
 import { api } from "@/lib/api";
 import { chatStore } from "@/lib/chatStore";
@@ -38,13 +39,16 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
     error: s.error, mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, boundAgent: s.boundAgent, boundCwd: s.boundCwd,
   })));
   const openSettings = useUi((s) => s.openSettings);
+  // Hosted = the public website. It has no pre-call setup and no push-to-talk:
+  // hands-free is the only way to talk there.
+  const hosted = isHosted();
 
   // How you talk is Flow's setting, shared by Flow, Dictate and calls. The key's
   // name is shown only where the key is listened to: not in the web build, and
   // not while the key listener is stopped or never allowed (Linux without the
   // input group), where the Hold to talk button is the way.
   const talk = useFlowConfig().config?.talk;
-  const mode = talk?.mode ?? "handsFree";
+  const mode = hosted ? "handsFree" : talk?.mode ?? "handsFree";
   const pttKey = talk?.pttKey ?? "";
   const listening = keysListen(useFlowCapabilities().caps);
   useEffect(() => {
@@ -93,16 +97,40 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   // chat reopened at launch mounts it just after hydration instead of mismatching.
   // Until then its bare surface (Lobby's root) covers the home, which would flash.
   const hydrated = useHydrated();
+
+  // Hosted: New Call is the click, so the call starts itself. The first time,
+  // start() loads the voice models with progress; after that it is instant.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!hosted || active || autoStarted.current) return;
+    autoStarted.current = true;
+    void start();
+  }, [hosted, active, start]);
+
   if (!hydrated) return <div data-covering="stage" className="fixed inset-0 z-stage bg-background" />;
 
   return (
     <>
-      {!active && (
+      {!active && !hosted && (
         <Lobby mics={mics} cams={cams} micId={micId} camId={camId} onMic={(id) => void setMic(id)} onCam={setCam}
           error={error} modelsDownloaded={modelsDownloaded} downloading={downloading} downloadPct={downloadPct}
           downloadLoaded={downloadLoaded} downloadTotal={downloadTotal} downloadModels={downloadModels}
           refreshDevices={refreshDevices} onDownload={() => void download()} onStart={() => void start()}
           onOpenSettings={openSettings} onExit={() => end()} />
+      )}
+
+      {!active && hosted && error && (
+        <div data-covering="stage" className="fixed inset-0 z-stage grid place-items-center bg-background px-6 text-center">
+          <div className="flex max-w-sm flex-col items-center gap-4">
+            <p role="alert" className="text-body leading-relaxed text-muted-strong">{error}</p>
+            <button type="button" className="rounded-full bg-call px-6 py-3 text-body font-semibold text-call-foreground" onClick={() => void start()}>
+              Try again
+            </button>
+            <button type="button" className="text-label text-faint underline-offset-4 hover:underline" onClick={() => end()}>
+              Back
+            </button>
+          </div>
+        </div>
       )}
 
       {active && (

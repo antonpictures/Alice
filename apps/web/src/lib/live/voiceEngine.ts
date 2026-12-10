@@ -126,10 +126,10 @@ const STALL_TIER1: Record<LanguageCode, string[]> = {
   ja: ["うーん…", "えっと…"], ko: ["음…", "어…"], uk: ["Хм…", "Е…"], ru: ["Хм…", "Э…"],
 };
 const STALL_TIER2: Record<LanguageCode, string[]> = {
-  en: ["Hmm, let me think.", "One sec…"], es: ["Mmm, déjame pensar.", "Un momento…"], fr: ["Hmm, laisse-moi réfléchir.", "Une seconde…"],
-  de: ["Hm, lass mich nachdenken.", "Einen Moment…"], it: ["Hmm, fammi pensare.", "Un attimo…"], pt: ["Hmm, deixa eu pensar.", "Um segundo…"],
-  hi: ["हम्म, सोचने दीजिए।", "एक पल…"], zh: ["嗯，让我想想。", "稍等…"], ja: ["うーん、考えさせて。", "ちょっと待って…"],
-  ko: ["음, 생각해 볼게요.", "잠시만…"], uk: ["Хм, дай подумати.", "Секунду…"], ru: ["Хм, дайте подумать.", "Секунду…"],
+  en: ["Hmm, let me think."], es: ["Mmm, déjame pensar."], fr: ["Hmm, laisse-moi réfléchir."],
+  de: ["Hm, lass mich nachdenken."], it: ["Hmm, fammi pensare."], pt: ["Hmm, deixa eu pensar."],
+  hi: ["हम्म, सोचने दीजिए।"], zh: ["嗯，让我想想。"], ja: ["うーん、考えさせて。"],
+  ko: ["음, 생각해 볼게요."], uk: ["Хм, дай подумати."], ru: ["Хм, дайте подумать."],
 };
 const voiceKey = (v: ReplyVoice) => `${v.engine}|${v.voice}|${v.speed}|${v.lang}`;
 // Held reply text (SentenceChunker) goes to the voice once the audio queued ahead
