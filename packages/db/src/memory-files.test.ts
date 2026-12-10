@@ -54,8 +54,7 @@ test("durableFact rejects junk person records, keeps real stated-name ones", asy
   expect(durableFact({ kind: "person", text: "The user's name is George." })).toBe(true);
 });
 
-test("compactFacts drops junk facts and their derived people lines", async () => {
-  const { appendFacts, compactFacts, readFacts, findPerson } = await import("./memory-files");
+test("compactFacts drops junk facts and their derived people lines", async () => {  const { appendFacts, compactFacts, readFacts, findPerson } = await import("./memory-files");
   // Written straight to disk the way the old, looser gate allowed.
   appendFacts([{ kind: "person", text: "Arunva came up when the owner said: Her name is Arunva." }]);
   const { writeFileSync, mkdirSync } = await import("node:fs");
@@ -70,4 +69,28 @@ test("compactFacts drops junk facts and their derived people lines", async () =>
   expect(readFacts().map((f) => f.text)).not.toContain("Enjoy came up when the owner said: That's the receipt I wanted. Enjoy the call.");
   expect(readFacts().map((f) => f.text)).toContain("Arunva came up when the owner said: Her name is Arunva.");
   expect(findPerson("Enjoy") ?? "").not.toContain("Enjoy came up");
+});
+
+test("one subject keeps one age: a newer claim replaces the older, other subjects stay", async () => {
+  const { appendFacts, readFacts } = await import("./memory-files");
+  appendFacts([{ kind: "person", text: "Alva was eighteen years old in the photo from 2021." }]);
+  appendFacts([{ kind: "person", text: "Jade is 30 years old." }]);
+  appendFacts([{ kind: "person", text: "Alva is 6 years old." }]);
+  const texts = () => readFacts().map((f) => f.text);
+  expect(texts()).not.toContain("Alva was eighteen years old in the photo from 2021.");
+  expect(texts()).toContain("Alva is 6 years old.");
+  expect(texts()).toContain("Jade is 30 years old.");
+  appendFacts([{ kind: "person", text: "Alva is 22 years old." }]);
+  expect(texts().filter((t) => t.startsWith("Alva"))).toEqual(["Alva is 22 years old."]);
+});
+
+test("resetLearnedMemory empties facts and people, and leaves the seedable roster names gone", async () => {
+  const { appendFacts, upsertPerson, readFacts, readPeopleIndex, resetLearnedMemory } = await import("./memory-files");
+  appendFacts([{ kind: "person", text: "Alva is 22 years old." }]);
+  upsertPerson({ name: "Alva" }, { chatId: "c1" });
+  expect(readFacts().length).toBeGreaterThan(0);
+  expect(readPeopleIndex().length).toBeGreaterThan(0);
+  resetLearnedMemory();
+  expect(readFacts()).toEqual([]);
+  expect(readPeopleIndex()).toEqual([]);
 });

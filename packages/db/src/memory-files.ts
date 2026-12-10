@@ -336,16 +336,65 @@ export function readFacts(): Fact[] {
   });
 }
 
-/** Append durable facts, de-duplicated by their text. Returns how many were new. */
+const WORD_NUM: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+  seventy: 70, eighty: 80, ninety: 90,
+};
+
+/** A number as digits or as spoken ("22", "eighteen", "twenty-two", "twenty two"). */
+function numberOf(s: string): number | null {
+  const t = s.toLowerCase().trim();
+  if (/^\d{1,3}$/.test(t)) return Number(t);
+  let n = 0;
+  for (const w of t.split(/[\s-]+/).filter(Boolean)) {
+    if (w === "hundred") { n = (n || 1) * 100; continue; }
+    if (WORD_NUM[w] === undefined) return null;
+    n += WORD_NUM[w]!;
+  }
+  return n || null;
+}
+
+const AGE_CLAIM = /\b([\p{L}][\p{L}'\u2019 -]{0,40}?)\s+(?:is|was)\s+(\d{1,3}|[a-z]+(?:[\s-][a-z]+){0,2})\s+years?\s+old\b/iu;
+
+/** Who a fact ages, and at what age: "Alva was eighteen years old…" →
+ *  { who: "alva", age: 18 }. Null when the fact states no age. Two facts on
+ *  the same who cannot both be true, so the newer one replaces the older. */
+export function ageClaim(text: string): { who: string; age: number } | null {
+  const m = clean(text).match(AGE_CLAIM);
+  const age = m && numberOf(m[2]!);
+  if (!m || !age || age > 120) return null;
+  const who = m[1]!.toLowerCase().replace(/^(?:the|a)\s+/, "").replace(/[^\p{L}\p{N} ]/gu, " ")
+    .split(/\s+/).filter(Boolean).slice(-2).join(" ");
+  return who ? { who, age } : null;
+}
+
+/** Append durable facts, de-duplicated by their text and one age per subject.
+ *  Returns how many were new. */
 export function appendFacts(incoming: Fact[]): number {
   const facts = readFacts();
   const seen = new Set(facts.map((f) => clean(f.text).toLowerCase()));
   const written: Fact[] = [];
+  const replaced: Fact[] = [];
   for (const f of incoming) {
     const text = clean(f.text);
     if (!text || seen.has(text.toLowerCase()) || !durableFact({ ...f, text })) continue;
     seen.add(text.toLowerCase());
     const fact: Fact = { ...f, text, at: f.at ?? new Date().toISOString() };
+    // One subject, one age: a newer claim replaces older ones instead of
+    // stacking a contradiction beside them ("Alva is 6" next to "Alva is 22").
+    const claim = fact.kind === "person" ? ageClaim(text) : null;
+    if (claim) {
+      for (let i = facts.length - 1; i >= 0; i--) {
+        const old = facts[i]!;
+        const oc = old.kind === "person" ? ageClaim(old.text) : null;
+        if (oc && oc.who === claim.who && oc.age !== claim.age) {
+          seen.delete(clean(old.text).toLowerCase());
+          replaced.push(...facts.splice(i, 1));
+        }
+      }
+    }
     facts.push(fact);
     written.push(fact);
     if (fact.kind === "person") writePersonFile(fact.text);
@@ -353,8 +402,13 @@ export function appendFacts(incoming: Fact[]): number {
   }
   if (written.length) {
     dir(MEMORY_DIR);
-    appendFileSync(resolve(MEMORY_DIR, "facts.jsonl"), written.map((f) => JSON.stringify(f)).join("\n") + "\n", "utf8");
-    renderFacts(facts);
+    if (replaced.length) {
+      writeFacts(facts);
+      rebuildDerived(facts, replaced);
+    } else {
+      appendFileSync(resolve(MEMORY_DIR, "facts.jsonl"), written.map((f) => JSON.stringify(f)).join("\n") + "\n", "utf8");
+      renderFacts(facts);
+    }
   }
   return written.length;
 }
@@ -439,4 +493,16 @@ export function searchFacts(query: string, limit = 6): Fact[] {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((x) => x.f);
+}
+
+/** Forget everything learned about people and the world: the facts file and
+ *  its readable view, the people roster with their profiles and prints, props,
+ *  the explorer journal, and the per-chat memory transcripts. Conversations
+ *  themselves stay in SQLite; the caller clears notes and seals the
+ *  consolidator's watermark, or the next idle pass re-learns what was just
+ *  forgotten. */
+export function resetLearnedMemory(): void {
+  writeFacts([]);
+  for (const sub of [CHATS, PEOPLE, PROPS]) rmSync(sub, { recursive: true, force: true });
+  try { rmSync(journalPath(), { force: true }); } catch { /* */ }
 }

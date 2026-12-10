@@ -152,6 +152,8 @@ export const api = {
   saveNote: (id: string, text: string) => fetch(`/api/memory/note/${encodeURIComponent(id)}`, { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ text }) }).then(j<MemoryWire>),
   removeNote: (id: string) => fetch(`/api/memory/note/${encodeURIComponent(id)}`, { method: "DELETE" }).then(j<MemoryWire>),
   clearNotes: () => fetch("/api/memory", { method: "DELETE" }).then(j<MemoryWire>),
+  /** Everything remembered about the person: notes, facts, people, journal. */
+  resetMemory: () => fetch("/api/memory/all", { method: "DELETE" }).then(j<MemoryWire>),
   /** Pending timers and reminders, soonest first. Cancelling answers with the rest. */
   reminders: () => fetch("/api/reminders").then(j<RemindersWire>),
   cancelReminder: (id: string) => fetch(`/api/reminders/${encodeURIComponent(id)}`, { method: "DELETE" }).then(j<RemindersWire>),

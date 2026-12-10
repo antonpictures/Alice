@@ -4,12 +4,12 @@
 // completion costs the conversation nothing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { DATA_DIR, appendFacts, chatExists, compactFacts, durableFact, listChats, recentTurns, type Fact } from "@companion/db";
+import { DATA_DIR, appendFacts, chatExists, compactFacts, durableFact, latestSeqs, listChats, recentTurns, type Fact } from "@companion/db";
 import { streamProvider } from "@companion/harness";
 import { collectTurn } from "../turn.js";
 import { resolveLive } from "../providers.js";
 import { log } from "../log.js";
-import { notesInUse, rememberedName } from "./notes.js";
+import { rememberedName } from "./notes.js";
 
 const FILE = resolve(DATA_DIR, "memory", "consolidated.json");
 /** Tests drive their own turns; a background pass there only steals their clock. */
@@ -31,21 +31,19 @@ export function turnEnded(): void {
 }
 
 /** Deterministic extraction, also the fallback when no model is configured. */
-function quickFacts(lines: string[], chatId: string): Fact[] {
+export function quickFacts(lines: string[], chatId: string): Fact[] {
   const out: Fact[] = [];
   for (const line of lines) {
     const name = line.match(/\b(?:my name is|call me|i am)\s+([A-Z][\w'-]{1,30})/);
     if (name) out.push({ kind: "person", text: `The user's name is ${name[1]}.`, chatId });
-    const age = line.match(/\b(\d{1,3})\s*(?:years old|years of age)\b/i);
+    // An age is the owner's only when they say it of themselves. "Alva is 22
+    // years old" used to be stored as "The user is 22 years old."
+    const age = line.match(/\b(?:i(?:'m| am)|my age is|i just turned)\s+(\d{1,3})\b/i);
     if (age) out.push({ kind: "person", text: `The user is ${age[1]} years old.`, chatId });
     const like = line.match(/\b(?:i (?:really )?(?:like|love|prefer|enjoy|hate)\s+[^.!?]{3,90})/i);
     if (like) out.push({ kind: "preference", text: like[0]!.trim() + ".", chatId });
     const remember = line.match(/\bremember (?:that\s+)?([^.!?]{5,100})/i);
     if (remember) out.push({ kind: "fact", text: remember[1]!.trim() + ".", chatId });
-  }
-  const said = lines.join(" ");
-  for (const brand of ["boutinelaunderwear", "chixit.swim", "CHIXIT", "Lovers Star", "Minnnoo Resort"]) {
-    if (said.toLowerCase().includes(brand.toLowerCase())) out.push({ kind: "object", text: `The owner was shown ${brand} on screen.`, chatId });
   }
   return out;
 }
@@ -82,17 +80,16 @@ async function drain(): Promise<void> {
     const seed: Fact[] = [];
     const name = rememberedName();
     if (name) seed.push({ kind: "person", text: `The user's name is ${name}.` });
-    for (const n of notesInUse()) {
-      const age = n.text.match(/\b(\d{1,3})\s*years old\b/i);
-      if (age) seed.push({ kind: "person", text: `The user is ${age[1]} years old.` });
-    }
     if (seed.length) appendFacts(seed);
     let touched = false;
     for (const chat of listChats()) {
       const turns = recentTurns(chat.id, seen[chat.id] ?? 0);
       if (!turns.length) continue;
       touched = true;
-      const facts = await deeperFacts(turns.map((t) => `${t.role}: ${t.text}`), chat.id);
+      // Only what the person said is evidence. Her own answers were folded in
+      // too, so her mistakes became facts about the world ("Alva is 6").
+      const said = turns.filter((t) => t.role === "user");
+      const facts = said.length ? await deeperFacts(said.map((t) => `user: ${t.text}`), chat.id) : [];
       // A conversation deleted while we read it contributes nothing; its purge
       // has already removed anything earlier passes wrote.
       if (!chatExists(chat.id)) continue;
@@ -119,6 +116,15 @@ export function startConsolidator(): void {
   if (TESTING || active || timer || draining) return;
   timer = setTimeout(() => { timer = null; void drain(); }, 5000);
   timer.unref?.();
+}
+
+/** Pin every chat's watermark to its newest stored turn. A memory reset calls
+ *  this first: the chats stay, so without it the next idle pass would re-learn
+ *  from them and write back exactly what was just forgotten. Only turns after
+ *  this point are consolidated. */
+export function sealConsolidation(): void {
+  mkdirSync(resolve(DATA_DIR, "memory"), { recursive: true });
+  writeFileSync(FILE, JSON.stringify(latestSeqs()), "utf8");
 }
 
 export const memoryFilesReady = () => existsSync(FILE);

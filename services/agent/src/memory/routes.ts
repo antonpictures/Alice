@@ -1,8 +1,9 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { NOTES_MAX } from "@companion/shared";
-import { deletePersonProfile, listChats, readFacts, readPeopleIndex, listPeopleFiles } from "@companion/db";
+import { deletePersonProfile, listChats, readFacts, readPeopleIndex, listPeopleFiles, resetLearnedMemory } from "@companion/db";
 import { ensureSeedPeople } from "./people.js";
+import { sealConsolidation } from "./consolidate.js";
 import { addNote, clearNotes, deleteNote, editNote, memoryWire, type NoteResult } from "./notes.js";
 
 // The /memory REST surface, behind the agent's shared-secret gate. Every
@@ -71,3 +72,14 @@ memoryRoutes.delete("/note/:id", async (c) =>
   (await deleteNote(c.req.param("id"))) ? c.json(memoryWire()) : c.json({ error: "not found" }, 404));
 
 memoryRoutes.delete("/", async (c) => { await clearNotes(); return c.json(memoryWire()); });
+
+/** Forget everything about the person in one action: notes, consolidated
+ *  facts, the people roster and journal. The consolidator's watermark is
+ *  pinned to the newest turn of each chat first, or the next idle pass would
+ *  re-learn from the very conversations just forgotten. */
+memoryRoutes.delete("/all", async (c) => {
+  sealConsolidation();
+  resetLearnedMemory();
+  await clearNotes();
+  return c.json(memoryWire());
+});

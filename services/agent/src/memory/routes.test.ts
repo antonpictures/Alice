@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "ol-memory-routes-"));
 process.env.OPENLIVE_HOME = dir;
-const { getMemory, updateMemory } = await import("@companion/db");
+const { DATA_DIR, appendFacts, getMemory, readFacts, readPeopleIndex, updateMemory, upsertPerson } = await import("@companion/db");
 const { memoryRoutes } = await import("./routes.ts");
 
 afterAll(() => {
@@ -64,5 +64,21 @@ describe("the /memory API", () => {
     const { json } = await call("GET", "/");
     expect(json.notes.map((n: any) => n.inUse)).toEqual([...Array(8).fill(true), false, false]);
     expect(json.used).toBeLessThanOrEqual(json.budget);
+  });
+
+  it("resets everything in one action: notes, facts and people, with the consolidator sealed", async () => {
+    await call("POST", "/", { text: "Alva is 22 years old" });
+    appendFacts([{ kind: "person", text: "Alva is 22 years old." }]);
+    upsertPerson({ name: "Alva" }, { chatId: "c1" });
+    expect(readFacts().length).toBeGreaterThan(0);
+    expect(readPeopleIndex().length).toBeGreaterThan(0);
+    const r = await call("DELETE", "/all");
+    expect(r.status).toBe(200);
+    expect(r.json.notes).toEqual([]);
+    expect(getMemory()).toEqual([]);
+    expect(readFacts()).toEqual([]);
+    expect(readPeopleIndex()).toEqual([]);
+    // Sealed, not deleted: the next idle pass must not re-learn the chats.
+    expect(existsSync(resolve(DATA_DIR, "memory", "consolidated.json"))).toBe(true);
   });
 });

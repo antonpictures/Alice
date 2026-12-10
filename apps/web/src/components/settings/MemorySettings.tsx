@@ -32,6 +32,39 @@ export function MemoryClearAll() {
   return <MoreMenu label="More for Memory" actions={[{ label: "Clear all", icon: Trash2, confirm: `Clear all ${n}?`, run: () => void clear() }]} />;
 }
 
+/** Forget everything in one action: notes, consolidated facts, people, journal.
+ *  Two-step, because it cannot be undone. */
+function ResetMemory() {
+  const qc = useQueryClient();
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const reset = async () => {
+    if (!armed) { setArmed(true); return; }
+    setBusy(true);
+    try {
+      qc.setQueryData(memoryQuery.queryKey, await api.resetMemory());
+      await qc.invalidateQueries({ queryKey: ["memory-facts"] });
+      setArmed(false);
+      toast("Memory reset.");
+    } catch (e) { toast(`Couldn’t reset memory. ${msg(e)}`); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className={cn(card, "flex flex-wrap items-center gap-x-3 gap-y-2 p-card-x")}>
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="text-body font-medium text-foreground">Reset memory</p>
+        <p className="text-caption text-muted-foreground">
+          {armed ? "This forgets every note, fact and person, for good. Click again to do it." : "Forget every note, fact and person she has learned. Your conversations stay."}
+        </p>
+      </div>
+      <Button size="sm" variant="destructive" disabled={busy} onClick={() => void reset()}>
+        <Trash2 aria-hidden /> {busy ? "Resetting…" : armed ? "Yes, forget everything" : "Reset memory…"}
+      </Button>
+      {armed && !busy && <Button size="sm" variant="ghost" onClick={() => setArmed(false)}>Cancel</Button>}
+    </div>
+  );
+}
+
 /** The notes every brain carries into its prompt. The agent adds to them on its
  *  own, so the list refreshes on focus. Every change answers with the whole list,
  *  because one note joining or leaving moves the budget's cutoff for the others. */
@@ -54,6 +87,7 @@ export function MemorySettings() {
 
   return (
     <div id="set-memory-list" className="flex flex-col gap-4">
+      <ResetMemory />
       <QueryState loading={isLoading} error={error} retrying={isFetching} onRetry={() => void refetch()} />
       {data && meter && (
         <>

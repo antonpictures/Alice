@@ -86,6 +86,14 @@ export function recentTurns(chatId: string, afterSeq: number, limit = 200): Sear
   return rows.map((r) => ({ seq: r.seq, chatId: r.chat_id, role: r.role, createdAt: r.created_at, text: plainText(r.content) })).filter((r) => r.text);
 }
 
+/** Each chat's newest stored turn seq, where a memory reset pins its
+ *  consolidator watermark so the idle pass does not re-learn the past. */
+export function latestSeqs(): Record<string, number> {
+  const db = getDb();
+  const rows = db.prepare("SELECT chat_id, MAX(seq) AS seq FROM messages GROUP BY chat_id").all() as { chat_id: string; seq: number }[];
+  return Object.fromEntries(rows.map((r) => [r.chat_id, r.seq]));
+}
+
 /** Verbatim matching turns, newest-relevant first. Never invents: empty means no hit. */
 export function searchMessages(query: string, opts: { limit?: number; chatId?: string } = {}): SearchHit[] {
   const terms = words(query);
