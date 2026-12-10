@@ -175,7 +175,7 @@ const skillList: Tool<Record<string, never>, null> = {
   parameters: { type: "object", properties: {}, additionalProperties: false },
   readOnly: true,
   promptGuidelines: [
-    "Skills teach recurring work (traps, steps, verify commands). For a task that matches a listed skill, call skill_read first and follow that playbook with your file and run tools.",
+    "Skills teach recurring work (traps, steps, verify commands). For a task that matches a listed skill, call skill_read first and follow that playbook with your file and run tools. Or call skill_match with the user's own words to rank skills for this request.",
   ],
   async execute(_args, ctx) {
     const dir = ctx.workspace?.() || ".";
@@ -200,4 +200,77 @@ const skillRead: Tool<{ name: string }, null> = {
   },
 };
 
-export const ACTION_TOOLS: Tool[] = [deletePath, movePath, makeDir, runCommand, skillList, skillRead];
+const skillMatch: Tool<{ query: string; limit?: number }, null> = {
+  name: "skill_match",
+  group: "skills",
+  description: "Rank skills by how well they fit a request, from its name, description and when-to-use text. Give it the user's own words; returns the best matches with scores. Read-only; call skill_read for the winning skill's full text.",
+  parameters: {
+    type: "object",
+    properties: {
+      query: { type: "string", description: "The request to match skills against (the user's words work best)" },
+      limit: { type: "number", description: "How many matches to return (optional; default 3, max 10)" },
+    },
+    required: ["query"],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  async execute(args, ctx) {
+    const query = String(args?.query ?? "").trim() || fail("No query given.");
+    const dir = ctx.workspace?.() || ".";
+    const r = await runAction<{ ok: boolean; matches?: { name: string; score: number; description: string }[]; error?: string }>(
+      dir,
+      "skill_match",
+      { query, ...(typeof args.limit === "number" ? { limit: args.limit } : {}) },
+    );
+    if (!r.ok) fail(r.error || "Skill matching failed.");
+    if (!r.matches?.length) return t("No skill matches that request.");
+    return t(r.matches.map((m) => `- ${m.name} (score ${m.score}): ${m.description}`).join("\n"));
+  },
+};
+
+const skillResource: Tool<{ name: string; path: string }, null> = {
+  name: "skill_resource",
+  group: "skills",
+  description: "Read one bundled file from a skill's folder (its references, templates or scripts) by skill name and the file's path inside that folder, e.g. templates/page.html. Read-only; paths cannot escape the skill folder.",
+  parameters: {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "Skill name exactly as skill_list showed it" },
+      path: { type: "string", description: "File path inside the skill folder, e.g. templates/page.html" },
+    },
+    required: ["name", "path"],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  async execute(args, ctx) {
+    const name = String(args?.name ?? "").trim() || fail("No skill name given.");
+    const rel = String(args?.path ?? "").trim() || fail("No resource path given.");
+    const dir = ctx.workspace?.() || ".";
+    const r = await runAction(dir, "skill_resource", { name, path: rel });
+    if (!r.ok) fail(r.error || "Could not read that resource.");
+    return t(r.content ?? "");
+  },
+};
+
+/**
+ * One compact prompt hint for this turn: the top skill matches for the
+ * user's words, or "" when nothing fits or the binary cannot answer.
+ * Fail-open and fast — the runner awaits it only when ALICE_SKILL_MATCH=1.
+ */
+export async function skillMatchHint(query: string, workspaceDir: string): Promise<string> {
+  try {
+    const r = await runAction<{ ok: boolean; matches?: { name: string; description: string }[] }>(
+      workspaceDir || ".",
+      "skill_match",
+      { query, limit: 3 },
+      800,
+    );
+    if (!r.ok || !r.matches?.length) return "";
+    const lines = r.matches.map((m) => `- ${m.name}: ${m.description.slice(0, 80)}`);
+    return `\n\nPotentially relevant skills for this request (skill_read one only if it truly fits):\n${lines.join("\n")}`;
+  } catch {
+    return "";
+  }
+}
+
+export const ACTION_TOOLS: Tool[] = [deletePath, movePath, makeDir, runCommand, skillList, skillRead, skillMatch, skillResource];

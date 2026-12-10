@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ACTION_TOOLS } from "./actions.js";
+import { ACTION_TOOLS, skillMatchHint } from "./actions.js";
 import type { ToolCtx } from "./types.js";
 
 const saved = { ...process.env };
@@ -23,6 +23,8 @@ function fakeActionsBin(): string {
       `  delete) printf '{"ok":true,"trashed":".alice-trash/1-Pong","is_dir":true}' ;;`,
       `  skills_list) printf '[{"name":"pong-making","description":"Build a tiny game fast"}]' ;;`,
       `  skill_read) printf '{"ok":true,"name":"pong-making","content":"# Pong steps"}' ;;`,
+      `  skill_match) printf '{"ok":true,"matches":[{"name":"pong-making","score":9,"description":"Build a tiny game fast"}]}' ;;`,
+      `  skill_resource) printf '{"ok":true,"name":"pong-making","content":"<html>hi</html>"}' ;;`,
       `  run) printf '{"ok":true,"exit_code":0,"stdout":"tests passed","stderr":"","timed_out":false}' ;;`,
       `  *) printf '{"ok":true}' ;;`,
       "esac",
@@ -80,6 +82,22 @@ describe("coding hands (actions)", () => {
     expect(textOf(listed)).toContain("Build a tiny game fast");
     const read = await tool("skill_read").execute({ name: "pong-making" }, ctx);
     expect(textOf(read)).toContain("# Pong steps");
+  });
+
+  it("skill_match ranks and skill_resource reads bundled files", async () => {
+    const matched = await tool("skill_match").execute({ query: "build a tiny pong game" }, ctx);
+    expect(textOf(matched)).toContain("pong-making");
+    expect(textOf(matched)).toContain("score 9");
+    const res = await tool("skill_resource").execute({ name: "pong-making", path: "templates/page.html" }, ctx);
+    expect(textOf(res)).toContain("<html>hi</html>");
+  });
+
+  it("skillMatchHint is one compact line, and empty when the binary is gone", async () => {
+    const hint = await skillMatchHint("build a tiny pong game", workspace);
+    expect(hint).toContain("pong-making");
+    expect(hint.length).toBeLessThan(300);
+    process.env.ALICE_ACTIONS_BIN = "/nonexistent/alice-actions";
+    expect(await skillMatchHint("build a tiny pong game", workspace)).toBe("");
   });
 
   it("missing binary fails with build instructions, not a hang", async () => {

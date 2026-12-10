@@ -12,6 +12,8 @@ alice-actions --root DIR mkdir       {"path":"src/models"}
 alice-actions --root DIR run         {"argv":["cargo","test"],"cwd":"app","timeout_s":120}
 alice-actions --root DIR skills_list {}
 alice-actions --root DIR skill_read  {"name":"pong-making"}
+alice-actions --root DIR skill_match {"query":"build a tiny pong game","limit":3}
+alice-actions --root DIR skill_resource {"name":"pong-making","path":"templates/page.html"}
 ```
 
 Exit 0 = ok (run reports its own exit code in JSON), 1 = refused/failed,
@@ -34,8 +36,16 @@ Exit 0 = ok (run reports its own exit code in JSON), 1 = refused/failed,
   output capped at 32 KiB per stream.
 - **Skills**: `SKILL.md` folders listed/read by name from, in order,
   `$ALICE_SKILLS_ROOTS`, `<root>/.agents/skills`, `~/.agents/skills`,
-  `~/.config/opencode/skills`, `~/.opencode/skills`. Names are validated;
-  symlink escapes out of a skills root are skipped, never served.
+  `~/.config/opencode/skills`, `~/.opencode/skills`. Full frontmatter is
+  parsed (`name`, `description` incl. block scalars, `when_to_use`,
+  `allowed-tools`, `version`). `skill_match` ranks skills for a request
+  by field-weighted, IDF-weighted token overlap over name + description +
+  when_to_use (rare words outvote ubiquitous ones) — progressive
+  disclosure: discovery is metadata-only, activation is this ranking,
+  execution reads the body or one bundled resource
+  (`skill_resource`, confined to the skill folder, 256 KiB text cap).
+  Names are validated; symlink escapes out of a skills root are skipped,
+  never served.
 
 ## Verify
 

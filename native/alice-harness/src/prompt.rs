@@ -58,6 +58,13 @@ pub fn profile_for_model(model: &str) -> Profile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SkillHint {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TurnRequest {
     #[serde(default)]
     pub model: String,
@@ -79,6 +86,10 @@ pub struct TurnRequest {
     pub tool_guidelines: Option<String>,
     #[serde(default)]
     pub remembered_notes: Vec<String>,
+    /// Top matches from skill_match for this request (progressive
+    /// disclosure: catalog names only, bodies stay on the shelf).
+    #[serde(default)]
+    pub skill_hints: Vec<SkillHint>,
     /// "voice" | "chat" | "worker" | "inner_vision" rendered by caller mode.
     #[serde(default)]
     pub variant: Option<String>,
@@ -241,6 +252,30 @@ pub fn build_prompt(req: &TurnRequest) -> PromptOutput {
         ));
     }
 
+    if !req.skill_hints.is_empty() {
+        let lines: Vec<String> = req
+            .skill_hints
+            .iter()
+            .take(3)
+            .map(|h| {
+                let d = truncate_chars(h.description.trim(), 64);
+                if d.is_empty() {
+                    format!("- {}", h.name)
+                } else {
+                    format!("- {}: {}", h.name, d)
+                }
+            })
+            .collect();
+        clauses.push(clause(
+            "skills.catalog",
+            format!(
+                "Skills that may fit this request (skill_read one only if it truly fits; none if not):\n{}",
+                lines.join("\n")
+            ),
+            &[],
+        ));
+    }
+
     if let Some(custom) = req
         .custom_instructions
         .as_deref()
@@ -321,6 +356,24 @@ mod tests {
         let out = build_prompt(&req);
         assert!(out.system_prompt.contains("browser page"));
         assert!(!out.system_prompt.contains("the screen, hardware"));
+    }
+
+    #[test]
+    fn skill_catalog_is_capped_and_optional() {
+        let bare = build_prompt(&base("lfm3-omni:latest", Mode::Voice));
+        assert!(!bare.system_prompt.contains("Skills that may fit"));
+        let mut req = base("lfm3-omni:latest", Mode::Voice);
+        req.skill_hints = (0..5)
+            .map(|i| SkillHint {
+                name: format!("skill-{i}"),
+                description: "d".repeat(200),
+            })
+            .collect();
+        let out = build_prompt(&req);
+        let cat = out.clauses.iter().find(|c| c.id == "skills.catalog").expect("catalog clause");
+        assert!(cat.tokens_est <= 110, "catalog clause too fat: {}", cat.tokens_est);
+        assert!(out.system_prompt.contains("skill-0"));
+        assert!(!out.system_prompt.contains("skill-4"), "only top 3 are catalogued");
     }
 
     #[test]

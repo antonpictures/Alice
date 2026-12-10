@@ -155,7 +155,9 @@ breaking changes possible; Zed keeps merge rights). Two takeaways:
   scientist-compatible JSONL per graded draft for trace review.
   Enforcement still waits for that review.
 - **Verify**: `cargo test` in the crate = 19 passed; TS bridge tests
-  4 passed; `@companion/agent` typecheck clean.
+  4 passed; `@companion/agent` typecheck clean. Prompt profiles carry an
+  optional `skills.catalog` clause (top-3 skill hints, ≤~110 tokens) for
+  surfaces that compile prompts through this harness.
 
 ## alice-actions — coding hands (2026-12-10)
 
@@ -170,6 +172,13 @@ existing per-action approval (`confirm` lines). TS tools in
 project-session only, skills reading is everywhere, hosted profile
 excludes both groups as before. Verify: crate `cargo test` 10 passed;
 TS actions/registry/hosted/prompt suites green; agent typecheck clean.
+Skills v2 (same day): full frontmatter parse (description block scalars,
+when_to_use, allowed-tools, version), `skill_match` (field-weighted
+IDF ranking; e.g. a vulnerability-hunt query ranks the hunt-* skills
+top), `skill_resource` (confined bundled-file reads), TS tools for both,
+and an opt-in per-turn hint (`ALICE_SKILL_MATCH=1`, top-3 names only,
+fail-open, ≤800 ms) injected in `turn-runner.ts`. Verify: actions
+crate 14 passed, harness crate 20 passed, TS targeted 65 passed.
 
 ## Keep the old tech (decided)
 

@@ -7,6 +7,7 @@ import { CHAT } from "../capabilities/profiles.js";
 import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js";
 import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
+import { skillMatchHint } from "../capabilities/actions.js";
 import { liveReasoning, resolveLive, resolveVision, type ResolvedLive } from "../providers.js";
 import { prepareToolImages } from "../tool-images.js";
 import { trimImages } from "../flow/retention.js";
@@ -778,6 +779,13 @@ export class LiveTurnRunner {
     }
     // Per turn, so a language change in the middle of a call applies from the next turn.
     this.system.text = CHAT.prompt(this.tools.list, lang);
+    // Skill activation hint (opt-in): top matches for this request, names and
+    // one-line descriptions only — the playbook body costs tokens only when
+    // she chooses skill_read. Fail-open: no hint, no delay beyond ~800ms.
+    if (process.env.ALICE_SKILL_MATCH?.trim() === "1") {
+      const hint = await skillMatchHint(userText, this.session.workspace?.() || "/");
+      if (hint) this.system.text += hint;
+    }
     this.stats.turns++;
     if (view?.images.length || imgs?.length) this.stats.withImage++;
     const asked = { role: "user" as const, text, images: imgs };

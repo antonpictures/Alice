@@ -76,7 +76,7 @@ fn main() -> ExitCode {
     let op = match op {
         Some(o) => o,
         None => {
-            eprintln!("alice-actions: no operation given (delete|move|mkdir|run|skills_list|skill_read)");
+            eprintln!("alice-actions: no operation given (delete|move|mkdir|run|skills_list|skill_read|skill_match|skill_resource)");
             return ExitCode::from(2);
         }
     };
@@ -114,6 +114,18 @@ fn main() -> ExitCode {
             "skill_read" => {
                 let a: skills::SkillReadArgs = read_stdin_json()?;
                 let r = skills::read_skill(&root, &a);
+                let ok = r.ok;
+                (ok, Box::new(move || print(&r)) as Box<dyn FnOnce() -> Result<(), String>>)
+            }
+            "skill_match" => {
+                let a: skills::SkillMatchArgs = read_stdin_json()?;
+                let r = skills::match_skills(&root, &a);
+                let ok = r.ok;
+                (ok, Box::new(move || print(&r)) as Box<dyn FnOnce() -> Result<(), String>>)
+            }
+            "skill_resource" => {
+                let a: skills::SkillResourceArgs = read_stdin_json()?;
+                let r = skills::read_resource(&root, &a);
                 let ok = r.ok;
                 (ok, Box::new(move || print(&r)) as Box<dyn FnOnce() -> Result<(), String>>)
             }
