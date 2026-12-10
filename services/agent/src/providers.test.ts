@@ -51,15 +51,15 @@ describe("liveReasoning", () => {
     expect(liveReasoning(live("openai", "gpt-4o", "high"))).toEqual({});
   });
 
-  it("stops Ollama thinking on auto with none, whatever the family", () => {
-    expect(liveReasoning(live("ollama", "frob/ternary-bonsai-2.5:27b"))).toEqual({ reasoningEffort: "none" });
-    expect(liveReasoning(live("ollama", "qwen3.5:0.8b"))).toEqual({ reasoningEffort: "none" });
-    expect(liveReasoning(live("ollama", "AliceG4U:latest"))).toEqual({ reasoningEffort: "none" });
-    expect(liveReasoning(live("ollama", "llama3.2"))).toEqual({ reasoningEffort: "none" }); // ignored by Ollama, harmless
+  it("leaves Ollama thinking at the model's own default on auto, whatever the family", () => {
+    expect(liveReasoning(live("ollama", "frob/ternary-bonsai-2.5:27b"))).toEqual({});
+    expect(liveReasoning(live("ollama", "qwen3.5:0.8b"))).toEqual({});
+    expect(liveReasoning(live("ollama", "AliceG4U:latest"))).toEqual({});
+    expect(liveReasoning(live("ollama", "llama3.2"))).toEqual({}); // no thinking channel: nothing to send
     expect(liveReasoning(live("ollama", "frob/ternary-bonsai-2.5:27b", "high"))).toEqual({ reasoningEffort: "high" });
   });
 
-  it("keeps auto as thinking off, in each provider's own form", () => {
+  it("keeps auto minimal for OpenAI and thinking-free for Anthropic", () => {
     expect(liveReasoning(live("openai", "gpt-5"))).toEqual({ reasoningEffort: "minimal" });
     expect(liveReasoning(live("anthropic", "claude-sonnet-4-6"))).toEqual({});
   });

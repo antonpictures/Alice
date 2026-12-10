@@ -65,21 +65,21 @@ export function resolveVision(): ResolvedLive | null {
 }
 
 /**
- * How hard a spoken turn thinks, in the form its provider accepts. Auto is
- * thinking off: OpenAI cannot switch it off, so it gets "minimal", and Anthropic
- * simply gets no thinking block. A model with no reasoning channel gets nothing,
- * because OpenAI and Ollama both reject a reasoning setting on one.
+ * How hard a spoken turn thinks, in the form its provider accepts. Auto lets
+ * each model's own default stand: OpenAI gets "minimal" (it cannot switch
+ * thinking off), Anthropic gets no thinking block, and Ollama gets nothing at
+ * all, so a thinking model thinks. A model with no reasoning channel gets
+ * nothing, because OpenAI and Ollama both reject a reasoning setting on one.
  */
 export function liveReasoning({ provider, model, effort }: ResolvedLive): Pick<ChatRequest, "effort" | "reasoningEffort"> {
   // Ollama thinking models default ON in their Modelfile (Bonsai, Qwen3.5,
-  // Gemma4 all ship thinking=true), and "minimal" still thinks there —
-  // verified live: reasoning present and slower, while "none" removes the
-  // reasoning output entirely and is ignored by models with no channel.
-  // So auto on Ollama is always "none"; a chosen effort still needs a
-  // reasoning model to land on.
+  // Gemma4, AliceG4U all ship thinking=true). Auto used to force "none" for
+  // latency, which also silenced their reasoning; the owner wants Alice to
+  // think, so auto now sends nothing and the model's default stands. A chosen
+  // effort still needs a reasoning model to land on.
   if (provider.id === "ollama" || provider.id === "ollama-cloud") {
     if (effort) return isReasoningModel(model) ? { reasoningEffort: effort } : {};
-    return { reasoningEffort: "none" };
+    return {};
   }
   if (!isReasoningModel(model)) return {};
   if (provider.protocol === "openai") return { reasoningEffort: effort ?? "minimal" };
