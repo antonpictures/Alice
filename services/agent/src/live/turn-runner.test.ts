@@ -6,7 +6,7 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, asksAboutView, asksAnything, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewFocus, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, asksAboutView, asksAnything, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewSources, viewKey } from "./turn-runner.ts";
 
 // A model that calls a tool on every step it is allowed to, and calls one anyway
 // when told not to, the worst a provider can do with the step cap.
@@ -91,7 +91,7 @@ test("an identity question is answered from memory without asking the model or t
   expect((runner as unknown as { messages: Message[] }).messages.at(-1)).toMatchObject({ role: "assistant", text: "You're George." });
 });
 
-test("the same camera frame is not described again on an unrelated question", async () => {
+test("the same camera frame is sent again on an unrelated question, marked as already described", async () => {
   expect(asksAboutView("What is two plus two?")).toBe(false);
   expect(asksAboutView("Can you see me on camera?")).toBe(true);
   const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
@@ -112,26 +112,14 @@ test("the same camera frame is not described again on an unrelated question", as
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
   await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
   expect(asked[0]!.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
-  expect(asked[0]!.messages.some((m) => m.text?.includes("The human in view is the owner of this computer"))).toBe(true);
+  expect(asked[0]!.messages.some((m) => m.text?.includes("The human in the camera is the owner of this computer"))).toBe(true);
   const mark = asked.length;
   await runner.runTurn("what is two plus two?", frame, () => {}, new AbortController().signal);
   const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
-  expect(second.messages.at(-1)!.text).not.toContain("came with this");
-  expect(second.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(false);
-});
-
-test("an unchanged view leaves a last-glance note, not a re-description or an image", async () => {
-  const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
-  asked.length = 0;
-  final = "speak";
-  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
-  await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
-  const mark = asked.length;
-  await runner.runTurn("what is two plus two?", frame, () => {}, new AbortController().signal);
-  const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
-  expect(second.messages.some((m) => m.text?.includes("Last glance"))).toBe(true);
-  expect(second.messages.some((m) => m.images?.length)).toBe(false);
-  expect(runner.stats).toEqual({ turns: 2, withImage: 1 });
+  // Still sent - the model keeps its eyes on every turn - but told not to repeat itself.
+  expect(second.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
+  expect(second.messages.some((m) => m.text?.includes("already described this exact view"))).toBe(true);
+  expect(runner.stats).toEqual({ turns: 2, withImage: 2 });
 });
 
 test("a view question with no frame attached grabs one deterministically", async () => {
@@ -360,27 +348,19 @@ test("a call that can schedule is told the local time after the conversation, ne
   expect(JSON.stringify(stored(runner))).not.toContain("It is now");
 });
 
-test("camera and screen both on: the model sees the shared screen, the camera stays local", () => {
+test("every live source goes to the model, camera first, whatever the turn says", () => {
   const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
   const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
-  // The shared screen is the default subject: the two of them are watching it together.
-  expect(viewFocus([cam, scr], "oh god look at that")).toBe("screen");
-  expect(viewFocus([cam, scr], "what is she wearing")).toBe("screen");
-  expect(viewFocus([cam, scr], "what's on my screen")).toBe("screen");
-  expect(viewFocus([cam, scr], "make a correction")).toBe("screen");
-  // A turn about himself flips to the camera.
-  expect(viewFocus([cam, scr], "how do I look?")).toBe("camera");
-  expect(viewFocus([cam, scr], "am I on camera?")).toBe("camera");
-  expect(viewFocus([cam, scr], "what am I doing?")).toBe("camera");
-  // One source on: that source, whatever the turn says.
-  expect(viewFocus([cam], "what's on my screen")).toBe("none"); // no screen shared → never the camera as "your screen"
-  expect(viewFocus([scr], "how do I look?")).toBe("none"); // camera off → nothing to look at, said honestly
-  expect(viewFocus([scr], "what's on my screen")).toBe("screen");
-  expect(viewFocus([cam], "how do I look?")).toBe("camera");
-  expect(viewFocus([], "hello")).toBe("none");
+  // Both on: both sent. The model decides from the conversation what it is about.
+  for (const text of ["oh god look at that", "what's on my screen", "how do I look?", "what am I doing?", "hello"]) {
+    expect(viewSources([cam, scr])).toEqual(["camera", "screen"]);
+  }
+  expect(viewSources([cam])).toEqual(["camera"]);
+  expect(viewSources([scr])).toEqual(["screen"]);
+  expect(viewSources([])).toEqual([]);
 });
 
-test("the request carries only the focused frame: screen image in, camera out", async () => {
+test("the request carries every live frame: both images in, both guidances", async () => {
   const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
   const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
   asked.length = 0;
@@ -389,9 +369,11 @@ test("the request carries only the focused frame: screen image in, camera out", 
   await runner.runTurn("what is that", [cam, scr], () => {}, new AbortController().signal);
   const req = asked[0]!;
   const images = req.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images : []));
-  expect(images.map((i) => i.data)).toEqual(["c2NyZWVu"]); // the screen only — the camera never leaves the machine
+  expect(images.map((i) => i.data)).toEqual(["Y2FtZXJh", "c2NyZWVu"]); // both sources, nothing hidden
   const note = req.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
-  expect(note).toContain("watching together"); // the shared screen is the subject, said in code
+  expect(note).toContain("The human in the camera is the owner"); // his own face is part of the turn
+  expect(note).toContain("watching together"); // and the shared screen is too
+  expect(note).toContain("Never mix the two up");
 });
 
 test("a moving shared screen is called moving; a still one is never called a video", async () => {
@@ -442,20 +424,26 @@ test("an idea about seeing is not a look: no frame, no describe, no deliberation
   expect(note).not.toContain("You're viewing the user's");
 });
 
-test("the source that is on but not shown is named, so the model stops reconciling", async () => {
+test("a source the turn asks about but that is not shared is named, so the model never pretends", async () => {
   const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
   const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
+  const noteOf = (r: ChatRequest) => r.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
   asked.length = 0;
   final = "speak";
-  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("the camera angle is weird", [cam, scr], () => {}, new AbortController().signal);
-  const note = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
-  expect(note).toContain("camera is on but is not part of this turn's view");
-  // And the flip: a self-turn shows the camera, names the screen.
+  // Both on: nothing hidden, and both sources' guidance rides the turn.
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's on my screen?", [cam, scr], () => {}, new AbortController().signal);
+  const note = noteOf(asked[0]!);
+  expect(note).not.toContain("is not shared right now");
+  expect(note).toContain("The human in the camera is the owner");
+  expect(note).toContain("The shared screen is what you and the owner are watching together");
+  // Camera only: a screen question is told the screen isn't there.
   asked.length = 0;
-  final = "speak";
-  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("am I on camera?", [cam, scr], () => {}, new AbortController().signal);
-  const note2 = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
-  expect(note2).toContain("screen is on but is not part of this turn's view");
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's on my screen?", [cam], () => {}, new AbortController().signal);
+  expect(noteOf(asked[0]!)).toContain("The screen is not shared right now");
+  // Screen only: a self question is told the camera isn't there.
+  asked.length = 0;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("am I on camera?", [scr], () => {}, new AbortController().signal);
+  expect(noteOf(asked[0]!)).toContain("The camera is not shared right now");
 });
 
 test("a scene reply the guard rejects whole is re-asked once, bare and plain — never spoken", async () => {

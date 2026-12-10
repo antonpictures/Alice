@@ -22,7 +22,7 @@ import { piBridge, type PiBridge } from "./pi-bridge.js";
 import { log } from "../log.js";
 import { emitEvent } from "../telemetry/emit.js";
 import { resolveVision } from "../providers.js";
-import { describeFrames, frameSources, viewFocus } from "../live/turn-runner.js";
+import { describeFrames, frameSources, viewSources } from "../live/turn-runner.js";
 import { assistantName, clockLine, computerFirstPerson, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, sharedMemory } from "../prompt.js";
 import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import { disabledGroups } from "../capabilities/groups.js";
@@ -793,14 +793,12 @@ export class AcpAgent implements Agent {
     // ACP specifies. The preamble and notes wait for the next spoken turn.
     if (command && isAdvertised(command, this.meta.commands)) return this.prompt([{ type: "text", text: command.trim() }], emit, signal);
 
-    // Note any live camera/screen the user is sharing (frames attached below when supported).
-    // Both on: the shared screen is the default subject — what the two of them
-    // are watching together — unless the turn is about the owner himself.
-    // The camera stays local either way; only what the agent sees is chosen.
+    // Every live camera/screen the user is sharing goes with the turn; the
+    // agent decides from the conversation what matters. The camera stays local
+    // in code either way.
     const attached = frames.filter((f) => f.source === "attachment");
     const live = frames.filter((f) => f.source !== "attachment");
-    const focus = viewFocus(live, text);
-    const shown = focus === "none" ? [] : live.filter((f) => (f.source ?? "camera") === focus);
+    const shown = viewSources(live).length ? live : [];
     const shownFrames = [...attached, ...shown];
     const sources = shownFrames.length ? frameSources(shownFrames) : "";
     // An agent that takes no images sees through the vision model, as the built-in brain does.

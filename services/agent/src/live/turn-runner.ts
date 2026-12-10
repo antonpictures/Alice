@@ -89,7 +89,7 @@ export const asksAboutScreen = (text: string): boolean =>
 /** A turn about the owner's own image: he is checking himself, not the share. */
 const SELF_VIEW = /\b(?:how\s+(?:do|does)\s+i\s+look|what\s+do\s+i\s+look\s+like|am\s+i\s+(?:on\s+)?(?:the\s+)?cam(?:era)?|what\s+am\s+i\s+doing|my\s+(?:face|hair|outfit|eyes|makeup|body)|look\s+at\s+me|watch\s+me)\b/i;
 
-export type ViewFocus = "screen" | "camera" | "none";
+export type ViewSource = "screen" | "camera";
 
 /** Words that ask to SEE something, as opposed to ordinary sentences that
  *  merely contain "this" or "there". Used to decide when the model must be
@@ -119,21 +119,17 @@ export const sceneSentences = (text: string): number => (asksAnything(text) ? 2 
 /** "Describe what I'm doing" / "what am I doing" while a view is live. */
 const ASKS_WHAT_DOING = /\bwhat\s+(?:am\s+i|i'?m)\s+doing\b|\bdescribe\s+(?:me|what\s+i'?m\s+doing)\b|\bwhat\s+do\s+you\s+see\s+me\s+doing\b/i;
 
-/** What the MODEL should be looking at this turn. With the camera and the
- *  shared screen both on, the shared screen is the default subject — the two
- *  of them are watching it together — unless the turn is about the owner
- *  himself ("how do I look"), which flips to the camera. A question about the
- *  screen with no screen shared, or about himself with no camera, gets NOTHING:
- *  the honest answer is "I can't see that", never the wrong source. The camera
- *  frame exists locally either way: presence, face detection and the screen's
- *  face prints run on it in code; only what the model sees is chosen here. */
-export function viewFocus(frames: readonly Frame[], userText: string): ViewFocus {
-  const hasCam = frames.some((f) => (f.source ?? "camera") === "camera");
-  const hasScreen = frames.some((f) => f.source === "screen");
-  if (SELF_VIEW.test(userText)) return hasCam ? "camera" : "none";
-  if (asksAboutScreen(userText)) return hasScreen ? "screen" : "none";
-  if (hasScreen && hasCam) return "screen";
-  return hasScreen ? "screen" : hasCam ? "camera" : "none";
+/** The live sources a turn sends: every one that is on, camera first. Nothing
+ *  is held back from the model because the words did not name it — that made
+ *  the camera invisible unless asked about, and awareness is the point. The
+ *  model decides from the conversation what the turn is about. Frames exist
+ *  locally either way: presence, face detection and the screen's face prints
+ *  run on them in code. */
+export function viewSources(frames: readonly Frame[]): ViewSource[] {
+  const out: ViewSource[] = [];
+  if (frames.some((f) => (f.source ?? "camera") === "camera")) out.push("camera");
+  if (frames.some((f) => f.source === "screen")) out.push("screen");
+  return out;
 }
 
 /** An exact "what is my name" style question. This one is answered from memory
@@ -198,7 +194,7 @@ export class LiveTurnRunner {
   private described = new Map<string, string>();
   /** The last live camera/screen view and what was said about it, so an unchanged
    *  view is not described again on the next, unrelated turn. */
-  private viewMemo: { key: string; seen: readonly Frame[]; description: string; glance: string } | null = null;
+  private viewMemo: { key: string; seen: readonly Frame[]; description: string } | null = null;
   /** This call's model refused images once: it is text-only, so no later turn
    *  sends it any. Reset per call (a new runner). */
   private imagesOff = false;
@@ -492,12 +488,11 @@ export class LiveTurnRunner {
     if (!recalling && frames.length) {
       const attached = frames.filter((f) => f.source === "attachment");
       const live = frames.filter((f) => f.source !== "attachment");
-      // The camera stays local whatever happens: presence, face detection and
-      // the screen's face prints run on it in code. What the MODEL sees is
-      // chosen by focus — with both on, the shared screen is the default
-      // subject, because that is what the two of them are watching together.
-      const focus = viewFocus(live, userText);
-      const shown = focus === "none" ? [] : live.filter((f) => (f.source ?? "camera") === focus);
+      // Every live source goes with the turn; the model decides from the
+      // conversation what matters. The camera stays local in code either way:
+      // presence, face detection and the screen's face prints run on it.
+      const shared = viewSources(live);
+      const shown = shared.length ? live : [];
       if (attached.length) {
         text += `\n\n[You're viewing an image the user attached to this message.]`;
         imgs = attached.map((f) => ({ data: f.data, mime: f.mime }));
@@ -506,34 +501,11 @@ export class LiveTurnRunner {
         const sources = frameSources(shown);
         const key = viewKey(shown);
         const unchanged = !!this.viewMemo && sameView(this.viewMemo.seen, shown);
-        // An unchanged camera on an unrelated question is the main source of
-        // "I can see you..." repeated every turn. Keep the live view only when
-        // it changed or the question is actually about what's in front of it.
-        // A repair over an unchanged view detaches it entirely: the correction
-        // is answered, not the scene re-described.
-        const detachView = act === "repair" && unchanged;
-        // A face in the camera keeps the view live turn by turn: faces change
-        // in ways a scene hash barely moves, and a person is never "unchanged
-        // scenery". Best effort, short fuse, like screen identification.
-        let cameraFace = false;
-        if (!detachView && unchanged) {
-          const cam = shown.find((f) => f.source === "camera");
-          const detectCam = this.session.device?.detectFaces;
-          if (cam && detectCam) {
-            const faces = await Promise.race([
-              this.session.device!.detectFaces!(cam.data, { originX: 0, originY: 0, scale: 1, width: 640, height: 480 }),
-              new Promise<null>((res) => setTimeout(() => res(null), 1200)),
-            ]).catch(() => null);
-            if (signal.aborted) return;
-            cameraFace = (faces?.length ?? 0) > 0;
-          }
-        }
-        if (detachView) {
-          text += `\n\n[The owner is correcting you: do not re-describe the screen. Answer the correction directly.]`;
-          // Nothing visual is sent: the correction is answered, not the scene.
-          activeSources = [];
-        } else if (!idea && (!unchanged || cameraFace || asksAboutView(userText))) {
-          activeSources = [focus];
+        // The view rides every turn while it is shared. An unchanged scene
+        // still gets the "don't repeat yourself" note below, but it is never
+        // hidden from the model.
+        if (!idea) {
+          activeSources = shared;
           // If the user configured a separate vision model, let IT see and fold its
           // description into this turn (so a text-only live model still works).
           // Falls back to attaching the frames to the live model if it fails.
@@ -547,10 +519,10 @@ export class LiveTurnRunner {
               if (signal.aborted) return;
             }
           }
-          this.viewMemo = { key, seen: shown, description: described, glance: described || `their ${sources}, as last seen` };
+          this.viewMemo = { key, seen: shown, description: described };
           // A screen whose pixels moved between samples is a video playing or a
           // page scrolling — say so, instead of the model calling it a photo.
-          const motion = focus === "screen" && shown.some((f) => f.motion)
+          const motion = shared.includes("screen") && shown.some((f) => f.motion)
             ? "\n[The shared screen is moving — a video playing or the page scrolling. Talk about what's happening there as it happens; never call it a frozen photo.]"
             : "";
           if (described) {
@@ -561,29 +533,35 @@ export class LiveTurnRunner {
           } else {
             const viewing = (what: string) => {
               const base = `[You're viewing the user's ${what} live right now: talk about what's actually there, not "the image". If you truly can't make it out or got no picture, say so plainly and never invent details. If he is talking to you — about himself, about you, about what he's doing or feeling — answer him first: the view is what you're both in, not a script to narrate.]`;
-              if (what.includes("camera")) {
-                return `${base}\n[The human in view is the owner of this computer. Concentrate on their face, body, hands and actions first. Background objects are not part of the story unless the owner names them or asks about them.]`;
-              }
+              const cam = `[The human in the camera is the owner of this computer. Concentrate on their face, body, hands and actions first. Background objects are not part of the story unless the owner names them or asks about them.]`;
               // The shared screen is what the two of them are watching together:
               // the subject when he asks about it or reacts to it, the backdrop
               // when he is talking about himself.
-              return `${base}\n[The shared screen is what you and the owner are watching together. Describe it when he asks about it or reacts to it; when he is talking about himself or about you two, answer him — the screen is the backdrop you're both sitting in front of, not a narration target. The owner sits beside you at this computer; do not describe him, the camera or the room unless he asks about himself.]`;
+              const scr = `[The shared screen is what you and the owner are watching together. Describe it when he asks about it or reacts to it; when he is talking about himself or about you two, answer him — the screen is the backdrop you're both sitting in front of, not a narration target. The owner sits beside you at this computer; do not describe him, the camera or the room unless he asks about himself.]`;
+              if (what.includes("camera") && what.includes("screen")) {
+                return `${base}\n${cam}\n[The camera and the screen are both live. Take what this turn is about from the conversation: his face, body and actions from the camera; the page, app or text from the screen. Never mix the two up.]\n${scr}`;
+              }
+              return what.includes("camera") ? `${base}\n${cam}` : `${base}\n${scr}`;
             };
             text += `\n\n[The user's ${sources} came with this. Only the newest view is shown, at the end, while they share.]`;
             if (unchanged) text += `\n[You already described this exact view in an earlier turn. Don't repeat that description; answer from it and mention only what changed.]`;
-            // The other source is on but not sent: say so, so the model does
-            // not spend its turn reconciling what it was told with what it sees.
-            const notShown = focus === "none" ? [] : live.filter((f) => (f.source ?? "camera") !== focus).map((f) => f.source ?? "camera");
-            const aside = notShown.length
-              ? `\n[The ${notShown.join(" and ")} is on but is not part of this turn's view: answer from the ${sources} you were sent, never from the other source.]`
+            // A source the turn asks about but that is not on: say so, so the
+            // model never answers as if the other one were it.
+            const missing = [
+              ...(asksAboutScreen(userText) && !shared.includes("screen") ? ["screen"] : []),
+              ...(SELF_VIEW.test(userText) && !shared.includes("camera") ? ["camera"] : []),
+            ];
+            const aside = missing.length
+              ? `\n[The ${missing.join(" and ")} is not shared right now: say plainly you can't see it, and never answer as if the ${sources} were it.]`
               : "";
             view = { text: viewing(sources) + motion + aside, images: shown.map((f) => ({ data: f.data, mime: f.mime })) };
           }
-          // The owner reacted or corrected and the view CHANGED under it: they
-          // are the turn, the new scene at most one clause of it. The guard
-          // enforces the same shape on whatever comes back.
-          if (!unchanged && reactsTo(userText, act === "repair")) {
-            text += `\n\n[The owner just reacted or corrected you. Answer them FIRST — what they said — and only then, in at most one short clause, what's new in the view. Never open with a description.]`;
+          // The owner reacted or corrected: they are the turn, the view at
+          // most one clause of it. The guard enforces the same shape.
+          if (act === "repair") {
+            text += `\n\n[The owner is correcting you: answer the correction directly; do not re-describe the view unless the correction is about it.]`;
+          } else if (!unchanged && reactsTo(userText)) {
+            text += `\n\n[The owner just reacted to you. Answer them FIRST — what they said — and only then, in at most one short clause, what's new in the view. Never open with a description.]`;
           }
           // He asked what he is doing while a view is live: the answer has to
           // come from what is SEEN. Read back, his own words are not an answer
@@ -591,11 +569,6 @@ export class LiveTurnRunner {
           if (ASKS_WHAT_DOING.test(userText)) {
             text += `\n\n[He asked what he's doing: say what you actually SEE in the view right now, not what he said he was doing. If the view is unclear, say what you can make out and no more.]`;
           }
-        } else if (this.viewMemo && !near && !idea) {
-          // Unchanged and unasked: no image this turn, but the last glance is
-          // still known — one line, so she can answer from it without sight.
-          activeSources = [focus];
-          text += `\n\n[Last glance at their ${sources}, unchanged: ${this.viewMemo.glance}. Refer to it as memory of that glance; do not re-describe it.]`;
         }
       }
     }
@@ -667,7 +640,6 @@ export class LiveTurnRunner {
                   this.currentPerson = { name: top.entry.name, handle: top.entry.handles[0], firm: false };
                   this.pinSeeded = true;
                 }
-                if (this.viewMemo) this.viewMemo.glance = `${top.entry.name} on their ${onScreen.source ?? "screen"}`;
                 if (admirationCue(userText)) bumpAdmiration(top.entry.slug);
                 const known = [top.entry.handles.map((h) => `@${h}`), top.entry.works].flat().join(", ");
                 text += verdict === "named"
