@@ -20,6 +20,9 @@ let fillerOnce: string | null = null;
 // The next N collectTurn calls fail the way Ollama refuses an over-long
 // request at its loaded context size.
 let ctxRejects = 0;
+// The next collectTurn call carrying images fails the way Ollama refuses a
+// text-only model, once: the turn must come back without them.
+let blindOnce = false;
 vi.mock("@companion/harness", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@companion/harness")>()),
   streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); return req; },
@@ -30,6 +33,10 @@ vi.mock("../turn.js", async (importOriginal) => ({
     if (ctxRejects > 0) {
       ctxRejects--;
       throw new Error('HTTP 400: {"error":{"message":"request (5939 tokens) exceeds the available context size (4096 tokens)"}}');
+    }
+    if (blindOnce && req.messages.some((m) => "images" in m && m.images?.length)) {
+      blindOnce = false;
+      throw new Error('HTTP 500: {"error":{"message":"image input is not supported - this model does not accept images"}}');
     }
     if (fillerOnce) {
       const text = fillerOnce;
@@ -148,6 +155,26 @@ test("a face in the camera keeps the view attached on unrelated turns", async ()
   const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
   expect(second.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
   expect(runner.stats).toEqual({ turns: 2, withImage: 2 });
+});
+
+test("a text-only model with the camera on answers without the picture, once", async () => {
+  const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
+  asked.length = 0;
+  final = "speak";
+  blindOnce = true;
+  const events: SseEvent[] = [];
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("can you see me?", frame, (e) => { events.push(e); }, new AbortController().signal);
+  // The frame went first; the provider refused it; the retry carried words only.
+  expect(asked.some((r) => r.messages.some((m) => m.images?.length))).toBe(true);
+  expect(asked.at(-1)!.messages.some((m) => m.images?.length)).toBe(false);
+  expect(events.some((e) => e.type === "say" && /can't see images/.test(e.text))).toBe(true);
+  expect(events.some((e) => e.type === "error")).toBe(false);
+  // The rest of the call does not try again.
+  const mark = asked.length;
+  await runner.runTurn("can you see me now?", frame, () => {}, new AbortController().signal);
+  expect(asked.slice(mark).length).toBeGreaterThan(0);
+  expect(asked.slice(mark).every((r) => !r.messages.some((m) => m.images?.length))).toBe(true);
 });
 
 test("the call's prompt gains one language line outside English, and stays byte-identical in it", async () => {

@@ -29,6 +29,16 @@ type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attac
  *  and a smaller output allowance, instead of ending in the error toast. */
 const CTX_BUDGETS = [Infinity, 9000, 5200, 2800];
 
+/** The provider refused the frames: the model is text-only. Ollama says
+ *  "image input is not supported"; others word it their own way. */
+export const blindModelError = (e: unknown): boolean =>
+  /image input is not supported|images? (?:are|is) not supported|does not support (?:images?|vision)|not a multimodal model/i.test(String((e as Error)?.message ?? e));
+
+/** What the model is told when it may not be sent pictures. */
+const BLIND_NOTE = "[The camera or screen is on, but this model cannot see images. Answer from what the owner said; never claim to see anything.]";
+/** What the owner hears once, when their model turns out to be text-only. */
+const BLIND_SAY = "I can't see images with this model, so I'm going by your words. Set a vision model in Settings to let me see.";
+
 /** Where the frames came from, as a note to the model reads it: "camera and screen", "attached image". */
 export const frameSources = (frames: Frame[]): string =>
   [...new Set(frames.map((f) => (f.source === "attachment" ? "attached image" : f.source ?? "camera")))].join(" and ");
@@ -189,6 +199,9 @@ export class LiveTurnRunner {
   /** The last live camera/screen view and what was said about it, so an unchanged
    *  view is not described again on the next, unrelated turn. */
   private viewMemo: { key: string; seen: readonly Frame[]; description: string; glance: string } | null = null;
+  /** This call's model refused images once: it is text-only, so no later turn
+   *  sends it any. Reset per call (a new runner). */
+  private imagesOff = false;
   /** Turns that reached the model, and how many carried an image: the receipt. */
   readonly stats = { turns: 0, withImage: 0 };
   /** How the last few turns opened, so the next one can differ (see ReplyGuard). */
@@ -784,7 +797,10 @@ export class LiveTurnRunner {
             while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > budget)) start++;
             msgs = [msgs[0]!, ...msgs.slice(start).map((m) => ({ ...m, images: undefined }))];
           }
-          const viewNow = ctxLevel > 0 && view ? { text: view.text, images: [] as ImagePart[] } : view;
+          const viewNowIn = ctxLevel > 0 && view ? { text: view.text, images: [] as ImagePart[] } : view;
+          // Once this model refused pictures, no later turn sends it any: the
+          // viewing text would otherwise promise sight it does not have.
+          const viewNow = this.imagesOff && viewNowIn?.images.length ? { text: BLIND_NOTE, images: [] as ImagePart[] } : viewNowIn;
           if (!tail) return { sentNow: msgs, viewNow };
           const tailMsg: Message = { role: "user", text: tail.text, transient: true, ...(ctxLevel === 0 && tail.images?.length ? { images: tail.images } : {}) };
           return { sentNow: [...msgs, tailMsg], viewNow };
@@ -793,10 +809,22 @@ export class LiveTurnRunner {
         // The view joins after the tool pictures are prepared: frames go to whatever model is picked, as above.
         // At the deepest shrink the tool schemas themselves go: they are bulk
         // the reply does not need, and the turn must end in words.
-        const ask = async (bare: boolean) => collectTurn(
-          streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described), viewNow), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
-          track,
-        );
+        const ask = async (bare: boolean): Promise<Turn> => {
+          const once = async (v: typeof viewNow) => collectTurn(
+            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described), v), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
+            track,
+          );
+          try { return await once(viewNow); }
+          catch (e) {
+            // A text-only model with the camera on rejects the frames. Answer
+            // this turn from the words, say why once, and stop sending it any.
+            if (signal.aborted || !viewNow?.images.length || !blindModelError(e)) throw e;
+            this.imagesOff = true;
+            await emit({ type: "say", text: BLIND_SAY });
+            viewNow = { text: BLIND_NOTE, images: [] };
+            return once(viewNow);
+          }
+        };
         let turn: Turn | null = null;
         for (;;) {
           try { turn = await ask(false); break; }
