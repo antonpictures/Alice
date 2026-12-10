@@ -1,6 +1,6 @@
 appId: com.openlive.desktop
-productName: Companion
-copyright: Copyright © 2026 Yashwanth Reddy Katipally
+productName: Alice
+copyright: Copyright © 2026 SIFTA
 
 directories:
   output: release

@@ -3,8 +3,8 @@
   "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "Companion: live voice + vision AI assistant (desktop)",
-  "author": "Companion",
+  "description": "Alice, by SIFTA: the superintelligence you can call — live voice + vision companion (desktop)",
+  "author": "SIFTA",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",

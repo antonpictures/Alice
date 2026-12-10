@@ -70,7 +70,7 @@ function talkItems({ talk, platform }, act) {
 }
 
 /** `act` holds the click handlers: open, newCall, startFlow, flowOn, flowOff, dictateOn, dictateOff, talkHandsFree, talkPtt, allowAccess, settings, quit. */
-function trayTemplate(state, act, name = "Companion") {
+function trayTemplate(state, act, name = "Alice") {
   const dictateOn = !!state.dictate?.on;
   return [
     // Flow and Dictate run with no window at all, so the menu bar is the only

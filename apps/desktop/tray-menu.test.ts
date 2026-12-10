@@ -73,7 +73,7 @@ describe("hotkeyLabel", () => {
 
 describe("trayTemplate", () => {
   it("is the minimal menu: both statuses, open, start, both switches, settings, quit", () => {
-    expect(labels(ready)).toEqual(["Flow is ready  ·  Double-tap ⌃", "Dictate is off", "separator", "Open Companion", "New call", "Start Flow", "Turn Flow off", "Turn Dictate on", "How you talk", "Settings…", "separator", "Quit Companion"]);
+    expect(labels(ready)).toEqual(["Flow is ready  ·  Double-tap ⌃", "Dictate is off", "separator", "Open Alice", "New call", "Start Flow", "Turn Flow off", "Turn Dictate on", "How you talk", "Settings…", "separator", "Quit Alice"]);
   });
 
   it("turns Flow on or off, and says so on its status line", () => {
@@ -98,7 +98,7 @@ describe("trayTemplate", () => {
     expect(labels({ ...dictating, dictate: { on: false, binding: "option_right" } })).not.toContain("Allow Accessibility…");
   });
 
-  it("names the open/quit items after the assistant, defaulting to Companion", () => {
+  it("names the open/quit items after the assistant, defaulting to Alice", () => {
     const named = trayTemplate(ready, act, "Chad").map((i: { label?: string }) => i.label);
     expect(named).toContain("Open Chad");
     expect(named).toContain("Quit Chad");
@@ -110,7 +110,7 @@ describe("trayTemplate", () => {
     expect(items[1].enabled).toBe(false);
     expect(items.find((i: { label?: string }) => i.label === "Settings…").accelerator).toBe("CmdOrCtrl+,");
     // ⌘Q only closes to the menu bar, so Quit shows no shortcut.
-    expect(items.find((i: { label?: string }) => i.label === "Quit Companion").accelerator).toBeUndefined();
+    expect(items.find((i: { label?: string }) => i.label === "Quit Alice").accelerator).toBeUndefined();
   });
 
   it("keeps Start Flow clickable in every state, so a click never does nothing", () => {
@@ -141,7 +141,7 @@ describe("trayTemplate", () => {
 
   it("runs the action each item names", () => {
     const items = trayTemplate(ready, act);
-    for (const [label, fn] of [["Open Companion", act.open], ["New call", act.newCall], ["Start Flow", act.startFlow], ["Settings…", act.settings], ["Quit Companion", act.quit]] as const) {
+    for (const [label, fn] of [["Open Alice", act.open], ["New call", act.newCall], ["Start Flow", act.startFlow], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
       expect(items.find((i: { label?: string }) => i.label === label).click).toBe(fn);
     }
   });

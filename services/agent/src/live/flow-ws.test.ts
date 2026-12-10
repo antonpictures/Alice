@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { DEFAULT_ASSISTANT_NAME } from "@companion/shared";
 import { afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import type { Msg } from "../flow/types.js";
 import type { ToolSet } from "../capabilities/dispatch.js";
@@ -649,7 +650,7 @@ describe("OpenLive's memory in Flow", () => {
     ws2.say("hi");
     await until(() => turnsDone(ws2) === 1);
     expect(fake.preamble).toContain("They drink tea.");
-    expect(fake.preamble).toContain("save it with Companion's remember tool, never your own memory files");
+    expect(fake.preamble).toContain(`save it with ${DEFAULT_ASSISTANT_NAME}'s remember tool, never your own memory files`);
     const remember = fake.mcp!.tools.resolve("remember")!;
     await remember.execute({ note: "They live in Oslo." }, {} as never);
     expect(readNotes().map((n) => n.text)).toContain("They live in Oslo.");

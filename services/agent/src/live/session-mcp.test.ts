@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, expect, test } from "vitest";
+import { DEFAULT_ASSISTANT_NAME } from "@companion/shared";
 
 // The db resolves its data dir at import time, so this has to be set first.
 const dir = mkdtempSync(join(tmpdir(), "ol-call-mcp-"));
@@ -195,7 +196,7 @@ test("a coding agent hears on its next turn that a switch changed OpenLive's too
 
 test("a coding agent keeps what it learns about the user in OpenLive's memory, which every brain reads", async () => {
   const { callPreamble } = await import("../agents/acp-agent.ts");
-  expect(callPreamble(["look", "remember"])).toContain("save it with Companion's remember tool, never your own memory");
+  expect(callPreamble(["look", "remember"])).toContain(`save it with ${DEFAULT_ASSISTANT_NAME}'s remember tool, never your own memory`);
   expect(callPreamble(["look"])).not.toContain("remember tool");
 });
 

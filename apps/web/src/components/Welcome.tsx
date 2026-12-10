@@ -8,7 +8,7 @@ import { SkipSetup } from "@/components/SkipSetup";
 import { telemetry } from "@/lib/telemetry";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { coverConcepts, tourSeen } from "@/components/SpotlightTour";
-import { MODES, ModeStart } from "@/components/flow/ModeSwitch";
+import { ModeStart, useSwitchModes } from "@/components/flow/ModeSwitch";
 import { FlowCanvas } from "@/components/flow/FlowCanvas";
 import { AccessRows } from "@/components/flow/FlowSettings";
 import { useDefaultBrain, WhoAnswers } from "@/components/settings/WhoAnswers";
@@ -21,6 +21,7 @@ import { useOnboarding } from "@/lib/prefs";
 import { keyName } from "@/lib/dictate/hotkey";
 import { desktopPlatform, isDesktop, isMac, isMacDesktop, isNonMacDesktop } from "@/lib/platform";
 import { useUi, type AppMode } from "@/lib/uiStore";
+import { useAssistantName } from "@/lib/assistantName";
 import { cn } from "@/lib/cn";
 
 // The first run of the whole app, once, for someone new: what the three modes
@@ -51,6 +52,10 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
   // The furthest step seen: the tours this launch drop what it showed.
   const reached = useRef(1);
   const setMode = useUi((s) => s.setMode);
+  const assistantName = useAssistantName();
+  // The modes that are on: Chat, plus Flow while its hotkey is armed. Dictate
+  // is a separate app and is never listed here.
+  const modes = useSwitchModes();
   const answers = useDefaultBrain();
   // Step 2 opens Settings, which steps in front until it is closed again.
   const settingsOpen = useUi((s) => s.settingsOpen);
@@ -97,7 +102,7 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
   if (!open || settingsOpen) return null;
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label="Welcome to OpenLive" data-covering="settings" className="fixed inset-0 z-settings flex flex-col bg-background text-left">
+    <div ref={root} role="dialog" aria-modal="true" aria-label={`Welcome to ${assistantName}`} data-covering="settings" className="fixed inset-0 z-settings flex flex-col bg-background text-left">
       <header className={cn("flex h-14 shrink-0 items-center gap-3",
         isMacDesktop ? "pl-traffic-lights" : "pl-4", isNonMacDesktop ? "pr-window-controls" : "pr-3", isDesktop && "app-drag")}>
         <span className="min-w-0 flex-1 truncate text-body font-semibold">{`Welcome · ${step} of ${STEPS}`}</span>
@@ -109,11 +114,11 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
           <>
             <div className="flex flex-col gap-3">
               <OpenLiveMark size={48} />
-              <h1 className="text-title-lg font-semibold tracking-tight">Welcome to OpenLive</h1>
-              <p className="text-body leading-relaxed text-muted-strong">Ears, eyes, and a voice for your AI. Three ways to use it, switched at the top of the window:</p>
+              <h1 className="text-title-lg font-semibold tracking-tight">Welcome to {assistantName}</h1>
+              <p className="text-body leading-relaxed text-muted-strong">The superintelligence you can call. Hears you, remembers you, answers out loud.{modes.length > 1 ? " Two ways to use it, switched at the top of the window:" : ""}</p>
             </div>
             <ul className="flex flex-col gap-3">
-              {MODES.map((m) => (
+              {modes.map((m) => (
                 <li key={m.id} className="flex items-start gap-3">
                   <span className={tile}><m.icon aria-hidden /></span>
                   <span className="flex min-w-0 flex-col">

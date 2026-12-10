@@ -19,7 +19,7 @@ import { useBrainId } from "@/lib/useBrainId";
 import { cn } from "@/lib/cn";
 import { useMotionTokens } from "@/lib/motion";
 import { shownSections } from "@/components/settings/SettingsPage";
-import { MODE_COUNTER, MODES } from "@/components/flow/ModeSwitch";
+
 import { Keycap, groupLabel, sidePanel } from "@/components/ui";
 
 type PaletteCommand = Command & { icon: LucideIcon };

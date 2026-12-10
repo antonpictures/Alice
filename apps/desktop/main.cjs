@@ -70,9 +70,9 @@ const WEB_URL = `http://${WEB_HOST}:${WEB_PORT}`;
 // The name the person gave their assistant (Settings → General in the web UI,
 // served at /api/settings). Display only: the Electron profile name stays
 // "OpenLive" (app.setName below) so renaming never moves a profile or a byte
-// of data. Refreshed once the servers answer; the neutral default shows until
+// of data. Refreshed once the servers answer; the maker default shows until
 // then, and stands if they never do.
-let DISPLAY_NAME = "Companion";
+let DISPLAY_NAME = "Alice";
 async function refreshDisplayName() {
   try {
     const r = await fetch(`${WEB_URL}/api/settings`, { signal: AbortSignal.timeout(3000) });

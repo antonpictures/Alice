@@ -42,6 +42,21 @@ export const MODES = ([
 ]).map((m) => ({ ...m, ...COPY[m.id], title: `${m.label}: ${COPY[m.id].tagline}` }));
 export const modeCopy = (id: AppMode) => COPY[id];
 
+/** One entry in the switch and in the mode lists. */
+export type SwitchMode = (typeof MODES)[number];
+
+/**
+ * The modes the top switch offers, and the rule everything that lists modes
+ * follows (the switch, Welcome, the home tour): Chat always, Flow only while
+ * its hotkey is armed, Dictate never — a separate app with its own hotkey and
+ * Settings page, not a tab. One mode on means no switch at all: a mode that is
+ * on appears in the switch, one that is off lives only in Settings.
+ */
+export function useSwitchModes(): SwitchMode[] {
+  const armed = useFlowConfig().config?.enabled ?? true; // until settings load: the shipped default
+  return MODES.filter((m) => m.id === "chat" || (m.id === "flow" && armed));
+}
+
 /** Until Flow's settings are read: the default keys. */
 const DEFAULT_TALK: Talk = { mode: "handsFree", pttKey: defaultPttKey(desktopPlatform), flowKey: "ctrl", dictateKey: "option", closeAfterSilenceMs: 30_000 };
 
@@ -107,12 +122,14 @@ const ICONS_WHEN_NARROW = "max-sm:[&_[role=radio]>span]:sr-only max-sm:[&_[role=
 export function ModeSwitch({ className }: { className?: string }) {
   const mode = useUi((s) => s.mode);
   const setMode = useUi((s) => s.setMode);
+  const modes = useSwitchModes();
+  const shown = modes.length > 1; // one mode on: nothing to switch, so no switch
   const box = useRef<HTMLDivElement>(null);
   // Every drag bar under the switch cuts a hole this size (see SwitchHole), so a
   // longer label, another mode or the narrow icon-only form is never swallowed.
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el) return;
+    if (!shown || !el) return;
     const root = document.documentElement.style;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
@@ -121,11 +138,12 @@ export function ModeSwitch({ className }: { className?: string }) {
     });
     ro.observe(el);
     return () => { ro.disconnect(); root.removeProperty("--mode-switch-w"); root.removeProperty("--mode-switch-bottom"); };
-  }, []);
+  }, [shown]);
+  if (!shown) return null;
   // The wrapper is what the home tour points at; Segmented takes no data attributes.
   return (
     <div ref={box} className={className} data-tour="mode">
-      <Segmented options={MODES} value={mode} onChange={(m) => { if (m !== mode) featureUsed(MODE_COUNTER[m]); setMode(m); }} label="What this window shows" className={ICONS_WHEN_NARROW} />
+      <Segmented options={modes} value={mode} onChange={(m) => { if (m !== mode) featureUsed(MODE_COUNTER[m]); setMode(m); }} label="What this window shows" className={ICONS_WHEN_NARROW} />
     </div>
   );
 }
@@ -142,8 +160,11 @@ export function ModeSwitch({ className }: { className?: string }) {
  *
  * Window-centred rather than centred in this flex row, because that is where
  * the switch is, and every bar is padded unevenly for the traffic lights. Sized
- * from the switch's own measured box, above.
+ * from the switch's own measured box, above. No switch, no hole: the hole is
+ * born and dies with the switch it cuts for, so the drag strip is never left
+ * with a phantom notch where a control used to be.
  */
-export const SwitchHole = () => (
-  <div aria-hidden className="fixed left-1/2 top-0 h-(--mode-switch-bottom) w-(--mode-switch-w) -translate-x-1/2 [-webkit-app-region:no-drag]" />
-);
+export const SwitchHole = () => {
+  if (useSwitchModes().length <= 1) return null;
+  return <div aria-hidden className="fixed left-1/2 top-0 h-(--mode-switch-bottom) w-(--mode-switch-w) -translate-x-1/2 [-webkit-app-region:no-drag]" />;
+};

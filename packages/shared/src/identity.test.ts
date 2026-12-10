@@ -6,7 +6,7 @@ describe("cleanAssistantName", () => {
     for (const v of [undefined, null, "", "   ", 42, {}, []]) {
       expect(cleanAssistantName(v)).toBe(DEFAULT_ASSISTANT_NAME);
     }
-    expect(DEFAULT_ASSISTANT_NAME).toBe("Companion");
+    expect(DEFAULT_ASSISTANT_NAME).toBe("Alice");
   });
 
   it("trims and collapses whitespace", () => {

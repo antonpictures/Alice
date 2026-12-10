@@ -22,7 +22,7 @@ import { useLiveStore } from "@/lib/live/liveStore";
 import { useDefaultAgent, useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { loadModels, modelsCached, modelsReady } from "@/lib/live/models";
 import { wirePanelCmdRouter } from "@/lib/live/panelBridge";
-import { MODES, ModeStart, ModeSwitch, modeCopy, SwitchHole } from "@/components/flow/ModeSwitch";
+import { ModeStart, ModeSwitch, SwitchHole, useSwitchModes } from "@/components/flow/ModeSwitch";
 import { flowBridge } from "@/lib/flow/bridge";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -74,6 +74,9 @@ export default function Home() {
   // time the hero comes back, and whenever the default changes.
   const defaultAgent = useDefaultAgent();
   const defaultPending = useDefaultAgentPending();
+  // What the switch offers, Chat alone at first: the home tour's mode step
+  // appears only when there is a choice to explain.
+  const switchModes = useSwitchModes();
   // Before paint, so the chip never renders the old bind beside a default that has loaded.
   useLayoutEffect(() => { if (!liveOpen && defaultAgent !== undefined) useLiveStore.getState().set({ boundAgent: defaultAgent }); }, [liveOpen, defaultAgent]);
 
@@ -184,10 +187,10 @@ export default function Home() {
                 <div className="space-y-2">
                   <h1 className="ol-hero-title text-display font-semibold tracking-tight">{assistantName}</h1>
                   <p className="ol-hero-tag max-w-sm text-callout leading-relaxed text-muted-foreground">
-                    Ears, eyes, and a voice for your AI.
+                    The superintelligence you can call.
                   </p>
                   <p className="ol-hero-tag max-w-sm text-label leading-relaxed text-faint">
-                    {modeCopy("chat").tagline} <ModeStart mode="chat" />
+                    <ModeStart mode="chat" />
                   </p>
                 </div>
                 <div className="ol-hero-cta flex flex-wrap items-center justify-center gap-3">
@@ -210,11 +213,11 @@ export default function Home() {
               </div>
 
               <footer className="mt-6 flex shrink-0 items-center justify-center text-caption text-faint">
-                <span>{appVersion ? `v${appVersion}` : "dev"}</span>
+                <span>built by #SIFTA{appVersion ? ` · v${appVersion}` : ""}</span>
               </footer>
 
               <SpotlightTour id="home" active={!liveOpen} steps={[
-                { target: "mode", concept: "modes", title: "Three ways to talk", body: `${MODES.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` },
+                ...(switchModes.length > 1 ? [{ target: "mode" as const, concept: "modes" as const, title: "Two ways to talk", body: `${switchModes.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` }] : []),
                 { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
                 { target: "new", title: "Start a conversation", body: "New opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
                 { target: "resume", title: "Everything is saved", body: "History lists every conversation by project folder, including sessions from the agent's own CLI." },

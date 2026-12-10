@@ -10,7 +10,7 @@ import type { Tool } from "./capabilities/types.js";
 /** Every brain in every mode, Flow and calls alike. */
 export const ONLY_DONE_WHEN_DONE = `Never say something is done unless a tool of yours did it this turn and you saw it work. Something no tool can do, like anything in the physical world, gets a plain "I can't do that", never a "done".`;
 
-/** The assistant's own name (Settings → General, default "Companion"). Read
+/** The assistant's own name (Settings → General, default "Alice"). Read
  *  per prompt build, like the clock, so a rename applies from the next turn. */
 export const assistantName = (): string => cleanAssistantName(getSetting("assistantName"));
 

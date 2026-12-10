@@ -28,15 +28,15 @@ describe("clockLine", () => {
 
 describe("assistantName", () => {
   afterAll(async () => {
-    await setSetting("assistantName", "Companion");
+    await setSetting("assistantName", "Alice");
   });
 
-  it("defaults to Companion in every prompt, and follows the setting when renamed", async () => {
+  it("defaults to Alice in every prompt, and follows the setting when renamed", async () => {
     for (const said of [buildLivePrompt([]), buildFlowPrompt({ tools: [] })]) {
-      expect(said).toContain("Your name is Companion.");
+      expect(said).toContain("Your name is Alice.");
     }
-    expect(buildLivePrompt([])).toContain("You are Companion,");
-    expect(buildFlowAcpPreamble({ tools: [] })).toContain("through Companion Flow");
+    expect(buildLivePrompt([])).toContain("You are Alice,");
+    expect(buildFlowAcpPreamble({ tools: [] })).toContain("through Alice Flow");
 
     await setSetting("assistantName", "Chad");
     expect(buildLivePrompt([])).toContain("Your name is Chad.");

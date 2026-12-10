@@ -22,7 +22,7 @@ const BOOT_LOOK = `try{var a=window.openlive&&window.openlive.appearance&&window
 export function generateMetadata(): Metadata {
   return {
     title: cleanAssistantName(getSetting("assistantName")),
-    description: "Ears, eyes, and a voice for your AI. Bring your own model or talk to your coding agents. The whole voice loop runs on your device.",
+    description: "Alice, built by SIFTA: the superintelligence you can call. Hears you, remembers you, answers out loud. Bring your own model or talk to your coding agents — the whole voice loop runs on your device.",
   };
 }
 

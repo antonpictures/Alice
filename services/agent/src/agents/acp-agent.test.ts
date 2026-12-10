@@ -2,6 +2,7 @@
 // slash commands, boolean config options, session/list paging and session/resume
 // with its fallback. Plus the pure mappers they rest on.
 import assert from "node:assert";
+import { DEFAULT_ASSISTANT_NAME } from "@companion/shared";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -92,7 +93,7 @@ test("advertised commands reach meta, and one is sent alone as the first text bl
   // The preamble was held for the next spoken turn, not spent on the command.
   const next = await said(a, { text: "hello" });
   assert.equal(next.length, 1);
-  assert.match(next[0]!, /Companion[\s\S]*hello$/);
+  assert.match(next[0]!, new RegExp(`${DEFAULT_ASSISTANT_NAME}[\\s\\S]*hello$`));
   // Not advertised: ordinary speech.
   assert.deepEqual(await said(a, { text: "/nope", command: "/nope" }), ["/nope"]);
 }, 20_000);

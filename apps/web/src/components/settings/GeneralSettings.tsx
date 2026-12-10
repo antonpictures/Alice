@@ -103,9 +103,10 @@ function EndOnLockToggle() {
   );
 }
 
-/** What the assistant is called. Ships as "Companion"; the person's name for
- *  it reaches the window title, the tray and About, and the name every brain
- *  answers to in its prompt. Debounced save, like the instructions below. */
+/** What the assistant is called. Ships as "Alice", built by SIFTA; the
+ *  person's name for it reaches the window title, the tray and About, and
+ *  the name every brain answers to in its prompt. Debounced save, like the
+ *  instructions below. */
 function AssistantName() {
   const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const [text, setText] = useState<string | null>(null);
@@ -126,7 +127,7 @@ function AssistantName() {
 
   return (
     <div className="flex w-full flex-col gap-1.5">
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Companion" aria-label="Assistant name" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Alice" aria-label="Assistant name" />
       <div className="flex items-center gap-3 text-caption text-faint">
         <OneLine text="What she answers to, everywhere: the title bar, the tray, and her own prompts. Renaming moves nothing on disk." className="flex-1" />
         <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : ""}</span>
