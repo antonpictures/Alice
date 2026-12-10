@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ACTION_TOOLS, skillMatchHint } from "./actions.js";
+import { ACTION_TOOLS, actionsBinPath, skillMatchHint } from "./actions.js";
 import type { ToolCtx } from "./types.js";
 
 const saved = { ...process.env };
@@ -60,6 +60,13 @@ beforeEach(() => {
 });
 
 describe("coding hands (actions)", () => {
+  it("resolves the binary under the repo's native/alice-actions target", () => {
+    delete process.env.ALICE_ACTIONS_BIN;
+    const p = actionsBinPath();
+    expect(p.replaceAll("\\", "/")).toContain("/native/alice-actions/target/");
+    expect(p).not.toContain("services/native");
+  });
+
   it("delete_path reports the trash move from the Rust binary", async () => {
     const r = await tool("delete_path").execute({ path: "Pong" }, ctx);
     expect(textOf(r)).toContain(".alice-trash/1-Pong");
