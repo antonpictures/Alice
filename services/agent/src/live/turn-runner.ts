@@ -6,7 +6,7 @@ import { asMessage, asStateTail, dispatchAll, newestState, toolSpecs, type ToolS
 import { CHAT } from "../capabilities/profiles.js";
 import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js";
 import { log } from "../log.js";
-import { gateShadow, harnessGateEnabled } from "../aliceHarness.js";
+import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { liveReasoning, resolveLive, resolveVision, type ResolvedLive } from "../providers.js";
 import { prepareToolImages } from "../tool-images.js";
 import { trimImages } from "../flow/retention.js";
@@ -981,14 +981,26 @@ export class LiveTurnRunner {
         if (silent && proactive) break;
         // Our own line, not the model's: it skips the guard and comes out whole.
         if (silent) { said = OUT_OF_STEPS; await emit({ type: "text_delta", text: OUT_OF_STEPS }); }
-        // alice-harness shadow grading (opt-in, fire-and-forget): scores the
-        // finished spoken line and logs codes, changes nothing. Enforcement
-        // waits for trace review — see native/alice-harness/README.md.
+        // alice-harness grading (opt-in): shadow scores the finished spoken
+        // line and logs codes, changes nothing. With
+        // ALICE_HARNESS_GATE=enforce, a blocked draft (a completion claim
+        // whose tool failed, explicit narration) gets an honest correction
+        // appended before it is stored — she catches herself out loud
+        // instead of the claim standing. See native/alice-harness/README.md.
         if (harnessGateEnabled() && said.trim()) {
           // Only a tool-free step can judge completion claims: this step's own
           // calls have not run yet, so mid-turn steps grade claim-blind.
           const toolOk = !toolCalls.length && dispatchedTools > 0 ? !dispatchedToolFailed : undefined;
-          void gateShadow(said, { mode: "voice", ...(toolOk != null ? { toolOk } : {}) });
+          if (process.env.ALICE_HARNESS_GATE?.trim().toLowerCase() === "enforce") {
+            const graded = await gateDraft(said, { mode: "voice", ...(toolOk != null ? { toolOk } : {}) });
+            if (graded?.blocked) {
+              const correction = "Wait — that isn't right. I didn't actually do that.";
+              await emit({ type: "text_delta", text: ` ${correction}` });
+              said = `${said} ${correction}`;
+            }
+          } else {
+            void gateShadow(said, { mode: "voice", ...(toolOk != null ? { toolOk } : {}) });
+          }
         }
         this.messages.push({
           role: "assistant",

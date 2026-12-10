@@ -56,6 +56,10 @@ stdin/stdout — no Python logic moves back in.
 Shadow first: log violation codes on finished drafts, change nothing.
 Enforce only after a reviewed trace set shows the gate agrees with human
 judgment. The TypeScript prompt path stays until a measured step wins.
+With `ALICE_HARNESS_GATE=enforce`, a blocked finished line (completion
+claim whose tool failed, explicit narration) gets a spoken correction
+appended before storage — she catches herself out loud rather than the
+claim standing. Enforcement still fails open when the binary is absent.
 
 Live wiring today: `live/turn-runner.ts` grades each finished spoken
 line via `gateShadow` when `ALICE_HARNESS_GATE=shadow|1|enforce`
