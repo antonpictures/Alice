@@ -27,17 +27,22 @@ const LIVE_WS = (() => {
 // React's dev mode needs 'unsafe-eval' (callstack reconstruction); prod never
 // does. Add it in development only so the strict prod CSP stays tight.
 const DEV_EVAL = process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : "";
+// Hosted (the public website) adds exactly one guest: Google Identity Services,
+// whose button is an accounts.google.com iframe + script. Local/desktop builds
+// never load it and keep frame-src shut.
+const HOSTED = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
+const GOOGLE = "https://accounts.google.com";
 const CSP = [
   "default-src 'self'",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
-  `connect-src 'self' blob: data: ${LOOPBACK_WS} ${LIVE_WS} ${MODEL_HOSTS}`,
+  `connect-src 'self' blob: data: ${LOOPBACK_WS} ${LIVE_WS} ${MODEL_HOSTS}${HOSTED ? ` ${GOOGLE}` : ""}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
-  "frame-src 'none'",
+  HOSTED ? `frame-src ${GOOGLE}` : "frame-src 'none'",
   "style-src 'self' 'unsafe-inline'",
   // onnxruntime-web + vad-web load their wasm-loader scripts from jsdelivr.
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV_EVAL} blob: https://cdn.jsdelivr.net`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV_EVAL} blob: https://cdn.jsdelivr.net${HOSTED ? ` ${GOOGLE}` : ""}`,
 ].join("; ");
 
 const config: NextConfig = {

@@ -56,8 +56,14 @@ interface Sec {
   /** Needs the desktop shell: left out of a browser tab. */
   desktop?: boolean;
 }
-/** The tabs this window offers. */
-export const shownSections = () => SECTIONS.filter((s: Sec) => !s.desktop || isDesktop);
+/** The tabs this window offers. Hosted (the public website) keeps only
+ *  General, Voice and About: a visitor trades no API keys, installs no agents
+ *  and opens no capability panels. The server-side hosted wall is the real
+ *  fence; this just stops showing knobs that do nothing here. */
+export const shownSections = () =>
+  process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted"
+    ? SECTIONS.filter((s: Sec) => s.id === "general" || s.id === "voice" || s.id === "about")
+    : SECTIONS.filter((s: Sec) => !s.desktop || isDesktop);
 const tabLabel = (t: SettingsTabId) => SECTIONS.find((s) => s.id === t)!.label;
 const HIT_MS = 1600;
 

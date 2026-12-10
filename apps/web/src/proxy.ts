@@ -4,6 +4,13 @@
 // rebinds its DNS to this machine reaches the server under its own site's name.
 // Callers with no Origin, Referer or Sec-Fetch-Site are not browsers (Electron
 // main, scripts, tests); a browser always sends one of them on a write.
+//
+// Local and desktop runs keep that loopback rule exactly. Hosted mode (the
+// public website: ALICE_PROFILE=hosted, a non-loopback Host) replaces "must be
+// loopback" with "must hold a verified session" — Google sign-in puts the
+// cookie there — and keeps the same write checks against the public host.
+import { sessionFromCookieHeader, verifySession } from "./lib/authSession";
+
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 const READS = ["GET", "HEAD", "OPTIONS"];
 // The body types a page on any site may send with no preflight.
@@ -11,12 +18,15 @@ const SIMPLE_TYPES = ["text/plain", "application/x-www-form-urlencoded", "multip
 
 const parse = (url: string) => { try { return new URL(url); } catch { return null; } };
 
-/** Why a request to /api is refused, or null to let it through. */
-export function refusal({ method, headers }: { method: string; headers: Headers }): { status: number; error: string } | null {
-  const host = headers.get("host") ?? "";
-  const forbidden = { status: 403, error: "This request did not come from OpenLive." };
-  if (!LOOPBACK.includes(parse(`http://${host}`)?.hostname ?? "")) return forbidden;
+/** Hosted runs (mirrors isHosted() in lib/auth.ts, kept dep-free for the proxy). */
+const hostedRun = (): boolean =>
+  process.env.ALICE_PROFILE?.trim() === "hosted" || process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
+
+/** The write checks every browser write owes, whoever hosts: same-site, typed body. */
+function writeRefusal({ method, headers }: { method: string; headers: Headers }): { status: number; error: string } | null {
   if (READS.includes(method)) return null;
+  const forbidden = { status: 403, error: "This request did not come from OpenLive." };
+  const host = headers.get("host") ?? "";
   const site = headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return forbidden;
   const from = headers.get("origin") ?? headers.get("referer");
@@ -27,9 +37,43 @@ export function refusal({ method, headers }: { method: string; headers: Headers 
   return null;
 }
 
+/** Why a request to /api is refused, or null to let it through. */
+export function refusal({ method, headers }: { method: string; headers: Headers }): { status: number; error: string } | null {
+  const host = headers.get("host") ?? "";
+  const forbidden = { status: 403, error: "This request did not come from OpenLive." };
+  if (!LOOPBACK.includes(parse(`http://${host}`)?.hostname ?? "")) return forbidden;
+  return writeRefusal({ method, headers });
+}
+
 export function proxy(req: Request) {
+  const url = new URL(req.url);
+  const path = url.pathname;
+  const host = parse(`http://${req.headers.get("host") ?? ""}`)?.hostname ?? "";
+  const loopback = LOOPBACK.includes(host);
+
+  if (hostedRun() && !loopback) {
+    // Public door: sign-in itself, then only verified sessions.
+    const open = path === "/signin" || path.startsWith("/api/auth/");
+    if (!open) {
+      const id = verifySession(sessionFromCookieHeader(req.headers.get("cookie")));
+      if (!id) {
+        if (path.startsWith("/api/")) return Response.json({ error: "unauthorized" }, { status: 401 });
+        const to = new URL("/signin", url);
+        to.searchParams.set("next", path + url.search);
+        return Response.redirect(to, 302);
+      }
+      if (path === "/signin") return Response.redirect(new URL("/", url), 302);
+    }
+    if (path.startsWith("/api/")) {
+      const no = writeRefusal(req);
+      if (no) return Response.json({ error: no.error }, { status: no.status });
+    }
+    return;
+  }
+
+  if (!path.startsWith("/api/")) return;
   const no = refusal(req);
   if (no) return Response.json({ error: no.error }, { status: no.status });
 }
 
-export const config = { matcher: "/api/:path*" };
+export const config = { matcher: "/((?!_next/static|_next/image|favicon.ico|icon.svg).*)" };

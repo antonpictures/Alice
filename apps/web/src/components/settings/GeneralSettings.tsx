@@ -204,10 +204,42 @@ function TypingAtCursor() {
   );
 }
 
+/** Hosted only: who is signed in on this browser, and the way out. Absent
+ *  everywhere else (local and desktop runs have no accounts). */
+function AccountRow() {
+  const [me, setMe] = useState<{ email: string; name: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && d?.email) setMe(d); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!me) return null;
+  const signOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    location.href = "/signin";
+  };
+  return (
+    <ListRow label="Account" detail={`Signed in with Google as ${me.email}`}>
+      <Button size="sm" onClick={signOut}>Sign out</Button>
+    </ListRow>
+  );
+}
+
 export function GeneralSettings() {
   const openShortcuts = useUi((s) => s.setShortcutsOpen);
+  const hosted = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
   return (
     <div className="flex flex-col gap-7">
+      {hosted && (
+        <Section id="set-general-account" title="Account" desc="Your Google sign-in on this browser.">
+          <ListGroup>
+            <AccountRow />
+          </ListGroup>
+        </Section>
+      )}
       <Section id="set-general-appearance" title="Appearance" desc="Applies everywhere, instantly.">
         <ListGroup>
           <ListRow label="Theme"><ThemePicker /></ListRow>

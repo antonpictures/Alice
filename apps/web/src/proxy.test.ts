@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { proxy, refusal } from "./proxy";
+import { signSession } from "./lib/authSession";
 
 const APP = "http://localhost:47824";
 const req = (method: string, h: Record<string, string>) => ({ method, headers: new Headers({ host: "localhost:47824", ...h }) });
@@ -43,6 +44,46 @@ describe("the /api proxy", () => {
     const res = proxy(new Request(`${APP}/api/dictate/rewrite`, { method: "POST", headers: { host: "localhost:47824", origin: "https://evil.example" } }));
     expect(res?.status).toBe(403);
     expect(await res?.json()).toEqual({ error: "This request did not come from OpenLive." });
+    expect(proxy(new Request(`${APP}/api/history`, { headers: { host: "localhost:47824" } }))).toBeUndefined();
+  });
+});
+
+describe("hosted mode (the public website)", () => {
+  const PUB = "https://stigmergicoin.com";
+  beforeEach(() => {
+    process.env.ALICE_PROFILE = "hosted";
+    process.env.ALICE_AUTH_SECRET = "test-secret-for-proxy";
+  });
+  afterEach(() => {
+    delete process.env.ALICE_PROFILE;
+    delete process.env.ALICE_AUTH_SECRET;
+  });
+
+  it("sends an unsigned visitor to sign-in, and refuses their API calls", async () => {
+    const page = proxy(new Request(`${PUB}/`, { headers: { host: "stigmergicoin.com" } }));
+    expect(page?.status).toBe(302);
+    expect(page?.headers.get("location")).toContain("/signin");
+    const api = proxy(new Request(`${PUB}/api/history`, { headers: { host: "stigmergicoin.com" } }));
+    expect(api?.status).toBe(401);
+    expect(await api?.json()).toEqual({ error: "unauthorized" });
+  });
+
+  it("lets the sign-in page and its endpoints through unsigned", () => {
+    expect(proxy(new Request(`${PUB}/signin`, { headers: { host: "stigmergicoin.com" } }))).toBeUndefined();
+    expect(proxy(new Request(`${PUB}/api/auth/me`, { headers: { host: "stigmergicoin.com" } }))).toBeUndefined();
+  });
+
+  it("lets a verified session to every page, and still checks its writes", () => {
+    const cookie = `alice_session=${signSession({ email: "george@example.com", name: "George" })}`;
+    expect(proxy(new Request(`${PUB}/`, { headers: { host: "stigmergicoin.com", cookie } }))).toBeUndefined();
+    const bad = proxy(new Request(`${PUB}/api/settings`, {
+      method: "POST",
+      headers: { host: "stigmergicoin.com", cookie, origin: "https://evil.example", "content-type": "application/json", "content-length": "2" },
+    }));
+    expect(bad?.status).toBe(403);
+  });
+
+  it("loopback stays the local app, signed-in or not", () => {
     expect(proxy(new Request(`${APP}/api/history`, { headers: { host: "localhost:47824" } }))).toBeUndefined();
   });
 });
