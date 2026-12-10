@@ -121,32 +121,37 @@ test("the same camera frame is sent again on an unrelated question, marked as al
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
   await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
   expect(asked[0]!.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
-  expect(asked[0]!.messages.some((m) => m.text?.includes("The human in the camera is the owner of this computer"))).toBe(true);
+  expect(asked[0]!.messages.some((m) => m.text?.includes("[Live camera attached, labelled in order.]"))).toBe(true);
   const mark = asked.length;
   await runner.runTurn("what is two plus two?", frame, () => {}, new AbortController().signal);
   const second = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("two plus two")))!;
   // Still sent - the model keeps its eyes on every turn - but told not to repeat itself.
   expect(second.messages.some((m) => m.images?.some((i) => i.data === "aGVsbG8="))).toBe(true);
-  expect(second.messages.some((m) => m.text?.includes("already described this exact view"))).toBe(true);
+  expect(second.messages.some((m) => m.text?.includes("Same live view as the last turn"))).toBe(true);
   expect(runner.stats).toEqual({ turns: 2, withImage: 2 });
 });
 
-test("a reaction gets conversation, and a repeated 'what do you see' describes now, not a record", async () => {
+test("turn notes stay factual: no stage directions about how to talk", async () => {
   const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
   asked.length = 0;
   final = "speak";
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
   await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
-  const noteOf = (needle: string) => asked.filter((r) => r.messages.some((m) => m.text?.includes(needle))).at(-1)!;
+  const currentOf = (needle: string) => {
+    const req = asked.filter((r) => r.messages.some((m) => m.text?.includes(needle))).at(-1)!;
+    const current = req.messages.filter((m) => m.role === "user" && !("transient" in m && m.transient)).at(-1)!;
+    return "text" in current && typeof current.text === "string" ? current.text : "";
+  };
   await runner.runTurn("I love her face", frame, () => {}, new AbortController().signal);
-  const reacted = noteOf("I love her face").messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
-  expect(reacted).toContain("Continue the conversation from what they said FIRST");
-  expect(reacted).toContain('never open with "I see"');
+  const reacted = currentOf("I love her face");
+  expect(reacted).toContain("[Live camera attached, labelled in order.]");
+  expect(reacted).toContain("[Same live view as the last turn.]");
+  expect(reacted).not.toContain("Continue the conversation");
+  expect(reacted).not.toContain("Never open with");
   await runner.runTurn("what do you see?", frame, () => {}, new AbortController().signal);
-  const currentAsk = noteOf("what do you see?").messages.filter((m) => m.role === "user" && !("transient" in m && m.transient)).at(-1)!;
-  const askedNow = "text" in currentAsk && typeof currentAsk.text === "string" ? currentAsk.text : "";
-  expect(askedNow).toContain("describe the current pictures directly and briefly");
-  expect(askedNow).not.toContain("already described this exact view");
+  const askedNow = currentOf("what do you see?");
+  expect(askedNow).toContain("[Same live view as the last turn.]");
+  expect(askedNow).not.toContain("earlier turn or record");
 });
 
 test("a view question with no frame attached grabs one deterministically", async () => {
@@ -314,7 +319,7 @@ test("a shared screen never enters the stored turns: each request repeats the la
   });
   // As the last request had them: the history cap cuts the first turn after it.
   expect(kept(asked.at(-1)!).filter((m) => m.role === "user").map((m) => (m as { text: string }).text)).toEqual(
-    [1, 2, 3].map((n) => `turn ${n}\n\n[The user's screen came with this — the picture is the shared screen (what you are watching together). Each picture is labelled immediately before it: trust the label, not the order. Only the newest view is shown, at the end, while they share.]`),
+    [1, 2, 3].map((n) => `turn ${n}\n\n[Live screen attached, labelled in order.]`),
   );
 });
 
@@ -357,7 +362,7 @@ test("the shared view and the window state ride in one transient message, the vi
   expect(transients(asked[0]!)[0]!.images!.map((i) => i.data)).toEqual(["SCR1"]);
   const tail = transients(asked.at(-1)!)[0]!;
   expect(tail.images!.map((i) => i.data)).toEqual(["SCR1", "JPG6"]);
-  expect(tail.text).toMatch(/^\[You're viewing the user's screen live right now[^]*\n\nThe newest window state, left by look[^]*tree 6$/);
+  expect(tail.text).toMatch(/The newest window state, left by look[^]*tree 6$/);
 });
 
 test("a call that can schedule is told the local time after the conversation, never in its stored turns or system prompt", async () => {
@@ -399,10 +404,8 @@ test("the request carries every live frame, webcam first and labelled, whatever 
   expect(images.map((i) => i.data)).toEqual(["Y2FtZXJh", "c2NyZWVu"]); // both sources, nothing hidden, canonical order
   expect(images.map((i) => i.label)).toEqual([CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL]);
   const note = req.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
-  expect(note).toContain("The human in the camera is the owner"); // his own face is part of the turn
-  expect(note).toContain("watching together"); // and the shared screen is too
-  expect(note).toContain("Never mix the two up");
-  expect(note).toContain("the live webcam (the owner, in person), then the shared screen (what you are watching together)");
+  expect(note).toContain("[Live camera and screen attached, labelled in order.]"); // factual context, no stage directions
+  expect(note).not.toContain("Never mix the two up");
 });
 
 test("camera detection is stated as a measurement, not a description", async () => {
@@ -536,8 +539,7 @@ test("a source the turn asks about but that is not shared is named, so the model
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's on my screen?", [cam, scr], () => {}, new AbortController().signal);
   const note = noteOf(asked[0]!);
   expect(note).not.toContain("is not shared right now");
-  expect(note).toContain("The human in the camera is the owner");
-  expect(note).toContain("The shared screen is what you and the owner are watching together");
+  expect(note).toContain("[Live camera and screen attached, labelled in order.]");
   // Camera only: a screen question is told the screen isn't there.
   asked.length = 0;
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's on my screen?", [cam], () => {}, new AbortController().signal);
@@ -649,5 +651,5 @@ test("'describe what I'm doing' is answered from the view, said in code", async 
   const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("please describe in detail what I'm doing right now", [cam], () => {}, new AbortController().signal);
   const note = asked[0]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
-  expect(note).toContain("not what he said he was doing");
+  expect(note).toContain("[He asked what he's doing, from the live view.]");
 });

@@ -1,6 +1,6 @@
 // The exact un-human patterns from a real call, replayed through the guard.
 import { expect, test } from "vitest";
-import { ReplyGuard, asksForDetail, asksForTime, asksToSeeNow, collapseRepeat, isMetaSentence, isViewNarration, openerKey, sameSentence, stripSeeingLeads } from "./replyGuards.ts";
+import { ReplyGuard, asksForDetail, asksForTime, collapseRepeat, isMetaSentence, openerKey, sameSentence } from "./replyGuards.ts";
 
 const turn = (openers: string[], userText: string, ...chunks: string[]): string => {
   const g = new ReplyGuard({ openers, userText });
@@ -96,32 +96,26 @@ test("a seeing-claim about a source that is off is dropped, live ones stay", () 
   expect(off.push("I'm seeing the Instagram page for chixit. The share is off, so that's from memory.") + off.endStep())
     .toBe("The share is off, so that's from memory.");
   const on = new ReplyGuard({ openers: [], userText: "what's on my screen right now?", liveSources: ["screen"] });
-  expect(on.push("I'm seeing the Instagram page for chixit.") + on.endStep()).toBe("The Instagram page for chixit.");
+  expect(on.push("I'm seeing the Instagram page for chixit.") + on.endStep()).toBe("I'm seeing the Instagram page for chixit.");
 });
 
-test("live turns get commentary, not an 'I see' inventory", () => {
-  expect(isViewNarration("I see a woman in a gray sweater.")).toBe(true);
-  expect(asksToSeeNow("what do you see?")).toBe(true);
-  expect(asksToSeeNow("I love her face")).toBe(false);
-  expect(stripSeeingLeads("I can see her. I see the screen.")).toBe("Her. The screen.");
-
-  // A reaction is answered in kind; the view inventory in front of it goes.
-  const lead = new ReplyGuard({ openers: [], userText: "I love her face", liveSources: ["screen"] });
-  expect(lead.push("I see a woman with long blonde hair. Her smile is what got me.") + lead.endStep()).toBe("Her smile is what got me.");
-  // A lone narration on a turn that asked for none is dropped whole, so the
-  // runner's one plain re-ask can continue the conversation instead.
-  const lone = new ReplyGuard({ openers: [], userText: "I am here with you", liveSources: ["camera"] });
-  expect(lone.push("I can see you sitting there.") + lone.endStep()).toBe("");
-  // Asked to describe, the content stands — only the sight announcement goes.
-  const asked = new ReplyGuard({ openers: [], userText: "describe her", liveSources: ["screen"] });
-  expect(asked.push("I can see a woman in a gray sweater. I see her smile.") + asked.endStep()).toBe("A woman in a gray sweater. Her smile.");
+test("a repeated sight announcement is cut when content follows; a lone one stands whole", () => {
+  expect(openerKey("I see a woman in a gray sweater.")).toBe("i see");
+  expect(openerKey("I can see her smile.")).toBe("i see");
+  const openers: string[] = [];
+  const first = new ReplyGuard({ openers, userText: "that one", liveSources: ["screen"] });
+  expect(first.push("I see a woman in a gray sweater.") + first.endStep()).toBe("I see a woman in a gray sweater.");
+  first.endTurn();
+  expect(openers).toEqual(["i see"]);
+  const second = new ReplyGuard({ openers, userText: "that one", liveSources: ["screen"] });
+  expect(second.push("I can see her smile. That smile is what got me.") + second.endStep()).toBe("That smile is what got me.");
 });
 
 test("stops speaking after the voice budget, and a new step gets a new budget", () => {
   const openers: string[] = [];
   const g = new ReplyGuard({ openers, userText: "hi" });
-  const first = g.push("One thing. A second thing. A third thing.") + g.endStep();
-  expect(first).toBe("One thing. A second thing.");
+  const first = g.push("One thing. A second thing. A third thing. A fourth thing.") + g.endStep();
+  expect(first).toBe("One thing. A second thing. A third thing.");
   const second = g.push("Next answer.") + g.endStep();
   expect(second).toBe("Next answer.");
   g.endTurn();
@@ -131,7 +125,7 @@ test("a request for detail relaxes the budget", () => {
   expect(asksForDetail("explain in detail")).toBe(true);
   expect(asksForDetail("hi")).toBe(false);
   const g = new ReplyGuard({ openers: [], userText: "walk me through it" });
-  expect(g.push("One. Two. Three. Four. Five.") + g.endStep()).toBe("One. Two. Three. Four.");
+  expect(g.push("One. Two. Three. Four. Five. Six.") + g.endStep()).toBe("One. Two. Three. Four. Five.");
 });
 
 test("a phrase repeated with one filler word is said once", () => {
@@ -234,6 +228,6 @@ test("a fabricated self-quote is dropped; a real one stands", async () => {
   expect(isFabricatedQuote("The handle on screen is @alvainga.", recent, "hi")).toBe(false);
   const g = new ReplyGuard({ openers: [], userText: "What are the words?", recentTexts: recent, liveSources: ["screen"] });
   const said = g.push('The words are: "You are the judge, and I\'m ready to deliver the verdict." I can see her right there on the shared screen.') + g.endStep();
-  expect(said).toBe("Her right there on the shared screen.");
+  expect(said).toBe("I can see her right there on the shared screen.");
   expect(said).not.toContain("verdict");
 });

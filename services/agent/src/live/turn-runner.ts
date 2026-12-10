@@ -17,7 +17,7 @@ import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rem
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.js";
-import { ReplyGuard, needsFillerRetry, reactsTo } from "./replyGuards.js";
+import { ReplyGuard, needsFillerRetry } from "./replyGuards.js";
 import { isNearReaction, isReaction, nextReactionLine } from "./reaction.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };
@@ -617,9 +617,8 @@ export class LiveTurnRunner {
         const sources = frameSources(shown);
         const key = viewKey(shown);
         const unchanged = !!this.viewMemo && sameView(this.viewMemo.seen, shown);
-        // The view rides every turn while it is shared. An unchanged scene
-        // still gets the "don't repeat yourself" note below, but it is never
-        // hidden from the model.
+        // The view rides every turn while it is shared, and is never hidden
+        // from the model; an unchanged scene is marked as the same view.
         if (!idea) {
           activeSources = shared;
           // The webcam measured in code, stated as a measurement: this is the
@@ -649,31 +648,16 @@ export class LiveTurnRunner {
           // A screen whose pixels moved between samples is a video playing or a
           // page scrolling — say so, instead of the model calling it a photo.
           const motion = shared.includes("screen") && shown.some((f) => f.motion)
-            ? "\n[The shared screen is moving — a video playing or the page scrolling. Talk about what's happening there as it happens; never call it a frozen photo.]"
+            ? "\n[The shared screen is moving.]"
             : "";
           if (described) {
-            const repeat = unchanged
-              ? asksAboutView(userText)
-                ? " He asked what is visible now: say briefly what is there now from the labelled report; do not refer to an earlier turn or record."
-                : " You already described this view in an earlier turn: don't repeat it, answer the question and mention only what is new."
-              : "";
-            text += `\n\n[A vision model is looking at the user's ${sources} live right now and reports: ${described}\nTalk about what's actually there, naturally — as what you're both looking at. Don't mention "the image" or that another model described it. Continue the conversation from what he just said; never open with "I see" or narrate the view unless he asked what you see.${repeat} If he is talking to you — about himself, about you, about what he's doing or feeling — answer him FIRST: the view is the backdrop you're both in, not a script to narrate.]${motion}`;
+            text += `\n\n[A vision model describes the live ${sources}: ${described}${unchanged ? " (same live view as last turn)" : ""}]${motion}`;
           } else {
-            const viewing = (what: string) => {
-              const base = `[You're viewing the user's ${what} live right now: talk about what's actually there, not "the image". If you truly can't make it out or got no picture, say so plainly and never invent details. Continue the conversation from what he just said — he knows you are watching, so never open with "I see"/"I can see" and never narrate the view unless he asked what you see or it changed. If he is talking to you — about himself, about you, about what he's doing or feeling — answer him first: the view is what you're both in, not a script to narrate.]`;
-              const cam = `[The human in the camera is the owner of this computer. Concentrate on their face, body, hands and actions first. Background objects are not part of the story unless the owner names them or asks about them.]`;
-              // The shared screen is what the two of them are watching together:
-              // the subject when he asks about it or reacts to it, the backdrop
-              // when he is talking about himself.
-              const scr = `[The shared screen is what you and the owner are watching together. Describe it when he asks about it or reacts to it; when he is talking about himself or about you two, answer him — the screen is the backdrop you're both sitting in front of, not a narration target. The owner sits beside you at this computer; do not describe him, the camera or the room unless he asks about himself.]`;
-              if (what.includes("camera") && what.includes("screen")) {
-                return `${base}\n${cam}\n[The camera and the screen are both live. Take what this turn is about from the conversation: his face, body and actions from the camera; the page, app or text from the screen. Never mix the two up.]\n${scr}`;
-              }
-              return what.includes("camera") ? `${base}\n${cam}` : `${base}\n${scr}`;
-            };
-            text += `\n\n[The user's ${sources} came with this — ${frameOrderNote(shown)}. Each picture is labelled immediately before it: trust the label, not the order. Only the newest view is shown, at the end, while they share.]`;
-            if (unchanged && !asksAboutView(userText)) text += `\n[You already described this exact view in an earlier turn. Don't repeat that description; answer from it and mention only what changed.]`;
-            else if (unchanged) text += `\n[He asked what is visible now: describe the current pictures directly and briefly; do not refer to an earlier turn or record.]`;
+            // Factual context only, like a chat attachment: the labels on the
+            // pictures themselves say which is the webcam and which the
+            // screen. No stage directions about how to talk about them.
+            text += `\n\n[Live ${sources} attached, labelled in order.]`;
+            if (unchanged) text += `\n[Same live view as the last turn.]`;
             // A source the turn asks about but that is not on: say so, so the
             // model never answers as if the other one were it.
             const missing = [
@@ -681,22 +665,12 @@ export class LiveTurnRunner {
               ...(SELF_VIEW.test(userText) && !shared.includes("camera") ? ["camera"] : []),
             ];
             const aside = missing.length
-              ? `\n[The ${missing.join(" and ")} is not shared right now: say plainly you can't see it, and never answer as if the ${sources} were it.]`
+              ? `\n[The ${missing.join(" and ")} is not shared right now.]`
               : "";
-            view = { text: viewing(sources) + motion + aside, images: labeledImages(shown) };
+            view = { text: motion + aside, images: labeledImages(shown) };
           }
-          // The owner reacted or corrected: they are the turn, the view at
-          // most one clause of it. The guard enforces the same shape.
-          if (act === "repair") {
-            text += `\n\n[The owner is correcting you: answer the correction directly; do not re-describe the view unless the correction is about it.]`;
-          } else if (reactsTo(userText)) {
-            text += `\n\n[The owner just reacted to you. Continue the conversation from what they said FIRST — answer them, stay on their subject — and bring in the view only if it changed or this turn is about it, in at most one short clause. Never open with a description, and never narrate what you see.]`;
-          }
-          // He asked what he is doing while a view is live: the answer has to
-          // come from what is SEEN. Read back, his own words are not an answer
-          // ("You're describing your heart beating hard…" was the last one).
           if (ASKS_WHAT_DOING.test(userText)) {
-            text += `\n\n[He asked what he's doing: say what you actually SEE in the view right now, not what he said he was doing. If the view is unclear, say what you can make out and no more.]`;
+            text += `\n\n[He asked what he's doing, from the live view.]`;
           }
         }
       }
@@ -972,7 +946,7 @@ export class LiveTurnRunner {
         // streams through the same guard, so it is filtered the same way.
         if (needsFillerRetry(said, { guardSaw, stepLeak, proactive, hasToolCalls: toolCalls.length > 0, alreadyRetried: fillerRetried })) {
           fillerRetried = true;
-          const retryNote = "[That reply was dropped: it only summarized him, praised emptily, asked a generic question back, turned purple, or re-described the view instead of continuing the conversation. Answer what he actually said, in one plain sentence, as the person in this conversation with him — no summary of him, no visual inventory, no metaphor flourish.]";
+          const retryNote = "[That reply was dropped. Answer him directly, in your own words, as the person in this conversation with him.]";
           const retryView = viewNow ? { text: `${viewNow.text}\n${retryNote}`, images: viewNow.images } : { text: retryNote, images: [] };
           before = "";
           partial = "";
