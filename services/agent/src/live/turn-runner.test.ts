@@ -131,6 +131,24 @@ test("the same camera frame is sent again on an unrelated question, marked as al
   expect(runner.stats).toEqual({ turns: 2, withImage: 2 });
 });
 
+test("a reaction gets conversation, and a repeated 'what do you see' describes now, not a record", async () => {
+  const frame = [{ data: "aGVsbG8=", mime: "image/jpeg", source: "camera" as const }];
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("can you see me?", frame, () => {}, new AbortController().signal);
+  const noteOf = (needle: string) => asked.filter((r) => r.messages.some((m) => m.text?.includes(needle))).at(-1)!;
+  await runner.runTurn("I love her face", frame, () => {}, new AbortController().signal);
+  const reacted = noteOf("I love her face").messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(reacted).toContain("Continue the conversation from what they said FIRST");
+  expect(reacted).toContain('never open with "I see"');
+  await runner.runTurn("what do you see?", frame, () => {}, new AbortController().signal);
+  const currentAsk = noteOf("what do you see?").messages.filter((m) => m.role === "user" && !("transient" in m && m.transient)).at(-1)!;
+  const askedNow = "text" in currentAsk && typeof currentAsk.text === "string" ? currentAsk.text : "";
+  expect(askedNow).toContain("describe the current pictures directly and briefly");
+  expect(askedNow).not.toContain("already described this exact view");
+});
+
 test("a view question with no frame attached grabs one deterministically", async () => {
   asked.length = 0;
   final = "speak";

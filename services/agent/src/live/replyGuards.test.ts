@@ -1,6 +1,6 @@
 // The exact un-human patterns from a real call, replayed through the guard.
 import { expect, test } from "vitest";
-import { ReplyGuard, asksForDetail, asksForTime, collapseRepeat, isMetaSentence, openerKey, sameSentence } from "./replyGuards.ts";
+import { ReplyGuard, asksForDetail, asksForTime, asksToSeeNow, collapseRepeat, isMetaSentence, isViewNarration, openerKey, sameSentence, stripSeeingLeads } from "./replyGuards.ts";
 
 const turn = (openers: string[], userText: string, ...chunks: string[]): string => {
   const g = new ReplyGuard({ openers, userText });
@@ -96,7 +96,25 @@ test("a seeing-claim about a source that is off is dropped, live ones stay", () 
   expect(off.push("I'm seeing the Instagram page for chixit. The share is off, so that's from memory.") + off.endStep())
     .toBe("The share is off, so that's from memory.");
   const on = new ReplyGuard({ openers: [], userText: "what's on my screen right now?", liveSources: ["screen"] });
-  expect(on.push("I'm seeing the Instagram page for chixit.") + on.endStep()).toBe("I'm seeing the Instagram page for chixit.");
+  expect(on.push("I'm seeing the Instagram page for chixit.") + on.endStep()).toBe("The Instagram page for chixit.");
+});
+
+test("live turns get commentary, not an 'I see' inventory", () => {
+  expect(isViewNarration("I see a woman in a gray sweater.")).toBe(true);
+  expect(asksToSeeNow("what do you see?")).toBe(true);
+  expect(asksToSeeNow("I love her face")).toBe(false);
+  expect(stripSeeingLeads("I can see her. I see the screen.")).toBe("Her. The screen.");
+
+  // A reaction is answered in kind; the view inventory in front of it goes.
+  const lead = new ReplyGuard({ openers: [], userText: "I love her face", liveSources: ["screen"] });
+  expect(lead.push("I see a woman with long blonde hair. Her smile is what got me.") + lead.endStep()).toBe("Her smile is what got me.");
+  // A lone narration on a turn that asked for none is dropped whole, so the
+  // runner's one plain re-ask can continue the conversation instead.
+  const lone = new ReplyGuard({ openers: [], userText: "I am here with you", liveSources: ["camera"] });
+  expect(lone.push("I can see you sitting there.") + lone.endStep()).toBe("");
+  // Asked to describe, the content stands — only the sight announcement goes.
+  const asked = new ReplyGuard({ openers: [], userText: "describe her", liveSources: ["screen"] });
+  expect(asked.push("I can see a woman in a gray sweater. I see her smile.") + asked.endStep()).toBe("A woman in a gray sweater. Her smile.");
 });
 
 test("stops speaking after the voice budget, and a new step gets a new budget", () => {
@@ -216,6 +234,6 @@ test("a fabricated self-quote is dropped; a real one stands", async () => {
   expect(isFabricatedQuote("The handle on screen is @alvainga.", recent, "hi")).toBe(false);
   const g = new ReplyGuard({ openers: [], userText: "What are the words?", recentTexts: recent, liveSources: ["screen"] });
   const said = g.push('The words are: "You are the judge, and I\'m ready to deliver the verdict." I can see her right there on the shared screen.') + g.endStep();
-  expect(said).toBe("I can see her right there on the shared screen.");
+  expect(said).toBe("Her right there on the shared screen.");
   expect(said).not.toContain("verdict");
 });

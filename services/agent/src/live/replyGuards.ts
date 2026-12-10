@@ -159,6 +159,23 @@ const REACTIVE_USER = /\b(i am|i'm|i was|i would|i want|i like|i love|i feel|i t
 export const reactsTo = (text: string, repair = false): boolean => repair || REACTIVE_USER.test(text);
 /** A sentence that only narrates the view, opening a reply. */
 const DESCRIPTION_OPENER = /^(i can see|i see|she'?s|he'?s|she is|he is|the (picture|post|screen|image|photo) (?:is )?(?:shows|showing)|lying|wearing)\b/i;
+/** Sentence-initial sight announcements. He knows the frames are watched;
+ *  "I see…" is narration, not conversation, so the lead is stripped and the
+ *  subject itself is left standing ("I can see her smile" → "Her smile"). */
+const SEEING_LEAD = /^(?:i can see|i see|i'?m seeing|i can make out|i'?m looking at)\b\s*/i;
+const SEEING_LEADS = /(^|[.!?]\s+)(?:i can see|i see|i'?m seeing|i can make out|i'?m looking at)\s+(\S)/gi;
+export const stripSeeingLeads = (text: string): string =>
+  text.replace(SEEING_LEADS, (_m, boundary: string, next: string) => `${boundary}${next.toUpperCase()}`);
+/** A turn that actually asks for sight or description. Questions count too:
+ *  a question may legitimately be answered from the view (the lead is still
+ *  stripped); a statement/reaction wants conversation, not an inventory. */
+const SEE_ASK = /\b(?:what do you see|what can you see|can you see|do you see|describe|tell me|show me|what'?s (?:on|in|that|this)|what is (?:on|in|that|this)|look at|read (?:that|this|the|out)|how many|who is|where is)\b/i;
+export const asksToSeeNow = (text: string): boolean => SEE_ASK.test(text) || /\?\s*$/.test(text.trim());
+/** A sentence whose whole job is naming a visible subject and its state. */
+const VIEW_SUBJECT = /^(?:the )?(?:woman|man|person|post|page|screen|photo|picture|image|instagram(?: post| page)?|safari)\b/i;
+const VIEW_PREDICATE = /\b(?:is|shows|showing|has|wearing|sitting|standing|lying|looking)\b/i;
+export const isViewNarration = (sentence: string): boolean =>
+  SEEING_LEAD.test(sentence.trim()) || DESCRIPTION_OPENER.test(sentence.trim()) || (VIEW_SUBJECT.test(sentence.trim()) && VIEW_PREDICATE.test(sentence.trim()));
 /** Screen-content nouns: the details a fabricated sighting is built from. A
  *  sentence carrying these right after a dropped sight-claim rides the same
  *  fate — "The post has 2,415 likes…" is the claim's tail, not a memory. */
@@ -228,7 +245,7 @@ export class ReplyGuard {
       this.prefixBuf = "";
       text = decided;
     }
-    return this.budget(collapseRepeat(text));
+    return this.budget(collapseRepeat(this.stripSeeing(text)));
   }
 
   /** End of a model step: flush what was held, then give the next step a full budget. */
@@ -295,6 +312,7 @@ export class ReplyGuard {
     const repeated = this.dropRepeatedLead(t, force);
     if (repeated === null) return null;
     t = repeated;
+    if (this.opts.liveSources?.length) t = stripSeeingLeads(t);
 
     if (DISCLAIMER.test(t)) {
       t = "I don't have feelings like you do. " + t.replace(DISCLAIMER, "");
@@ -325,6 +343,12 @@ export class ReplyGuard {
     }
     t = this.capOwnerName(t);
     return t;
+  }
+
+  /** Strip sentence-initial sight announcements on a live-view turn. Without
+   *  a live source the guard stays out of the phrasing entirely. */
+  private stripSeeing(text: string): string {
+    return this.opts.liveSources?.length ? stripSeeingLeads(text) : text;
   }
 
   // The owner's name at most once per reply, and not in back-to-back replies
@@ -387,6 +411,8 @@ export class ReplyGuard {
   private dropRepeatedLead(t: string, force: boolean): string | null {
     const recent = this.opts.recentSentences ?? [];
     const reactive = !!this.opts.repair || REACTIVE_USER.test(this.opts.userText);
+    const liveView = (this.opts.liveSources?.length ?? 0) > 0;
+    const asksSee = asksToSeeNow(this.opts.userText);
     // A closing quote after the full stop stays with its sentence, or a
     // quoted span would be split across two of these.
     const spans = [...t.matchAll(/[^.!?\n]+(?:[.!?]+["”']?)?/g)].map((m) => ({ text: m[0]!, start: m.index }));
@@ -398,6 +424,10 @@ export class ReplyGuard {
       if (this.opts.liveSources && unseenClaim(s, this.opts.liveSources)) { drop++; cascade = 2; continue; }
       if (cascade > 0 && SCREEN_CONTENT.test(s)) { drop++; cascade--; continue; }
       cascade = 0;
+      // Pure view narration on a turn that did not ask to see: dropped even
+      // alone (the runner re-asks once, for conversation), so a reaction is
+      // answered and the unchanged view is not re-inventoried every turn.
+      if (liveView && !asksSee && isViewNarration(s)) { drop++; continue; }
       // Narrating him ("You sound like…") or purple ("you glorious thing") as
       // the lead: dropped, the content after it stands. Alone, it is dropped
       // whole (force) or held for what may follow (streaming).

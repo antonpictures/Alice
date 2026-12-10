@@ -653,12 +653,14 @@ export class LiveTurnRunner {
             : "";
           if (described) {
             const repeat = unchanged
-              ? " You already described this view in an earlier turn: don't repeat it, answer the question and mention only what is new."
+              ? asksAboutView(userText)
+                ? " He asked what is visible now: say briefly what is there now from the labelled report; do not refer to an earlier turn or record."
+                : " You already described this view in an earlier turn: don't repeat it, answer the question and mention only what is new."
               : "";
-            text += `\n\n[A vision model is looking at the user's ${sources} live right now and reports: ${described}\nTalk about what's actually there, naturally — as what you're both looking at. Don't mention "the image" or that another model described it.${repeat} If he is talking to you — about himself, about you, about what he's doing or feeling — answer him FIRST: the view is the backdrop you're both in, not a script to narrate.]${motion}`;
+            text += `\n\n[A vision model is looking at the user's ${sources} live right now and reports: ${described}\nTalk about what's actually there, naturally — as what you're both looking at. Don't mention "the image" or that another model described it. Continue the conversation from what he just said; never open with "I see" or narrate the view unless he asked what you see.${repeat} If he is talking to you — about himself, about you, about what he's doing or feeling — answer him FIRST: the view is the backdrop you're both in, not a script to narrate.]${motion}`;
           } else {
             const viewing = (what: string) => {
-              const base = `[You're viewing the user's ${what} live right now: talk about what's actually there, not "the image". If you truly can't make it out or got no picture, say so plainly and never invent details. If he is talking to you — about himself, about you, about what he's doing or feeling — answer him first: the view is what you're both in, not a script to narrate.]`;
+              const base = `[You're viewing the user's ${what} live right now: talk about what's actually there, not "the image". If you truly can't make it out or got no picture, say so plainly and never invent details. Continue the conversation from what he just said — he knows you are watching, so never open with "I see"/"I can see" and never narrate the view unless he asked what you see or it changed. If he is talking to you — about himself, about you, about what he's doing or feeling — answer him first: the view is what you're both in, not a script to narrate.]`;
               const cam = `[The human in the camera is the owner of this computer. Concentrate on their face, body, hands and actions first. Background objects are not part of the story unless the owner names them or asks about them.]`;
               // The shared screen is what the two of them are watching together:
               // the subject when he asks about it or reacts to it, the backdrop
@@ -670,7 +672,8 @@ export class LiveTurnRunner {
               return what.includes("camera") ? `${base}\n${cam}` : `${base}\n${scr}`;
             };
             text += `\n\n[The user's ${sources} came with this — ${frameOrderNote(shown)}. Each picture is labelled immediately before it: trust the label, not the order. Only the newest view is shown, at the end, while they share.]`;
-            if (unchanged) text += `\n[You already described this exact view in an earlier turn. Don't repeat that description; answer from it and mention only what changed.]`;
+            if (unchanged && !asksAboutView(userText)) text += `\n[You already described this exact view in an earlier turn. Don't repeat that description; answer from it and mention only what changed.]`;
+            else if (unchanged) text += `\n[He asked what is visible now: describe the current pictures directly and briefly; do not refer to an earlier turn or record.]`;
             // A source the turn asks about but that is not on: say so, so the
             // model never answers as if the other one were it.
             const missing = [
@@ -686,8 +689,8 @@ export class LiveTurnRunner {
           // most one clause of it. The guard enforces the same shape.
           if (act === "repair") {
             text += `\n\n[The owner is correcting you: answer the correction directly; do not re-describe the view unless the correction is about it.]`;
-          } else if (!unchanged && reactsTo(userText)) {
-            text += `\n\n[The owner just reacted to you. Answer them FIRST — what they said — and only then, in at most one short clause, what's new in the view. Never open with a description.]`;
+          } else if (reactsTo(userText)) {
+            text += `\n\n[The owner just reacted to you. Continue the conversation from what they said FIRST — answer them, stay on their subject — and bring in the view only if it changed or this turn is about it, in at most one short clause. Never open with a description, and never narrate what you see.]`;
           }
           // He asked what he is doing while a view is live: the answer has to
           // come from what is SEEN. Read back, his own words are not an answer
@@ -969,7 +972,7 @@ export class LiveTurnRunner {
         // streams through the same guard, so it is filtered the same way.
         if (needsFillerRetry(said, { guardSaw, stepLeak, proactive, hasToolCalls: toolCalls.length > 0, alreadyRetried: fillerRetried })) {
           fillerRetried = true;
-          const retryNote = "[That reply was dropped: it only summarized him, praised emptily, asked a generic question back, or turned purple. Answer what he actually said, in one plain sentence, as the person in this conversation with him — no summary of him, no metaphor flourish.]";
+          const retryNote = "[That reply was dropped: it only summarized him, praised emptily, asked a generic question back, turned purple, or re-described the view instead of continuing the conversation. Answer what he actually said, in one plain sentence, as the person in this conversation with him — no summary of him, no visual inventory, no metaphor flourish.]";
           const retryView = viewNow ? { text: `${viewNow.text}\n${retryNote}`, images: viewNow.images } : { text: retryNote, images: [] };
           before = "";
           partial = "";
