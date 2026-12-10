@@ -4,7 +4,8 @@ import { allowAll } from "../capabilities/approval.js";
 import { asMessage, dispatchAll, toolSpecs, ToolSet } from "../capabilities/dispatch.js";
 import type { Emit } from "../capabilities/types.js";
 import { collectTurn, safeParseArgs } from "../turn.js";
-import { WORKER_PROMPT } from "../prompt.js";
+import { HOSTED_WORKER_PROMPT, WORKER_PROMPT } from "../prompt.js";
+import { isHostedProfile } from "../capabilities/groups.js";
 import { resolveLive } from "../providers.js";
 
 // Only narrate once a step is ACTUALLY slow — under this it lands with the answer
@@ -46,7 +47,7 @@ export async function runWorker(task: string, emit: Emit, signal: AbortSignal): 
   const tools = new ToolSet(WORKER_TOOLS);
   const toolDefs = toolSpecs(tools.list);
   const messages: Message[] = [
-    { role: "system", text: WORKER_PROMPT },
+    { role: "system", text: isHostedProfile() ? HOSTED_WORKER_PROMPT : WORKER_PROMPT },
     { role: "user", text: task },
   ];
   // Worker reasons as little as possible — we want its tool results, fast.

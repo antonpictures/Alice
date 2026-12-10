@@ -10,7 +10,7 @@ import { WORKER_TOOLS } from "./web.js";
 import { saveSkill } from "../skills/tools.js";
 import { CONNECTOR_SETUP_TOOLS } from "../connectors/setup.js";
 import { REMINDER_TOOLS } from "../reminders/tools.js";
-import { disabledGroups } from "./groups.js";
+import { disabledGroups, HOSTED_ALLOWED_GROUPS, isHostedProfile } from "./groups.js";
 import type { OnDemandMode } from "@companion/shared";
 import { onDemandActive, onDemandMode, onDemandTools } from "./on-demand.js";
 import type { DevicePort } from "./device.js";
@@ -90,13 +90,23 @@ export class ToolRegistry {
    * threshold are held back behind find_tools and use_tool, decided each time
    * a session builds its tools: at its start, and on a turn after a switch
    * changed what they offer. O(n log n) in the number of tools.
+   *
+   * In the hosted profile only allowlisted groups are offered at all — the
+   * wall below — so no shell, file, screen, connector or skill tool reaches a
+   * hosted model whatever the session carries or the settings say.
    */
   tools(profile: Ordering, s: Session, mode: OnDemandMode = onDemandMode()): ToolSet {
     const rank = new Map(profile.order.map((name, i) => [name, i]));
     const seen = new Set<string>();
     const off = disabledGroups();
+    const hosted = isHostedProfile();
     const offered = this.providers.flatMap((p) => p(s)).filter((t) => {
-      if (seen.has(t.name) || (t.group && off.has(t.group)) || !(t.available?.(s) ?? true)) return false;
+      if (seen.has(t.name) || !(t.available?.(s) ?? true)) return false;
+      if (t.group && off.has(t.group)) return false;
+      // The hosted wall, second layer: only allowlisted groups reach the model,
+      // grouped or not — an ungrouped tool (read_skill_file) has no group to
+      // switch off, so the group check above cannot see it.
+      if (hosted && (!t.group || !HOSTED_ALLOWED_GROUPS.has(t.group))) return false;
       seen.add(t.name);
       return true;
     });

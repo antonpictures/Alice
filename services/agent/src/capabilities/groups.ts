@@ -23,13 +23,42 @@ export const GROUPS = {
 
 export type ToolGroupId = keyof typeof GROUPS;
 
+/**
+ * The hosted profile: this process serves strangers (one tenant per process,
+ * `OPENLIVE_PROFILE=hosted` set by the supervisor that starts it), so the only
+ * groups offered are ones that cannot touch the host — no shell, no files, no
+ * screen, no connectors, no skills. Set by the deployment, never by a setting:
+ * a tenant must not be able to turn their own wall off. Read per call, like
+ * `disabledGroups`, so a test can flip it.
+ */
+export const isHostedProfile = (): boolean => process.env.OPENLIVE_PROFILE?.trim() === "hosted";
+
+/** The groups a hosted companion may use. Everything else is denied below. */
+export const HOSTED_ALLOWED_GROUPS: ReadonlySet<ToolGroupId> = new Set(["web", "assistant", "reminders"]);
+
+/**
+ * Every group the hosted profile denies, in table order. Derived from the
+ * table, so a group added later is denied until it is explicitly allowed —
+ * fail-closed, because the cost of a missed denial is a shell for strangers.
+ */
+export const HOSTED_DENIED_GROUPS: readonly ToolGroupId[] = (Object.keys(GROUPS) as ToolGroupId[]).filter((g) => !HOSTED_ALLOWED_GROUPS.has(g));
+
 /** settings.json key: a comma-separated list, so it reads and edits by hand. */
 const OFF_KEY = "disabledToolGroups";
 
 const parse = (v: string | undefined) => new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean));
 
-/** The groups switched off. Read fresh, so the next turn sees a change. */
-export const disabledGroups = (): ReadonlySet<string> => parse(getSetting(OFF_KEY));
+/**
+ * The groups switched off. Read fresh, so the next turn sees a change. In the
+ * hosted profile the denied groups are always in the set, whatever the setting
+ * says: the setting is a preference, the wall is the deployment, and a write
+ * to the setting must never be able to re-open a denied group.
+ */
+export const disabledGroups = (): ReadonlySet<string> => {
+  const off = parse(getSetting(OFF_KEY));
+  if (isHostedProfile()) for (const g of HOSTED_DENIED_GROUPS) off.add(g);
+  return off;
+};
 
 export async function setGroupEnabled(id: ToolGroupId, enabled: boolean): Promise<void> {
   await updateSetting(OFF_KEY, (cur) => {
