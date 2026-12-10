@@ -1,6 +1,7 @@
 import type { ChatRequest, ImagePart, Message, ProviderEvent, ToolDef } from "./types"
 import { fetchWithRetry } from "./retry"
 import { sseLines } from "./sse"
+import { InlineThinkFilter } from "./inline-think"
 
 /** The OpenAI Chat Completions wire (`/chat/completions`) — the near-universal
  *  dialect. Groq, Together, Fireworks, OpenRouter, DeepSeek, Mistral, xAI, and
@@ -69,6 +70,9 @@ export async function* streamOpenAIChat(opts: {
   headers?: Record<string, string>
 }): AsyncGenerator<ProviderEvent> {
   const { baseURL, apiKey, req, signal } = opts
+  // Inline reasoning some local templates emit inside content as
+  // ` thinking…</think>`: filtered per delta so it never reaches the voice.
+  const thinkFilter = new InlineThinkFilter()
   const body: Record<string, unknown> = {
     model: req.model,
     messages: toChatMessages(req.messages),
@@ -122,9 +126,13 @@ export async function* streamOpenAIChat(opts: {
     const choice = ev.choices?.[0]
     if (!choice) continue
     const d = choice.delta
-    if (d?.content) yield { type: "text", delta: d.content }
-    // reasoning_content (DeepSeek), reasoning (OpenRouter/others)
-    const rc = d?.reasoning_content ?? d?.reasoning
+    if (d?.content) {
+      const visible = thinkFilter.push(d.content)
+      if (visible) yield { type: "text", delta: visible }
+    }
+    // reasoning_content (DeepSeek), reasoning (OpenRouter/others),
+    // thinking (Ollama's thinking models on the OpenAI-compatible endpoint)
+    const rc = d?.reasoning_content ?? d?.reasoning ?? d?.thinking
     if (rc) yield { type: "reasoning", delta: rc }
     for (const tc of d?.tool_calls ?? []) {
       const index = tc.index ?? 0
@@ -138,5 +146,11 @@ export async function* streamOpenAIChat(opts: {
   }
 
   for (const index of seen) yield { type: "tool_stop", index }
+  // Leftover buffered content that was not a tag fragment: speak it unless
+  // it was cut mid-reasoning (then it belongs to the hidden block).
+  {
+    const tail = thinkFilter.flush()
+    if (tail) yield { type: "text", delta: tail }
+  }
   yield { type: "done", stopReason }
 }

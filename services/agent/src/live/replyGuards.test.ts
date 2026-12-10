@@ -231,3 +231,17 @@ test("a fabricated self-quote is dropped; a real one stands", async () => {
   expect(said).toBe("I can see her right there on the shared screen.");
   expect(said).not.toContain("verdict");
 });
+
+test("an unbacked action claim is recognized, in every tense", async () => {
+  const { claimsUnbackedAction, looksLikeRequest } = await import("./replyGuards.ts");
+  for (const said of [
+    "I'm moving the Pong folder to the trash now.",
+    "I'll delete that folder.",
+    "I deleted the folder.",
+    "Let me delete it.",
+  ]) expect(claimsUnbackedAction(said), said).toBe(true);
+  expect(claimsUnbackedAction("That folder is on your desktop.")).toBe(false);
+  expect(claimsUnbackedAction("I can definitely take care of that.")).toBe(false);
+  expect(looksLikeRequest("delete the Pong folder from desktop")).toBe(true);
+  expect(looksLikeRequest("what is the weather today")).toBe(false);
+});

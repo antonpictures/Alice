@@ -12,6 +12,30 @@ async function sent(messages: Message[]): Promise<Record<string, unknown>[]> {
 }
 
 describe("streamOpenAIChat", () => {
+  it("routes thinking deltas to reasoning and strips inline think tags from speech", async () => {
+    const sse = [
+      'data: {"choices":[{"delta":{"thinking":"planning silently"}}]}',
+      'data: {"choices":[{"delta":{"content":"I will <think>hidden part</think>say hello."}}]}',
+      'data: {"choices":[{"delta":{"content":" Done."}}]}',
+      "data: [DONE]",
+      "",
+    ].join("\n\n")
+    const fetch = vi.fn(async () => new Response(sse, { status: 200 }))
+    vi.stubGlobal("fetch", fetch)
+    const text: string[] = []
+    const reasoning: string[] = []
+    for await (const ev of streamOpenAIChat({ baseURL: "http://x/v1", req: { model: "m", tools: [], messages: [{ role: "user", text: "hi" }] }, signal: new AbortController().signal })) {
+      if (ev.type === "text") text.push(ev.delta)
+      if (ev.type === "reasoning") reasoning.push(ev.delta)
+    }
+    expect(reasoning.join("")).toBe("planning silently")
+    const spoken = text.join("")
+    expect(spoken).toContain("say hello.")
+    expect(spoken).toContain(" Done.")
+    expect(spoken).not.toContain("hidden part")
+    expect(spoken).not.toContain("thinking")
+  })
+
   it("shows a run of tool pictures as one user message after the last result", async () => {
     const out = await sent([
       { role: "user", text: "open safari" },

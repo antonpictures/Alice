@@ -19,7 +19,7 @@ import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rem
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.js";
-import { ReplyGuard, needsFillerRetry } from "./replyGuards.js";
+import { ReplyGuard, claimsUnbackedAction, looksLikeRequest, needsFillerRetry } from "./replyGuards.js";
 import { isNearReaction, isReaction, nextReactionLine } from "./reaction.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };
@@ -816,6 +816,7 @@ export class LiveTurnRunner {
     let guardSaw = false;
     // The filler retry fires at most once per turn (see needsFillerRetry).
     let fillerRetried = false;
+    let actionRetried = false;
     // Context-fit shrink level for this turn (see CTX_BUDGETS): 0 = full request.
     let ctxLevel = 0;
     const recentSentences = this.messages
@@ -954,6 +955,35 @@ export class LiveTurnRunner {
           if (raw) { guardSaw = true; said = guard.push(raw) + guard.endStep(); if (!faceWritten) said = said.replace(/\bI(?:'ve| have)?\s+noted your face\.?/gi, "").trim(); if (said) await emit({ type: "text_delta", text: said }); }
         }
         if (!faceWritten) said = said.replace(/\bI(?:'ve| have)?\s+noted your face\.?/gi, "").trim();
+        // A claimed computer action with no tool run this turn is caught here,
+        // not left to the model's honesty: re-ask ONCE with tools available and
+        // a plain note, so she either calls the tool or says she can't.
+        if (!actionRetried && !proactive && !toolCalls.length && dispatchedTools === 0
+          && claimsUnbackedAction(said) && looksLikeRequest(userText)) {
+          actionRetried = true;
+          const retryNote = "[You have NOT done that yet: no tool ran this turn. Do it now by calling the tool, or say plainly that you can't do it.]";
+          const retryView = viewNow ? { text: `${viewNow.text}\n${retryNote}`, images: viewNow.images } : { text: retryNote, images: [] };
+          before = "";
+          partial = "";
+          guardSaw = false;
+          try {
+            turn = await collectTurn(
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described), retryView), tools: ctxLevel >= 2 ? [] : toolDefs, ...reasoning, maxTokens: 1024 }, signal),
+              track,
+            );
+          } catch { turn = null; }
+          const flushedRetry = guard.endStep();
+          if (flushedRetry) {
+            partial += flushedRetry;
+            await emit({ type: "text_delta", text: flushedRetry });
+          }
+          said = partial;
+          if (!said && !guardSaw) {
+            const raw = stripReasoning(turn?.text ?? "");
+            if (raw) { guardSaw = true; said = guard.push(raw) + guard.endStep(); if (said) await emit({ type: "text_delta", text: said }); }
+          }
+          toolCalls = turn?.toolCalls ?? [];
+        }
         // The guard rejected every word (a narrator summary, a purple
         // flourish, or scene filler) and nothing was spoken yet: re-ask once,
         // bare and plain, instead of falling through to silence. The retry

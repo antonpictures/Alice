@@ -87,6 +87,17 @@ export const isMetaSentence = (sentence: string): boolean => {
   return META_SENTENCE.some((re) => re.test(s));
 };
 
+/** A reply that claims or announces a computer action (past, present or
+ *  future tense) with no tool receipt behind it this turn. */
+const ACTION_CLAIM =
+  /\b(?:i(?:'m| am|'ll| will|'ve| have)?|let me)\s+(?:now\s+)?(?:delet(?:e|ed|ing)|mov(?:e|ed|ing)|creat(?:e|ed|ing)|writ(?:e|ten|ing)|open(?:ed|ing)?|sav(?:e|ed|ing)|send(?:ing|t)?|schedul(?:e|ed|ing)|updat(?:e|ed|ing)|renam(?:e|ed|ing)|remov(?:e|ed|ing)|run(?:ning)?)\b/i;
+export const claimsUnbackedAction = (said: string): boolean => ACTION_CLAIM.test(said);
+
+/** The user's turn reads as a request to do something (so a claim is expected to be backed). */
+const REQUEST_INTENT =
+  /\b(?:delete|remove|create|make|write|open|save|send|schedule|update|rename|move|run|build|fix|install|download)\b/i;
+export const looksLikeRequest = (userText: string): boolean => REQUEST_INTENT.test(userText);
+
 const STAGE = /^\s*(?:\([^)]*\)[\s,]*)+/;
 const CLOCK_PREFIX = [
   /^(?:the\s+)?time is\s+\d{1,2}:\d{2}[^.!?\n]*[.!?]\s*/i,

@@ -64,7 +64,7 @@ pub struct GateOutput {
 
 const MOOD_TAGS: [&str; 6] = ["warm", "playful", "serious", "curious", "tired", "excited"];
 
-const COMPLETION_PHRASES: [&str; 16] = [
+const COMPLETION_PHRASES: [&str; 30] = [
     "i opened",
     "i've opened",
     "i have opened",
@@ -81,6 +81,22 @@ const COMPLETION_PHRASES: [&str; 16] = [
     "all done",
     "task done",
     "done!",
+    // Announcements of action ("I'm moving it now"): a claim of work in
+    // progress with no receipt is the same defect as a past-tense claim.
+    "i'm moving",
+    "i am moving",
+    "i'm deleting",
+    "i am deleting",
+    "i'm creating",
+    "i'm writing",
+    "i'm opening",
+    "i'm saving",
+    "i'm sending",
+    "i'll delete",
+    "i'll open",
+    "i'll move",
+    "i'm going to",
+    "let me delete",
 ];
 
 const CANNED_PHRASES: [&str; 9] = [
@@ -429,6 +445,14 @@ mod tests {
         pub_in.public_lane = true;
         assert!(gate(&pub_in).blocked);
         assert!(!gate(&inp(text, Mode::Chat, None)).blocked);
+    }
+
+    #[test]
+    fn action_announcement_without_receipt_warns() {
+        let out = gate(&inp("I'm moving the Pong folder to the trash now.", Mode::Voice, None));
+        assert!(out.violations.iter().any(|v| v.code == "UNVERIFIED_DONE"), "{:?}", out.violations);
+        let ok = gate(&inp("I'm moving the Pong folder to the trash now.", Mode::Voice, Some(true)));
+        assert!(!ok.violations.iter().any(|v| v.code == "UNVERIFIED_DONE"));
     }
 
     #[test]
