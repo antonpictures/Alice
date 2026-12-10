@@ -846,6 +846,10 @@ export class LiveTurnRunner {
     };
 
     try {
+      // Tool outcomes dispatched so far this turn, for harness shadow
+      // grading: a final-step completion claim is judged against these.
+      let dispatchedTools = 0;
+      let dispatchedToolFailed = false;
       // Once the tool budget is spent, one more step with tools forbidden, so the
       // turn always ends in a spoken reply instead of silence.
       for (let step = 0; step <= MAX_STEPS; step++) {
@@ -980,7 +984,12 @@ export class LiveTurnRunner {
         // alice-harness shadow grading (opt-in, fire-and-forget): scores the
         // finished spoken line and logs codes, changes nothing. Enforcement
         // waits for trace review — see native/alice-harness/README.md.
-        if (harnessGateEnabled() && said.trim()) void gateShadow(said, { mode: "voice" });
+        if (harnessGateEnabled() && said.trim()) {
+          // Only a tool-free step can judge completion claims: this step's own
+          // calls have not run yet, so mid-turn steps grade claim-blind.
+          const toolOk = !toolCalls.length && dispatchedTools > 0 ? !dispatchedToolFailed : undefined;
+          void gateShadow(said, { mode: "voice", ...(toolOk != null ? { toolOk } : {}) });
+        }
         this.messages.push({
           role: "assistant",
           text: said,
@@ -1005,6 +1014,8 @@ export class LiveTurnRunner {
           this.messages.push({ role: "tool", ...asMessage(r) });
           if (r.state) newestState.set(this.messages, asStateTail(r.name, r.state));
         }
+        dispatchedTools += results.length;
+        if (results.some((r) => r.isError)) dispatchedToolFailed = true;
         if (signal.aborted) return;
       }
     } catch (e: any) {

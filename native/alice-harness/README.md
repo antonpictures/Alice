@@ -63,9 +63,10 @@ line via `gateShadow` when `ALICE_HARNESS_GATE=shadow|1|enforce`
 `ALICE_HARNESS_TRACE=/path/under/data/traces.jsonl` to also append one
 scientist case per graded draft, then review with
 `alice-harness scientist <trace>` before considering enforcement.
-Completion claims grade as `UNVERIFIED_DONE` there by design until the
-turn's mutating-tool outcome is plumbed through — that noise level is
-exactly what the trace review measures.
+Final tool-free steps grade completion claims against the tool outcomes
+dispatched earlier that turn; mid-turn and no-tool claims still grade
+`UNVERIFIED_DONE` by design — that residual noise is what trace review
+measures before enforcement.
 
 ## Verify
 
