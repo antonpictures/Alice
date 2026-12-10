@@ -57,6 +57,29 @@ describe("streamOpenAIResponses", () => {
     ]);
   });
 
+  it("puts a label immediately before the picture it names", async () => {
+    const fetchFn = serve(`data: {"type":"response.completed","response":{}}\n\n`);
+    const req = {
+      model: "m",
+      tools: [],
+      messages: [
+        { role: "user" as const, text: "what is this?", images: [
+          { data: "CAM", mime: "image/png", label: "This picture is the live webcam." },
+          { data: "SCR", mime: "image/png", label: "This picture is the shared screen." },
+        ] },
+      ],
+    };
+    for await (const _ of streamOpenAIResponses({ baseURL: "http://x/v1", req, signal: new AbortController().signal })) { /* drain */ }
+    const body = JSON.parse(String(fetchFn.mock.calls.at(-1)![1].body)) as { input: Record<string, unknown>[] };
+    expect(body.input[0]!.content).toEqual([
+      { type: "input_text", text: "what is this?" },
+      { type: "input_text", text: "This picture is the live webcam." },
+      { type: "input_image", image_url: "data:image/png;base64,CAM" },
+      { type: "input_text", text: "This picture is the shared screen." },
+      { type: "input_image", image_url: "data:image/png;base64,SCR" },
+    ]);
+  });
+
   it("forbids a tool call with toolChoice none, keeping the tools", async () => {
     const fetch = serve(`data: {"type":"response.completed","response":{}}\n\n`);
     const req = { model: "m", tools: [{ name: "look", description: "", parameters: {} }], toolChoice: "none" as const, messages: [{ role: "user" as const, text: "hi" }] };

@@ -1,4 +1,4 @@
-import type { ChatRequest, Message, ProviderEvent, ToolDef } from "./types"
+import type { ChatRequest, ImagePart, Message, ProviderEvent, ToolDef } from "./types"
 import { fetchWithRetry } from "./retry"
 import { sseLines } from "./sse"
 
@@ -7,8 +7,11 @@ import { sseLines } from "./sse"
  *  most other hosted providers speak it (OpenAI's own Responses API and Ollama
  *  are handled by the `openai` adapter instead). */
 
-const imageParts = (images: { data: string; mime: string }[]) =>
-  images.map((img) => ({ type: "image_url", image_url: { url: `data:${img.mime};base64,${img.data}` } }))
+const imageParts = (images: ImagePart[]) =>
+  images.flatMap((img) => [
+    ...(img.label ? [{ type: "text", text: img.label } as const] : []),
+    { type: "image_url", image_url: { url: `data:${img.mime};base64,${img.data}` } },
+  ])
 
 function toChatMessages(messages: Message[]): unknown[] {
   const out: Record<string, unknown>[] = []

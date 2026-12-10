@@ -17,6 +17,7 @@ function toAnthropic(messages: Message[], noCacheControl?: boolean): { system?: 
       const content: Record<string, unknown>[] = []
       if (m.text) content.push({ type: "text", text: m.text })
       for (const img of m.images ?? []) {
+        if (img.label) content.push({ type: "text", text: img.label })
         content.push({ type: "image", source: { type: "base64", media_type: img.mime, data: img.data } })
       }
       const prev = out[out.length - 1]

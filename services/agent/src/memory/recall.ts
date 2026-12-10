@@ -20,11 +20,22 @@ export const isRecallQuestion = (text: string): boolean => {
 };
 
 /** Some local models emit their chain of thought into the visible text. Never speak it. */
-export const REASONING_OPEN = /^(?:the user (?:wants|asks|said|is)|i need to|wait,|based on the (?:conversation|context|prompt)|let me (?:think|check|look)|since i don't have|however, the prompt)/i;
+export const REASONING_OPEN = /^(?:thinking\s+process|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt)/i;
 
 export function stripReasoning(text: string): string {
   const t = text.trim();
   if (!REASONING_OPEN.test(t)) return text;
+  // A model that reasoned in the open sometimes still marks the answer it
+  // meant to give. Only that marked remainder may be spoken.
+  const marks = [...t.matchAll(/(?:^|\n)\s*final(?:\s+(?:answer|output|response))*\s*[:.]?\s*/gi)];
+  const mark = marks.at(-1);
+  if (mark?.index !== undefined) {
+    const candidate = t.slice(mark.index + mark[0].length).replace(/^[-=\s]+/, "").trim();
+    if (candidate && !REASONING_OPEN.test(candidate)) return candidate;
+  }
+  const sections = t.split(/\n\s*(?:-{3,}|={3,})\s*/).map((s) => s.trim()).filter(Boolean);
+  const section = [...sections].reverse().find((s) => !REASONING_OPEN.test(s));
+  if (sections.length > 1 && section) return section;
   const spoken = t.match(/(?:^|[.!?]\s+)((?:I can|I see|I'm|I'll|You|Okay|Sure|No,|Yes,|From |Looking |Here )[\s\S]*)$/);
   return spoken?.[1]?.trim() ?? "";
 }

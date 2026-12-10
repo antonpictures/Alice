@@ -1,13 +1,16 @@
 // The move, not the words: repair beats description, bids stay short,
 // questions about the screen are visual questions.
 import { expect, test } from "vitest";
-import { classifySpeechAct, rhythmCue } from "./speechAct.ts";
+import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.ts";
 
 test("repairs are called out before anything else", () => {
   expect(classifySpeechAct("I would like to make a correction. Her name is in the first comment")).toBe("repair");
   expect(classifySpeechAct("No, I'm asking you about the other guys")).toBe("repair");
   expect(classifySpeechAct("I mean the account, not the picture")).toBe("repair");
   expect(classifySpeechAct("stop, let me finish")).toBe("repair");
+  expect(classifySpeechAct("That's beautiful, you mixed me and her.")).toBe("repair");
+  expect(isViewCorrection("you mixed me and her")).toBe(true);
+  expect(isViewCorrection("what is that?")).toBe(false);
 });
 
 test("questions split by whether they are about the view", () => {

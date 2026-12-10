@@ -13,10 +13,10 @@ import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
 import { rememberedName } from "../memory/notes.js";
 import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN, stripReasoning } from "../memory/recall.js";
-import { bumpAdmiration, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@companion/db";
-import { admirationCue, confirmationName, ensureSeedPeople, identify, verdictOf } from "../memory/people.js";
+import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@companion/db";
+import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
-import { classifySpeechAct, rhythmCue } from "./speechAct.js";
+import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.js";
 import { ReplyGuard, needsFillerRetry, reactsTo } from "./replyGuards.js";
 import { isNearReaction, isReaction, nextReactionLine } from "./reaction.js";
 
@@ -132,6 +132,54 @@ export function viewSources(frames: readonly Frame[]): ViewSource[] {
   return out;
 }
 
+/** The words that arrive immediately before a picture, on the wire. Each of
+ *  the three sources has its own label: the model is never asked to infer
+ *  which of two JPEGs is the webcam from array order alone. */
+export const CAMERA_FRAME_LABEL = "This picture is the live webcam: the owner, in person, right now.";
+export const SCREEN_FRAME_LABEL = "This picture is the shared screen: what you and the owner are watching together.";
+export const ATTACHMENT_FRAME_LABEL = "This picture is an image attached to this message.";
+
+export const frameLabel = (frame: Frame): string =>
+  frame.source === "screen" ? SCREEN_FRAME_LABEL : frame.source === "attachment" ? ATTACHMENT_FRAME_LABEL : CAMERA_FRAME_LABEL;
+
+export const labeledImages = (frames: readonly Frame[]): ImagePart[] =>
+  frames.map((f) => ({ data: f.data, mime: f.mime, label: frameLabel(f) }));
+
+/** Live pictures in wire order: webcam first, then the shared screen. Input
+ *  order from the client is not trusted to carry meaning. */
+export const orderedLiveFrames = (frames: readonly Frame[]): Frame[] => [
+  ...frames.filter((f) => (f.source ?? "camera") === "camera"),
+  ...frames.filter((f) => f.source === "screen"),
+];
+
+/** The order sentence for a turn's pictures, naming what each one is. */
+export const frameOrderNote = (frames: readonly Frame[]): string => {
+  const names = frames.map((f) =>
+    f.source === "screen" ? "the shared screen (what you are watching together)" : f.source === "attachment" ? "an attached image" : "the live webcam (the owner, in person)",
+  );
+  return names.length > 1 ? `in this order: ${names.join(", then ")}` : names.length ? `the picture is ${names[0]}` : "no picture";
+};
+
+/** What local face detection measured in the webcam picture, as one factual
+ *  line for the model. Detection says how many faces and whether one matches
+ *  an enrolled owner print; it never invents an identity on its own. */
+export function cameraFaceFact(faces: readonly { feature?: number[] }[], ownerPrints: readonly { feature: number[] }[] = []): string {
+  if (!faces.length) return "[Camera detection: no face detected in the webcam picture — do not describe a person in the webcam.]";
+  const measured = faces.flatMap((f) => (f.feature?.length ? [f.feature] : []));
+  let nearest: number | null = null;
+  for (const feature of measured) {
+    for (const print of ownerPrints) {
+      const d = printDistance(feature, print.feature);
+      if (d !== null && (nearest === null || d < nearest)) nearest = d;
+    }
+  }
+  const count = faces.length === 1 ? "1 face" : `${faces.length} faces`;
+  if (nearest !== null && nearest <= PRINT_MATCH) return `[Camera detection: ${count} detected in the webcam picture, matching the owner's saved face print (distance ${nearest.toFixed(2)}).]`;
+  if (nearest !== null && nearest <= PRINT_MAYBE) return `[Camera detection: ${count} detected in the webcam picture; the nearest saved owner face print is a weak match (distance ${nearest.toFixed(2)}) — be tentative about identity.]`;
+  if (nearest !== null) return `[Camera detection: ${count} detected in the webcam picture, but none matches the owner's saved face print (nearest distance ${nearest.toFixed(2)}) — do not identify the webcam person as the owner from the picture alone.]`;
+  return `[Camera detection: ${count} detected in the webcam picture. No comparable saved owner face print is enrolled, so detection does not identify who it is.]`;
+}
+
 /** An exact "what is my name" style question. This one is answered from memory
  *  in code: vision cannot know a name, and the model was answering from the
  *  camera instead of the facts OpenLive already holds. */
@@ -142,22 +190,36 @@ export const directNameQuestion = (text: string): boolean =>
  *  a text-only live model can still "see". One extra round-trip — only taken when
  *  the user has configured a vision model. Returns "" on failure (caller falls
  *  back to attaching the frames to the live model directly). */
-export async function describeFrames(v: ResolvedLive, userText: string, frames: Frame[], sources: string, signal: AbortSignal): Promise<string> {
-  // A shared screen in view: what's ON it is the subject — the two of them are
-  // watching it together. The owner gets at most one clause, and only when the
-  // turn is about him. Camera-only keeps the human-first reading.
-  const eyes = sources.includes("screen")
-    ? `You are the eyes of the computer the user owns. In 1-3 tight sentences, say what is on the SHARED SCREEN first — the post or page, the people in it, the text, what is happening there. Mention the owner (the human at this computer) in at most one short clause, and only when he is part of what the turn is about. Never inventory the room. No preamble, no "the image". If the view is blank, dark or unreadable, say so plainly.`
-    : `You are the eyes of the computer the user owns. In 1-3 tight sentences, say what is visible about the HUMAN first — their face, body, hands, posture, expression, what they are doing. Only mention a background object, furniture or text on screen when the user's question asks about it or it is part of what the person is doing. Never inventory the room. No preamble, no "the image". If no person is visible, or the view is blank, dark or unreadable, say so plainly.`;
+export async function describeFrames(v: ResolvedLive, userText: string, frames: Frame[], _sources: string, signal: AbortSignal): Promise<string> {
+  if (!frames.length) return "";
+  // One named section per picture. The describer is given the labels on the
+  // wire and must answer under the same names: a merged paragraph that never
+  // says which picture a person came from is how the screen's woman ended
+  // up described as the woman in the camera.
+  const ordered = [...orderedLiveFrames(frames), ...frames.filter((f) => f.source === "attachment")];
+  const has = (s: "camera" | "screen" | "attachment") => ordered.some((f) => (s === "camera" ? (f.source ?? "camera") === "camera" : f.source === s));
+  const sections: { heading: string; source: string; rule: string }[] = [];
+  if (has("camera")) sections.push({ heading: "CAMERA", source: "the live webcam picture (labelled webcam)", rule: "say only what is visible about the human in that webcam picture: face, body, hands, posture, expression and actions" });
+  if (has("screen")) sections.push({ heading: "SCREEN", source: "the shared-screen picture (labelled screen)", rule: "say only what is on that shared screen: the post or page, the people in it, the text and what is happening there" });
+  if (has("attachment")) sections.push({ heading: "ATTACHED IMAGE", source: "the attached-image picture", rule: "say only what is visible in that attached picture" });
+  const format = sections.map((s, i) => `${i + 1}. "${s.heading}:" then 1-3 tight sentences about ${s.source}: ${s.rule}.`).join("\n");
+  const eyes = `You are the eyes of the computer the user owns. The pictures are labelled immediately before each one. Never move a person, object or detail from one picture into another picture's section.\n${format}\nBegin directly with "${sections[0]!.heading}:" and use no other headings. If a picture is blank, dark or unreadable, say so in its own section.`;
   const messages: Message[] = [
     { role: "system", text: eyes },
-    { role: "user", text: userText ? `The user said: "${userText}". What's visible?` : "What's visible right now?", images: frames.map((f) => ({ data: f.data, mime: f.mime })) },
+    { role: "user", text: userText ? `The user said: "${userText}". What's visible?` : "What's visible right now?", images: labeledImages(ordered) },
   ];
   const turn = await collectTurn(
     streamProvider(v.provider, v.apiKey ?? undefined, { model: v.model, messages, tools: [], maxTokens: 512 }, signal),
     () => {}, // its text is not spoken; we fold the description into the live turn
   );
-  return turn.text.trim();
+  const described = turn.text.trim();
+  // Unlabelled prose over several pictures is not sight: when a required
+  // section is missing, the caller falls back to attaching the labelled
+  // pictures to the live model. Over a single picture there is nothing to
+  // mix up, so its one section is named here rather than discarded.
+  const hasSection = (s: { heading: string }) => new RegExp(`^\\s*${s.heading.replace(" ", "\\s+")}(?:\\s+view)?\\s*:`, "im").test(described);
+  if (sections.length === 1 && !hasSection(sections[0]!)) return `${sections[0]!.heading}: ${described}`;
+  return sections.every(hasSection) ? described : "";
 }
 
 /** Each step streams its text on its own, so "On it." and the next step's "No
@@ -195,6 +257,13 @@ export class LiveTurnRunner {
   /** The last live camera/screen view and what was said about it, so an unchanged
    *  view is not described again on the next, unrelated turn. */
   private viewMemo: { key: string; seen: readonly Frame[]; description: string } | null = null;
+  /** The webcam frame last measured and its detection line, so an unchanged
+   *  frame is measured once but the line still rides each turn. */
+  private cameraFactMemo: { frame: Frame; fact: string } | null = null;
+  /** The owner corrected a webcam/screen mix-up in this call. The correction
+   *  rides every later view turn: one turn's repair note does not out-argue
+   *  her own earlier wrong description sitting in the history. */
+  private viewMistakeCorrected = false;
   /** This call's model refused images once: it is text-only, so no later turn
    *  sends it any. Reset per call (a new runner). */
   private imagesOff = false;
@@ -237,8 +306,28 @@ export class LiveTurnRunner {
    *  next ordinary turn. Earlier items become memory, not sight. */
   onModalityChange(change: string): void {
     this.viewMemo = null;
+    this.cameraFactMemo = null;
     this.identKey = null;
     this.pendingBoundary = `[Sensory state change: ${change}. Treat anything shown before this as memory of what was seen, not as live sight now.]`;
+  }
+
+  /** Measure the webcam picture locally (cached by frame) and return the
+   *  detection line. Best effort with a short fuse: no device, a timeout or an
+   *  abort yields no line rather than a guess. */
+  private async measureCamera(frame: Frame, signal: AbortSignal): Promise<string> {
+    const detect = this.session.device?.detectFaces;
+    if (!detect) return "";
+    if (this.cameraFactMemo && sameView([this.cameraFactMemo.frame], [frame])) return this.cameraFactMemo.fact;
+    const faces = await Promise.race([
+      this.session.device!.detectFaces!(frame.data, { originX: 0, originY: 0, scale: 1, width: 640, height: 480 }),
+      new Promise<null>((res) => setTimeout(() => res(null), 1200)),
+    ]).catch(() => null);
+    if (signal.aborted || !faces) return "";
+    let ownerPrints: readonly { feature: number[] }[] = [];
+    try { ownerPrints = readPeopleIndex().filter((p) => p.kind === "owner").flatMap((p) => p.prints); } catch { /* no roster: count only */ }
+    const fact = cameraFaceFact(faces, ownerPrints);
+    this.cameraFactMemo = { frame, fact };
+    return fact;
   }
 
   /** The pinned screen person, seeded once from the last name the owner
@@ -348,6 +437,25 @@ export class LiveTurnRunner {
       const prior = [...this.messages].reverse().find((m) => m.role === "assistant" && "text" in m && typeof m.text === "string" && /\b(glasses|beard|shirt|face|look)\b/i.test(m.text));
       const description = (prior && "text" in prior && typeof prior.text === "string" ? prior.text : "").slice(0, 240) || "The owner, as seen on camera in this chat.";
       try { rememberOwnerFace(description, "camera frame in this chat", this.opts.chatId); faceWritten = true; } catch { /* disk is best effort */ }
+      // The same explicit instruction enrolls the local face print, so later
+      // camera turns can say "matches the owner's saved print" from code
+      // instead of from the model's guess. Best effort, like the description.
+      try {
+        const cam = frames.find((f) => (f.source ?? "camera") === "camera");
+        const detect = this.session.device?.detectFaces;
+        if (faceWritten && cam && detect && !signal.aborted) {
+          const faces = await Promise.race([
+            this.session.device!.detectFaces!(cam.data, { originX: 0, originY: 0, scale: 1, width: 640, height: 480 }),
+            new Promise<null>((res) => setTimeout(() => res(null), 1200)),
+          ]).catch(() => null);
+          if (!signal.aborted && faces?.[0]?.feature?.length) {
+            upsertPerson(
+              { name: name ?? "Owner", slug: "owner", kind: "owner", prints: [{ feature: faces[0].feature, chatId: this.opts.chatId, at: new Date().toISOString() }] },
+              { chatId: this.opts.chatId },
+            );
+          }
+        }
+      } catch { /* the description above is already saved */ }
       const answer = faceWritten ? "I've noted your face." : "I couldn't save that right now.";
       this.messages.push({ role: "user", text: userText });
       await emit({ type: "text_delta", text: answer });
@@ -414,6 +522,14 @@ export class LiveTurnRunner {
     // weigh, an open budget, or reasoning to burn (see reaction.ts).
     const near = !recalling && isNearReaction(userText);
     const act = classifySpeechAct(userText, [...this.messages].reverse().flatMap((m) => (m.role === "assistant" && "text" in m && typeof m.text === "string" ? [m.text] : []))[0] ?? "");
+    // A webcam/screen mix-up the owner calls out is corrected for the rest of
+    // the call, not just this turn: her own earlier wrong description stays
+    // in the history and would otherwise be re-read as fact. The memo's
+    // description goes too, so an unchanged frame is described afresh.
+    if (isViewCorrection(userText) && (frames.length || this.viewMemo)) {
+      this.viewMistakeCorrected = true;
+      if (this.viewMemo) this.viewMemo = { ...this.viewMemo, description: "" };
+    }
     // A direct "what's her name?" turn seeds the pin from disk now, so the
     // face pass below can still clear or replace it for the frame in hand.
     const herNameQuestion = directScreenPersonQuestion(userText);
@@ -457,7 +573,7 @@ export class LiveTurnRunner {
         ? `\n\n[In this conversation, the person on the shared screen is ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Use that name for her.]`
         : `\n\n[Someone on the shared screen may be ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Be tentative unless the owner confirms.]`;
     }
-    let imgs: { data: string; mime: string }[] | undefined;
+    let imgs: ImagePart[] | undefined;
     // A live frame is stale by the next turn, so it never enters the stored turn,
     // which keeps a fixed note: rewriting an old message would end the prompt cache
     // there. It rides after the conversation on this turn's requests only. An
@@ -492,10 +608,10 @@ export class LiveTurnRunner {
       // conversation what matters. The camera stays local in code either way:
       // presence, face detection and the screen's face prints run on it.
       const shared = viewSources(live);
-      const shown = shared.length ? live : [];
+      const shown = shared.length ? orderedLiveFrames(live) : [];
       if (attached.length) {
         text += `\n\n[You're viewing an image the user attached to this message.]`;
-        imgs = attached.map((f) => ({ data: f.data, mime: f.mime }));
+        imgs = labeledImages(attached);
       }
       if (shown.length) {
         const sources = frameSources(shown);
@@ -506,6 +622,16 @@ export class LiveTurnRunner {
         // hidden from the model.
         if (!idea) {
           activeSources = shared;
+          // The webcam measured in code, stated as a measurement: this is the
+          // line that makes "the woman in the camera" impossible to say when
+          // the picture with a woman in it is the shared screen.
+          const camFrame = shown.find((f) => (f.source ?? "camera") === "camera");
+          const cameraFact = camFrame ? await this.measureCamera(camFrame, signal) : "";
+          if (signal.aborted) return;
+          if (cameraFact) text += `\n\n${cameraFact}`;
+          if (this.viewMistakeCorrected) {
+            text += `\n\n[Earlier in this call a view description mixed the webcam and the shared screen and the owner corrected it. That earlier description was wrong and is not evidence. Trust this turn's labelled pictures and the detection lines above.]`;
+          }
           // If the user configured a separate vision model, let IT see and fold its
           // description into this turn (so a text-only live model still works).
           // Falls back to attaching the frames to the live model if it fails.
@@ -543,7 +669,7 @@ export class LiveTurnRunner {
               }
               return what.includes("camera") ? `${base}\n${cam}` : `${base}\n${scr}`;
             };
-            text += `\n\n[The user's ${sources} came with this. Only the newest view is shown, at the end, while they share.]`;
+            text += `\n\n[The user's ${sources} came with this — ${frameOrderNote(shown)}. Each picture is labelled immediately before it: trust the label, not the order. Only the newest view is shown, at the end, while they share.]`;
             if (unchanged) text += `\n[You already described this exact view in an earlier turn. Don't repeat that description; answer from it and mention only what changed.]`;
             // A source the turn asks about but that is not on: say so, so the
             // model never answers as if the other one were it.
@@ -554,7 +680,7 @@ export class LiveTurnRunner {
             const aside = missing.length
               ? `\n[The ${missing.join(" and ")} is not shared right now: say plainly you can't see it, and never answer as if the ${sources} were it.]`
               : "";
-            view = { text: viewing(sources) + motion + aside, images: shown.map((f) => ({ data: f.data, mime: f.mime })) };
+            view = { text: viewing(sources) + motion + aside, images: labeledImages(shown) };
           }
           // The owner reacted or corrected: they are the turn, the view at
           // most one clause of it. The guard enforces the same shape.
@@ -829,12 +955,12 @@ export class LiveTurnRunner {
         // The turn always ends in words: a last step with none says so plainly.
         // Store what was actually spoken, never the unguarded model text.
         let said = partial;
-        if (!said && !stepLeak && !guardSaw) {
+        if (!said && !guardSaw) {
           // A provider that hands its text over in one piece never streamed
           // through the guard — run it through now, so one delivery mode gets
           // the same filtering as the other.
           const raw = stripReasoning(turn?.text ?? "");
-          if (raw) { guardSaw = true; said = guard.push(raw) + guard.endStep(); }
+          if (raw) { guardSaw = true; said = guard.push(raw) + guard.endStep(); if (!faceWritten) said = said.replace(/\bI(?:'ve| have)?\s+noted your face\.?/gi, "").trim(); if (said) await emit({ type: "text_delta", text: said }); }
         }
         if (!faceWritten) said = said.replace(/\bI(?:'ve| have)?\s+noted your face\.?/gi, "").trim();
         // The guard rejected every word (a narrator summary, a purple
@@ -860,9 +986,9 @@ export class LiveTurnRunner {
             await emit({ type: "text_delta", text: flushedRetry });
           }
           said = partial;
-          if (!said && !stepLeak && !guardSaw) {
+          if (!said && !guardSaw) {
             const raw = stripReasoning(turn?.text ?? "");
-            if (raw) { guardSaw = true; said = guard.push(raw) + guard.endStep(); }
+            if (raw) { guardSaw = true; said = guard.push(raw) + guard.endStep(); if (!faceWritten) said = said.replace(/\bI(?:'ve| have)?\s+noted your face\.?/gi, "").trim(); if (said) await emit({ type: "text_delta", text: said }); }
           }
           if (!faceWritten) said = said.replace(/\bI(?:'ve| have)?\s+noted your face\.?/gi, "").trim();
           toolCalls = [];

@@ -6,7 +6,7 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, asksAboutView, asksAnything, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewSources, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, describeFrames, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewSources, viewKey } from "./turn-runner.ts";
 
 // A model that calls a tool on every step it is allowed to, and calls one anyway
 // when told not to, the worst a provider can do with the step cap.
@@ -37,6 +37,15 @@ vi.mock("../turn.js", async (importOriginal) => ({
     if (blindOnce && req.messages.some((m) => "images" in m && m.images?.length)) {
       blindOnce = false;
       throw new Error('HTTP 500: {"error":{"message":"image input is not supported - this model does not accept images"}}');
+    }
+    if (req.messages[0]?.role === "system" && "text" in req.messages[0] && req.messages[0].text.includes("You are the eyes")) {
+      const imgs = req.messages.flatMap((m) => ("images" in m && m.images ? m.images : []));
+      const said = req.messages.flatMap((m) => ("text" in m && m.text ? [m.text] : [])).join("\n");
+      const parts: string[] = [];
+      if (imgs.some((i) => i.label?.includes("live webcam"))) parts.push("CAMERA: the owner at the computer.");
+      if (imgs.some((i) => i.label?.includes("shared screen"))) parts.push("SCREEN: a page being watched together.");
+      const text = said.includes("merged") ? "one merged paragraph with nobody labelled" : parts.join("\n");
+      return { text, reasoning: "", toolCalls: [] as never[], usage: { input: 1, output: 1 } };
     }
     if (fillerOnce) {
       const text = fillerOnce;
@@ -282,12 +291,12 @@ test("a shared screen never enters the stored turns: each request repeats the la
   const frameOf = (i: number) => turns.findIndex((end) => i < end) + 1;
   asked.forEach((r, i) => {
     expect(transients(r)).toHaveLength(1);
-    expect(transients(r)[0]!.images).toEqual([{ data: `SCR${frameOf(i)}`, mime: "image/jpeg" }]);
+    expect(transients(r)[0]!.images).toEqual([{ data: `SCR${frameOf(i)}`, mime: "image/jpeg", label: SCREEN_FRAME_LABEL }]);
     expect(JSON.stringify(kept(r))).not.toMatch(/SCR\d/);
   });
   // As the last request had them: the history cap cuts the first turn after it.
   expect(kept(asked.at(-1)!).filter((m) => m.role === "user").map((m) => (m as { text: string }).text)).toEqual(
-    [1, 2, 3].map((n) => `turn ${n}\n\n[The user's screen came with this. Only the newest view is shown, at the end, while they share.]`),
+    [1, 2, 3].map((n) => `turn ${n}\n\n[The user's screen came with this — the picture is the shared screen (what you are watching together). Each picture is labelled immediately before it: trust the label, not the order. Only the newest view is shown, at the end, while they share.]`),
   );
 });
 
@@ -313,8 +322,8 @@ test("an attached image stays on its turn for good, apart from the live view", a
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
   await runner.runTurn("this one", [{ data: "ATT", mime: "image/png", source: "attachment" }, ...screen(1)], () => {}, new AbortController().signal);
   await runner.runTurn("and now", screen(2), () => {}, new AbortController().signal);
-  expect(stored(runner).find((m) => m.role === "user")).toMatchObject({ images: [{ data: "ATT", mime: "image/png" }] });
-  expect(transients(asked.at(-1)!)[0]!.images).toEqual([{ data: "SCR2", mime: "image/jpeg" }]);
+  expect(stored(runner).find((m) => m.role === "user")).toMatchObject({ images: [{ data: "ATT", mime: "image/png", label: "This picture is an image attached to this message." }] });
+  expect(transients(asked.at(-1)!)[0]!.images).toEqual([{ data: "SCR2", mime: "image/jpeg", label: SCREEN_FRAME_LABEL }]);
 });
 
 test("the shared view and the window state ride in one transient message, the view first", async () => {
@@ -360,20 +369,95 @@ test("every live source goes to the model, camera first, whatever the turn says"
   expect(viewSources([])).toEqual([]);
 });
 
-test("the request carries every live frame: both images in, both guidances", async () => {
+test("the request carries every live frame, webcam first and labelled, whatever order they arrived in", async () => {
   const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
   const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
   asked.length = 0;
   final = "speak";
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
-  await runner.runTurn("what is that", [cam, scr], () => {}, new AbortController().signal);
+  await runner.runTurn("what is that", [scr, cam], () => {}, new AbortController().signal);
   const req = asked[0]!;
   const images = req.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images : []));
-  expect(images.map((i) => i.data)).toEqual(["Y2FtZXJh", "c2NyZWVu"]); // both sources, nothing hidden
+  expect(images.map((i) => i.data)).toEqual(["Y2FtZXJh", "c2NyZWVu"]); // both sources, nothing hidden, canonical order
+  expect(images.map((i) => i.label)).toEqual([CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL]);
   const note = req.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
   expect(note).toContain("The human in the camera is the owner"); // his own face is part of the turn
   expect(note).toContain("watching together"); // and the shared screen is too
   expect(note).toContain("Never mix the two up");
+  expect(note).toContain("the live webcam (the owner, in person), then the shared screen (what you are watching together)");
+});
+
+test("camera detection is stated as a measurement, not a description", async () => {
+  expect(cameraFaceFact([])).toContain("no face detected in the webcam picture");
+  expect(cameraFaceFact([{ feature: [0, 0] }], [{ feature: [0, 0] }])).toContain("matching the owner's saved face print (distance 0.00)");
+  expect(cameraFaceFact([{ feature: [3, 4] }], [{ feature: [0, 0] }])).toContain("none matches the owner's saved face print");
+  expect(cameraFaceFact([{ feature: [3, 4] }])).toContain("does not identify who it is");
+
+  const cam = { data: "CAM", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "SCR", mime: "image/jpeg", source: "screen" as const };
+  const seen: string[] = [];
+  const session = { device: { detectFaces: async (data: string) => { seen.push(data); return []; } } };
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, session as never, { approve: allowAll });
+  await runner.runTurn("what do you see?", [cam, scr], () => {}, new AbortController().signal);
+  const note = asked[0]!.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note).toContain("[Camera detection: no face detected in the webcam picture");
+  // The same webcam frame is measured once; the line still rides the next turn.
+  const mark = asked.length;
+  await runner.runTurn("and now?", [cam, scr], () => {}, new AbortController().signal);
+  expect(seen.filter((d) => d === "CAM")).toHaveLength(1);
+  const later = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("and now?")))!;
+  expect(later.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n")).toContain("no face detected in the webcam picture");
+});
+
+test("'remember my face' enrolls the owner print the camera line matches against", async () => {
+  const feature = Array(16).fill(0.1);
+  const cam = { data: "OWNERFACE", mime: "image/jpeg", source: "camera" as const };
+  const session = { device: { detectFaces: async () => [{ x: 0, y: 0, width: 10, height: 10, confidence: 0.9, feature }] } };
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, session as never, { approve: allowAll });
+  const events: SseEvent[] = [];
+  await runner.runTurn("remember my face", [cam], (e) => { events.push(e); }, new AbortController().signal);
+  expect(events.flatMap((e) => (e.type === "text_delta" ? [e.text] : []))).toEqual(["I've noted your face."]);
+  const { readPeopleIndex } = await import("@companion/db");
+  const owner = readPeopleIndex().find((p) => p.kind === "owner");
+  expect(owner?.prints.length).toBeGreaterThan(0);
+  const mark = asked.length;
+  await runner.runTurn("what do you see?", [cam], () => {}, new AbortController().signal);
+  const note = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("what do you see?")))!;
+  expect(note.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n")).toContain("matching the owner's saved face print (distance 0.00)");
+});
+
+test("a webcam/screen mix-up the owner calls out stays corrected for the rest of the call", async () => {
+  const cam = { data: "CAM", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "SCR", mime: "image/jpeg", source: "screen" as const };
+  asked.length = 0;
+  final = "speak";
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+  await runner.runTurn("what do you see?", [cam, scr], () => {}, new AbortController().signal);
+  await runner.runTurn("you mixed me and her", [cam, scr], () => {}, new AbortController().signal);
+  const mark = asked.length;
+  await runner.runTurn("what is that?", [cam, scr], () => {}, new AbortController().signal);
+  const later = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("what is that?")))!;
+  const note = later.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
+  expect(note).toContain("That earlier description was wrong and is not evidence");
+  expect(note).toContain("Trust this turn's labelled pictures and the detection lines");
+});
+
+test("the vision describer answers under picture names, and unlabelled prose is refused", async () => {
+  const cam = { data: "CAM", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "SCR", mime: "image/jpeg", source: "screen" as const };
+  const vision = { provider: { id: "v", name: "v", protocol: "anthropic", baseURL: "http://x", envKeys: [] }, model: "vision", apiKey: null } as never;
+  asked.length = 0;
+  const described = await describeFrames(vision, "what is that?", [scr, cam], "screen and camera", new AbortController().signal);
+  expect(described).toContain("CAMERA:");
+  expect(described).toContain("SCREEN:");
+  const refused = await describeFrames(vision, "merged please", [cam, scr], "camera and screen", new AbortController().signal);
+  expect(refused).toBe("");
+  const sent = asked.flatMap((r) => r.messages.flatMap((m) => ("images" in m && m.images ? m.images : [])));
+  expect(sent.map((i) => i.label)).toEqual([CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL]);
 });
 
 test("a moving shared screen is called moving; a still one is never called a video", async () => {

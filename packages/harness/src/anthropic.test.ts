@@ -87,6 +87,26 @@ describe("streamAnthropic wire adapter", () => {
       .toEqual([{ type: "usage", input: 42, output: 0 }, { type: "usage", input: 0, output: 7 }]);
   });
 
+  it("puts a label immediately before the picture it names", async () => {
+    const { streamAnthropic } = await import("./anthropic");
+    for await (const _ of streamAnthropic({
+      baseURL: "https://api.anthropic.com/v1",
+      apiKey: "sk-test",
+      req: { model: "m", messages: [{ role: "user", text: "what is this?", images: [
+        { data: "CAM", mime: "image/png", label: "This picture is the live webcam." },
+        { data: "SCR", mime: "image/png" },
+      ] }], tools: [] },
+      signal: new AbortController().signal,
+    })) { /* drain */ }
+    const sentBody = JSON.parse(String(sent!.body));
+    const content = sentBody.messages[0].content;
+    // The last block carries the cache marker; compare types/texts/data only.
+    expect(content.map((b: any) => b.type)).toEqual(["text", "text", "image", "image"]);
+    expect(content[1].text).toBe("This picture is the live webcam.");
+    expect(content[2].source.data).toBe("CAM");
+    expect(content[3].source.data).toBe("SCR");
+  });
+
   // The live turn's last step: tools stay defined (the history holds tool_use
   // blocks, which Anthropic rejects without them) but none may be called.
   it("forbids a tool call with toolChoice none, and says nothing otherwise", async () => {

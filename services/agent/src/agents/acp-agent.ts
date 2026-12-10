@@ -22,7 +22,7 @@ import { piBridge, type PiBridge } from "./pi-bridge.js";
 import { log } from "../log.js";
 import { emitEvent } from "../telemetry/emit.js";
 import { resolveVision } from "../providers.js";
-import { describeFrames, frameSources, viewSources } from "../live/turn-runner.js";
+import { describeFrames, frameLabel, frameOrderNote, frameSources, orderedLiveFrames, viewSources } from "../live/turn-runner.js";
 import { assistantName, clockLine, computerFirstPerson, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, sharedMemory } from "../prompt.js";
 import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import { disabledGroups } from "../capabilities/groups.js";
@@ -798,7 +798,7 @@ export class AcpAgent implements Agent {
     // in code either way.
     const attached = frames.filter((f) => f.source === "attachment");
     const live = frames.filter((f) => f.source !== "attachment");
-    const shown = viewSources(live).length ? live : [];
+    const shown = viewSources(live).length ? orderedLiveFrames(live) : [];
     const shownFrames = [...attached, ...shown];
     const sources = shownFrames.length ? frameSources(shownFrames) : "";
     // An agent that takes no images sees through the vision model, as the built-in brain does.
@@ -814,7 +814,7 @@ export class AcpAgent implements Agent {
     if (!this.sentPreamble) { userText = `${this.preambleText()}\n\n${userText}`; this.sentPreamble = true; }
     if (sources) {
       userText += this.supportsImages
-        ? `\n\n[The user is sharing their ${sources} right now — the current view is attached below. Talk about what's actually there, naturally, as what you're both looking at.]`
+        ? `\n\n[The user is sharing their ${sources} right now — ${frameOrderNote(shownFrames)}. Each picture is labelled immediately before it: trust the label. Talk about what's actually there, naturally, as what you're both looking at.]`
         : seen ? `\n\n[A vision model is looking at the user's ${sources} live right now and reports: ${seen}\nTalk about what's actually there, as what you're both looking at. Don't mention "the image" or that another model described it.]`
         : `\n\n[The user is sharing their ${sources}, but you can't view images here — ask them to describe what they're showing.]`;
     }
@@ -823,9 +823,10 @@ export class AcpAgent implements Agent {
     this.cutNote = "";
     this.toolsNote = "";
 
-    // Interleave the frames as image blocks so the agent sees the shared view.
+    // Interleave the frames as image blocks so the agent sees the shared view,
+    // each preceded by its source label as its own text block.
     const prompt: ContentBlock[] = [{ type: "text", text: body }];
-    if (this.supportsImages) for (const f of shownFrames) prompt.push({ type: "image", data: f.data, mimeType: f.mime });
+    if (this.supportsImages) for (const f of shownFrames) prompt.push({ type: "text", text: frameLabel(f) }, { type: "image", data: f.data, mimeType: f.mime });
     return this.prompt(prompt, emit, signal);
   }
 

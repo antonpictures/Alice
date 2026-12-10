@@ -67,3 +67,12 @@ test("chain-of-thought is never spoken", async () => {
   const { text } = await run("What did I say about that?");
   expect(text).toBe("");
 });
+
+test("a marked final answer after leaked thinking is spoken without the thinking", async () => {
+  h.hits = [{ seq: 1, chatId: "c1", role: "assistant", createdAt: "2026-12-08T16:00:00.000Z", text: "some saved words" }];
+  h.next = "Thinking Process:\n\nAnalyze the Request: answer from the view.\nCamera View: a guessed person.\nFinal answer: She is the woman on the shared screen.";
+  const { text } = await run("What did I say about that?");
+  expect(text).toBe("She is the woman on the shared screen.");
+  expect(text).not.toContain("Thinking Process");
+  expect(text).not.toContain("Camera View");
+});

@@ -28,6 +28,21 @@ describe("streamOpenAIChat", () => {
     ])
   })
 
+  it("puts a label immediately before the picture it names, and nothing before an unlabelled one", async () => {
+    const out = await sent([
+      { role: "user", text: "what is this?", images: [
+        { data: "CAM", mime: "image/png", label: "This picture is the live webcam." },
+        { data: "SCR", mime: "image/png" },
+      ] },
+    ])
+    expect(out[0]!.content).toEqual([
+      { type: "text", text: "what is this?" },
+      { type: "text", text: "This picture is the live webcam." },
+      { type: "image_url", image_url: { url: "data:image/png;base64,CAM" } },
+      { type: "image_url", image_url: { url: "data:image/png;base64,SCR" } },
+    ])
+  })
+
   it("adds nothing when the results carry no pictures", async () => {
     const out = await sent([
       { role: "assistant", toolCalls: [{ id: "a", name: "wait", arguments: "{}" }] },

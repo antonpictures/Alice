@@ -27,10 +27,14 @@ export interface ToolCall {
   arguments: string
 }
 
-/** An image attached to a user message (base64-encoded). */
+/** An image attached to a user message (base64-encoded). `label`, when set, is
+ *  emitted as a text block immediately before the picture on every wire format
+ *  that allows interleaved blocks, so the model cannot mistake which picture
+ *  is which. Order in an array alone is not a label. */
 export interface ImagePart {
   data: string
   mime: string
+  label?: string
 }
 
 /** Canonical conversation message kept by the engine. */

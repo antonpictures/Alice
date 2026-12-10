@@ -14,8 +14,10 @@ function toResponsesInput(messages: Message[]): { instructions?: string; input: 
       if (m.images?.length) {
         const content: Record<string, unknown>[] = []
         if (m.text) content.push({ type: "input_text", text: m.text })
-        for (const img of m.images)
+        for (const img of m.images) {
+          if (img.label) content.push({ type: "input_text", text: img.label })
           content.push({ type: "input_image", image_url: `data:${img.mime};base64,${img.data}` })
+        }
         input.push({ type: "message", role: "user", content })
       } else input.push({ type: "message", role: "user", content: m.text })
     } else if (m.role === "assistant") {

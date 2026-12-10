@@ -281,7 +281,7 @@ test("a coding agent that takes no images sees the camera through the vision mod
   await c.started;
   c.say({ t: "user_text", text: "What do you see?", frames: [{ data: "AAAA", mime: "image/jpeg", source: "camera" }] });
   await c.done(1);
-  expect(prompts().at(-1)).toContain("[A vision model is looking at the user's camera live right now and reports: One. Two. Three.");
+  expect(prompts().at(-1)).toContain("[A vision model is looking at the user's camera live right now and reports: CAMERA: One. Two. Three.");
   await setSetting("visionProviderId", "");
   c.ws.emit("close");
 }, 20_000);

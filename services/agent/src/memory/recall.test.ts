@@ -29,6 +29,21 @@ test("a live-view question is not recall: 'do you see' is present tense, not pas
   expect(isRecallQuestion("what did I show you yesterday?")).toBe(true);
 });
 
+test("local chain-of-thought headers are reasoning, never a spoken answer", async () => {
+  const { REASONING_OPEN, stripReasoning } = await import("./recall.js");
+  for (const text of [
+    "Thinking Process:\n\nAnalyze the Request: the user is asking what I see.",
+    "Analyze the Camera View:\nSubject: the same woman.",
+    "The user is saying, \"She looks amazing, doesn't she?\"",
+    "Step 1: look at both pictures.",
+  ]) {
+    expect(REASONING_OPEN.test(text)).toBe(true);
+    expect(stripReasoning(text)).toBe("");
+  }
+  expect(stripReasoning("Thinking Process:\nAnalyze the Request: decide.\nFinal answer: She is on the shared screen, not the webcam.")).toBe("She is on the shared screen, not the webcam.");
+  expect(stripReasoning("I can see the shared screen.")).toBe("I can see the shared screen.");
+});
+
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-recall-")); process.env.OPENLIVE_HOME = dir; vi.resetModules(); });
 afterEach(() => { delete process.env.OPENLIVE_HOME; rmSync(dir, { recursive: true, force: true }); });
