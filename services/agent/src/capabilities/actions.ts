@@ -1,0 +1,203 @@
+// Coding hands for the companion: delete (to trash), move, mkdir, run, and
+// skills — the basics a coding agent has. Every effect runs in the Rust
+// alice-actions binary (native/alice-actions): this file owns the tool
+// shapes, the approval `confirm` lines, and the existing workspace fence;
+// the binary re-checks confinement itself. Chat (project) sessions only
+// for the mutating hands; skills reading is available anywhere.
+
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { confine, root, within } from "./files.js";
+import type { Tool, ToolCtx, ToolResult } from "./types.js";
+
+const t = (output: string): ToolResult<null> => ({ content: [{ type: "text", text: output }], details: null });
+const fail = (why: string): never => { throw new Error(why); };
+
+export function actionsBinPath(): string {
+  const fromEnv = process.env.ALICE_ACTIONS_BIN?.trim();
+  if (fromEnv) return fromEnv;
+  const release = fileURLToPath(new URL("../../../native/alice-actions/target/release/alice-actions", import.meta.url));
+  if (existsSync(release)) return release;
+  return fileURLToPath(new URL("../../../native/alice-actions/target/debug/alice-actions", import.meta.url));
+}
+
+interface ActionReply {
+  ok: boolean;
+  error?: string;
+  trashed?: string;
+  is_dir?: boolean;
+  exit_code?: number | null;
+  stdout?: string;
+  stderr?: string;
+  timed_out?: boolean;
+  content?: string;
+  name?: string;
+}
+
+/** One op against the Rust binary, JSON in/out. Rejects with the binary's own refusal text. */
+function runAction<T = ActionReply>(rootDir: string, op: string, payload: unknown, timeoutMs = 15_000): Promise<T> {
+  const bin = actionsBinPath();
+  return new Promise((resolve, reject) => {
+    const child = execFile(bin, ["--root", rootDir, op], { timeout: timeoutMs, maxBuffer: 4 * 1_048_576 }, (err, stdout) => {
+      void err;
+      const text = String(stdout ?? "").trim();
+      if (!text) {
+        reject(new Error("The coding hands binary (native/alice-actions) is not built or did not answer. Build it with: cargo build --release --manifest-path native/alice-actions/Cargo.toml"));
+        return;
+      }
+      try {
+        resolve(JSON.parse(text) as T);
+      } catch {
+        reject(new Error(`The coding hands binary answered something unreadable: ${text.slice(0, 200)}`));
+      }
+    });
+    child.stdin?.end(JSON.stringify(payload ?? {}));
+  });
+}
+
+const relPath = (v: unknown) => String(v ?? "").trim() || fail("No path given.");
+/** Project sessions only (Flow's home fence stays out of the mutating hands for now). */
+const inProject = (s: { workspace?: () => string; fence?: () => string }) => !!s.workspace && !s.fence;
+/** The workspace root as the confined base, and an abs path back to its workspace-relative form. */
+function relOf(ctx: ToolCtx, abs: string): string {
+  const base = confine(root(ctx), "")!;
+  return path.relative(base, abs) || ".";
+}
+function checkedRel(ctx: ToolCtx, rel: string): string {
+  return relOf(ctx, within(ctx, rel));
+}
+
+const deletePath: Tool<{ path: string }, null> = {
+  name: "delete_path",
+  group: "files",
+  description: "Move a file or folder inside the workspace to the workspace's .alice-trash folder. Nothing is permanently deleted, so it can be moved back. The user approves first.",
+  parameters: { type: "object", properties: { path: { type: "string", description: "Relative path inside the workspace" } }, required: ["path"], additionalProperties: false },
+  available: inProject,
+  confirm: (a) => `move ${relPath(a.path)} to the trash folder in your workspace (recoverable)`,
+  precheck: (args, ctx) => { within(ctx, relPath(args.path)); },
+  promptGuidelines: [
+    "`delete_path` never permanently deletes: it moves the file or folder to `.alice-trash` inside the workspace. Use it when asked to delete or clean up, after the user approves.",
+  ],
+  async execute(args, ctx) {
+    const rel = checkedRel(ctx, relPath(args.path));
+    const r = await runAction(root(ctx), "delete", { path: rel });
+    if (!r.ok) fail(r.error || "Could not delete that.");
+    return t(`Moved ${rel} to ${r.trashed ?? ".alice-trash"}${r.is_dir ? " (folder)" : ""}.`);
+  },
+};
+
+const movePath: Tool<{ from: string; to: string }, null> = {
+  name: "move_path",
+  group: "files",
+  description: "Move or rename a file or folder inside the workspace. Fails if the destination already exists. The user approves first.",
+  parameters: {
+    type: "object",
+    properties: {
+      from: { type: "string", description: "Current relative path inside the workspace" },
+      to: { type: "string", description: "New relative path inside the workspace" },
+    },
+    required: ["from", "to"],
+    additionalProperties: false,
+  },
+  available: inProject,
+  confirm: (a) => `move ${relPath(a.from)} to ${relPath(a.to)} in your workspace`,
+  precheck: (args, ctx) => { within(ctx, relPath(args.from)); within(ctx, relPath(args.to)); },
+  async execute(args, ctx) {
+    const from = checkedRel(ctx, relPath(args.from));
+    const to = checkedRel(ctx, relPath(args.to));
+    const r = await runAction(root(ctx), "move", { from, to });
+    if (!r.ok) fail(r.error || "Could not move that.");
+    return t(`Moved ${from} to ${to}.`);
+  },
+};
+
+const makeDir: Tool<{ path: string }, null> = {
+  name: "make_dir",
+  group: "files",
+  description: "Create a folder (and any parents) inside the workspace. The user approves first.",
+  parameters: { type: "object", properties: { path: { type: "string", description: "Relative folder path inside the workspace" } }, required: ["path"], additionalProperties: false },
+  available: inProject,
+  confirm: (a) => `create folder ${relPath(a.path)} in your workspace`,
+  precheck: (args, ctx) => { within(ctx, relPath(args.path)); },
+  async execute(args, ctx) {
+    const rel = checkedRel(ctx, relPath(args.path));
+    const r = await runAction(root(ctx), "mkdir", { path: rel });
+    if (!r.ok) fail(r.error || "Could not create that folder.");
+    return t(`Created folder ${rel}.`);
+  },
+};
+
+const runCommand: Tool<{ argv: string[]; cwd?: string; timeout_s?: number }, null> = {
+  name: "run_command",
+  group: "files",
+  description: "Run a command inside the workspace and return its output — the build/test loop for code you wrote: [\"cargo\",\"test\"], [\"pnpm\",\"test\"], [\"python3\",\"script.py\"]. No shell: an argv array only; binaries are allowlisted (cargo, node, pnpm, npm, python3, git, ls…). The user approves first.",
+  parameters: {
+    type: "object",
+    properties: {
+      argv: { type: "array", items: { type: "string" }, description: "Command and arguments, e.g. [\"cargo\", \"test\"]" },
+      cwd: { type: "string", description: "Folder inside the workspace to run in (optional; default workspace root)" },
+      timeout_s: { type: "number", description: "Seconds before the command is stopped (optional; default 120, max 600)" },
+    },
+    required: ["argv"],
+    additionalProperties: false,
+  },
+  available: inProject,
+  confirm: (a) => `run ${Array.isArray(a.argv) ? a.argv.join(" ") : "a command"} in your workspace`,
+  precheck: (args, ctx) => {
+    if (!Array.isArray(args.argv) || !args.argv.length || args.argv.some((x) => typeof x !== "string" || !String(x))) {
+      fail("run_command needs argv: an array of strings like [\"cargo\", \"test\"].");
+    }
+    if (args.cwd) within(ctx, String(args.cwd));
+  },
+  promptGuidelines: [
+    "Code loop: write_file/edit_file the change, then run_command to build and test it ([\"cargo\",\"test\"], [\"pnpm\",\"test\"], [\"python3\",\"script.py\"]), read the output, and fix what failed. Report the result from the command's actual output only.",
+    "run_command takes an argv array — no shell, pipes or redirects. Allowed binaries: cargo, node, pnpm, npm, npx, python3, git, ls, echo, cat, pwd.",
+  ],
+  async execute(args, ctx) {
+    const argv = (Array.isArray(args.argv) ? args.argv : []).map(String);
+    if (!argv.length) fail("run_command needs argv: an array of strings like [\"cargo\", \"test\"].");
+    const cwd = args.cwd ? checkedRel(ctx, String(args.cwd)) : undefined;
+    const timeoutS = typeof args.timeout_s === "number" && args.timeout_s > 0 ? Math.min(args.timeout_s, 600) : 120;
+    const r = await runAction(root(ctx), "run", { argv, ...(cwd && cwd !== "." ? { cwd } : {}), timeout_s: timeoutS }, (timeoutS + 15) * 1000);
+    if (!r.ok && r.error) fail(r.error);
+    const out = [r.stdout, r.stderr].filter(Boolean).join("\n").trimEnd();
+    const head = r.timed_out ? `Timed out after ${timeoutS}s.` : `Exit code ${r.exit_code ?? "?"}.`;
+    return t(out ? `${head}\n${out}` : head);
+  },
+};
+
+const skillList: Tool<Record<string, never>, null> = {
+  name: "skill_list",
+  group: "skills",
+  description: "List the skills available to you (SKILL.md playbooks installed for coding agents: the workspace .agents/skills, then your home skill folders). Read-only. When a task matches a skill, read it with skill_read before acting and follow it.",
+  parameters: { type: "object", properties: {}, additionalProperties: false },
+  readOnly: true,
+  promptGuidelines: [
+    "Skills teach recurring work (traps, steps, verify commands). For a task that matches a listed skill, call skill_read first and follow that playbook with your file and run tools.",
+  ],
+  async execute(_args, ctx) {
+    const dir = ctx.workspace?.() || ".";
+    const list = await runAction<{ name: string; description: string }[]>(dir, "skills_list", {});
+    if (!Array.isArray(list) || !list.length) return t("No skills installed.");
+    return t(list.map((s) => `- ${s.name}${s.description ? `: ${s.description}` : ""}`).join("\n"));
+  },
+};
+
+const skillRead: Tool<{ name: string }, null> = {
+  name: "skill_read",
+  group: "skills",
+  description: "Read one skill's SKILL.md by name (from skill_list) and return its full text, so you can follow that playbook for this task. Read-only.",
+  parameters: { type: "object", properties: { name: { type: "string", description: "Skill name exactly as skill_list showed it" } }, required: ["name"], additionalProperties: false },
+  readOnly: true,
+  async execute(args, ctx) {
+    const name = String(args?.name ?? "").trim() || fail("No skill name given.");
+    const dir = ctx.workspace?.() || ".";
+    const r = await runAction(dir, "skill_read", { name });
+    if (!r.ok) fail(r.error || "Could not read that skill.");
+    return t(r.content ?? "");
+  },
+};
+
+export const ACTION_TOOLS: Tool[] = [deletePath, movePath, makeDir, runCommand, skillList, skillRead];

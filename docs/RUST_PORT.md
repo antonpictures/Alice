@@ -157,6 +157,20 @@ breaking changes possible; Zed keeps merge rights). Two takeaways:
 - **Verify**: `cargo test` in the crate = 19 passed; TS bridge tests
   4 passed; `@companion/agent` typecheck clean.
 
+## alice-actions — coding hands (2026-12-10)
+
+`native/alice-actions`: delete (to `.alice-trash`, never unlink), move,
+mkdir, allowlisted argv-only runs (cargo/pnpm/python3/git… with timeout
+and output caps), and SKILL.md list/read across workspace + home skill
+roots (~90 installed agent skills found, descriptions parsed). All
+confinement re-checked in Rust behind the TS workspace fence and the
+existing per-action approval (`confirm` lines). TS tools in
+`capabilities/actions.ts` (`delete_path`, `move_path`, `make_dir`,
+`run_command`, `skill_list`, `skill_read`); mutating hands are
+project-session only, skills reading is everywhere, hosted profile
+excludes both groups as before. Verify: crate `cargo test` 10 passed;
+TS actions/registry/hosted/prompt suites green; agent typecheck clean.
+
 ## Keep the old tech (decided)
 
 - **Web UI + orb + WebGL** (`apps/web`): browsers render this; Rust has

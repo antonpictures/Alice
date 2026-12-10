@@ -28,7 +28,7 @@ export type Ask = (question: string, signal: AbortSignal) => Promise<boolean>;
 
 export const CHAT: Profile<Ask> = {
   name: "chat",
-  order: ["delegate", "update_todos", "remember", "look", "clipboard_read", "clipboard_write", "open_url", "list_dir", "read_file", "write_file", "edit_file"],
+  order: ["delegate", "update_todos", "remember", "look", "clipboard_read", "clipboard_write", "open_url", "list_dir", "read_file", "write_file", "edit_file", "delete_path", "move_path", "make_dir", "run_command", "skill_list", "skill_read"],
   prompt: (tools, lang) => withLanguage(buildLivePrompt(tools), lang),
   approval: askEach,
 };

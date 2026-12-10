@@ -30,7 +30,7 @@ describe("the registry", () => {
   it("gives Flow its text tools first, then the machine, then OpenLive's own", () => {
     expect(names(FLOW, flow)).toEqual([
       "insert_text", "read_selection", "clipboard_read", "clipboard_write", "get_context",
-      ...DEVICE, "delegate", "remember", ...REMINDERS, ...FILES, FIND, ...EDITS, ...SETUP,
+      ...DEVICE, "delegate", "remember", ...REMINDERS, ...FILES, "skill_list", "skill_read", FIND, ...EDITS, ...SETUP,
     ]);
   });
 
@@ -65,7 +65,7 @@ describe("the registry", () => {
   });
 
   it("offers nothing a session cannot reach", () => {
-    expect(names(CHAT, {})).toEqual(["delegate", "remember", ...REMINDERS, FIND, ...SETUP]);
+    expect(names(CHAT, {})).toEqual(["delegate", "remember", "skill_list", "skill_read", ...REMINDERS, FIND, ...SETUP]);
   });
 });
 
@@ -133,7 +133,7 @@ describe("approval per mode", () => {
 
   it("asks in a call before an action changes something on the machine or in the workspace", () => {
     expect(confirming.sort()).toEqual([
-      "add_connector", "click", "double_click", "drag", "edit_file", "keypress", "mouse_down", "mouse_up", "open_app", "right_click",
+      "add_connector", "click", "delete_path", "double_click", "drag", "edit_file", "keypress", "make_dir", "mouse_down", "mouse_up", "move_path", "open_app", "right_click", "run_command",
       "save_skill", "scroll", "shell", "type", "undo_edit", "window_activate", "window_close", "window_minimize", "window_move", "window_resize", "write_file",
     ]);
   });

@@ -1,0 +1,96 @@
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ACTION_TOOLS } from "./actions.js";
+import type { ToolCtx } from "./types.js";
+
+const saved = { ...process.env };
+afterEach(() => {
+  process.env = { ...saved };
+});
+
+/** Stand-in for the Rust binary: speaks the same JSON, keyed by operation. */
+function fakeActionsBin(): string {
+  const dir = mkdtempSync(join(tmpdir(), "alice-actions-test-"));
+  const bin = join(dir, "fake-actions");
+  writeFileSync(
+    bin,
+    [
+      "#!/bin/sh",
+      "cat >/dev/null",
+      'case "$3" in',
+      `  delete) printf '{"ok":true,"trashed":".alice-trash/1-Pong","is_dir":true}' ;;`,
+      `  skills_list) printf '[{"name":"pong-making","description":"Build a tiny game fast"}]' ;;`,
+      `  skill_read) printf '{"ok":true,"name":"pong-making","content":"# Pong steps"}' ;;`,
+      `  run) printf '{"ok":true,"exit_code":0,"stdout":"tests passed","stderr":"","timed_out":false}' ;;`,
+      `  *) printf '{"ok":true}' ;;`,
+      "esac",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+let workspace: string;
+let ctx: ToolCtx;
+
+function tool(name: string) {
+  const found = ACTION_TOOLS.find((t) => t.name === name);
+  if (!found) throw new Error(`no such tool ${name}`);
+  return found;
+}
+
+const textOf = (r: { content: { type: string; text?: string }[] }) =>
+  r.content.map((c) => c.text ?? "").join("");
+
+beforeEach(() => {
+  workspace = mkdtempSync(join(tmpdir(), "alice-ws-"));
+  mkdirSync(join(workspace, "Pong"));
+  process.env.ALICE_ACTIONS_BIN = fakeActionsBin();
+  ctx = {
+    workspace: () => workspace,
+    signal: new AbortController().signal,
+    context: null,
+    callId: "test-call",
+  } as unknown as ToolCtx;
+});
+
+describe("coding hands (actions)", () => {
+  it("delete_path reports the trash move from the Rust binary", async () => {
+    const r = await tool("delete_path").execute({ path: "Pong" }, ctx);
+    expect(textOf(r)).toContain(".alice-trash/1-Pong");
+    expect(textOf(r)).toContain("folder");
+  });
+
+  it("escapes are refused before the binary is called", async () => {
+    await expect(tool("delete_path").execute({ path: "../evil" }, ctx)).rejects.toThrow(/outside/);
+  });
+
+  it("run_command returns exit code and output for the coding loop", async () => {
+    const r = await tool("run_command").execute({ argv: ["cargo", "test"] }, ctx);
+    expect(textOf(r)).toContain("Exit code 0");
+    expect(textOf(r)).toContain("tests passed");
+  });
+
+  it("skill_list and skill_read speak the agent skill shape", async () => {
+    const listed = await tool("skill_list").execute({}, ctx);
+    expect(textOf(listed)).toContain("pong-making");
+    expect(textOf(listed)).toContain("Build a tiny game fast");
+    const read = await tool("skill_read").execute({ name: "pong-making" }, ctx);
+    expect(textOf(read)).toContain("# Pong steps");
+  });
+
+  it("missing binary fails with build instructions, not a hang", async () => {
+    process.env.ALICE_ACTIONS_BIN = "/nonexistent/alice-actions";
+    await expect(tool("move_path").execute({ from: "a", to: "b" }, ctx)).rejects.toThrow(/not built/);
+  });
+
+  it("mutating hands confirm; skill reads do not", () => {
+    expect(tool("delete_path").confirm?.({ path: "Pong" })).toContain("trash");
+    expect(tool("run_command").confirm?.({ argv: ["cargo", "test"] })).toContain("cargo test");
+    expect(tool("skill_list").confirm).toBeUndefined();
+    expect(tool("skill_list").readOnly).toBe(true);
+  });
+});
