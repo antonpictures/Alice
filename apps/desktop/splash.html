@@ -6,6 +6,13 @@
   const q = new URLSearchParams(location.search);
   document.documentElement.classList.toggle("light", q.get("theme") === "light");
   document.documentElement.classList.toggle("glass", q.get("look") === "glass");
+  // The display identity (main.cjs DISPLAY_NAME), never the storage identity:
+  // renaming what the boot says must not move a profile or a byte.
+  const bootName = q.get("name");
+  if (bootName) document.addEventListener("DOMContentLoaded", () => {
+    const el = document.getElementById("boot-name");
+    if (el) el.textContent = bootName;
+  });
 </script>
 <style>
   * { margin: 0; box-sizing: border-box; }
@@ -57,8 +64,8 @@
       <div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div style="text-align:center; display:flex; flex-direction:column; gap:6px;">
-      <h1>OpenLive</h1>
-      <p>Starting up<span class="dots"></span></p>
+      <h1 id="boot-name">Alice</h1>
+      <p>Waking up<span class="dots"></span></p>
       <p id="ver" style="font-size:11px; color:var(--faint);"></p>
     </div>
   </div>

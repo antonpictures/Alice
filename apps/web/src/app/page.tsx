@@ -191,7 +191,7 @@ export default function Home() {
                   </p>
                 </div>
                 <div className="ol-hero-cta flex flex-wrap items-center justify-center gap-3">
-                  <Button variant="call" size="lg" onClick={startNew} data-tour="new"><Phone /> Call</Button>
+                  <Button variant="call" size="lg" onClick={startNew} data-tour="new"><Phone /> New Call</Button>
                   <Tooltip label="Browse and resume past conversations">
                     <Button size="lg" onClick={() => setHistoryOpen(true)} data-tour="resume">
                       <MessagesSquare /> Conversations
@@ -216,7 +216,7 @@ export default function Home() {
               <SpotlightTour id="home" active={!liveOpen} steps={[
                 ...(switchModes.length > 1 ? [{ target: "mode" as const, concept: "modes" as const, title: "Two ways to talk", body: `${switchModes.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` }] : []),
                 { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
-                { target: "new", title: "Start a conversation", body: "Call opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
+                { target: "new", title: "Start a conversation", body: "New Call opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
                 { target: "resume", title: "Everything is saved", body: "Conversations lists every conversation by project folder, including sessions from the agent's own CLI." },
               ]} />
             </div>

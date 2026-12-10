@@ -109,6 +109,11 @@ const children = [];
 // here moves neither profile; a productName in package.json would move dev's.
 app.setName("OpenLive");
 
+// What the boot splash calls itself: the display identity, passed to splash.html
+// as ?name=. Renaming it (the person's own name for their assistant) is a display
+// change only; app.setName above is the storage identity and never moves.
+const DISPLAY_NAME = "Alice";
+
 // ── single instance ─────────────────────────────────────────────────────────
 // Dev runs under its own profile so it can coexist with an installed OpenLive.
 // Sharing the app id + user-data dir means they fight over this lock, and dev
@@ -717,7 +722,7 @@ function createSplash() {
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   splashWin.loadFile(path.join(__dirname, "splash.html"), {
-    query: { v: app.getVersion(), theme: nativeTheme.shouldUseDarkColors ? "dark" : "light", look },
+    query: { v: app.getVersion(), theme: nativeTheme.shouldUseDarkColors ? "dark" : "light", look, name: DISPLAY_NAME },
   });
   splashWin.on("closed", () => { splashWin = null; });
 }

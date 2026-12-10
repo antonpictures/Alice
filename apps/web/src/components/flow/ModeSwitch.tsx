@@ -72,9 +72,9 @@ export function ModeStart({ mode, on = false }: { mode: AppMode; on?: boolean })
   const silence = talk.closeAfterSilenceMs;
   const quiet = silence === null ? "" : ` It also closes after ${silenceLabel(silence)} of silence.`;
   if (mode === "chat") {
-    if (!ptt) return <>Press Call, then just talk.</>;
+    if (!ptt) return <>Press New Call, then just talk.</>;
     // Only a key that would be heard is named; without one, the call's own button is the way.
-    return isDesktop && keysListen(caps) ? <>Press Call, then hold {cap(keys.ptt)} to talk.</> : <>Press Call, then hold the Hold to talk button while you talk.</>;
+    return isDesktop && keysListen(caps) ? <>Press New Call, then hold {cap(keys.ptt)} to talk.</> : <>Press New Call, then hold the Hold to talk button while you talk.</>;
   }
   if (mode === "flow") {
     return <>{on ? "Double-tap" : "Turn it on, double-tap"} {cap(keys.flow)} in any app, then {ptt ? <>hold {cap(keys.ptt)} to talk</> : "just talk"}. Double-tap again to close.{quiet}</>;
