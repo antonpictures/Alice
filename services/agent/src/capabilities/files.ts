@@ -29,8 +29,11 @@ const safeReal = (p: string): string | null => { try { return realpathSync.nativ
 export function confine(root: string, rel: string): string | null {
   if (!root) return null;
   const base = safeReal(path.resolve(root)) ?? path.resolve(root);
+  // At the filesystem root the prefix is "/" itself — base + sep would be
+  // "//", which nothing starts with, refusing the whole computer.
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
   const abs = path.resolve(base, rel || ".");
-  if (abs !== base && !abs.startsWith(base + path.sep)) return null;
+  if (abs !== base && !abs.startsWith(prefix)) return null;
   // Realpath fence: walk down from base toward abs to the deepest EXISTING
   // component (a write target may not exist yet), resolve symlinks, and require
   // it still inside base. Never probes above base.
@@ -39,7 +42,7 @@ export function confine(root: string, rel: string): string | null {
   if (!existsSync(probe)) return abs; // workspace itself doesn't exist yet — lexical fence only
   const real = safeReal(probe);
   if (real === null) return null;
-  if (real !== base && !real.startsWith(base + path.sep)) return null;
+  if (real !== base && !real.startsWith(prefix)) return null;
   return abs;
 }
 

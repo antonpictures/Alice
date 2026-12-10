@@ -55,6 +55,13 @@ test("a symlink inside the workspace pointing outside is refused", () => {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
+test("at the filesystem root (whole-computer mode) every in-root path resolves", () => {
+  const fsRoot = path.sep;
+  assert.strictEqual(confine(fsRoot, path.join("Users", "ioanganton", "Desktop")), path.join(fsRoot, "Users", "ioanganton", "Desktop"));
+  assert.strictEqual(confine(fsRoot, path.join(fsRoot, "Users", "ioanganton", "Desktop", "DELETE ME")), path.join(fsRoot, "Users", "ioanganton", "Desktop", "DELETE ME"));
+  assert.strictEqual(confine(fsRoot, ""), fsRoot);
+});
+
 test("the file tools read inside the workspace and refuse without one", async () => {
   const { FILE_TOOLS } = await import("./files.ts");
   const tool = (n: string) => FILE_TOOLS.find((t) => t.name === n)!;
