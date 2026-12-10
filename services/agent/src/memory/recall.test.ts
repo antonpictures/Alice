@@ -17,6 +17,18 @@ test("recall questions fire on entity, pronoun and cross-chat phrasing", async (
   expect(isRecallQuestion("hello")).toBe(false);
 });
 
+test("a live-view question is not recall: 'do you see' is present tense, not past", async () => {
+  const { isRecallQuestion } = await import("./recall.js");
+  expect(isRecallQuestion("what do you see?")).toBe(false);
+  expect(isRecallQuestion("do you see me?")).toBe(false);
+  expect(isRecallQuestion("what do you see on my screen?")).toBe(false);
+  // An explicit past hint makes it a question about the past, even about a screen.
+  expect(isRecallQuestion("what brand was on my screen?")).toBe(true);
+  expect(isRecallQuestion("what did you see on my screen before?")).toBe(true);
+  expect(isRecallQuestion("do you remember what I showed you?")).toBe(true);
+  expect(isRecallQuestion("what did I show you yesterday?")).toBe(true);
+});
+
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-recall-")); process.env.OPENLIVE_HOME = dir; vi.resetModules(); });
 afterEach(() => { delete process.env.OPENLIVE_HOME; rmSync(dir, { recursive: true, force: true }); });

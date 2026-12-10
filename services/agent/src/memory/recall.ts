@@ -3,7 +3,7 @@
 import { listChats, readFacts, searchFacts, searchMessages, type SearchHit, type Fact } from "@companion/db";
 
 /** A question about earlier turns, a named entity we may have seen, or an exact count. */
-const PAST = /\b(did|do|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:mention|say|said|tell|show|showed|see|seen|keep|kept|remember|talk|look|share|shared)\b|\bwhat\s+did\s+(?:i|we|you)\s+(?:say|tell|show|mention|call)\b|\bwhen\s+did\s+(?:i|we)\b|\bwhat\s+was\s+the\s+(?:first|last)\b|\bname\s+(?:any|a|the)\b|\bwhat\s+(?:brand|account|handle|swimsuit|swimwear)\b|\bhow\s+many\b|\bbefore\b|\bearlier\b|\byesterday\b/i;
+const PAST = /\b(did|do|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:mention|say|said|tell|show|showed|keep|kept|remember|talk|share|shared)\b|\b(did|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:see|seen|look)\b|\bwhat\s+did\s+(?:i|we|you)\s+(?:say|tell|show|mention|call)\b|\bwhen\s+did\s+(?:i|we)\b|\bwhat\s+was\s+the\s+(?:first|last)\b|\bname\s+(?:any|a|the)\b|\bwhat\s+(?:brand|account|handle|swimsuit|swimwear)\b|\bhow\s+many\b|\bbefore\b|\bearlier\b|\byesterday\b/i;
 /** "What was her handle?" / "which account?" / "remember what you said in another chat". */
 const ENTITY = /\bwhat(?:'s|\s+is|\s+was|\s+were)?\s+(?:her|his|their)\s+[\w'-]+\b|\bwhich\s+(?:handle|account|name|number|brand)\b|\bwhat(?:'s|\s+is|\s+was)\s+(?:her|his|their)\s+name\b/i;
 const CROSS_CHAT = /\b(?:another|other|previous|earlier|past|this|that)\s+(?:chat|tab|conversation|session|thread)s?\b|\bacross\s+(?:chats|tabs|conversations|threads)\b|\bin\s+(?:other|another)\s+(?:chats|tabs|conversations)\b/i;
