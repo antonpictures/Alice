@@ -193,9 +193,15 @@ export function samePersonName(a: string, b: string): boolean {
   const x = k(a), y = k(b);
   if (!x || !y) return false;
   if (x === y) return true;
-  const wx = x.split(" ")[0]!, wy = y.split(" ")[0]!;
+  const xt = x.split(" "), yt = y.split(" ");
+  const wx = xt[0]!, wy = yt[0]!;
   if (Math.min(wx.length, wy.length) < 4) return false; // "Al" matches too much
-  return wx === wy || wx.startsWith(wy) || wy.startsWith(wx);
+  // A stated short name merges into the fuller kept one ("avaryana" →
+  // "Avaryana Rose"). Two full names that merely share a first name are
+  // two people ("Chris Evans" is not "Chris Hemsworth").
+  if (xt.length === 1 || yt.length === 1) return wx === wy || wx.startsWith(wy) || wy.startsWith(wx);
+  const [shorter, longer] = xt.length <= yt.length ? [xt, yt] : [yt, xt];
+  return shorter.every((tok, i) => tok === longer[i] || longer[i]!.startsWith(tok));
 }
 
 /** Add or update one human by name. A sighting bumps the count and stamps. */

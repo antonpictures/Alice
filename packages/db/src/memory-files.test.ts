@@ -16,6 +16,8 @@ test("samePersonName: equal, fuller, or one first name a prefix of the other —
   expect(samePersonName("Taylor Swift", "taylor")).toBe(true);
   expect(samePersonName("avaryana", "Avaryana Rose")).toBe(true);
   expect(samePersonName("Al", "Alva")).toBe(false);   // min length: "Al" would match everything
+  expect(samePersonName("Chris Evans", "Chris Hemsworth")).toBe(false); // shared first name, two people
+  expect(samePersonName("Robert Downey Jr.", "Robert Downey")).toBe(true); // fuller name of the same man
   expect(samePersonName("Lindsay Lora", "Maisie Williams")).toBe(false);
   expect(samePersonName("", "avaryana")).toBe(false);
 });

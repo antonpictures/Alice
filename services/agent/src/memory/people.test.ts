@@ -20,6 +20,32 @@ test("the day-one public roster exists, print-free", async () => {
   expect(entries.map((e) => e.name)).toContain("Maisie Williams");
   expect(entries.find((e) => e.name === "Taylor Swift")?.prints).toEqual([]);
   expect(entries.find((e) => e.name === "Maisie Williams")?.handles).toContain("maisiewilliams");
+  // The testing roster: the biggest name and a less-known working actor,
+  // both print-free. Handles only where an official account is established.
+  expect(entries.length).toBeGreaterThanOrEqual(30);
+  expect(entries.find((e) => e.name === "Tom Cruise")?.prints).toEqual([]);
+  expect(entries.find((e) => e.name === "Tom Cruise")?.handles).toEqual([]);
+  expect(entries.find((e) => e.name === "Paul Mescal")?.handles).toContain("paulmescal");
+  expect(entries.find((e) => e.name === "Chris Evans")).toBeTruthy(); // not merged into Chris Hemsworth
+  expect(entries.find((e) => e.name === "Chris Hemsworth")?.aliases).not.toContain("Chris Evans");
+  // Idempotent: a second pass adds nobody twice.
+  expect(ensureSeedPeople().length).toBe(entries.length);
+});
+
+test("a bad Chris merge in the index is split back into two people", async () => {
+  const db = await import("@companion/db");
+  const { ensureSeedPeople } = await import("./people.js");
+  db.writePeopleIndex([{
+    slug: "chris-evans", name: "Chris Hemsworth", kind: "public", aliases: ["Chris Evans"],
+    handles: ["chrisevans", "chrishemsworth"], works: [], prints: [], sightings: 0, admiredByOwner: 0, sourceChatIds: [],
+  }]);
+  const entries = ensureSeedPeople();
+  const evans = entries.find((e) => e.name === "Chris Evans");
+  const hemsworth = entries.find((e) => e.name === "Chris Hemsworth");
+  expect(evans?.handles).toEqual(["chrisevans"]);
+  expect(hemsworth?.handles).toEqual(["chrishemsworth"]);
+  expect(evans?.aliases).not.toContain("Chris Hemsworth");
+  expect(hemsworth?.aliases).not.toContain("Chris Evans");
 });
 
 test("words alone suggest; words plus a print name", async () => {
