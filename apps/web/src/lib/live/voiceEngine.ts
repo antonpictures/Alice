@@ -111,25 +111,16 @@ const SAME_VOICE = 0.35;
 const CUE_AFTER_MS = 3000;
 const CUE_GAP_MS = 8000;
 const CUE_GAIN = 0.4;
-// A slow first token gets a human stall instead of dead air: at most two per
+// A slow first token gets a human stall instead of dead air: at most one per
 // turn, cancelled the instant the reply starts, never over the user, and only
 // on turns that actually think (questions and recalls — stallWorthy).
-// Tier 1 fires at STALL_MS as a soft non-word; tier 2, only if tier 1 played
-// and the wait keeps going, is a worded line. Non-words first: they carry
-// doubt in the voice itself, and a fixed sentence said every other turn
-// stopped sounding like thought and started sounding like a script.
+// A soft non-word only: a worded line ("Hmm, let me think.") read as a script
+// after the second turn, so the wait stays a pause with a breath in it.
 const STALL_MS = 900;
-const STALL_LATE_MS = 1800;
-const STALL_TIER1: Record<LanguageCode, string[]> = {
+const STALL_LINES: Record<LanguageCode, string[]> = {
   en: ["Hmm…", "Mm…", "Uh…"], es: ["Mmm…", "Eh…"], fr: ["Hmm…", "Euh…"], de: ["Hm…", "Äh…"],
   it: ["Mmm…", "Ehm…"], pt: ["Hum…", "Éh…"], hi: ["हम्म…", "अहं…"], zh: ["嗯…", "呃…"],
   ja: ["うーん…", "えっと…"], ko: ["음…", "어…"], uk: ["Хм…", "Е…"], ru: ["Хм…", "Э…"],
-};
-const STALL_TIER2: Record<LanguageCode, string[]> = {
-  en: ["Hmm, let me think."], es: ["Mmm, déjame pensar."], fr: ["Hmm, laisse-moi réfléchir."],
-  de: ["Hm, lass mich nachdenken."], it: ["Hmm, fammi pensare."], pt: ["Hmm, deixa eu pensar."],
-  hi: ["हम्म, सोचने दीजिए।"], zh: ["嗯，让我想想。"], ja: ["うーん、考えさせて。"],
-  ko: ["음, 생각해 볼게요."], uk: ["Хм, дай подумати."], ru: ["Хм, дайте подумать."],
 };
 const voiceKey = (v: ReplyVoice) => `${v.engine}|${v.voice}|${v.speed}|${v.lang}`;
 // Held reply text (SentenceChunker) goes to the voice once the audio queued ahead
@@ -337,9 +328,7 @@ export class VoiceEngine {
   private cuePlayer: AudioPlayer | null = null;
   private cues = new Map<string, { audio: Float32Array; rate: number }[]>();
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
-  private stallLateTimer: ReturnType<typeof setTimeout> | null = null;
   private stallFired = false;
-  private stallLine = "";            // the line played this turn (tier 2 must differ)
   private stallWish = "";            // the user's words, for the feeling at fire time
   private stallN = 0;                // rotates lines so one is never said twice running
   private stalls = new Map<string, { audio: Float32Array; rate: number } | null>();
@@ -789,37 +778,31 @@ export class VoiceEngine {
     this.cues.set(key, out);
   }
 
-  /** Arm this turn's stall cues: one soft non-word at STALL_MS, a worded line
-   *  only on a genuinely long wait — and only for a turn that thinks (see
-   *  stallWorthy). Cancelled by the reply's first delta, a barge-in, or stop. */
+  /** Arm this turn's stall cue: one soft non-word at STALL_MS, only for a turn
+   *  that thinks (see stallWorthy). Cancelled by the reply's first delta, a
+   *  barge-in, or stop. */
   private armStall(userText = "") {
     this.cancelStall();
     this.stallFired = false;
-    this.stallLine = "";
     this.stallWish = userText;
     if (!stallWorthy(userText, loadPipelineConfig().language)) return;
-    this.stallTimer = setTimeout(() => { this.stallTimer = null; void this.playStall(1); }, STALL_MS);
-    this.stallLateTimer = setTimeout(() => { this.stallLateTimer = null; void this.playStall(2); }, STALL_LATE_MS);
+    this.stallTimer = setTimeout(() => { this.stallTimer = null; void this.playStall(); }, STALL_MS);
   }
 
   private cancelStall() {
     if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null; }
-    if (this.stallLateTimer) { clearTimeout(this.stallLateTimer); this.stallLateTimer = null; }
   }
 
-  private async playStall(tier: 1 | 2) {
-    if (this.stopped || this.replyFed || this.phase !== "thinking" || this.hearing || this.h.holdBargeIn?.()) { this.cancelStall(); return; }
-    if (tier === 1) { if (this.stallFired) return; this.stallFired = true; }
-    else if (!this.stallFired) return; // one line is enough; escalation needs a first
+  private async playStall() {
+    if (this.stopped || this.replyFed || this.phase !== "thinking" || this.hearing || this.h.holdBargeIn?.() || this.stallFired) { this.cancelStall(); return; }
+    this.stallFired = true;
     const v = voiceNow(), key = voiceKey(v);
-    const pool = (tier === 1 ? STALL_TIER1[v.lang] ?? STALL_TIER1.en : STALL_TIER2[v.lang] ?? STALL_TIER2.en)!;
-    // Feeling: a recall or a "what/why/how" turn gets the pondering line, an easy
-    // question the softer one. Rotation keeps one line from coming back twice running.
+    const pool = STALL_LINES[v.lang] ?? STALL_LINES.en;
+    // Feeling: a recall or a "what/why/how" turn gets the pondering non-word,
+    // an easy question the softer one. Rotation keeps one from coming back twice running.
     const ponder = /\b(?:what|why|how|who|when|did|does|do|remember|recall|ever|before)\b/i.test(this.stallWish);
-    const base = tier === 2 || ponder ? 0 : 1;
-    let idx = (base + this.stallN++) % pool.length;
-    if (tier === 2 && pool[idx] === this.stallLine) idx = (idx + 1) % pool.length;
-    const line = pool[idx]!;
+    const base = ponder ? 0 : 1;
+    const line = pool[(base + this.stallN++) % pool.length]!;
     const ck = `${key}|${line}`;
     let c: { audio: Float32Array; rate: number } | null = null;
     if (this.stalls.has(ck)) c = this.stalls.get(ck)!;
@@ -830,8 +813,7 @@ export class VoiceEngine {
       } catch { c = null; }
       this.stalls.set(ck, c);
     }
-    if (!c || this.stallLine === line || this.replyFed || this.hearing || this.phase !== "thinking" || this.stopped) return;
-    this.stallLine = line;
+    if (!c || this.replyFed || this.hearing || this.phase !== "thinking" || this.stopped) return;
     try { (this.cuePlayer ??= new AudioPlayer()).play(c.audio, 0, c.rate); } catch { /* no audio context: the stall is a nicety, never an error */ }
   }
 

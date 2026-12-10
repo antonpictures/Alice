@@ -426,7 +426,7 @@ it("over a paused reply a strong partial cuts at once, uncaptioned", async () =>
   expect(partials).toEqual([]);
 });
 
-it("a slow first token on a thinking turn gets a stall — soft first, worded only on a long wait", async () => {
+it("a slow first token on a thinking turn gets one soft stall, then just the pause", async () => {
   vi.useFakeTimers();
   try {
     const played: unknown[] = [];
@@ -437,26 +437,23 @@ it("a slow first token on a thinking turn gets a stall — soft first, worded on
     expect(played).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(played).toHaveLength(1);
-    const tier1 = tts.texts.at(-1)!;
-    expect(tier1).toBe("Hmm…"); // tier 1 is a non-word, not a sentence
-    // The wait keeps going past 1.8 s: a worded line, never the one just said.
-    await vi.advanceTimersByTimeAsync(900);
-    expect(played).toHaveLength(2);
-    const tier2 = tts.texts.at(-1)!;
-    expect(tier2).not.toBe(tier1);
-    expect(tier2).toMatch(/think|sec/);
+    const stall = tts.texts.at(-1)!;
+    expect(stall).toBe("Hmm…"); // a non-word, never a sentence like "Let me think."
+    // A long wait is just a pause: no worded line follows the breath.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(played).toHaveLength(1);
     // Next turn: the first delta cancels the watch before it can fire.
     Object.assign(eng, { acceptingReply: true, phase: "thinking" });
     eng.armStall("what is her name?");
     eng.feedAgentDelta("hi");
     await vi.advanceTimersByTimeAsync(2000);
-    expect(played).toHaveLength(2);
+    expect(played).toHaveLength(1);
     // A bid or a repair never stalls: dead air beats a filler said over it.
     Object.assign(eng, { phase: "thinking", replyFed: false });
     eng.armStall("I'm stroking right now");
     eng.armStall("make a correction");
     await vi.advanceTimersByTimeAsync(5000);
-    expect(played).toHaveLength(2);
+    expect(played).toHaveLength(1);
   } finally { vi.useRealTimers(); }
 });
 
