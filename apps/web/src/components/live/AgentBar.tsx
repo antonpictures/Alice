@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Folder, ChevronDown, Cpu, SlidersHorizontal, FolderOpen, Gauge } from "lucide-react";
+import { Folder, ChevronDown, SlidersHorizontal, FolderOpen, Gauge } from "lucide-react";
 import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
 import { allowedEfforts } from "@companion/harness/types";
 import { useLiveStore } from "@/lib/live/liveStore";
@@ -16,6 +16,7 @@ import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, pill, Tooltip } fro
 import { isHosted } from "@/lib/hosted";
 import { isDesktop, basename, bridge } from "@/lib/platform";
 import { effortName } from "./SetupControls";
+import { AntIcon } from "@/components/AntIcon";
 
 const noDrag = isDesktop ? "[-webkit-app-region:no-drag]" : "";
 
@@ -23,7 +24,7 @@ const noDrag = isDesktop ? "[-webkit-app-region:no-drag]" : "";
 type Item = { id: string; label: string; sub?: string };
 
 function PillMenu({ icon: Icon, label, title, items, current, onPick, footer }: {
-  icon: typeof Folder; label: string; title: string; items: Item[]; current?: string | null;
+  icon: React.ComponentType<{ className?: string }>; label: string; title: string; items: Item[]; current?: string | null;
   onPick: (id: string) => void; footer?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -103,7 +104,7 @@ export function AgentBar() {
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
       {agentMeta.models.length > 1 && (
-        <PillMenu icon={Cpu} title="Model" label={model?.name ?? "Model"} items={agentMeta.models.map((m) => ({ id: m.id, label: m.name }))}
+        <PillMenu icon={AntIcon} title="Model" label={model?.name ?? "Model"} items={agentMeta.models.map((m) => ({ id: m.id, label: m.name }))}
           current={agentMeta.currentModelId} onPick={setConversationModel} />
       )}
       {agentMeta.modes.length > 1 && (
@@ -131,7 +132,7 @@ function HostedOffer() {
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
       <Tooltip label={ownName ? `Your own key: ${ownName}` : "Free: the model runs on SIFTA's computer."} className="flex max-w-full">
         <span className={cn(pill, "min-w-0")}>
-          <Cpu aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <AntIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span data-chip-label className="min-w-0 truncate">{ownName ?? "SIFTA"}</span>
         </span>
       </Tooltip>
@@ -166,7 +167,7 @@ export function ApiBar() {
 
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
-      <PillMenu icon={Cpu} title="Model" label={model?.display_name ?? (picked || running || "Recommended")}
+      <PillMenu icon={AntIcon} title="Model" label={model?.display_name ?? (picked || running || "Recommended")}
         items={[{ id: "", label: "Recommended" }, ...models.map((m) => ({ id: m.id, label: m.display_name }))]}
         current={picked} onPick={(id) => save.mutate({ liveModel: id })} footer={next} />
       {efforts.length > 1 && (
