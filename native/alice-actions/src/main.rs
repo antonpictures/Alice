@@ -56,7 +56,7 @@ fn main() -> ExitCode {
                 }
             }
             "-h" | "--help" | "help" => {
-                println!("alice-actions --root DIR <delete|move|mkdir|run|skills_list|skill_read>");
+                println!("alice-actions --root DIR <delete|move|mkdir|run|skills_list|skill_read|skill_match|skill_resource|receipts>");
                 return ExitCode::SUCCESS;
             }
             other if other.starts_with('-') => {
@@ -128,6 +128,13 @@ fn main() -> ExitCode {
                 let r = skills::read_resource(&root, &a);
                 let ok = r.ok;
                 (ok, Box::new(move || print(&r)) as Box<dyn FnOnce() -> Result<(), String>>)
+            }
+            "receipts" => {
+                let r = alice_actions::receipts::verify_chain();
+                (true, Box::new(move || {
+                    println!(r#"{{"ok":true,"valid_links":{}}}"#, r);
+                    Ok(())
+                }) as Box<dyn FnOnce() -> Result<(), String>>)
             }
             other => return Err(format!("unknown operation '{other}'")),
         })

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::confine;
+use crate::{confine, receipts};
 
 pub const ALLOWED_BINARIES: [&str; 12] = [
     "cargo", "rustc", "node", "pnpm", "npm", "npx", "python3", "git", "ls", "echo", "cat", "pwd",
@@ -102,7 +102,10 @@ pub fn run(root: &Path, args: &RunArgs) -> RunResult {
         .stderr(Stdio::piped());
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return fail(format!("could not start {binary}: {e}")),
+        Err(e) => {
+            receipts::record("run", Some(cwd.display().to_string()), Some(args.argv.join(" ")), false);
+            return fail(format!("could not start {binary}: {e}"));
+        }
     };
     let deadline = Instant::now() + Duration::from_secs(timeout_s);
     let mut timed_out = false;
@@ -117,15 +120,23 @@ pub fn run(root: &Path, args: &RunArgs) -> RunResult {
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
-            Err(e) => return fail(format!("waiting on {binary} failed: {e}")),
+            Err(e) => {
+                receipts::record("run", Some(cwd.display().to_string()), Some(args.argv.join(" ")), false);
+                return fail(format!("waiting on {binary} failed: {e}"));
+            }
         }
     }
     let output = match child.wait_with_output() {
         Ok(o) => o,
-        Err(e) => return fail(format!("collecting {binary} output failed: {e}")),
+        Err(e) => {
+            receipts::record("run", Some(cwd.display().to_string()), Some(args.argv.join(" ")), false);
+            return fail(format!("collecting {binary} output failed: {e}"));
+        }
     };
+    let ok = !timed_out && output.status.success();
+    receipts::record("run", Some(cwd.display().to_string()), Some(args.argv.join(" ")), ok);
     RunResult {
-        ok: !timed_out && output.status.success(),
+        ok,
         exit_code: output.status.code(),
         stdout: cap(&output.stdout),
         stderr: cap(&output.stderr),

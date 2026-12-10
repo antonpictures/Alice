@@ -182,6 +182,10 @@ crate 14 passed, harness crate 20 passed, TS targeted 65 passed.
 Latency bench (release, median incl. spawn, n=50): gate 1.8 ms,
 skill_match 3.5 ms over ~90 skills, skills_list 3.1 ms, skill_read
 2.0 ms. The hint is typed-chat only — voice calls never wait on it.
+Receipts (same day): every mutating op appends a hash-chained receipt
+to `~/.alice-receipts.jsonl`; `alice-actions receipts` verifies the
+chain (live: 6 links valid after smoke deletes). Verify: crate tests
+17 passed across 8 consecutive parallel runs.
 
 ## Keep the old tech (decided)
 

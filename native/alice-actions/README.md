@@ -14,6 +14,7 @@ alice-actions --root DIR skills_list {}
 alice-actions --root DIR skill_read  {"name":"pong-making"}
 alice-actions --root DIR skill_match {"query":"build a tiny pong game","limit":3}
 alice-actions --root DIR skill_resource {"name":"pong-making","path":"templates/page.html"}
+alice-actions --root DIR receipts       {}   # verify the hash chain
 ```
 
 Exit 0 = ok (run reports its own exit code in JSON), 1 = refused/failed,
@@ -47,10 +48,16 @@ Exit 0 = ok (run reports its own exit code in JSON), 1 = refused/failed,
   Names are validated; symlink escapes out of a skills root are skipped,
   never served.
 
+- **Receipts**: every mutating op (`delete`, `move`, `mkdir`, `run`) appends
+  one hash-chained receipt `{ts, op, path, detail, ok, prev, hash}` to
+  `~/.alice-receipts.jsonl` (override: `ALICE_RECEIPTS_DIR`). Appends are
+  serialized so the chain never forks; `receipts` op verifies it end to end.
+  This is the evidence layer the harness gate checks claims against.
+
 ## Verify
 
 ```sh
-cargo test       # 10 unit tests (fsops, run, skills)
+cargo test       # 17 unit tests (fsops, run, skills, receipts)
 ```
 
 Build for the app: `cargo build --release` in this directory; the TS

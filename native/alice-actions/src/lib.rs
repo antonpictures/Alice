@@ -11,8 +11,11 @@
 //! - skills are plain SKILL.md files under known roots, read by name
 
 pub mod fsops;
+pub mod receipts;
 pub mod run;
 pub mod skills;
+
+pub use receipts::*;
 
 use std::path::{Component, Path, PathBuf};
 

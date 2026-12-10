@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{confine, rel_display};
+use crate::{confine, receipts, rel_display};
 
 #[derive(Debug, Deserialize)]
 pub struct DeleteArgs {
@@ -154,7 +154,14 @@ pub fn delete(root: &Path, args: &DeleteArgs) -> FsResult {
         dest = trash_dir.join(format!("{}-{}-{}", timestamp_secs(), name, n));
         n += 1;
     }
-    match std::fs::rename(&target, &dest) {
+    let outcome = std::fs::rename(&target, &dest);
+    let ok = outcome.is_ok();
+    if ok {
+        receipts::record("delete", Some(args.path.clone()), Some(rel_display(root, &dest)), ok);
+    } else {
+        receipts::record("delete", Some(args.path.clone()), None, ok);
+    }
+    match outcome {
         Ok(()) => FsResult {
             ok: true,
             trashed: Some(rel_display(root, &dest)),
@@ -189,7 +196,10 @@ pub fn move_path(root: &Path, args: &MoveArgs) -> FsResult {
             return err_result(format!("cannot create destination folder: {e}"));
         }
     }
-    match std::fs::rename(&from, &to) {
+    let outcome = std::fs::rename(&from, &to);
+    let ok = outcome.is_ok();
+    receipts::record("move", Some(args.from.clone()), Some(args.to.clone()), ok);
+    match outcome {
         Ok(()) => FsResult {
             ok: true,
             trashed: None,
@@ -208,7 +218,10 @@ pub fn mkdir(root: &Path, args: &MkdirArgs) -> FsResult {
     if let Some(e) = protected_refusal(&target) {
         return err_result(e);
     }
-    match std::fs::create_dir_all(&target) {
+    let outcome = std::fs::create_dir_all(&target);
+    let ok = outcome.is_ok();
+    receipts::record("mkdir", Some(args.path.clone()), None, ok);
+    match outcome {
         Ok(()) => FsResult {
             ok: true,
             trashed: None,
