@@ -58,8 +58,8 @@ export function InCall(props: InCallProps) {
     toggleMute, toggleCamera, toggleScreen, toggleBlur, setMic, setCam, getLevels, getBands, onEnd, sendNow, sendAside, notForYou, pttDown, pttUp } = props;
   // Narrow selector: the captions and the status line change many times a turn,
   // so only <Caption> subscribes to them; this re-renders for the dock's state.
-  const { ptt, mics, cams, micId, camId, blurBg } = useLiveStore(useShallow((s) => ({
-    ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, blurBg: s.blurBg,
+  const { ptt, mics, cams, micId, camId, blurBg, textOnly } = useLiveStore(useShallow((s) => ({
+    ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, blurBg: s.blurBg, textOnly: s.textOnly,
   })));
   const mood = useLiveStore((s) => s.mood);
   const root = useRef<HTMLDivElement>(null);
@@ -166,7 +166,7 @@ export function InCall(props: InCallProps) {
                 {orbSize > 0 && <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={orbSize} />}
               </div>
               <Caption phase={phase} />
-              <div className="mt-3 min-h-[1.875rem] shrink-0"><HoldToSend sendNow={sendNow} /></div>
+              {!textOnly && <div className="mt-3 min-h-[1.875rem] shrink-0"><HoldToSend sendNow={sendNow} /></div>}
             </div>
           )}
 
@@ -206,6 +206,8 @@ export function InCall(props: InCallProps) {
               solid in flat. A stable width regardless of sharing. */}
           <div data-tour="controls" role="toolbar" aria-label="Call controls"
             className="flex max-w-full items-center gap-1.5 rounded-full border border-hairline p-1.5 shadow-pop surface-float">
+            {/* A typed-only call has no mic, camera or screen: only hanging up. */}
+            {!textOnly && (<>
             {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
             <ControlWithMenu on={!muted} icon={muted ? MicOff : Mic} danger={muted} label={muted ? "Unmute" : "Mute"} keys="M" onClick={toggleMute}
               devices={mics} activeId={micId} onPick={setMic} kind="Microphone" />
@@ -214,6 +216,7 @@ export function InCall(props: InCallProps) {
             {BACKGROUND_BLUR_ENABLED && <IconBtn on={blurBg} label={blurBg ? "Blur background: on" : "Blur background: off"} keys="B" onClick={toggleBlur} icon={WandSparkles} />}
             <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
             <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
+            </>)}
             <EndCallButton onEnd={handleEnd} />
           </div>
           </div>
@@ -244,9 +247,9 @@ function CallDownloadAsk() {
 /** The live words (yours while you speak, the agent's as it says them) and the
  *  status line: on the stage under the orb, or as one line in the sharing pill. */
 function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
-  const { userCaption, userPartial, agentCaption, agentCaptionAt, agentCaptionStart, toolStatus, warming, pttActive, talk, downloadPct, downloadTotal } = useLiveStore(useShallow((s) => ({
+  const { userCaption, userPartial, agentCaption, agentCaptionAt, agentCaptionStart, toolStatus, warming, pttActive, talk, downloadPct, downloadTotal, textOnly } = useLiveStore(useShallow((s) => ({
     userCaption: s.userCaption, userPartial: s.userPartial, agentCaption: s.agentCaption, agentCaptionAt: s.agentCaptionAt, agentCaptionStart: s.agentCaptionStart,
-    toolStatus: s.toolStatus, warming: s.warming, pttActive: s.pttActive, talk: s.talk, downloadPct: s.downloadPct, downloadTotal: s.downloadTotal,
+    toolStatus: s.toolStatus, warming: s.warming, pttActive: s.pttActive, talk: s.talk, downloadPct: s.downloadPct, downloadTotal: s.downloadTotal, textOnly: s.textOnly,
   })));
   const [agentWindow, setAgentWindow] = useState("");
   // Revealed word by word even when it all fits: "$1,200.50 on 2026-09-25" is
@@ -287,7 +290,7 @@ function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
   const preparing = phase === "loading" && downloadPct > 0
     ? `Preparing voice · ${Math.round(downloadPct * 100)}%${downloadTotal ? ` of ${aboutSize(downloadTotal)}` : ""}`
     : null;
-  const statusLabel = pttActive ? "Listening, release to send" : toolStatus ? `${toolStatus}…` : warming ? "Warming up…"
+  const statusLabel = textOnly ? "Text chat" : pttActive ? "Listening, release to send" : toolStatus ? `${toolStatus}…` : warming ? "Warming up…"
     : talk.mode === "ptt" && phase === "idle" ? holdLabel : preparing ?? PHASE_LABEL[phase];
   const statusBusy = !!toolStatus || warming;
 

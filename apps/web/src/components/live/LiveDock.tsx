@@ -26,7 +26,7 @@ import { useHydrated } from "@/lib/useHydrated";
 // model pick, devices, model download) then the full-screen in-call view — both
 // share the same TopBar + main + sidebar skeleton so the switch feels continuous.
 export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => void }) {
-  const { start, stop, prewarm, download, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel } = useLiveSession(chatId);
+  const { start, startTextOnly, stop, prewarm, download, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel } = useLiveSession(chatId);
   // Narrow selector: this component must NOT subscribe to the hot per-chunk
   // fields (captions, toolStatus, todos, usage, terminals) — InCall and
   // TranscriptPanel own those. Whole-store destructuring made the entire call
@@ -125,6 +125,11 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
             <p role="alert" className="text-body leading-relaxed text-muted-strong">{error}</p>
             <button type="button" className="rounded-full bg-call px-6 py-3 text-body font-semibold text-call-foreground" onClick={() => void start()}>
               Try again
+            </button>
+            {/* The voice loop can fail where the conversation itself still works:
+                an old browser, a slow download, a denied mic. Typing does not. */}
+            <button type="button" className="rounded-full border border-border px-6 py-3 text-body font-medium" onClick={startTextOnly}>
+              Chat without voice
             </button>
             <button type="button" className="text-label text-faint underline-offset-4 hover:underline" onClick={() => end()}>
               Back

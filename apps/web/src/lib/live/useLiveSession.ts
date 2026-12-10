@@ -173,6 +173,10 @@ export function useLiveSession(chatId: string) {
   const camBusy = useRef(false);
   const screenBusy = useRef(false);
   const assistantId = useRef<string | null>(null);
+  // A typed-only call (no voice engine): the reply's text so far, and whether a
+  // turn is still being answered (the engine's phase would say that otherwise).
+  const textBuf = useRef("");
+  const turnOpen = useRef(false);
   const permReminder = useRef<ReturnType<typeof setTimeout> | null>(null); // spoken "30s left" nudge
   const turnStartedAt = useRef(0); // notify "finished" only for turns that took real time
   const lastPreview = useRef({ text: "", at: 0 }); // predictive warm-up throttle
@@ -276,8 +280,9 @@ export function useLiveSession(chatId: string) {
     // The on-device voice worker is left running on purpose — kept warm for the
     // tab's lifetime so reopening Live is instant (no re-download / shader recompile).
     client.current = null; engine.current = null; camRef.current = null; screenRef.current = null;
+    textBuf.current = ""; turnOpen.current = false;
     // Keep `error` so the user sees why it ended; start() clears it next time.
-    set({ active: false, phase: "off", downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [] });
+    set({ active: false, phase: "off", textOnly: false, downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [] });
   }, [chatId, set]);
   teardownRef.current = teardown;
 
@@ -406,6 +411,7 @@ export function useLiveSession(chatId: string) {
         // otherwise leave the lobby's "Connecting to <agent>…" selects stuck.
         if (e.type === "error") {
           set({ error: e.message, errorCode: e.code, agentConnecting: false });
+          turnOpen.current = false;
           // Ends the reply too when no done follows (an agent that failed to start).
           engine.current?.endAgentTurn();
           // Voice-first users hear the failure/recovery — speak the whole thing
@@ -423,11 +429,17 @@ export function useLiveSession(chatId: string) {
         // Prose text drives the VOICE only; the chat transcript is filled word-by-word
         // as each chunk is spoken (onAgentText), NOT from the generated stream (which
         // races ahead) — so an interrupt leaves the panel showing only what was said.
-        if (e.type === "text_delta") { engine.current?.feedAgentDelta(e.text); return; }
+        // A typed-only call has no voice to pace it: the text is written as it arrives.
+        if (e.type === "text_delta") {
+          if (engine.current) engine.current.feedAgentDelta(e.text);
+          else if (assistantId.current) { textBuf.current += e.text; chatStore.liveText(chatId, assistantId.current, textBuf.current); }
+          return;
+        }
         // Reasoning streams into the transcript's work block (interleaved with tools).
         if (e.type === "reasoning_delta") { closeSpokenSegment(); if (assistantId.current) chatStore.liveReason(chatId, assistantId.current, e.text); return; }
         if (e.type === "done") {
           set({ toolStatus: "" });
+          turnOpen.current = false;
           engine.current?.endAgentTurn();
           // A long-running turn finished while you were in another app; quick
           // answers don't notify. Main shows it only if unfocused.
@@ -542,7 +554,7 @@ export function useLiveSession(chatId: string) {
     // re-reading the saved picks at Start raced it: a pick saved under another chatId
     // clobbered the store with "", the change-effect re-bound with no folder, and
     // the agent silently fell back — folder chip full, session empty.
-    set({ error: undefined, phase: "connecting", active: true, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", permission: null });
+    set({ error: undefined, phase: "connecting", active: true, textOnly: false, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", permission: null });
     // Unlock audio NOW, synchronously inside the click gesture. iOS Safari blocks
     // AudioContext playback that starts after an await, so priming here (before the
     // model download) is what lets the agent's voice actually play on iPhone.
@@ -685,6 +697,23 @@ export function useLiveSession(chatId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, set, teardown, ensureClient, markReady]);
 
+  // The call without its voice: the same conversation socket and typed composer,
+  // no models, no mic, no speech. Offered when the voice loop cannot run (an old
+  // browser, a failed download, a denied mic), so the website still answers.
+  const startTextOnly = useCallback(() => {
+    tornDown.current = false;
+    turnOpen.current = false;
+    textBuf.current = "";
+    set({ error: undefined, phase: "connecting", active: true, textOnly: true, warming: true });
+    try {
+      ensureClient();
+      markReady();
+    } catch (e: any) {
+      set({ error: `Couldn't open the conversation: ${String(e?.message ?? e)}` });
+      teardown("start_failed");
+    }
+  }, [set, teardown, ensureClient, markReady]);
+
   // Answer a bound agent's pending permission ask (chip tap or classified voice).
   const answerPermission = useCallback((optionId: string) => {
     const p = useLiveStore.getState().permission;
@@ -789,6 +818,8 @@ export function useLiveSession(chatId: string) {
     telemetry.track("onboarding_step", { step: "first_call_turn" });
     client.current?.userText(text, frames, wordsAt, speaker, aside, !!typed);
     turnStartedAt.current = Date.now();
+    turnOpen.current = true;
+    textBuf.current = "";
     set({ userCaption: "", userPartial: false, agentCaption: "" });
     if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
     resetTranscript(); // new turn → the word reveal starts fresh (don't carry prior spoken text)
@@ -803,8 +834,11 @@ export function useLiveSession(chatId: string) {
     const flush = (st: ReturnType<typeof useLiveStore.getState>) => {
       const eng = engine.current;
       const next = st.typedQueue[0];
-      if (sending || !next || !eng || !client.current || st.phase !== "idle" || eng.currentPhase() !== "idle"
-        || st.permission || st.elicitation || st.holdUntil || st.pttActive || !eng.openTurn(next.text)) return;
+      if (sending || !next || !client.current || st.phase !== "idle"
+        || st.permission || st.elicitation || st.holdUntil || st.pttActive) return;
+      // A typed-only call has no engine to open the turn or pace it: one answer at a time.
+      if (st.textOnly) { if (turnOpen.current) return; }
+      else if (!eng || eng.currentPhase() !== "idle" || !eng.openTurn(next.text)) return;
       sending = true;
       set({ typedQueue: useLiveStore.getState().typedQueue.filter((q) => q !== next) }); // openTurn just moved the store on
       sending = false;
@@ -1023,5 +1057,5 @@ export function useLiveSession(chatId: string) {
     engine.current?.setGate(s.talk.mode === "ptt");
   }), [pttUp]);
 
-  return { start, stop, prewarm, download, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel };
+  return { start, startTextOnly, stop, prewarm, download, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel };
 }

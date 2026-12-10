@@ -54,6 +54,9 @@ interface LiveState {
   // A pending agent elicitation (login URL / input form), one at a time.
   elicitation: ElicitationWire | null;
   typedQueue: TypedDraft[];
+  /** A call with no voice loop: typed turns only, because this browser cannot run
+   *  the models (the call says why). No mic, no orb speech, no captions. */
+  textOnly: boolean;
   error?: string;
   /** Why `error` happened, when the brain said. Cleared by any write of `error` that does not carry one. */
   errorCode?: ErrorClass;
@@ -116,6 +119,7 @@ export const useLiveStore = create<LiveState>((set) => ({
   terminals: {},
   elicitation: null,
   typedQueue: [],
+  textOnly: false,
   mics: [],
   cams: [],
   set: (p) => set("error" in p && !("errorCode" in p) ? { ...p, errorCode: undefined } : p),
