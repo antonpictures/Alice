@@ -57,7 +57,11 @@ function runAction<T = ActionReply>(rootDir: string, op: string, payload: unknow
   });
 }
 
-const relPath = (v: unknown) => String(v ?? "").trim() || fail("No path given.");
+/** Path as given, whitespace intact: folder names may end in a space ("DELETE ME "). Only emptiness is rejected. */
+const relPath = (v: unknown) => {
+  const s = String(v ?? "");
+  return s.trim() ? s : fail("No path given.");
+};
 /** Project sessions, plus whole-computer mode (fence at /). Flow's home fence stays out. */
 const inProject = (s: { workspace?: () => string; fence?: () => string }) => !!s.workspace && (!s.fence || s.fence() === "/");
 /** The workspace root as the confined base, and an abs path back to its workspace-relative form. */

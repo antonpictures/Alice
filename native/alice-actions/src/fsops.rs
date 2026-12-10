@@ -119,10 +119,38 @@ fn timestamp_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// Resolve a path that may not exist verbatim: speech can never produce a
+/// trailing space, but folders can have one ("DELETE ME "). If the exact
+/// path is missing, look in its parent for an entry whose name differs only
+/// by surrounding whitespace or case, and use that.
+fn resolve_existing(root: &Path, rel: &str) -> Result<std::path::PathBuf, String> {
+    let target = confine(root, rel)?;
+    if target.exists() {
+        return Ok(target);
+    }
+    let parent = target
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| root.to_path_buf());
+    let want = target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if let Ok(entries) = std::fs::read_dir(&parent) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.trim() == want.trim() || name.eq_ignore_ascii_case(&want) {
+                return Ok(entry.path());
+            }
+        }
+    }
+    Ok(target)
+}
+
 /// Delete = move into `<root>/.alice-trash/<ts>-<name>`. Nothing is unlinked
 /// by a model-facing op; undo is a rename back.
 pub fn delete(root: &Path, args: &DeleteArgs) -> FsResult {
-    let target = match confine(root, &args.path) {
+    let target = match resolve_existing(root, &args.path) {
         Ok(p) => p,
         Err(e) => return err_result(e),
     };
@@ -173,7 +201,7 @@ pub fn delete(root: &Path, args: &DeleteArgs) -> FsResult {
 }
 
 pub fn move_path(root: &Path, args: &MoveArgs) -> FsResult {
-    let from = match confine(root, &args.from) {
+    let from = match resolve_existing(root, &args.from) {
         Ok(p) => p,
         Err(e) => return err_result(e),
     };
@@ -266,6 +294,17 @@ pub(crate) mod tests {
         let trashed = r.trashed.expect("trash path");
         assert!(trashed.starts_with(".alice-trash/"), "{trashed}");
         assert!(t.0.join(&trashed).exists());
+    }
+
+    #[test]
+    fn delete_finds_trailing_space_name_from_speech() {
+        let t = TempRoot::new("trailingspace");
+        std::fs::create_dir_all(t.0.join("DELETE ME ")).unwrap();
+        std::fs::write(t.0.join("DELETE ME /note.txt"), "x").unwrap();
+        // Speech can never produce the trailing space; the hands must still find it.
+        let r = delete(&t.0, &DeleteArgs { path: "DELETE ME".into() });
+        assert!(r.ok, "{:?}", r.error);
+        assert!(!t.0.join("DELETE ME ").exists());
     }
 
     #[test]

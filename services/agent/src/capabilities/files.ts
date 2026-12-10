@@ -55,7 +55,11 @@ export function within(ctx: Pick<ToolCtx, "workspace" | "fence">, rel: string): 
   return confine(fence, target) ?? fail("That path is outside your home folder, which is not allowed.");
 }
 
-const relPath = (args: { path?: unknown }) => String(args?.path ?? "").trim() || fail("No file path given.");
+/** Path as given, whitespace intact (a folder name may end in a space). Only emptiness is rejected. */
+const relPath = (args: { path?: unknown }) => {
+  const s = String(args?.path ?? "");
+  return s.trim() ? s : fail("No file path given.");
+};
 const hasWorkspace = (s: { workspace?: () => string }) => !!s.workspace;
 
 /** The file's text, when `find` appears in it exactly once. */
