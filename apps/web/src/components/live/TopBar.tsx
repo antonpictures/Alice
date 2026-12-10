@@ -11,6 +11,7 @@ import { useUi } from "@/lib/uiStore";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, isNonMacDesktop, SETTINGS_KEYS } from "@/lib/platform";
+import { useAssistantName } from "@/lib/assistantName";
 import { perf } from "@/lib/live/perf";
 
 // Compact context/cost readout from the latest turn (ACP usage_update or the
@@ -95,6 +96,7 @@ const noDrag = isDesktop ? "[-webkit-app-region:no-drag]" : "";
 export function TopBar() {
   const openSettings = useUi((s) => s.openSettings);
   const toggleHistory = useUi((s) => s.toggleHistory);
+  const assistantName = useAssistantName();
 
   return (
     // Three zones: [history + logo] · [centered agent cluster that grows outward] ·
@@ -116,7 +118,7 @@ export function TopBar() {
         </Tooltip>
         <div className="flex min-w-0 items-center gap-2 px-2">
           <OpenLiveOrb size={26} />
-          <span className="truncate text-callout font-semibold tracking-tight">OpenLive</span>
+          <span className="truncate text-callout font-semibold tracking-tight">{assistantName}</span>
         </div>
         <ThreadPill className="hidden md:flex" />
       </div>

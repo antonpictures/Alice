@@ -211,7 +211,6 @@ export default function Home() {
                     <ChatStatusChip />
                   </div>
                 )}
-                {isHosted() && <HostedSignIn />}
               </div>
 
               <footer className="mt-6 flex shrink-0 items-center justify-center text-caption text-faint">
@@ -242,21 +241,3 @@ export default function Home() {
   );
 }
 
-/** Hosted only: a quiet way to keep calls across visits (and to add an API key).
- *  Nothing blocks the call itself; it is a link, not a door. Hidden once signed in. */
-function HostedSignIn() {
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/auth/me")
-      .then((r) => { if (live) setSignedIn(r.ok); })
-      .catch(() => { if (live) setSignedIn(false); });
-    return () => { live = false; };
-  }, []);
-  if (signedIn !== false) return null;
-  return (
-    <a href="/signin" className="text-label text-faint underline-offset-4 hover:underline">
-      Sign in to keep your calls, or call free right now
-    </a>
-  );
-}
