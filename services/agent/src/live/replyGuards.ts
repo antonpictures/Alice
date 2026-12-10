@@ -94,7 +94,11 @@ const ACTION_CLAIM =
 /** "Done — …", "it's now in the trash", "the folder has been moved". */
 const DONE_SHAPE =
   /(?:^|[.!?]\s+)done\b|\b(?:is|are|was|were|has been|have been) (?:now )?(?:deleted|moved|saved|created|sent|updated|removed|in the trash)\b|,\s*(?:deleted|moved|saved|created|sent|updated|removed)\b/i;
-export const claimsUnbackedAction = (said: string): boolean => ACTION_CLAIM.test(said) || DONE_SHAPE.test(said);
+/** "I can certainly build…", "I'm going to name it…" — an offer/announcement
+ *  of work instead of the work: with no tool behind it, it is a claim. */
+const ACTION_OFFER =
+  /\bi can (?:certainly |definitely )?(?:build|create|write|make|delete|remove|open|save|send|schedule|move|rename|update)\b|\bi(?:'m| am) going to (?:build|create|write|make|put|place|name|delete|move|open|save)\b/i;
+export const claimsUnbackedAction = (said: string): boolean => ACTION_CLAIM.test(said) || DONE_SHAPE.test(said) || ACTION_OFFER.test(said);
 
 /** The user's turn reads as a request to do something (so a claim is expected to be backed). */
 const REQUEST_INTENT =

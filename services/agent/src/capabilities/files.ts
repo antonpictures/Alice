@@ -122,6 +122,9 @@ const writeFileTool: Tool<{ path: string; content: string }, null> = {
   description: "Create a new file or overwrite an existing one at a workspace-relative path (home folder when none is picked) or, in whole-computer mode, an absolute path anywhere. The user is asked to approve before anything is written.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Relative path inside the workspace" }, content: { type: "string", description: "The full file contents to write" } }, required: ["path", "content"], additionalProperties: false },
   available: hasWorkspace,
+  promptGuidelines: [
+    "When asked to build or create something, call write_file in that same reply with the complete file content — a plan in words is not the file. A small complete file beats a big unfinished one. After writing, verify with read_file or run_command (ls/cat) before saying it exists.",
+  ],
   confirm: (a) => `create or overwrite ${String(a.path ?? "").trim()} (${String(a.content ?? "").length} chars) in your workspace`,
   precheck: (args, ctx) => { within(ctx, relPath(args)); },
   async execute(args, ctx) {
