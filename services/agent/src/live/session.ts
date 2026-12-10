@@ -159,12 +159,18 @@ export class LiveSession {
   constructor(private ws: WebSocket, private chatId: string, private lang?: LanguageCode, device = false) {
     // What the call can reach. The client answers every bridge op; the camera
     // frame for the device comes from the share the call already holds.
+    // ALICE_FULL_COMPUTER=1 (the Desktop launcher sets it): the whole
+    // computer is the working folder — fence at /, and the workspace
+    // defaults to / until a folder is picked, after which relative paths
+    // start in that folder while absolute paths anywhere still work.
+    const wholeComputer = ["1", "true"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
     this.toolSession = {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),
       share: { showing: () => (this.screenOn ? "screen" : this.cameraOn ? "camera" : null), frame: () => this.requestFrame() },
       // Read live, so the file tools track a folder change mid-call.
-      workspace: () => this.boundCwd,
+      workspace: () => this.boundCwd || (wholeComputer ? "/" : ""),
+      ...(wholeComputer ? { fence: () => "/" } : {}),
       emit: (e) => this.toolEmit(e),
       elicit: (req) => this.askElicitation(req),
       ...(device && { device: bridgedDevice((arg) => this.bridge("flow_device", arg, DEVICE_TIMEOUT_MS), async () => (this.cameraOn ? this.requestFrame() : null)) }),

@@ -43,6 +43,75 @@ fn err_result(e: String) -> FsResult {
     }
 }
 
+/// OS system areas stay out of reach even in whole-computer mode (root `/`):
+/// she works everywhere the user owns, never in the OS itself.
+const PROTECTED_PREFIXES: [&str; 10] = [
+    "/System/",
+    "/usr/",
+    "/bin/",
+    "/sbin/",
+    "/etc/",
+    "/private/etc/",
+    "/private/var/db/",
+    "/var/db/",
+    "/dev/",
+    "/proc/",
+];
+
+pub(crate) fn is_protected(p: &Path) -> bool {
+    let s = p.to_string_lossy();
+    PROTECTED_PREFIXES.iter().any(|pre| s.starts_with(pre))
+}
+
+/// The path as the OS sees it: deepest existing ancestor canonicalized
+/// (symlinks resolved) with the not-yet-existing remainder re-appended.
+fn resolved_for_check(abs: &Path) -> std::path::PathBuf {
+    let mut probe = abs.to_path_buf();
+    let mut rest: Vec<std::ffi::OsString> = Vec::new();
+    while !probe.exists() {
+        match probe.file_name() {
+            Some(name) => {
+                rest.push(name.to_os_string());
+                probe.pop();
+            }
+            None => break,
+        }
+    }
+    let mut out = probe.canonicalize().unwrap_or(probe);
+    for part in rest.iter().rev() {
+        out.push(part);
+    }
+    out
+}
+
+fn protected_refusal(abs: &Path) -> Option<String> {
+    if is_protected(abs) || is_protected(&resolved_for_check(abs)) {
+        Some(format!(
+            "refusing: {} is a protected system path",
+            abs.display()
+        ))
+    } else {
+        None
+    }
+}
+
+/// `<root>/.alice-trash`, falling back to `~/.alice-trash` when the root
+/// itself is not writable (whole-computer mode at `/`).
+fn trash_dir_for(base: &Path) -> Result<std::path::PathBuf, String> {
+    let primary = base.join(".alice-trash");
+    match std::fs::create_dir_all(&primary) {
+        Ok(()) => return Ok(primary),
+        Err(_) => {}
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let fallback = Path::new(&home).join(".alice-trash");
+        return std::fs::create_dir_all(&fallback)
+            .map(|()| fallback)
+            .map_err(|e| format!("cannot create a trash folder: {e}"));
+    }
+    Err("cannot create a trash folder".into())
+}
+
 fn timestamp_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -57,6 +126,9 @@ pub fn delete(root: &Path, args: &DeleteArgs) -> FsResult {
         Ok(p) => p,
         Err(e) => return err_result(e),
     };
+    if let Some(e) = protected_refusal(&target) {
+        return err_result(e);
+    }
     let base = match root.canonicalize() {
         Ok(b) => b,
         Err(e) => return err_result(format!("folder unavailable: {e}")),
@@ -68,10 +140,10 @@ pub fn delete(root: &Path, args: &DeleteArgs) -> FsResult {
         return err_result(format!("no such file or folder: {}", args.path));
     }
     let is_dir = target.is_dir();
-    let trash_dir = base.join(".alice-trash");
-    if let Err(e) = std::fs::create_dir_all(&trash_dir) {
-        return err_result(format!("cannot create trash folder: {e}"));
-    }
+    let trash_dir = match trash_dir_for(&base) {
+        Ok(d) => d,
+        Err(e) => return err_result(e),
+    };
     let name = target
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -102,6 +174,9 @@ pub fn move_path(root: &Path, args: &MoveArgs) -> FsResult {
         Ok(p) => p,
         Err(e) => return err_result(e),
     };
+    if let Some(e) = protected_refusal(&from).or_else(|| protected_refusal(&to)) {
+        return err_result(e);
+    }
     if !from.exists() {
         return err_result(format!("no such file or folder: {}", args.from));
     }
@@ -130,6 +205,9 @@ pub fn mkdir(root: &Path, args: &MkdirArgs) -> FsResult {
         Ok(p) => p,
         Err(e) => return err_result(e),
     };
+    if let Some(e) = protected_refusal(&target) {
+        return err_result(e);
+    }
     match std::fs::create_dir_all(&target) {
         Ok(()) => FsResult {
             ok: true,
@@ -207,6 +285,15 @@ pub(crate) mod tests {
             &MoveArgs { from: "sub/deep/b.txt".into(), to: "sub/deep/b.txt".into() },
         );
         assert!(!clash.ok);
+    }
+
+    #[test]
+    fn protected_system_paths_refused_even_at_root() {
+        let r = delete(Path::new("/"), &DeleteArgs { path: "etc/passwd".into() });
+        assert!(!r.ok);
+        assert!(r.error.unwrap().contains("protected"), "must name the protection");
+        let r = mkdir(Path::new("/"), &MkdirArgs { path: "usr/local/x".into() });
+        assert!(!r.ok);
     }
 
     #[test]

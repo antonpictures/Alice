@@ -87,6 +87,14 @@ describe("coding hands (actions)", () => {
     await expect(tool("move_path").execute({ from: "a", to: "b" }, ctx)).rejects.toThrow(/not built/);
   });
 
+  it("whole-computer fence (/) unlocks the mutating hands; a home fence does not", () => {
+    const del = tool("delete_path");
+    expect(del.available?.({ workspace: () => "/", fence: () => "/" } as never)).toBe(true);
+    expect(del.available?.({ workspace: () => "/Users/x", fence: () => "/Users/x" } as never)).toBe(false);
+    expect(del.available?.({ workspace: () => "/proj" } as never)).toBe(true);
+    expect(del.available?.({} as never)).toBe(false);
+  });
+
   it("mutating hands confirm; skill reads do not", () => {
     expect(tool("delete_path").confirm?.({ path: "Pong" })).toContain("trash");
     expect(tool("run_command").confirm?.({ argv: ["cargo", "test"] })).toContain("cargo test");

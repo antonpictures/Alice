@@ -22,9 +22,12 @@ Exit 0 = ok (run reports its own exit code in JSON), 1 = refused/failed,
 - **Confinement**: every path must be relative and resolve inside `--root`,
   lexically and through symlinked ancestors. The TS layer fences too;
   this re-checks independently.
-- **Delete is a move**: into `<root>/.alice-trash/<timestamp>-<name>`.
-  Nothing model-facing unlinks; undo is a rename back. Refuses the root
-  itself and existing-name collisions.
+- **Delete is a move**: into `<root>/.alice-trash/<timestamp>-<name>`
+  (falling back to `~/.alice-trash` when the root itself is unwritable,
+  e.g. whole-computer mode at `/`). Nothing model-facing unlinks; undo is
+  a rename back. Refuses the root itself, name collisions, and protected
+  OS paths (`/System`, `/usr`, `/bin`, `/sbin`, `/etc`, `/dev`, …) even
+  when the root is `/`.
 - **Run has no shell**: argv array executed directly, allowlisted binaries
   only (`cargo rustc node pnpm npm npx python3 git ls echo cat pwd`),
   cwd confined to the root, kills at timeout (default 120s, max 600s),
@@ -42,3 +45,12 @@ cargo test       # 10 unit tests (fsops, run, skills)
 
 Build for the app: `cargo build --release` in this directory; the TS
 bridge finds `target/release/alice-actions` (override: `ALICE_ACTIONS_BIN`).
+
+## Whole-computer mode
+
+`ALICE_FULL_COMPUTER=1` (set by the Desktop `OpenLive.command` launcher):
+the chat session's fence becomes `/` and its workspace defaults to `/`
+until a folder is picked (relatives then start in that folder; absolute
+paths work anywhere). Mutating hands unlock under that fence; Flow's
+home fence stays excluded. System paths above remain refused in Rust,
+and every mutating call still asks the user first (`confirm` lines).
