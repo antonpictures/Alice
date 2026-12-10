@@ -166,7 +166,7 @@ export function HistorySidebar() {
       {open && (
       // Drags left to put away, from anywhere but a field (where a drag selects
       // text). A drag that ends over a row is not a click on it.
-      <motion.aside key="drawer" ref={root} role="dialog" aria-modal="true" aria-label="History" onKeyDown={walk}
+      <motion.aside key="drawer" ref={root} role="dialog" aria-modal="true" aria-label="Conversations" onKeyDown={walk}
         initial={{ x: "-105%", opacity: 0.6 }} animate={{ x: 0, opacity: 1 }} exit={{ x: "-105%", opacity: 0.6, transition: reduce ? leave : { ...smooth, opacity: leave } }}
         transition={{ ...smooth, opacity: fade }}
         drag="x" dragListener={false} dragControls={drag} dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 1, right: 0 }} dragMomentum={false}
@@ -179,15 +179,15 @@ export function HistorySidebar() {
         // macOS's traffic lights, and short of Windows' and Linux's at the right.
         className={cn(sidePanel(true), "fixed bottom-3 left-3 z-drawer w-[min(22.5rem,calc(100%-1.5rem))] overflow-hidden",
           isMacDesktop ? "top-14" : "top-3", isNonMacDesktop && "max-w-[calc(100%-var(--spacing-window-controls)-1.5rem)]")}>
-        <SidePanelHeader title="History" className={cn(isDesktop && "[-webkit-app-region:drag]")}>
-          <Tooltip label="Close history" className={cn(isDesktop && "[-webkit-app-region:no-drag]")}>
-            <Button variant="ghost" size="sm" icon onClick={close} aria-label="Close history"><X /></Button>
+        <SidePanelHeader title="Conversations" className={cn(isDesktop && "[-webkit-app-region:drag]")}>
+          <Tooltip label="Close conversations" className={cn(isDesktop && "[-webkit-app-region:no-drag]")}>
+            <Button variant="ghost" size="sm" icon onClick={close} aria-label="Close conversations"><X /></Button>
           </Tooltip>
         </SidePanelHeader>
 
         <div className="flex shrink-0 flex-col gap-2.5 px-3 pb-2" data-tour="history-actions">
           <Input type="search" icon={<Search />} value={query} onChange={(e) => { if (!query && e.target.value) featureUsed("n_history_search"); setQuery(e.target.value); }} placeholder="Search conversations and folders" spellCheck={false}
-            aria-label="Search history" onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} />
+            aria-label="Search conversations" onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} />
           <Segmented label="Which sessions to show" size="sm" className="grid w-full"
             value={filter} onChange={setFilter} options={SESSION_FILTERS} />
           {hidden.size > 0 && (
@@ -200,7 +200,7 @@ export function HistorySidebar() {
         {/* layoutScroll: the gliding rows are measured inside this scroller. */}
         <motion.div ref={list} layoutScroll className="openlive-scroll min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
           {isLoading && <SkeletonRows />}
-          {error && <p className="px-3 py-6 text-label text-muted-foreground">Couldn&apos;t read Chat&apos;s history.</p>}
+          {error && <p className="px-3 py-6 text-label text-muted-foreground">Couldn&apos;t read your conversations.</p>}
           {!isLoading && !error && rows.length === 0 && (
             <div className="animate-fade-in flex flex-col items-center gap-1.5 px-6 py-12 text-center">
               <MessagesSquare className="mb-1 size-5 text-faint" aria-hidden />
@@ -353,7 +353,7 @@ function ChatRow({ c, cwd, folder, now, selected, resume, rise }: { c: HistoryCh
 function SkeletonRows() {
   return (
     <div role="status" className="ol-skeleton pt-9">
-      <span className="sr-only">Loading history</span>
+      <span className="sr-only">Loading conversations</span>
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} aria-hidden className="flex min-h-14 items-center gap-2.5 px-2.5">
           <span className="size-[1.625rem] shrink-0 rounded-md bg-foreground/[0.06]" />

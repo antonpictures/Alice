@@ -22,6 +22,8 @@
   --color-border-heavy: var(--border-heavy);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-call: var(--call);
+  --color-call-foreground: var(--call-foreground);
   --color-accent-soft: var(--accent-soft);
   --color-arc: var(--arc);
   --color-arc-soft: var(--arc-soft);
@@ -186,6 +188,10 @@
   --border-heavy: rgba(0, 0, 0, 0.22);
   --accent: #2f6fed;
   --accent-foreground: #ffffff;
+  /* The green Call fill. --success (#16a34a) holds white at only 3.3:1, so the
+     light fill borrows --success-text's darker green, which holds it at 5.0:1. */
+  --call: #15803d;
+  --call-foreground: #ffffff;
   --accent-soft: rgba(47, 111, 237, 0.10);
   --arc: #e2701f;
   --arc-soft: rgba(226, 112, 31, 0.12);
@@ -289,6 +295,9 @@
   --border-heavy: rgba(255, 255, 255, 0.14);
   --accent: #5b9dff;
   --accent-foreground: #0b0b0c;
+  /* Dark --success is bright enough to hold near-black text at 9.2:1. */
+  --call: #40c977;
+  --call-foreground: #0b0b0c;
   --accent-soft: rgba(91, 157, 255, 0.14);
   --arc: #ff8a3d;
   --arc-soft: rgba(255, 138, 61, 0.16);

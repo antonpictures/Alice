@@ -42,7 +42,7 @@ export function ThreadPill({ className }: { className?: string }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1", className)}>
       <Tooltip label={title} truncated>
-        <button type="button" onClick={toggleHistory} aria-label={`Conversation: ${title}. Open history`}
+        <button type="button" onClick={toggleHistory} aria-label={`Conversation: ${title}. Open conversations`}
           className={cn(pill, "min-w-0 max-w-[18rem] truncate font-medium hover:text-foreground")}>
           <MessagesSquare aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">{title}</span>

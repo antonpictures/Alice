@@ -129,7 +129,7 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
     // so only Chat's, whose drawer opens over them, stays.
     for (const m of ["chat", "flow", "dictate"] as const satisfies readonly AppMode[]) {
       if (liveOpen && m !== "chat") continue;
-      out.push({ id: `history-${m}`, label: `Open ${MODE_LABEL[m]} history`, group: "Actions", icon: History, keywords: "history past sessions conversations dictations resume search",
+      out.push({ id: `history-${m}`, label: m === "chat" ? "Open conversations" : `Open ${MODE_LABEL[m]} history`, group: "Actions", icon: History, keywords: "history past sessions conversations dictations resume search",
         run: () => { leaveSettings(); if (!chatShown || m !== "chat") ui.setMode(m); if (m === "chat") ui.setHistoryOpen(true); else focusHistorySearch(m); } });
     }
     out.push({ id: "tours", label: "Show me around again", group: "Actions", icon: Compass, keywords: "tour welcome setup first run onboarding replay help",

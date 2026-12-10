@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, stagger, useReducedMotion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Settings2, History, Plus } from "lucide-react";
+import { MessagesSquare, Phone, Settings2 } from "lucide-react";
 import { animateAll, EXIT, FADE, GENTLE, SHEET, SMOOTH } from "@/lib/motion";
 import { APP_MODES, useUi } from "@/lib/uiStore";
 import { LiveDock } from "@/components/live/LiveDock";
@@ -22,7 +22,7 @@ import { useLiveStore } from "@/lib/live/liveStore";
 import { useDefaultAgent, useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { loadModels, modelsCached, modelsReady } from "@/lib/live/models";
 import { wirePanelCmdRouter } from "@/lib/live/panelBridge";
-import { ModeStart, ModeSwitch, SwitchHole, useSwitchModes } from "@/components/flow/ModeSwitch";
+import { ModeSwitch, SwitchHole, useSwitchModes } from "@/components/flow/ModeSwitch";
 import { flowBridge } from "@/lib/flow/bridge";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -189,15 +189,12 @@ export default function Home() {
                   <p className="ol-hero-tag max-w-sm text-callout leading-relaxed text-muted-foreground">
                     The superintelligence you can call.
                   </p>
-                  <p className="ol-hero-tag max-w-sm text-label leading-relaxed text-faint">
-                    <ModeStart mode="chat" />
-                  </p>
                 </div>
                 <div className="ol-hero-cta flex flex-wrap items-center justify-center gap-3">
-                  <Button variant="primary" size="lg" onClick={startNew} data-tour="new"><Plus /> New</Button>
+                  <Button variant="call" size="lg" onClick={startNew} data-tour="new"><Phone /> Call</Button>
                   <Tooltip label="Browse and resume past conversations">
                     <Button size="lg" onClick={() => setHistoryOpen(true)} data-tour="resume">
-                      <History /> History
+                      <MessagesSquare /> Conversations
                     </Button>
                   </Tooltip>
                   <Tooltip label="Settings" keys={SETTINGS_KEYS}>
@@ -205,7 +202,7 @@ export default function Home() {
                   </Tooltip>
                 </div>
                 {/* Who a new conversation talks to: your API key or a coding agent. Carried
-                    into New. Beside it, whether a call would start, as Flow's and Dictate's homes say. */}
+                    into Call. Beside it, whether a call would start, as Flow's and Dictate's homes say. */}
                 <div className="ol-hero-sub flex max-w-full flex-wrap items-center justify-center gap-2 text-label text-faint">
                   <span data-tour="talk-to" className="flex min-w-0 max-w-full items-center gap-2">Who answers <AgentSelect up pending={defaultPending} /></span>
                   <ChatStatusChip />
@@ -219,8 +216,8 @@ export default function Home() {
               <SpotlightTour id="home" active={!liveOpen} steps={[
                 ...(switchModes.length > 1 ? [{ target: "mode" as const, concept: "modes" as const, title: "Two ways to talk", body: `${switchModes.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` }] : []),
                 { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
-                { target: "new", title: "Start a conversation", body: "New opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
-                { target: "resume", title: "Everything is saved", body: "History lists every conversation by project folder, including sessions from the agent's own CLI." },
+                { target: "new", title: "Start a conversation", body: "Call opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
+                { target: "resume", title: "Everything is saved", body: "Conversations lists every conversation by project folder, including sessions from the agent's own CLI." },
               ]} />
             </div>
           </motion.main>

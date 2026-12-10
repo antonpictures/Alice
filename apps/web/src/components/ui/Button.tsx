@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 // the same height as its text siblings, so a row of mixed buttons lines up.
 // Heights come from the spacing tokens (sm 28 / md 36 / lg 44).
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "accent" | "destructive";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "accent" | "destructive" | "call";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANT: Record<ButtonVariant, string> = {
@@ -15,6 +15,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   /** A ghost that is the way out of a notice: Undo, Retry now. */
   accent: "text-link-foreground enabled:hover:bg-accent-soft",
   destructive: "bg-destructive-fill text-white enabled:hover:brightness-110",
+  /** The green way into a call (the home hero), mirror of destructive's hang-up. */
+  call: "bg-call text-call-foreground shadow-primary enabled:hover:brightness-110",
 };
 
 const SIZE: Record<ButtonSize, { text: string; icon: string }> = {
