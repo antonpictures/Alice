@@ -23,9 +23,10 @@
 
 import type { WaveOrbMood, WaveOrbState } from "./waveOrb";
 
-/** Ball diameter (CSS px) at and above which an orb grows a face. Below it the
- *  brand marks stay plain glass: at 26 px a face is mush. */
-export const ORB_FACE_MIN_SIZE = 80;
+/** Ball diameter (CSS px) at and above which an orb grows a face. The owner
+ *  wants the eyes everywhere — the Thinking pill, call history, top bar —
+ *  so the threshold sits at favicon size; below it stays plain glass. */
+export const ORB_FACE_MIN_SIZE = 12;
 
 export interface FacePose {
   /** Eye openness before the blink, ~0.45 (tired) to ~1.1 (wide). */
