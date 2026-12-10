@@ -23,6 +23,7 @@ import { PrivacySettings } from "./PrivacySettings";
 import { FlowSettings } from "@/components/flow/FlowSettings";
 import { modeCopy } from "@/components/flow/ModeSwitch";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { useAssistantName } from "@/lib/assistantName";
 import { animateAll, EXIT, FADE, GENTLE, SMOOTH, useMotionTokens } from "@/lib/motion";
 import { cn } from "@/lib/cn";
 import { desktopPlatform, isDesktop, isMacDesktop, isNonMacDesktop, MOD } from "@/lib/platform";
@@ -79,7 +80,11 @@ export function SettingsPage() {
   const welcomeOwed = useOnboarding((s) => !s.welcomed && !s.tours.includes("home"));
   const closeStore = useUi((s) => s.closeSettings);
   const wantTab = useUi((s) => s.settingsTab);
-  const origin = useUi((s) => s.settingsOrigin);
+  const originRaw = useUi((s) => s.settingsOrigin);
+  // Settings opened over a call says "Back to <her name>", not the product's
+  // old name: the assistant is Alice (or whatever she was renamed to).
+  const assistantName = useAssistantName();
+  const origin = originRaw === "OpenLive" ? assistantName : originRaw;
   const [visible, setVisible] = useState(false);
   const [tab, setTab] = useState<TabId>("general");
   const root = useRef<HTMLDivElement>(null);

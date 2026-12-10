@@ -119,6 +119,26 @@ export function AgentBar() {
   );
 }
 
+/** The website's offer, in place of the model and effort menus: SIFTA's own
+ *  inference (free, on SIFTA's computer), or the person's own API key once they
+ *  pasted one in Settings. What runs is what the site offers; there is nothing
+ *  to pick. */
+function HostedOffer() {
+  const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
+  const own = providers.find((p) => p.hasKey);
+  const ownName = own ? BUILTIN_PROVIDERS.find((p) => p.id === own.kind)?.name ?? own.kind : null;
+  return (
+    <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
+      <Tooltip label={ownName ? `Your own key: ${ownName}` : "Free: the model runs on SIFTA's computer."} className="flex max-w-full">
+        <span className={cn(pill, "min-w-0")}>
+          <Cpu aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span data-chip-label className="min-w-0 truncate">{ownName ?? "SIFTA"}</span>
+        </span>
+      </Tooltip>
+    </div>
+  );
+}
+
 /** API mode's side of the bar: the model, and how hard it thinks when the model
  *  can. Both are the shared API-mode settings, read at the start of every turn,
  *  so a change applies from the next reply. API mode has no modes to offer: its
@@ -135,6 +155,7 @@ export function ApiBar() {
     onError: () => toast("Couldn’t save that choice. Try again."),
   });
   if (boundAgent) return null;
+  if (isHosted()) return <HostedOffer />;
 
   const picked = settings?.liveModel ?? "";
   const model = models.find((m) => m.id === (picked || running));

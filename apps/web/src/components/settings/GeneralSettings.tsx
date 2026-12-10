@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { Monitor, Sun, Moon, Keyboard } from "lucide-react";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
 import { api } from "@/lib/api";
 import { useUi } from "@/lib/uiStore";
 import { desktopPlatform, isDesktop, MOD } from "@/lib/platform";
@@ -15,8 +16,9 @@ import { setZoom, useZoom, zoomLabel } from "@/lib/zoom";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { cn } from "@/lib/cn";
 import { Section } from "./Section";
-import { OneLine, QueryState } from "./common";
+import { OneLine, QueryState, StatusDot } from "./common";
 import { HowYouTalk } from "./HowYouTalk";
+import { ProviderKeyField } from "./ProviderKeyField";
 
 const THEMES = [
   { id: "system", label: "System", icon: Monitor },
@@ -228,6 +230,47 @@ function AccountRow() {
   );
 }
 
+/** Hosted only: what answers your calls. SIFTA's own inference is the offer
+ *  (free, on SIFTA's computer); your own provider key is the alternative, set up
+ *  here in one place: pick the provider, paste the key, the site does the rest.
+ *  No model menu: what the site offers is what runs. */
+function HostedInference() {
+  const qc = useQueryClient();
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
+  const own = providers.find((p) => p.hasKey);
+  const sifta = ((settings as Record<string, string> | undefined)?.liveProviderId || "ollama") === "ollama";
+  const [pick, setPick] = useState("openai");
+  const save = useMutation({
+    mutationFn: (patch: Record<string, string>) => api.updateSettings(patch),
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["models"] }); },
+    onError: () => toast("Couldn’t save that. Try again."),
+  });
+  // The site sets it up for them: a key just pasted becomes the provider in
+  // use, with its recommended model. SIFTA stays the default until then.
+  useEffect(() => {
+    if (own && sifta && !save.isPending) save.mutate({ liveProviderId: own.kind, liveModel: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a newly saved key moves it
+  }, [own?.kind, sifta]);
+  return (
+    <Section id="set-general-inference" title="Inference" desc="Who answers your calls on this website.">
+      <ListGroup>
+        <ListRow label="SIFTA" detail={sifta ? "In use: free, runs on SIFTA's computer" : "Free, runs on SIFTA's computer"}>
+          {sifta ? <StatusDot tone="success">In use</StatusDot> : <Button size="sm" onClick={() => save.mutate({ liveProviderId: "ollama" })}>Use</Button>}
+        </ListRow>
+        <ListRow label="Your own API" detail="Pick your provider and paste its key. The site sets it up.">
+          <div className="flex min-w-0 basis-full flex-col gap-2">
+            <Select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Your provider">
+              {BUILTIN_PROVIDERS.filter((p) => !p.keyless).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+            <ProviderKeyField key={pick} kind={pick} />
+          </div>
+        </ListRow>
+      </ListGroup>
+    </Section>
+  );
+}
+
 export function GeneralSettings() {
   const openShortcuts = useUi((s) => s.setShortcutsOpen);
   const hosted = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
@@ -240,6 +283,7 @@ export function GeneralSettings() {
           </ListGroup>
         </Section>
       )}
+      {hosted && <HostedInference />}
       <Section id="set-general-appearance" title="Appearance" desc="Applies everywhere, instantly.">
         <ListGroup>
           <ListRow label="Theme"><ThemePicker /></ListRow>

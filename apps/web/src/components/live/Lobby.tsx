@@ -226,7 +226,7 @@ export function Lobby(props: LobbyProps) {
     </div>
   ) : (
     <div className="flex flex-col items-center gap-2">
-      <Button variant="primary" size="lg" className="min-w-[12.5rem] max-w-full" onClick={pressStart} disabled={needFolder || !!agentGap || folderGap || keyGap}>
+      <Button variant="call" size="lg" className="min-w-[12.5rem] max-w-full" onClick={pressStart} disabled={needFolder || !!agentGap || folderGap || keyGap}>
         Start
       </Button>
       {/* Pre-call verification: every gap that would break the call is surfaced HERE,

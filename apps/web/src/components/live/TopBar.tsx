@@ -11,6 +11,7 @@ import { useUi } from "@/lib/uiStore";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, isNonMacDesktop, SETTINGS_KEYS } from "@/lib/platform";
+import { isHosted } from "@/lib/hosted";
 import { useAssistantName } from "@/lib/assistantName";
 import { perf } from "@/lib/live/perf";
 
@@ -124,7 +125,9 @@ export function TopBar() {
       </div>
       <div className={cn("flex min-w-0 items-center justify-center gap-1.5 @max-4xl/top:[&_[data-chip-label]]:sr-only", noDrag)}>
         <WorkspacePill />
-        <div className="min-w-0"><AgentSelect /></div>
+        {/* The website offers what it runs (SIFTA, or your own API): no coding
+            agent to pick there, and the hosted agent has none to offer. */}
+        {!isHosted() && <div className="min-w-0"><AgentSelect /></div>}
         <AgentBar />
         <ApiBar />
         <UsageChip />
