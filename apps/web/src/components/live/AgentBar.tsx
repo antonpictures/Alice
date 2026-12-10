@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, pill, Tooltip } from "@/components/ui";
+import { isHosted } from "@/lib/hosted";
 import { isDesktop, basename, bridge } from "@/lib/platform";
 import { effortName } from "./SetupControls";
 
@@ -65,7 +66,9 @@ export function WorkspacePill() {
   const activeChatId = useUi((s) => s.activeChatId);
   const boundAgent = useLiveStore((s) => s.boundAgent);
   const boundCwd = useLiveStore((s) => s.boundCwd);
-  if (!boundAgent || !activeChatId) return null;
+  // The website has no folder picker: a call there runs in the person's own
+  // folder on the server, chosen for them. The desktop app keeps the pill.
+  if (isHosted() || !boundAgent || !activeChatId) return null;
   const folderItems: Item[] = recentFolders().map((f) => ({ id: f, label: basename(f), sub: f }));
   const b = bridge;
   const browse = async () => { if (!b) return; const p = await b("pick_folder"); if (p) setConversationFolder(activeChatId, p); };

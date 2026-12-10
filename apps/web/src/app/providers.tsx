@@ -13,6 +13,7 @@ import { watchRendererErrors } from "@/lib/rendererError";
 import { watchPipelineConfig } from "@/lib/settingChanges";
 import { watchWindowShown } from "@/lib/windowShown";
 import { makeQueryClient } from "@/lib/queryClient";
+import { isHosted } from "@/lib/hosted";
 
 // Inside the ThemeProvider, which it reads the theme from.
 function AppearanceSync() {
@@ -39,7 +40,9 @@ export function Providers({ saved, children }: { saved: Saved; children: ReactNo
   useEffect(watchPipelineConfig, []);
   useEffect(() => watchWindowShown(client, (window as unknown as { openlive?: { onWindowShown?: (cb: (shown: boolean) => void) => () => void } }).openlive?.onWindowShown), [client]);
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    // The website opens dark: it is Alice's field, near-black with the orb. The
+    // desktop app keeps following the system, as it always has.
+    <ThemeProvider attribute="class" defaultTheme={isHosted() ? "dark" : "system"} enableSystem disableTransitionOnChange>
       <AppearanceSync />
       {/* Reduce Motion, app-wide: motion drops transforms and layout moves and keeps fades. */}
       <MotionConfig reducedMotion="user">

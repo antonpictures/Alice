@@ -266,7 +266,7 @@ export function Lobby(props: LobbyProps) {
         <div className="ol-lobby-stage relative m-auto flex min-h-full w-full max-w-[35rem] flex-col justify-center gap-5 px-6 pb-10 pt-14">
           <div className="flex min-w-0 items-center gap-2.5">
             <Tooltip label="History"><Button variant="ghost" icon onClick={() => useUi.getState().setHistoryOpen(true)} aria-label="History"><PanelLeft /></Button></Tooltip>
-            <h1 className="min-w-0 break-words text-title-lg font-semibold tracking-tight">Talk with OpenLive</h1>
+            <h1 className="min-w-0 break-words text-title-lg font-semibold tracking-tight">Talk with Alice</h1>
           </div>
           <ThreadPill className="min-w-0" />
           {cpu && (
