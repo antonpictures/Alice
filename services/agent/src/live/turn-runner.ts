@@ -6,6 +6,7 @@ import { asMessage, asStateTail, dispatchAll, newestState, toolSpecs, type ToolS
 import { CHAT } from "../capabilities/profiles.js";
 import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js";
 import { log } from "../log.js";
+import { gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { liveReasoning, resolveLive, resolveVision, type ResolvedLive } from "../providers.js";
 import { prepareToolImages } from "../tool-images.js";
 import { trimImages } from "../flow/retention.js";
@@ -976,6 +977,10 @@ export class LiveTurnRunner {
         if (silent && proactive) break;
         // Our own line, not the model's: it skips the guard and comes out whole.
         if (silent) { said = OUT_OF_STEPS; await emit({ type: "text_delta", text: OUT_OF_STEPS }); }
+        // alice-harness shadow grading (opt-in, fire-and-forget): scores the
+        // finished spoken line and logs codes, changes nothing. Enforcement
+        // waits for trace review — see native/alice-harness/README.md.
+        if (harnessGateEnabled() && said.trim()) void gateShadow(said, { mode: "voice" });
         this.messages.push({
           role: "assistant",
           text: said,

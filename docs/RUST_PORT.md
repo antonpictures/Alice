@@ -128,6 +128,35 @@ breaking changes possible; Zed keeps merge rights). Two takeaways:
   native sibling showcase under `scratch/gpui-orb/` — separate from the
   app, no risk to it, sized/measured like everything else here.
 
+## alice-harness — prompt/gate/world/scientist (2026-12-10)
+
+`native/alice-harness`: one deterministic Rust bridge for every surface
+(orb/Electron, `alice-web`, phone, coding arms, Python sidecars via CLI).
+
+- **gate** — fake-done (no claim without a successful mutating-tool
+  receipt), third-person, canned phrases, clock-announce, TTS hygiene,
+  public-lane procedure + explicit tripwires. Built-in scientist set:
+  13/13 pass, 3 blocked, avg gate cost ~38 µs (debug build; model turns
+  cost tens–hundreds of ms, so this is noise — measured, not asserted).
+- **prompt** — per-model-family profiles (fast_omni / local_gemma /
+  local_reasoner / frontier / worker / inner_vision). Voice base
+  ~107–122 tok before tool guidelines/notes; rules that are enforceable
+  moved out of prose into the gate.
+- **world** — ~250-token labeled snapshot ([camera] room ≠ [screen]
+  pixels), app/URL/selection/reminders/jobs/clock.
+- **scientist** — replay grading over JSONL traces + clause ablation
+  suggestions (codes that never fire = delete candidates, verified on
+  real traces first).
+- **Bridge**: `services/agent/src/aliceHarness.ts` (`gateDraft`/
+  `gateShadow`, fail-open `null`, `ALICE_HARNESS_GATE=shadow` opt-in,
+  `ALICE_HARNESS_BIN` override). Shadow grading is wired at the finished
+  spoken line in `live/turn-runner.ts` (fire-and-forget, default off;
+  Flow path not yet covered); `ALICE_HARNESS_TRACE=<path>` appends
+  scientist-compatible JSONL per graded draft for trace review.
+  Enforcement still waits for that review.
+- **Verify**: `cargo test` in the crate = 19 passed; TS bridge tests
+  4 passed; `@companion/agent` typecheck clean.
+
 ## Keep the old tech (decided)
 
 - **Web UI + orb + WebGL** (`apps/web`): browsers render this; Rust has
