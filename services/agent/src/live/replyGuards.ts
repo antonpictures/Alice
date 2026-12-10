@@ -91,7 +91,10 @@ export const isMetaSentence = (sentence: string): boolean => {
  *  future tense) with no tool receipt behind it this turn. */
 const ACTION_CLAIM =
   /\b(?:i(?:'m| am|'ll| will|'ve| have)?|let me)\s+(?:now\s+)?(?:delet(?:e|ed|ing)|mov(?:e|ed|ing)|creat(?:e|ed|ing)|writ(?:e|ten|ing)|open(?:ed|ing)?|sav(?:e|ed|ing)|send(?:ing|t)?|schedul(?:e|ed|ing)|updat(?:e|ed|ing)|renam(?:e|ed|ing)|remov(?:e|ed|ing)|run(?:ning)?)\b/i;
-export const claimsUnbackedAction = (said: string): boolean => ACTION_CLAIM.test(said);
+/** "Done — …", "it's now in the trash", "the folder has been moved". */
+const DONE_SHAPE =
+  /(?:^|[.!?]\s+)done\b|\b(?:is|are|was|were|has been|have been) (?:now )?(?:deleted|moved|saved|created|sent|updated|removed|in the trash)\b|,\s*(?:deleted|moved|saved|created|sent|updated|removed)\b/i;
+export const claimsUnbackedAction = (said: string): boolean => ACTION_CLAIM.test(said) || DONE_SHAPE.test(said);
 
 /** The user's turn reads as a request to do something (so a claim is expected to be backed). */
 const REQUEST_INTENT =

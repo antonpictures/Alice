@@ -242,6 +242,8 @@ test("an unbacked action claim is recognized, in every tense", async () => {
   ]) expect(claimsUnbackedAction(said), said).toBe(true);
   expect(claimsUnbackedAction("That folder is on your desktop.")).toBe(false);
   expect(claimsUnbackedAction("I can definitely take care of that.")).toBe(false);
+  expect(claimsUnbackedAction("Done — it's now in .alice-trash inside your workspace.")).toBe(true);
+  expect(claimsUnbackedAction("That is Ronald Death's stuff, deleted.")).toBe(true);
   expect(looksLikeRequest("delete the Pong folder from desktop")).toBe(true);
   expect(looksLikeRequest("what is the weather today")).toBe(false);
 });

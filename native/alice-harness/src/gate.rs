@@ -227,6 +227,31 @@ fn procedure_blocked(lower: &str) -> bool {
     MEASURE_WORDS.iter().any(|w| lower.contains(w))
 }
 
+/// A reply that reads as "the work is finished", beyond the fixed phrases:
+/// a sentence that opens with "done", or a state report ("is now in",
+/// "has been moved", "is deleted").
+fn claims_completion(lower: &str) -> bool {
+    if COMPLETION_PHRASES.iter().any(|p| lower.contains(p)) {
+        return true;
+    }
+    if lower
+        .split(['.', '!', '\n'])
+        .any(|s| {
+            let s = s.trim();
+            s == "done" || s.starts_with("done ") || s.starts_with("done,") || s.starts_with("done -") || s.starts_with("done —")
+        })
+    {
+        return true;
+    }
+    const STATE_REPORTS: [&str; 17] = [
+        " is deleted", " is now deleted", " was deleted", " has been deleted",
+        " has been moved", " has been saved", " is now in", " is in the trash",
+        " is done", " it's done", " are deleted", " has been created",
+        ", deleted", ", moved", ", saved", ", created", ", removed",
+    ];
+    STATE_REPORTS.iter().any(|p| lower.contains(p))
+}
+
 pub fn gate(input: &GateInput) -> GateOutput {
     let text = input.text.as_str();
     let lower = text.to_ascii_lowercase();
@@ -241,7 +266,7 @@ pub fn gate(input: &GateInput) -> GateOutput {
     };
 
     // 1. Fake completion: a mutating claim needs a successful tool receipt.
-    if COMPLETION_PHRASES.iter().any(|p| lower.contains(p)) {
+    if claims_completion(&lower) {
         match input.mutating_tool_ok {
             Some(false) => push(
                 "FAKE_DONE",
@@ -452,6 +477,24 @@ mod tests {
         let out = gate(&inp("I'm moving the Pong folder to the trash now.", Mode::Voice, None));
         assert!(out.violations.iter().any(|v| v.code == "UNVERIFIED_DONE"), "{:?}", out.violations);
         let ok = gate(&inp("I'm moving the Pong folder to the trash now.", Mode::Voice, Some(true)));
+        assert!(!ok.violations.iter().any(|v| v.code == "UNVERIFIED_DONE"));
+    }
+
+    #[test]
+    fn state_report_claims_are_recognized() {
+        for said in [
+            "Done — it's now in .alice-trash inside your workspace.",
+            "That is Ronald Death's stuff, deleted.",
+            "The folder has been moved.",
+        ] {
+            let out = gate(&inp(said, Mode::Voice, None));
+            assert!(
+                out.violations.iter().any(|v| v.code == "UNVERIFIED_DONE"),
+                "{said}: {:?}",
+                out.violations
+            );
+        }
+        let ok = gate(&inp("Done — it's now in .alice-trash inside your workspace.", Mode::Voice, Some(true)));
         assert!(!ok.violations.iter().any(|v| v.code == "UNVERIFIED_DONE"));
     }
 

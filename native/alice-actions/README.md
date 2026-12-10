@@ -59,8 +59,9 @@ bridge finds `target/release/alice-actions` (override: `ALICE_ACTIONS_BIN`).
 ## Whole-computer mode
 
 `ALICE_FULL_COMPUTER=1` (set by the Desktop `OpenLive.command` launcher):
-the chat session's fence becomes `/` and its workspace defaults to `/`
-until a folder is picked (relatives then start in that folder; absolute
-paths work anywhere). Mutating hands unlock under that fence; Flow's
+the chat session's fence becomes `/` and, with no folder picked,
+its workspace is the home folder (so `Desktop/Pong` resolves like a
+person says it; absolute paths work anywhere). Picking a folder moves
+the relative start point; the fence stays `/`. Mutating hands unlock under that fence; Flow's
 home fence stays excluded. System paths above remain refused in Rust,
 and every mutating call still asks the user first (`confirm` lines).

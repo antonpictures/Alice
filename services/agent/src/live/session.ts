@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import type { WebSocket } from "ws";
 import type { SseEvent, MessageBlock, LiveServerMsg } from "@companion/shared";
 import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
@@ -160,16 +161,17 @@ export class LiveSession {
     // What the call can reach. The client answers every bridge op; the camera
     // frame for the device comes from the share the call already holds.
     // ALICE_FULL_COMPUTER=1 (the Desktop launcher sets it): the whole
-    // computer is the working folder — fence at /, and the workspace
-    // defaults to / until a folder is picked, after which relative paths
-    // start in that folder while absolute paths anywhere still work.
+    // computer is the working folder — fence at /, and with no folder picked
+    // the workspace is the home folder, so "Desktop/Pong" resolves the way a
+    // person says it while absolute paths anywhere still work. Picking a
+    // folder moves the relative start point; the fence stays /.
     const wholeComputer = ["1", "true"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
     this.toolSession = {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),
       share: { showing: () => (this.screenOn ? "screen" : this.cameraOn ? "camera" : null), frame: () => this.requestFrame() },
       // Read live, so the file tools track a folder change mid-call.
-      workspace: () => this.boundCwd || (wholeComputer ? "/" : ""),
+      workspace: () => this.boundCwd || (wholeComputer ? homedir() : ""),
       ...(wholeComputer ? { fence: () => "/" } : {}),
       emit: (e) => this.toolEmit(e),
       elicit: (req) => this.askElicitation(req),

@@ -78,7 +78,7 @@ const listDir: Tool<{ path?: string }, null> = {
   available: hasWorkspace,
   promptGuidelines: [
     "With a workspace folder set, `list_dir` and `read_file` explore and read inside it (no approval), and `write_file` and `edit_file` create or change files there. Just make the change: where the user approves each write or edit, they'll confirm.",
-    "In a call you can ONLY touch files inside that folder. With none set and file work wanted, ask them to pick a project folder: the folder menu in the call's top bar, or the folder field before the call. Exception: whole-computer mode (ALICE_FULL_COMPUTER=1, the usual launch) — then your workspace IS the whole computer (root /) even with no folder picked: absolute paths like /Users/<you>/Desktop/Pong work directly, and relatives start at the picked folder or at /. Never say no folder is set in that mode; just call the tool.",
+    "In a call you can ONLY touch files inside that folder. With none set and file work wanted, ask them to pick a project folder: the folder menu in the call's top bar, or the folder field before the call. Exception: whole-computer mode (ALICE_FULL_COMPUTER=1, the usual launch) — then your workspace IS the whole computer (root /) even with no folder picked, and with no folder the relative start point is the home folder: absolute paths like /Users/<you>/Desktop/Pong work directly, and relatives like Desktop/Pong resolve from home. Never say no folder is set in that mode; just call the tool.",
     "Read before you edit, so your snippet matches exactly. Say what you did in a sentence (\"done, added that function\"); never read code, file paths, or file contents aloud unless they ask.",
   ],
   async execute(args, ctx) {

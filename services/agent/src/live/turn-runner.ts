@@ -1032,7 +1032,10 @@ export class LiveTurnRunner {
           const toolOk = !toolCalls.length && dispatchedTools > 0 ? !dispatchedToolFailed : undefined;
           if (process.env.ALICE_HARNESS_GATE?.trim().toLowerCase() === "enforce") {
             const graded = await gateDraft(said, { mode: "voice", ...(toolOk != null ? { toolOk } : {}) });
-            if (graded?.blocked) {
+            // A blocked draft, or any completion claim with no receipt behind
+            // it, never stands: she corrects herself out loud.
+            const unverified = graded?.violations.some((v) => v.code === "UNVERIFIED_DONE");
+            if (graded?.blocked || unverified) {
               const correction = "Wait — that isn't right. I didn't actually do that.";
               await emit({ type: "text_delta", text: ` ${correction}` });
               said = `${said} ${correction}`;

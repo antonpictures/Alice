@@ -78,7 +78,7 @@ const deletePath: Tool<{ path: string }, null> = {
   confirm: (a) => `move ${relPath(a.path)} to the trash folder in your workspace (recoverable)`,
   precheck: (args, ctx) => { within(ctx, relPath(args.path)); },
   promptGuidelines: [
-    "`delete_path` never permanently deletes: it moves the file or folder to `.alice-trash` inside the workspace. Use it when asked to delete or clean up, after the user approves. When asked, call it in that same reply — do not only announce that you will. Absolute paths work in whole-computer mode (/Users/<you>/Desktop/Pong); relatives start in the picked folder, or at / when none was picked.",
+    "`delete_path` never permanently deletes: it moves the file or folder to `.alice-trash` inside the workspace. Use it when asked to delete or clean up, after the user approves. When asked, call it in that same reply — do not only announce that you will. Absolute paths work in whole-computer mode (/Users/<you>/Desktop/Pong); relatives start in the picked folder, or in the home folder when none was picked.",
   ],
   async execute(args, ctx) {
     const rel = checkedRel(ctx, relPath(args.path));
