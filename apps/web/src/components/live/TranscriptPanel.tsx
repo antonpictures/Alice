@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import ReactMarkdown from "react-markdown";
@@ -326,18 +326,17 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
   );
 });
 
-// A run of reasoning + tool calls: the message's quiet work. Open while it runs
-// (and while an ask inside it waits), then folded to one line that says what it
-// did and how long it took; the steps hang off a thin rail when opened.
+// A run of reasoning + tool calls: the message's quiet work. Folded by
+// default — the header shimmers "Thinking…" while it runs, one tap opens
+// it; a pending permission ask forces it open while live. Afterward it is
+// one line that says what it did and how long it took.
 const WorkBlock = memo(function WorkBlock({ parts, active, startedAt, endedAt }: { parts: Part[]; active: boolean; startedAt?: number; endedAt?: number }) {
   const [open, setOpen] = useState(false);
-  const wasActive = useRef(active);
-  useEffect(() => { if (wasActive.current && !active) setOpen(false); wasActive.current = active; }, [active]);
   // A pending permission targeting one of these calls must stay visible even
   // after the block auto-collapses — force it open while the ask is live.
   const permTool = useLiveStore((s) => s.permission?.toolCallId);
   const hasPendingAsk = !!permTool && parts.some((p) => p.kind === "acp_tool" && p.call.id === permTool);
-  const expanded = open || active || hasPendingAsk;
+  const expanded = open || hasPendingAsk;
 
   const tools = parts.filter((p): p is ToolPart => p.kind === "tool" || p.kind === "acp_tool");
   const failed = tools.filter((t) => (t.kind === "tool" ? t.detail === "error" : t.call.status === "failed")).length;
@@ -378,10 +377,11 @@ const WorkBlock = memo(function WorkBlock({ parts, active, startedAt, endedAt }:
   );
 });
 
-/** The model's reasoning, muted and folded: open while it streams, one tap after. */
+/** The model's reasoning, muted and folded: thinking stays invisible by
+ *  default (the row shimmers while it streams); one tap peeks. */
 function ReasoningRow({ text, live }: { text: string; live: boolean }) {
   const [open, setOpen] = useState<boolean | null>(null);
-  const expanded = open ?? live;
+  const expanded = open ?? false;
   return (
     <div className="flex flex-col">
       <button type="button" onClick={() => setOpen(!expanded)} aria-expanded={expanded}
