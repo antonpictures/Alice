@@ -1,0 +1,23 @@
+[package]
+name = "alice-vision"
+version = "0.1.0"
+edition = "2021"
+description = "Image-preprocessing/routing organ for Alice: decode, downscale, strip EXIF, OCR, VLM describe, blind fallback"
+license = "Apache-2.0"
+
+[lib]
+name = "alice_vision"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alice-vision"
+path = "src/main.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = "symbols"

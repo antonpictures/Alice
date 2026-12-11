@@ -74,7 +74,7 @@ describe("prepareToolImages", () => {
     const out = await prepareToolImages(shot, live("blind:2"), signal, new Map(), () => null);
     const tool = out[2] as Extract<Message, { role: "tool" }>;
     expect(tool.images).toBeUndefined();
-    expect(tool.result).toMatch(/cannot take images, so it was not sent\. Do not describe it or say you can see it/);
+    expect(tool.result).toMatch(/cannot take images and nothing readable was extracted, so it was not sent\. Do not describe it or say you can see it/);
   });
 
   it("describes the newest window state's picture too, once per picture", async () => {
@@ -93,5 +93,32 @@ describe("prepareToolImages", () => {
       String(url).endsWith("/api/show") ? Response.json({ capabilities: ["completion"] }) : new Response("nope", { status: 400 })));
     const out = await prepareToolImages(shot, live("blind:3"), signal, new Map(), () => ({ provider: groq, model: "v", apiKey: "k" }));
     expect((out[2] as { result: string }).result).toContain("was not sent");
+  });
+});
+
+describe("attached images on ordinary turns", () => {
+  const live = (model: string) => ({ provider: ollama, model, apiKey: null });
+
+  it("converts a user-attached image for a blind model instead of sending it raw", async () => {
+    serve(["completion"]); // model can't take images
+    const attached: Message[] = [{ role: "user", text: "look at this", images: [{ data: "AAA", mime: "image/png" }] }];
+    const eyes = { provider: groq, model: "llama-4-scout", apiKey: "k" };
+    const out = await prepareToolImages(attached, live("blind:3"), signal, new Map(), () => eyes);
+    const msg = out[0] as Extract<Message, { role: "user" }>;
+    expect(msg.images).toBeUndefined();
+    expect(msg.text).toContain("look at this");
+    expect(msg.text).toContain("cannot take images");
+    expect(msg.text).toContain("A Safari window showing apple.com.");
+    expect(msg.text).toContain("this message");
+  });
+
+  it("an attached image with no readable evidence gets an honest note, never invention", async () => {
+    serve(["completion"]); // can't take images
+    const attached: Message[] = [{ role: "user", text: "look at this", images: [{ data: "AAA", mime: "image/png" }] }];
+    const out = await prepareToolImages(attached, live("blind:4"), signal, new Map(), () => null);
+    const msg = out[0] as Extract<Message, { role: "user" }>;
+    expect(msg.images).toBeUndefined();
+    expect(msg.text).toContain("can't read the image");
+    expect(msg.text).not.toContain("A Safari window"); // nothing invented
   });
 });

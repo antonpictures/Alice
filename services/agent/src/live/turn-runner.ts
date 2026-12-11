@@ -900,19 +900,24 @@ export class LiveTurnRunner {
         // At the deepest shrink the tool schemas themselves go: they are bulk
         // the reply does not need, and the turn must end in words.
         const ask = async (bare: boolean): Promise<Turn> => {
-          const once = async (v: typeof viewNow) => collectTurn(
-            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described), v), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
+          const once = async (v: typeof viewNow, forceBlind = false) => collectTurn(
+            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described, undefined, forceBlind), v), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
             track,
           );
+          // Were pictures actually sent? Attached images ride on sentNow;
+          // live view frames ride on viewNow.
+          const picturesSent = !!viewNow?.images.length
+            || sentNow.some((m) => !!(m as { images?: unknown[] }).images?.length);
           try { return await once(viewNow); }
           catch (e) {
-            // A text-only model with the camera on rejects the frames. Answer
-            // this turn from the words, say why once, and stop sending it any.
-            if (signal.aborted || !viewNow?.images.length || !blindModelError(e)) throw e;
+            // A text-only model rejects pictures. Answer from words,
+            // pictures converted to any readable description or an honest
+            // blind note; stop sending pictures from here on.
+            if (signal.aborted || !picturesSent || !blindModelError(e)) throw e;
             this.imagesOff = true;
             await emit({ type: "say", text: BLIND_SAY });
-            viewNow = { text: BLIND_NOTE, images: [] };
-            return once(viewNow);
+            const scrubbedView = viewNow ? { ...viewNow, images: [] as ImagePart[] } : viewNow;
+            return once(scrubbedView ? { ...scrubbedView, text: `${scrubbedView.text}\n${BLIND_NOTE}` } : scrubbedView, true);
           }
         };
         let turn: Turn | null = null;

@@ -3,6 +3,7 @@ import { catalogModels, providerAddress, streamProvider, type ImagePart, type Me
 import { modelVision } from "@companion/shared";
 import { collectTurn } from "./turn.js";
 import { resolveVision, type ResolvedLive } from "./providers.js";
+import { aliceVisionRead } from "./aliceVision.js";
 
 // A tool that shows the model the screen only helps a model that can see. This
 // decides, per turn, what a picture in a tool result becomes: the picture itself,
@@ -71,7 +72,7 @@ async function describe(eyes: ResolvedLive, said: string, images: ImagePart[], s
 }
 
 const blindNote = (model: string) =>
-  `[A picture came with this result, but ${model} cannot take images, so it was not sent. Do not describe it or say you can see it. Work from text: a tool that reads the screen as text, or what the user tells you.]`;
+  `[A picture came with this message or result, but ${model} cannot take images and nothing readable was extracted, so it was not sent. Do not describe it or say you can see it. Say plainly that you can't read the image; work from text: a tool that reads the screen as text, or what the user tells you.]`;
 
 /**
  * The transcript as this turn's model can take it. Pictures in tool results,
@@ -87,25 +88,49 @@ export async function prepareToolImages(
   signal: AbortSignal,
   described: Map<string, string>,
   eyes: () => ResolvedLive | null = resolveVision,
+  forceBlind = false,
 ): Promise<Message[]> {
-  const pictured = (m: Message) => (m.role === "tool" || (m.role === "user" && !!m.transient)) && !!m.images?.length;
+  // Every picture, not just tool results and transient views: an image the
+  // user attached to a normal turn reaches a blind model through
+  // description or an honest note, never raw. `forceBlind` retries a
+  // provider that rejected images despite capability detection.
+  const pictured = (m: Message) => (m.role === "tool" || m.role === "user") && !!m.images?.length;
   if (!messages.some(pictured)) return messages;
-  if (await takesImages(live.provider, live.model)) return messages;
+  if (!forceBlind && await takesImages(live.provider, live.model)) return messages;
   const v = eyes();
   const helper = v && !(v.provider.id === live.provider.id && v.model === live.model) ? v : null;
   return Promise.all(messages.map(async (m): Promise<Message> => {
     if (!pictured(m) || (m.role !== "tool" && m.role !== "user")) return m;
     const images = m.images!;
     let note = blindNote(live.model);
-    if (helper) {
-      const key = m.role === "tool" ? m.callId : `state:${createHash("sha1").update(images.map((i) => i.data).join()).digest("hex")}`;
-      let text = described.get(key);
-      if (text === undefined) {
-        const said = m.role === "tool" ? `The ${m.name} tool returned this with it: ${m.result}` : m.text;
+    const said = m.role === "tool" ? `The ${m.name} tool returned this with it: ${m.result}` : m.text;
+    const key = m.role === "tool" ? m.callId : `state:${createHash("sha1").update(images.map((i) => i.data).join()).digest("hex")}`;
+    let text = described.get(key);
+    if (text === undefined) {
+      text = "";
+      if (helper) {
         try { text = await describe(helper, said, images, signal); } catch { text = ""; }
-        if (text) described.set(key, text);
       }
-      if (text) note = `[${live.model} cannot take images, so ${helper.model} looked at the picture that came with this result and reports: ${text}]`;
+      // The Rust alice-vision organ: OCR + local vision + honest blind
+      // fallback. Fires when no separate vision model answered; output is
+      // marked verbatim/literal or noted unread, never invented.
+      if (!text) {
+        try {
+          for (const img of images.slice(0, 2)) {
+            const bytes = Buffer.from(img.data, "base64");
+            const r = await aliceVisionRead(bytes, { ocr: true, processTimeoutMs: 45_000 });
+            if (r?.text && !r.text.includes("[A picture came with this message, but no vision organ answered")) {
+              text = (text ? `${text}\n` : "") + r.text;
+            }
+          }
+        } catch { /* honest blind note stands */ }
+      }
+      if (text) described.set(key, text);
+    }
+    if (text) {
+      const who = helper?.model ?? process.env.SIFTA_PERCEPTION_MODEL ?? "alice-vision";
+      const what = m.role === "tool" ? "this result" : "this message";
+      note = `[${live.model} cannot take images, so ${who} looked at the picture that came with ${what} and reports: ${text}]`;
     }
     return m.role === "tool" ? { ...m, images: undefined, result: `${m.result}\n\n${note}` } : { ...m, images: undefined, text: `${m.text}\n\n${note}` };
   }));
