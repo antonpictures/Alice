@@ -8,8 +8,9 @@ every surface sees the same "now".
 
 ```bash
 cargo build --release --manifest-path native/alice-bus/Cargo.toml
-native/alice-bus/target/release/alice-bus run      # daemon
-native/alice-bus/target/release/alice-bus senses   # aggregator (frame.* → sense.*)
+native/alice-bus/target/release/alice-bus all      # daemon + aggregator, one process (the launcher uses this)
+native/alice-bus/target/release/alice-bus run      # daemon only
+native/alice-bus/target/release/alice-bus senses   # aggregator only (frame.* → sense.*)
 ```
 
 Both are optional. With no daemon, the agent's client
@@ -44,4 +45,4 @@ Topic filters: exact, `*`, or trailing-`*` prefix (`frame.*`).
 ## CLI
 
 `pub <topic> <json>` · `sub <topic...>` · `latest <topic...>` ·
-`tail [-n N]` · `run` · `senses`
+`tail [-n N]` · `all` · `run` · `senses`

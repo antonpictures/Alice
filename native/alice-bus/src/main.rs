@@ -1,6 +1,7 @@
 //! alice-bus CLI:
-//!   alice-bus run                          daemon: serve the socket, receipt every event
-//!   alice-bus senses                       aggregator: frame.* in, sense.* out (needs `run`)
+//!   alice-bus all                          daemon + aggregator in one process (the launcher runs this)
+//!   alice-bus run                          daemon only: serve the socket, receipt every event
+//!   alice-bus senses                       aggregator only: frame.* in, sense.* out (needs `run`)
 //!   alice-bus pub <topic> <json>           one-shot publish, prints the ack
 //!   alice-bus sub <topic...>               print every matching event as it lands
 //!   alice-bus latest <topic...>            print the newest event per topic
@@ -18,7 +19,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-const USAGE: &str = "alice-bus run|senses|pub <topic> <json>|sub <topic...>|latest <topic...> | tail [-n N] [--sock PATH] [--log PATH]";
+const USAGE: &str = "alice-bus all|run|senses|pub <topic> <json>|sub <topic...>|latest <topic...> | tail [-n N] [--sock PATH] [--log PATH]";
 
 fn home_sock() -> PathBuf {
     if let Ok(p) = std::env::var("ALICE_BUS_SOCK") {
@@ -120,6 +121,27 @@ fn senses_once(sock: &PathBuf, agg: &mut SenseAggregator) -> Result<(), String> 
     }
 }
 
+fn run_senses_loop(sock: &PathBuf) -> ! {
+    let mut agg = SenseAggregator::with_real_ocr();
+    loop {
+        match senses_once(sock, &mut agg) {
+            Ok(()) => eprintln!("alice-bus senses: bus closed the connection; reconnecting"),
+            Err(e) => eprintln!("alice-bus senses: {e}; reconnecting in 1s"),
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+/// Poll until the socket accepts a connection (the daemon thread binds it).
+fn wait_ready(sock: &PathBuf) {
+    for _ in 0..100 {
+        if socket::connect(sock).is_ok() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 fn main() -> ExitCode {
     let args = match parse_args() {
         Ok(a) => a,
@@ -140,16 +162,23 @@ fn main() -> ExitCode {
                 }
             }
         }
-        "senses" => {
-            let mut agg = SenseAggregator::with_real_ocr();
-            loop {
-                match senses_once(&args.sock, &mut agg) {
-                    Ok(()) => eprintln!("alice-bus senses: bus closed the connection; reconnecting"),
-                    Err(e) => eprintln!("alice-bus senses: {e}; reconnecting in 1s"),
+        "all" => {
+            // One process, two threads: the daemon serves the socket while
+            // the aggregator subscribes to it. If a daemon already owns the
+            // socket, the serve thread reports it and the aggregator simply
+            // attaches to that daemon instead.
+            let hub = Arc::new(Hub::new(args.log.clone()));
+            let serve_sock = args.sock.clone();
+            std::thread::spawn(move || {
+                if let Err(e) = socket::serve(&serve_sock, hub) {
+                    eprintln!("alice-bus all: daemon: {e}");
                 }
-                std::thread::sleep(Duration::from_secs(1));
-            }
+            });
+            eprintln!("alice-bus all: daemon + senses on {} (receipts {})", args.sock.display(), args.log.display());
+            wait_ready(&args.sock);
+            run_senses_loop(&args.sock);
         }
+        "senses" => run_senses_loop(&args.sock),
         "pub" => {
             let topic = match args.rest.first() {
                 Some(t) => t.clone(),
