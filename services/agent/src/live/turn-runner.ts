@@ -19,7 +19,7 @@ import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rem
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.js";
-import { ReplyGuard, claimsUnbackedAction, looksLikeRequest, needsFillerRetry } from "./replyGuards.js";
+import { ReplyGuard, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor } from "./replyGuards.js";
 import { isNearReaction, isReaction, nextReactionLine } from "./reaction.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };
@@ -966,7 +966,7 @@ export class LiveTurnRunner {
         if (!actionRetried && !proactive && !toolCalls.length && dispatchedTools === 0
           && claimsUnbackedAction(said) && looksLikeRequest(userText)) {
           actionRetried = true;
-          const retryNote = "[You have NOT done that yet: no tool ran this turn. Do it now by calling the tool, or say plainly that you can't do it.]";
+          const retryNote = retryNoteFor(userText);
           const retryView = viewNow ? { text: `${viewNow.text}\n${retryNote}`, images: viewNow.images } : { text: retryNote, images: [] };
           before = "";
           partial = "";

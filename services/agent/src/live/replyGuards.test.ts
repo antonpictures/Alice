@@ -268,3 +268,10 @@ test("phrase rewrite swaps 'keep that time in mind for any scheduling questions'
   out2 += g.flush();
   expect(out2).toBe("Got it, I'll keep that time in mind.");
 });
+
+test("retry note names write_file for a file-producing request", async () => {
+  const { retryNoteFor } = await import("./replyGuards.ts");
+  expect(retryNoteFor("create a pong game html on our desktop")).toContain("write_file");
+  expect(retryNoteFor("create a pong game html on our desktop")).toContain("Desktop/");
+  expect(retryNoteFor("delete the folder")).not.toContain("write_file");
+});

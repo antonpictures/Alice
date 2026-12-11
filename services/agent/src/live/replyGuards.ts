@@ -105,6 +105,16 @@ const REQUEST_INTENT =
   /\b(?:delete|remove|create|make|write|open|save|send|schedule|update|rename|move|run|build|fix|install|download)\b/i;
 export const looksLikeRequest = (userText: string): boolean => REQUEST_INTENT.test(userText);
 
+/** A concrete file-producing request: the retry note can name the tool and its shape. */
+const FILE_INTENT =
+  /\b(?:html|file|game|script|code|page|document|markdown|json|css|js|ts|rust|python)\b/i;
+export function retryNoteFor(userText: string): string {
+  if (FILE_INTENT.test(userText) && /\b(?:create|build|write|make|generate|save|put)\b/i.test(userText)) {
+    return "[You have NOT done that yet: no tool ran this turn. Call write_file NOW with the path (use Desktop/<name> when they said desktop) and the complete file content. If you cannot write files, say so plainly in one sentence.]";
+  }
+  return "[You have NOT done that yet: no tool ran this turn. Do it now by calling the tool, or say plainly that you can't do it.]";
+}
+
 const STAGE = /^\s*(?:\([^)]*\)[\s,]*)+/;
 const CLOCK_PREFIX = [
   /^(?:the\s+)?time is\s+\d{1,2}:\d{2}[^.!?\n]*[.!?]\s*/i,
