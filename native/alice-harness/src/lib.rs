@@ -13,6 +13,7 @@
 //! - `world`     — <250-token labeled world snapshot ([camera] vs [screen])
 //! - `scientist` — replay grader + prompt-clause ablation suggestions
 
+pub mod boundary;
 pub mod gate;
 pub mod prompt;
 pub mod scientist;

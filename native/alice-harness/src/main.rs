@@ -196,6 +196,27 @@ fn cmd_scientist(args: &[String]) -> Result<ExitCode, String> {
     })
 }
 
+fn cmd_boundary(_args: &[String]) -> Result<ExitCode, String> {
+    let text = read_stdin()?;
+    let out = alice_harness::boundary::judge_request(text.trim());
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
+fn cmd_judge_reply(args: &[String]) -> Result<ExitCode, String> {
+    let reply = read_stdin()?;
+    let request = flag(args, "--request").unwrap_or("").to_string();
+    let out = alice_harness::boundary::judge_reply(&reply, &request);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?
+    );
+    Ok(if out.blocked { ExitCode::from(2) } else { ExitCode::SUCCESS })
+}
+
 fn cmd_models() -> Result<ExitCode, String> {
     let report = run_scientist(&builtin_cases());
     for c in &report.model_costs {
@@ -218,6 +239,8 @@ fn main() -> ExitCode {
         "turn" => cmd_turn(),
         "scientist" => cmd_scientist(rest),
         "models" => cmd_models(),
+        "boundary" => cmd_boundary(rest),
+        "judge-reply" => cmd_judge_reply(rest),
         "-h" | "--help" | "help" => {
             print!("{HELP}");
             return ExitCode::SUCCESS;

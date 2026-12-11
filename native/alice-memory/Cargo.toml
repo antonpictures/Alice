@@ -1,0 +1,22 @@
+[package]
+name = "alice-memory"
+version = "0.1.0"
+edition = "2021"
+description = "Hash-chained, append-only memory ledger + semantic recall scaffold for Alice (Rust)"
+license = "Apache-2.0"
+
+[lib]
+name = "alice_memory"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alice-memory"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = "symbols"

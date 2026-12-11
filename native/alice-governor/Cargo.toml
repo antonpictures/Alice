@@ -1,0 +1,25 @@
+[package]
+name = "alice-governor"
+version = "0.1.0"
+edition = "2021"
+description = "Fail-closed mutation governor for Alice self-patching (Ed25519 reviewer allowlist, revocation, friction ceiling)"
+license = "Apache-2.0"
+
+[lib]
+name = "alice_governor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alice-governor"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+getrandom = "0.2"
+
+[profile.release]
+lto = true
+strip = "symbols"
