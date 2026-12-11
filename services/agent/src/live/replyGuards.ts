@@ -231,6 +231,50 @@ const NAME_OK_TURN = /\b(?:what(?:'s| is) my name|who am i|my name|do you know m
  * now; `endStep` flushes a step and resets the sentence budget (a tool bridge
  * must not spend the final answer's budget); `endTurn` records the opener.
  */
+/** Phrases rewritten to their simpler forms before speech, longest first.
+ *  Deterministic style corrections; matching is case-insensitive. */
+const PHRASE_REWRITES: readonly [string, string][] = [
+  ["Got it, I'll keep that time in mind for any scheduling questions.", "Got it, I'll keep that time in mind."],
+].sort((a, b) => (b[0] ?? "").length - (a[0] ?? "").length) as [string, string][];
+
+function replaceCi(haystack: string, needle: string, replacement: string): string {
+  if (!needle) return haystack;
+  const re = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return haystack.replace(re, replacement);
+}
+
+export const applyPhraseRewrites = (s: string): string =>
+  PHRASE_REWRITES.reduce((acc, [from, to]) => replaceCi(acc, from, to), s);
+
+/** Streaming rewriter: holds back only a trailing fragment that could still
+ *  grow into one of the source phrases; everything safe passes through. */
+export class PhraseRewriteFilter {
+  private carry = "";
+  push(chunk: string): string {
+    let data = this.carry + chunk;
+    this.carry = "";
+    data = applyPhraseRewrites(data);
+    let holdLen = 0;
+    const sourceLen = PHRASE_REWRITES[0]?.[0].length ?? 0;
+    const maxCheck = Math.min(data.length, Math.max(0, sourceLen - 1));
+    for (let k = maxCheck; k > 0; k--) {
+      const tail = data.slice(data.length - k).toLowerCase();
+      const fits = PHRASE_REWRITES.some(([from]) => from.slice(0, k).toLowerCase() === tail);
+      if (fits) { holdLen = k; break; }
+    }
+    if (holdLen > 0) {
+      this.carry = data.slice(data.length - holdLen);
+      data = data.slice(0, data.length - holdLen);
+    }
+    return data;
+  }
+  flush(): string {
+    const tail = this.carry;
+    this.carry = "";
+    return tail;
+  }
+}
+
 export class ReplyGuard {
   private prefixDone = false;
   private prefixBuf = "";
@@ -241,12 +285,14 @@ export class ReplyGuard {
   private pending = "";
   /** This step's mood already announced (decidePrefix may re-run while held). */
   private moodSent = false;
+  /** Rewrites phrases across chunk boundaries before speech. */
+  private phraseFilter = new PhraseRewriteFilter();
 
   constructor(private readonly opts: GuardOpts) {}
 
   push(chunk: string): string {
     if (this.cut) return "";
-    let text = chunk;
+    let text = this.phraseFilter.push(chunk);
     if (!this.prefixDone) {
       this.prefixBuf += text;
       const decided = this.decidePrefix(this.prefixBuf);
@@ -261,6 +307,9 @@ export class ReplyGuard {
   /** End of a model step: flush what was held, then give the next step a full budget. */
   endStep(): string {
     let out = "";
+    // Release anything the phrase rewriter was holding back.
+    const heldPhrase = this.phraseFilter.flush();
+    if (heldPhrase) out += this.budget(collapseRepeat(heldPhrase));
     if (!this.prefixDone && this.prefixBuf) {
       const decided = this.decidePrefix(this.prefixBuf, true);
       this.prefixDone = true;

@@ -249,3 +249,22 @@ test("an unbacked action claim is recognized, in every tense", async () => {
   expect(looksLikeRequest("delete the Pong folder from desktop")).toBe(true);
   expect(looksLikeRequest("what is the weather today")).toBe(false);
 });
+
+test("phrase rewrite swaps 'keep that time in mind for any scheduling questions' variants", async () => {
+  const { PhraseRewriteFilter, applyPhraseRewrites } = await import("./replyGuards.ts");
+  const full = "Got it, I'll keep that time in mind for any scheduling questions.";
+  expect(applyPhraseRewrites(full)).toBe("Got it, I'll keep that time in mind.");
+  // streamed one character at a time
+  const f = new PhraseRewriteFilter();
+  let out = "";
+  for (const ch of full) out += f.push(ch);
+  out += f.flush();
+  expect(out).toBe("Got it, I'll keep that time in mind.");
+  // streamed in random chunks
+  const g = new PhraseRewriteFilter();
+  let out2 = "";
+  let i = 0;
+  while (i < full.length) { const n = 1 + ((i * 7) % 5); out2 += g.push(full.slice(i, i + n)); i += n; }
+  out2 += g.flush();
+  expect(out2).toBe("Got it, I'll keep that time in mind.");
+});
