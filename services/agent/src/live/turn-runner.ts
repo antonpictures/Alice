@@ -10,6 +10,7 @@ import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
 import { liveReasoning, resolveLive, type ResolvedLive } from "../providers.js";
 import { prepareToolImages } from "../tool-images.js";
+import { busLatest, busPublish, senseBlock } from "../bus.js";
 import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
@@ -293,6 +294,22 @@ export class LiveTurnRunner {
     try { ownerPrints = readPeopleIndex().filter((p) => p.kind === "owner").flatMap((p) => p.prints); } catch { /* no roster: count only */ }
     const fact = cameraFaceFact(faces, ownerPrints);
     this.cameraFactMemo = { frame, fact };
+    // The measured sighting joins the bus spine (fire-and-forget, fail-open):
+    // count and nearest owner distance only, never the face features.
+    let minDistance: number | null = null;
+    for (const face of faces) {
+      if (!face.feature?.length) continue;
+      for (const print of ownerPrints) {
+        const d = printDistance(face.feature, print.feature);
+        if (d !== null && (minDistance === null || d < minDistance)) minDistance = d;
+      }
+    }
+    void busPublish("sense.face", {
+      source: "camera",
+      count: faces.length,
+      ownerPresent: minDistance !== null && minDistance <= PRINT_MATCH,
+      minDistance,
+    }, "agent");
     return fact;
   }
 
@@ -607,9 +624,22 @@ export class LiveTurnRunner {
           // No second model: the model the owner picked gets the labelled
           // pictures itself. Nothing is described on its behalf.
           this.viewMemo = { key, seen: shown };
+          // The bus spine: fire the frames at the Rust aggregator (it measures
+          // each scene once) and read its latest senses. No daemon, no socket:
+          // both calls fail open and the turn proceeds exactly as before.
+          for (const f of shown) {
+            void busPublish(`frame.${f.source ?? "camera"}`, {
+              mime: f.mime,
+              data: f.data,
+              ...(f.phash ? { phash: f.phash } : {}),
+              ...(f.motion ? { motion: true } : {}),
+            }, "agent");
+          }
+          const sensed = senseBlock((await busLatest(["sense.view", "sense.motion", "sense.ocr"]).catch(() => null)) ?? []);
+          if (sensed.ocrLines.length) text += `\n\n${sensed.ocrLines.join("\n")}`;
           // A screen whose pixels moved between samples is a video playing or a
           // page scrolling — say so, instead of the model calling it a photo.
-          const motion = shared.includes("screen") && shown.some((f) => f.motion)
+          const motion = shared.includes("screen") && (shown.some((f) => f.motion) || sensed.motionScreen)
             ? "\n[The shared screen is moving.]"
             : "";
           {
