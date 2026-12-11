@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{confine, receipts};
 
-pub const ALLOWED_BINARIES: [&str; 12] = [
-    "cargo", "rustc", "node", "pnpm", "npm", "npx", "python3", "git", "ls", "echo", "cat", "pwd",
+pub const ALLOWED_BINARIES: [&str; 13] = [
+    "cargo", "rustc", "node", "pnpm", "npm", "npx", "python3", "git", "ls", "echo", "cat", "pwd", "open",
 ];
 
 const MAX_OUTPUT: usize = 32_768;

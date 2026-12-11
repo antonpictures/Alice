@@ -124,6 +124,7 @@ const writeFileTool: Tool<{ path: string; content: string }, null> = {
   available: hasWorkspace,
   promptGuidelines: [
     "When asked to build or create something, call write_file in that same reply with the complete file content — a plan in words is not the file. A small complete file beats a big unfinished one. After writing, verify with read_file or run_command (ls/cat) before saying it exists.",
+    "Put the file where the user said, not in the home folder by default: \"on my desktop\" → Desktop/<name>, \"in downloads\" → Downloads/<name>, \"in documents\" → Documents/<name> (relative to the workspace, which is the home folder when none is picked), or an absolute path. If they did not say, use the workspace root and say where it went.",
   ],
   confirm: (a) => `create or overwrite ${String(a.path ?? "").trim()} (${String(a.content ?? "").length} chars) in your workspace`,
   precheck: (args, ctx) => { within(ctx, relPath(args)); },

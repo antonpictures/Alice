@@ -9,6 +9,7 @@ import type { Message } from "@companion/harness";
 import type { Approve, Emit, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
+import { NOT_APPROVED } from "../capabilities/approval.js";
 import { offerOf, ToolSet } from "../capabilities/dispatch.js";
 import { bridgedDevice, DEVICE_TIMEOUT_MS } from "../capabilities/device.js";
 import { computer } from "../computer/helper.js";
@@ -34,7 +35,11 @@ const BRIDGE_TIMEOUT_MS = 5_000;
 /** Tools whose work shows on its own: the worker's searches, and the checklist. */
 const OWN_UI = new Set(["delegate", "update_todos"]);
 /** Kinds given, so a no is counted as one and the client maps a spoken answer. */
-const ALLOW_OR_DENY: PermissionAskOption[] = [{ id: "allow", label: "Allow", kind: "allow_once" }, { id: "deny", label: "Deny", kind: "reject_once" }];
+const ALLOW_OR_DENY: PermissionAskOption[] = [
+  { id: "allow", label: "Allow", kind: "allow_once" },
+  { id: "allow_always", label: "Always allow", kind: "allow_always" },
+  { id: "deny", label: "Deny", kind: "reject_once" },
+];
 
 // Some providers (e.g. MiniMax) leak control-token fragments like "[e[" into the
 // text stream. Scrub ONLY those bracket-pair fragments — NOT every bracket: coding
@@ -179,7 +184,20 @@ export class LiveSession {
       ...(device && computer.available() && { computer }),
     };
     this.tools = this.callTools();
-    this.approve = CHAT.approval((question) => this.askPermission(question, ALLOW_OR_DENY).then((id) => id === "allow"));
+    this.approve = (() => {
+      // "Always allow" remembers a tool for the rest of this call only: a
+      // reconnect starts clean, so a yes never outlives the conversation.
+      const alwaysAllowed = new Set<string>();
+      return async ({ tool, args }, signal) => {
+        if (!tool.confirm) return {};
+        if (alwaysAllowed.has(tool.name)) return {};
+        if (signal.aborted) return { block: true, reason: "cancelled" };
+        const id = await this.askPermission(`OpenLive wants to ${tool.confirm(args)}. Allow it?`, ALLOW_OR_DENY);
+        if (id === "allow") return {};
+        if (id === "allow_always") { alwaysAllowed.add(tool.name); return {}; }
+        return { block: true, reason: NOT_APPROVED };
+      };
+    })();
     this.runner = new LiveTurnRunner(this.tools, this.toolSession, { approve: this.approve, tally: toolTally("call"), chatId });
 
     ws.on("message", (data: Buffer, isBinary: boolean) => {

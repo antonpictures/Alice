@@ -108,6 +108,9 @@ const movePath: Tool<{ from: string; to: string }, null> = {
   available: inProject,
   confirm: (a) => `move ${relPath(a.from)} to ${relPath(a.to)} in your workspace`,
   precheck: (args, ctx) => { within(ctx, relPath(args.from)); within(ctx, relPath(args.to)); },
+  promptGuidelines: [
+    "`move_path` puts a file where it belongs: if you wrote something to the wrong place (a Pong file in the home folder when the user said desktop), move it instead of rewriting it. It also renames.",
+  ],
   async execute(args, ctx) {
     const from = checkedRel(ctx, relPath(args.from));
     const to = checkedRel(ctx, relPath(args.to));
@@ -136,7 +139,7 @@ const makeDir: Tool<{ path: string }, null> = {
 const runCommand: Tool<{ argv: string[]; cwd?: string; timeout_s?: number }, null> = {
   name: "run_command",
   group: "files",
-  description: "Run a command inside the workspace and return its output — the build/test loop for code you wrote: [\"cargo\",\"test\"], [\"pnpm\",\"test\"], [\"python3\",\"script.py\"]. No shell: an argv array only; binaries are allowlisted (cargo, node, pnpm, npm, python3, git, ls…). The user approves first.",
+  description: "Run a command inside the workspace and return its output — the build/test loop for code you wrote: [\"cargo\",\"test\"], [\"pnpm\",\"test\"], [\"python3\",\"script.py\"], [\"open\",\"Desktop/Pong.html\"] to open a file or app. No shell: an argv array only; binaries are allowlisted (cargo, node, pnpm, npm, python3, git, ls, open…). The user approves first.",
   parameters: {
     type: "object",
     properties: {

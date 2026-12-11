@@ -88,7 +88,7 @@ export function consentApprove(opts: ConsentOpts): Approve {
 }
 
 // A call's no is about this action only, so the model is told the tool works.
-const NOT_APPROVED = "the user did not approve it, so it was not done. The tool itself works. Do not retry it unless they ask for it again.";
+export const NOT_APPROVED = "the user did not approve it, so it was not done. The tool itself works. Do not retry it unless they ask for it again.";
 
 /**
  * A call's policy: every tool that changes something asks first, naming what it
