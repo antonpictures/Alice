@@ -112,3 +112,19 @@ export const deleteNote = (id: string): Promise<boolean> => mutate((notes) => {
 });
 
 export const clearNotes = (): Promise<void> => mutate((notes) => { notes.length = 0; });
+
+/** The owner stating their own name: "my name is George", "call me George". */
+export const ownerNameFrom = (text: string): string | null => {
+  const m = text.match(/\bmy name is\s+([A-Z][\w'-]{1,30})|\bcall me\s+([A-Z][\w'-]{1,30})/i);
+  return m ? (m[1] ?? m[2] ?? null) : null;
+};
+
+/** Save the owner's name as ONE note, updated in place: a correction replaces
+ *  the old name instead of piling a second one beside it. */
+export const rememberOwnerName = (name: string): Promise<void> => mutate((notes) => {
+  const text = `My name is ${name}.`;
+  const i = notes.findIndex((n) => /\b(?:my|the user'?s?) name is\b/i.test(n.text));
+  if (i >= 0) notes[i] = { ...notes[i]!, text };
+  else if (notes.length < NOTES_MAX) notes.push({ id: randomUUID(), text, at: Date.now() });
+  return undefined;
+});

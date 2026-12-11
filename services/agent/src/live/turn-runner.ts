@@ -13,7 +13,7 @@ import { prepareToolImages } from "../tool-images.js";
 import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
-import { rememberedName } from "../memory/notes.js";
+import { rememberedName, ownerNameFrom, rememberOwnerName } from "../memory/notes.js";
 import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN, stripReasoning } from "../memory/recall.js";
 import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@companion/db";
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
@@ -562,6 +562,14 @@ export class LiveTurnRunner {
     // Ordinary turns get a compact cross-thread header; recall turns get the
     // specific evidence instead. The user's own words stay first.
     let text = recalling ? `${userText}\n\n${recalledText}` : `${userText}${lean ? "" : memoryHeader()}`;
+    // Who the operator is, from their own words: a stated name corrects the
+    // stored one in place, and the turn is told plainly that the person on the
+    // shared screen is NOT the operator.
+    const statedOwner = ownerNameFrom(userText);
+    if (statedOwner) {
+      void rememberOwnerName(statedOwner).catch(() => {});
+      text += `\n\n[The operator at this machine is ${statedOwner} (they just said so). Address them as ${statedOwner}. Anyone visible on the shared screen is a different person shown on screen, never the operator.]`;
+    }
     if (!recalling && this.pendingBoundary) { text += `\n\n${this.pendingBoundary}`; this.pendingBoundary = null; }
     if (!recalling && act === "scene" && rhythmCue(userText)) {
       text += `\n\n[Stay in the scene with him and mirror the rhythm he just stated — pause, slow, again — in one plain sentence. Do not summarize him.]`;
@@ -572,8 +580,8 @@ export class LiveTurnRunner {
     if (!recalling && this.currentPerson) {
       const pin = this.currentPerson;
       text += pin.firm
-        ? `\n\n[In this conversation, the person on the shared screen is ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Use that name for her.]`
-        : `\n\n[Someone on the shared screen may be ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Be tentative unless the owner confirms.]`;
+        ? `\n\n[In this conversation, the person on the shared screen is ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Use that name for her. That name belongs to the person ON SCREEN only: never address the owner at the machine with it.]`
+        : `\n\n[Someone on the shared screen may be ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Be tentative unless the owner confirms. That name belongs to the person ON SCREEN only, never the owner.]`;
     }
     let imgs: ImagePart[] | undefined;
     // A live frame is stale by the next turn, so it never enters the stored turn,

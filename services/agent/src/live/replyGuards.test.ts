@@ -275,3 +275,12 @@ test("retry note names write_file for a file-producing request", async () => {
   expect(retryNoteFor("create a pong game html on our desktop")).toContain("Desktop/");
   expect(retryNoteFor("delete the folder")).not.toContain("write_file");
 });
+
+test("the owner's stated name is read from their own words", async () => {
+  const { ownerNameFrom } = await import("../memory/notes.ts");
+  expect(ownerNameFrom("my name is george")).toBe("george");
+  expect(ownerNameFrom("My name is George, nice to meet you")).toBe("George");
+  expect(ownerNameFrom("call me Geo")).toBe("Geo");
+  expect(ownerNameFrom("alva is on our screen")).toBe(null);
+  expect(ownerNameFrom("what is the weather")).toBe(null);
+});
