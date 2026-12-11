@@ -34,15 +34,15 @@ test("the coding agent's preamble has no language line", () => {
 test("every speaking brain is the one computer, in the first person, in code", async () => {
   const { WORKER_PROMPT } = await import("../prompt.js");
   for (const said of [buildFlowPrompt({ tools }), buildFlowAcpPreamble({ tools }), buildLivePrompt([]), preamble()]) {
-    expect(said).toContain("There are two entities here");
+    expect(said).toContain("You are this computer");
     expect(said).toContain("Say \"I\", \"me\", \"my\"");
   }
   for (const said of [buildFlowPrompt({ tools }), buildFlowAcpPreamble({ tools }), buildLivePrompt([]), preamble()]) {
-    expect(said).toContain("The human in view is the owner of this computer");
-    expect(said).toContain("Background objects and furniture are not part of the story");
+    expect(said).toContain("The human in view is the person talking to you");
+    expect(said).toContain("Background objects and furniture stay out");
   }
-  expect(WORKER_PROMPT).toContain("Write in the first person as that one machine");
-  expect(buildLivePrompt([])).not.toContain("HOW THE USER WANTS YOU TO BEHAVE AND SPEAK");
+  expect(WORKER_PROMPT).toContain("Write in the first person as that one body");
+  expect(buildLivePrompt([])).not.toContain("HOW THEY WANT YOU TO BEHAVE AND SPEAK");
 });
 
 test("both Flow brains follow the user's custom instructions, as calls do", () => {

@@ -363,7 +363,7 @@ describe("FlowLiveSession", () => {
         return !!m;
       });
     });
-    expect(asked.question).toContain("act on this machine");
+    expect(asked.question).toContain("act on your computer");
     ws.client({ t: "permission_response", reqId: asked.reqId, optionId: "allow" });
 
     await until(() => turnsDone(ws) === 1);

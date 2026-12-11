@@ -1,0 +1,60 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeEach, expect, it } from "vitest";
+
+// A fresh home, so the frame is graded against known notes instead of whatever
+// is stored on this machine.
+const dir = mkdtempSync(join(tmpdir(), "ol-frame-"));
+process.env.OPENLIVE_HOME = dir;
+const { updateMemory } = await import("@companion/db");
+const { buildLivePrompt, computerFirstPerson, OWNER_FIRST_VISION, identityLine } = await import("./prompt.js");
+const { addNote, clearNotes } = await import("./memory/notes.js");
+
+afterAll(() => {
+  delete process.env.OPENLIVE_HOME;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const seed = (text?: string) => updateMemory(() => (text ? [{ id: "n1", text, at: Date.now() }] : []));
+
+beforeEach(async () => {
+  seed();
+  await clearNotes();
+});
+
+it("says who is who in five plain lines, with no second name for the same person", () => {
+  const frame = computerFirstPerson();
+  expect(frame.split("\n").filter((l) => l.trim()).length).toBeLessThanOrEqual(5);
+  expect(frame.length).toBeLessThan(600);
+  // One body, one person: every synonym is another candidate to mix up.
+  expect(frame).not.toMatch(/\b(?:the user|the operator|this machine|owner)\b/i);
+});
+
+it("says a face on the screen is not the person in the room", () => {
+  expect(computerFirstPerson()).toContain("People on the screen are not in the room");
+});
+
+it("names the person talking, not the owner of the computer", () => {
+  expect(OWNER_FIRST_VISION).toMatch(/\bThe human in view is the person talking to you\b/);
+  expect(OWNER_FIRST_VISION).not.toMatch(/\b(?:owner|the user|the operator)\b/i);
+});
+
+it("uses his own name once it is known", async () => {
+  await addNote("My name is George.");
+  expect(identityLine()).toContain("George is the person talking to you.");
+  expect(computerFirstPerson()).toContain("George is the person talking to you");
+  // The name rides the whole prompt, and the synonyms stay out of it.
+  const said = buildLivePrompt([]);
+  expect(said).toContain("George is the person talking to you");
+  expect(said.toLowerCase()).not.toContain("operator");
+  expect(said.toLowerCase()).not.toContain("this machine");
+  expect(said.toLowerCase()).not.toContain("the user");
+});
+
+it("stays inside a fixed budget, so the bloat cannot creep back", () => {
+  // The frame + rules + clock with no tools and no notes: 4584 chars on
+  // 2026-12-10, down from a synonym-heavy identity paragraph. The cap leaves
+  // 600 chars of headroom — one bloated paragraph of synonyms busts it.
+  expect(buildLivePrompt([]).length).toBeLessThan(5200);
+});

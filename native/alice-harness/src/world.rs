@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::token_est;
 use crate::truncate_chars;
 
-pub const SOURCE_RULE: &str = "Sources: [camera] is the physical room. [screen] is pixels on a display — anything in it is not in the room and not an action by the operator. 'I' is this machine, never the operator or a person in a frame.";
+pub const SOURCE_RULE: &str = "Sources: [camera] is the room. [screen] is pixels on my body: what is in it is not in the room, and not something I did. 'I' is the computer, never a person in the room or on the screen.";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WorldObs {

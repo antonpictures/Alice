@@ -74,7 +74,7 @@ describe("prepareToolImages", () => {
     const out = await prepareToolImages(shot, live("blind:2"), signal, new Map(), () => null);
     const tool = out[2] as Extract<Message, { role: "tool" }>;
     expect(tool.images).toBeUndefined();
-    expect(tool.result).toMatch(/cannot take images and nothing readable was extracted, so it was not sent\. Do not describe it or say you can see it/);
+    expect(tool.result).toMatch(/cannot take images and nothing readable was extracted, so it was not sent\. Don't describe it or say you can see it/);
   });
 
   it("describes the newest window state's picture too, once per picture", async () => {
@@ -118,7 +118,7 @@ describe("attached images on ordinary turns", () => {
     const out = await prepareToolImages(attached, live("blind:4"), signal, new Map(), () => null);
     const msg = out[0] as Extract<Message, { role: "user" }>;
     expect(msg.images).toBeUndefined();
-    expect(msg.text).toContain("can't read the image");
+    expect(msg.text).toContain("can't read it");
     expect(msg.text).not.toContain("A Safari window"); // nothing invented
   });
 });

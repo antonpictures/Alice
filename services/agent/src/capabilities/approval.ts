@@ -26,16 +26,16 @@ export interface ConsentOpts {
 }
 
 export const CONSENT_QUESTION =
-  "Before I do that: is it alright for me to act on this machine, to type, click, and run things you ask for?";
+  "Before I do that: is it alright for me to act on your computer, to type, click, and run things you ask for?";
 
 // The model reads these as the tool's result, and a result that points at the
 // settings has it telling a person who just said no to go and say yes.
 // Read back on a later turn, "blocked" alone passes for a tool that cannot work,
 // and the model then refuses a fresh request without calling anything.
-const DECLINED = "the user declined this time, so it was not done. The tool itself works; the no was only for this request. Do not retry it or ask them to allow it or turn anything on; carry on without it. If they ask for it again later, call the tool again: they will be asked afresh.";
+const DECLINED = "they declined this time, so it was not done. The tool itself works; the no was only for this request. Do not retry it or ask them to allow it or turn anything on; carry on without it. If they ask for it again later, call the tool again: they will be asked afresh.";
 /** A tool result the user refused, told apart from one that failed. */
 export const isDeclined = (result: string): boolean => result.includes(DECLINED);
-const UNANSWERED = "the user did not answer the permission question, so it was not done. The tool itself works. Do not retry it now; if they ask for it again later, call the tool again: they will be asked afresh.";
+const UNANSWERED = "they did not answer the permission question, so it was not done. The tool itself works. Do not retry it now; if they ask for it again later, call the tool again: they will be asked afresh.";
 /** A tool result blocked because the ask timed out, told apart from a refusal. */
 export const isUnanswered = (result: string): boolean => result.includes(UNANSWERED);
 
@@ -88,7 +88,7 @@ export function consentApprove(opts: ConsentOpts): Approve {
 }
 
 // A call's no is about this action only, so the model is told the tool works.
-export const NOT_APPROVED = "the user did not approve it, so it was not done. The tool itself works. Do not retry it unless they ask for it again.";
+export const NOT_APPROVED = "they did not approve it, so it was not done. The tool itself works. Do not retry it unless they ask for it again.";
 
 /**
  * A call's policy: every tool that changes something asks first, naming what it

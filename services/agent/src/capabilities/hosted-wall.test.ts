@@ -103,13 +103,13 @@ describe("the hosted spoken prompt", () => {
     const hosted = buildLivePrompt([]);
     expect(hosted).toContain("browser");
     expect(hosted).toContain("companion");
-    for (const lie of ["You ARE the machine", "your tools are your hands", "owner of this computer", "easygoing computer"])
+    for (const lie of ["You are this computer", "the tools your hands", "owner of this computer", "easygoing computer"])
       expect(hosted, lie).not.toContain(lie);
     expect(HOSTED_WORKER_PROMPT).not.toContain("that one machine");
 
     delete process.env.OPENLIVE_PROFILE;
     const desktop = buildLivePrompt([]);
-    expect(desktop).toContain("You ARE the machine");
-    expect(desktop).toContain("owner of this computer");
+    expect(desktop).toContain("You are this computer: the screen is your body");
+    expect(desktop).toContain("The human in view is the person talking to you");
   });
 });

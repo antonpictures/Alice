@@ -117,8 +117,8 @@ describe("runFlow", () => {
     expect(JSON.stringify(reqs[1]!.tools)).toBe(JSON.stringify(reqs[0]!.tools));
     expect(reqs[1]!.messages.slice(0, reqs[0]!.messages.length)).toEqual(reqs[0]!.messages);
     expect(reqs.map((r) => r.tail)).toEqual([
-      { text: "Right now (read from the machine, not said by the user):\napp: Mail\nwindow: Inbox" },
-      { text: "Right now (read from the machine, not said by the user):\napp: Mail\nwindow: Pull request #12" },
+      { text: "Right now (read from the computer, not said by them):\napp: Mail\nwindow: Inbox" },
+      { text: "Right now (read from the computer, not said by them):\napp: Mail\nwindow: Pull request #12" },
     ]);
   });
 
@@ -131,7 +131,7 @@ describe("runFlow", () => {
     const { run } = harness({ brain, tools: new ToolSet([...TEXT_TOOLS, remind]), messages: [{ role: "user", text: "remind me tomorrow at 6pm" }] });
     run.session.foreground = { async capture() { return { capturedAt: 1, app: "Mail" }; } };
     await collect(run);
-    expect(reqs[0]!.tail!.text).toMatch(/^It is now \d{1,2}:\d{2} [AP]M on \w+day, [^\n]+\.\n\nRight now \(read from the machine, not said by the user\):\napp: Mail$/);
+    expect(reqs[0]!.tail!.text).toMatch(/^It is now \d{1,2}:\d{2} [AP]M on \w+day, [^\n]+\.\n\nRight now \(read from the computer, not said by them\):\napp: Mail$/);
     expect(JSON.stringify(run.messages)).not.toContain("It is now");
   });
 

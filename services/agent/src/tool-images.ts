@@ -53,7 +53,7 @@ export async function takesImages(p: ProviderInfo, model: string): Promise<boole
   return read ?? modelVision(p.id, model);
 }
 
-const DESCRIBE = `You are the eyes of an assistant that operates the user's computer for them and cannot see. Describe the picture so it can act on it: which app and window it shows, all readable text quoted exactly, the buttons, fields, links and menus, and where each one is as approximate x,y pixel positions in this picture. Plain sentences, no preamble.`;
+const DESCRIBE = `You are my eyes for one picture: I am the computer and I cannot see it. Describe it so I can act on it: which app and window it shows, all readable text quoted exactly, the buttons, fields, links and menus, and where each one is as approximate x,y pixel positions in this picture. Plain sentences, no preamble.`;
 
 async function describe(eyes: ResolvedLive, said: string, images: ImagePart[], signal: AbortSignal): Promise<string> {
   const turn = await collectTurn(
@@ -72,7 +72,7 @@ async function describe(eyes: ResolvedLive, said: string, images: ImagePart[], s
 }
 
 const blindNote = (model: string) =>
-  `[A picture came with this message or result, but ${model} cannot take images and nothing readable was extracted, so it was not sent. Do not describe it or say you can see it. Say plainly that you can't read the image; work from text: a tool that reads the screen as text, or what the user tells you.]`;
+  `[A picture came with this message or result, but ${model} cannot take images and nothing readable was extracted, so it was not sent. Don't describe it or say you can see it: say plainly you can't read it, and work from text — a tool that reads the screen as text, or what they tell you.]`;
 
 /**
  * The transcript as this turn's model can take it. Pictures in tool results,

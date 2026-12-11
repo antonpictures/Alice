@@ -562,13 +562,12 @@ export class LiveTurnRunner {
     // Ordinary turns get a compact cross-thread header; recall turns get the
     // specific evidence instead. The user's own words stay first.
     let text = recalling ? `${userText}\n\n${recalledText}` : `${userText}${lean ? "" : memoryHeader()}`;
-    // Who the operator is, from their own words: a stated name corrects the
-    // stored one in place, and the turn is told plainly that the person on the
-    // shared screen is NOT the operator.
+    // Who he is, from his own words: a stated name corrects the stored one in
+    // place, and the turn is told plainly that a face on the screen is not him.
     const statedOwner = ownerNameFrom(userText);
     if (statedOwner) {
       void rememberOwnerName(statedOwner).catch(() => {});
-      text += `\n\n[The operator at this machine is ${statedOwner} (they just said so). Address them as ${statedOwner}. Anyone visible on the shared screen is a different person shown on screen, never the operator.]`;
+      text += `\n\n[${statedOwner} is the person talking to you. Anyone on the shared screen is someone else, shown on screen — not in the room.]`;
     }
     if (!recalling && this.pendingBoundary) { text += `\n\n${this.pendingBoundary}`; this.pendingBoundary = null; }
     if (!recalling && act === "scene" && rhythmCue(userText)) {
@@ -580,8 +579,8 @@ export class LiveTurnRunner {
     if (!recalling && this.currentPerson) {
       const pin = this.currentPerson;
       text += pin.firm
-        ? `\n\n[In this conversation, the person on the shared screen is ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Use that name for her. That name belongs to the person ON SCREEN only: never address the owner at the machine with it.]`
-        : `\n\n[Someone on the shared screen may be ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Be tentative unless the owner confirms. That name belongs to the person ON SCREEN only, never the owner.]`;
+        ? `\n\n[The person on the shared screen is ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}: a name for the picture, never for the person talking to you.]`
+        : `\n\n[Someone on the shared screen may be ${pin.name}${pin.handle ? ` (@${pin.handle})` : ""}. Be tentative until they confirm. That name is for the picture, never for the person talking to you.]`;
     }
     let imgs: ImagePart[] | undefined;
     // A live frame is stale by the next turn, so it never enters the stored turn,
