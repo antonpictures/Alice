@@ -36,7 +36,6 @@ describe("serverChanges", () => {
   it("does not call a model emptied by a provider switch a choice", () => {
     expect(serverChanges({ liveProviderId: "openai", liveModel: "gpt-a" }, { liveProviderId: "groq", liveModel: "" }))
       .toEqual([{ setting: "api_provider", value: "none", subject: "groq" }]);
-    expect(serverChanges({ visionProviderId: "openai", visionModel: "v" }, { visionProviderId: "google", visionModel: "" })).toEqual([]);
   });
 
   it("reports who answers by default as its kind, with the agent and never its model", () => {

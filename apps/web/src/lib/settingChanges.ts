@@ -72,9 +72,6 @@ export function serverChanges(before: Rec, after: Rec): Change[] {
   if (changed("liveModel") && !(changed("liveProviderId") && !after.liveModel)) {
     out.push({ setting: "api_model", value: after.liveModel ? "changed" : "cleared", subject: provider ?? "none" });
   }
-  if (changed("visionModel") && !(changed("visionProviderId") && !after.visionModel)) {
-    out.push({ setting: "vision_model", value: after.visionModel ? "changed" : "cleared", subject: providerOf(after.visionProviderId) ?? "none" });
-  }
   if (changed("defaultAgent")) {
     const agent = agentOf(after.defaultAgent);
     out.push({ setting: "default_brain", value: agent ? "acp" : "api", subject: agent ?? "none" });

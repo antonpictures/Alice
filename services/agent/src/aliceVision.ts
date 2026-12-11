@@ -12,7 +12,6 @@ export interface VisionOutput {
   ok: boolean;
   fingerprint?: string;
   text: string;
-  model?: string;
   ocr: boolean;
   truncated: boolean;
   width?: number;
@@ -30,10 +29,7 @@ export function visionBinPath(): string {
 
 export interface VisionReadOpts {
   ocr?: boolean;
-  model?: string;
-  host?: string;
-  timeoutS?: number;
-  /** Milliseconds before giving up entirely (in addition to the model timeout). */
+  /** Milliseconds before giving up entirely. */
   processTimeoutMs?: number;
 }
 
@@ -42,9 +38,6 @@ export function aliceVisionRead(image: Buffer, opts: VisionReadOpts = {}): Promi
   const bin = visionBinPath();
   const args = ["read"];
   if (opts.ocr) args.push("--ocr");
-  if (opts.model) args.push("--model", opts.model);
-  if (opts.host) args.push("--host", opts.host);
-  if (opts.timeoutS) args.push("--timeout", String(opts.timeoutS));
   return new Promise((resolve) => {
     let done = false;
     const child = execFile(bin, args, { timeout: opts.processTimeoutMs ?? 45_000, maxBuffer: 4 * 1_048_576 }, (_err, stdout) => {

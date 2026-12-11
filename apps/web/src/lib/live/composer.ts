@@ -65,7 +65,7 @@ type FileLike = { name: string; type: string; size: number };
 
 /** Split picked, pasted or dropped files into the ones that attach and the ones
  *  that don't, with a reason a person can act on. Images only: that is what
- *  every brain can take (directly, or through the vision model). */
+ *  every brain can take (directly, or read out as text). */
 export function acceptFiles<F extends FileLike>(have: number, files: F[]): { accepted: F[]; rejected: { name: string; reason: string }[] } {
   const accepted: F[] = [];
   const rejected: { name: string; reason: string }[] = [];

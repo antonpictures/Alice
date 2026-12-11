@@ -13,7 +13,6 @@ vi.mock("@companion/harness", async (importOriginal) => ({
 const asked: ChatRequest[] = [];
 vi.mock("../providers.js", () => ({
   resolveLive: () => ({ provider: { keyless: true, protocol: "anthropic" }, model: "m", apiKey: null }),
-  resolveVision: () => null,
   liveReasoning: () => ({}),
 }));
 vi.mock("../turn.js", async (importOriginal) => ({

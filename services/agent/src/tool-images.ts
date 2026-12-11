@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
-import { catalogModels, providerAddress, streamProvider, type ImagePart, type Message, type ProviderInfo } from "@companion/harness";
+import { catalogModels, providerAddress, type ImagePart, type Message, type ProviderInfo } from "@companion/harness";
 import { modelVision } from "@companion/shared";
-import { collectTurn } from "./turn.js";
-import { resolveVision, type ResolvedLive } from "./providers.js";
+import type { ResolvedLive } from "./providers.js";
 import { aliceVisionRead } from "./aliceVision.js";
 
-// A tool that shows the model the screen only helps a model that can see. This
-// decides, per turn, what a picture in a tool result becomes: the picture itself,
-// a description from the vision model set in Settings > Models, or a plain note
-// that there was one and it was not sent, so a blind model never claims to see.
+// A tool that shows the model the screen only helps a model that can see. Every
+// model picked in Settings sees images itself, so there is no second brain here:
+// a picture goes to that model as a picture, and only a model that truly cannot
+// take images gets the words the Rust organ read out of it (or an honest note
+// that there was one and it was not sent, so it never claims to see).
 
 /** Answers already read, per provider address and model. Only definite ones are kept, so an unreachable lookup is retried. */
 const known = new Map<string, boolean>();
@@ -53,22 +53,17 @@ export async function takesImages(p: ProviderInfo, model: string): Promise<boole
   return read ?? modelVision(p.id, model);
 }
 
-const DESCRIBE = `You are my eyes for one picture: I am the computer and I cannot see it. Describe it so I can act on it: which app and window it shows, all readable text quoted exactly, the buttons, fields, links and menus, and where each one is as approximate x,y pixel positions in this picture. Plain sentences, no preamble.`;
-
-async function describe(eyes: ResolvedLive, said: string, images: ImagePart[], signal: AbortSignal): Promise<string> {
-  const turn = await collectTurn(
-    streamProvider(eyes.provider, eyes.apiKey ?? undefined, {
-      model: eyes.model,
-      tools: [],
-      maxTokens: 800,
-      messages: [
-        { role: "system", text: DESCRIBE },
-        { role: "user", text: said.slice(0, 1000), images },
-      ],
-    }, signal),
-    () => {},
-  );
-  return turn.text.trim();
+/** The words a picture contains, read by the Rust organ (OCR only, no model).
+ *  "" when it read nothing, so the caller falls back to the honest note. */
+export async function readPictures(images: ImagePart[]): Promise<string> {
+  const parts: string[] = [];
+  for (const img of images.slice(0, 2)) {
+    try {
+      const r = await aliceVisionRead(Buffer.from(img.data, "base64"), { ocr: true, processTimeoutMs: 30_000 });
+      if (r?.ok && r.text.trim()) parts.push(r.text.trim());
+    } catch { /* the honest note stands */ }
+  }
+  return parts.join("\n\n");
 }
 
 const blindNote = (model: string) =>
@@ -77,17 +72,15 @@ const blindNote = (model: string) =>
 /**
  * The transcript as this turn's model can take it. Pictures in tool results,
  * and in the transient window state at the end, stay when the model sees;
- * otherwise each becomes the vision model's description, or the note that it
- * was not sent. `described` remembers descriptions by call id (by the picture
+ * otherwise each becomes the words read out of it, or the note that it was not
+ * sent. `described` remembers descriptions by call id (by the picture
  * itself for the window state, which has no call), because the transcript is
  * sent again every turn and a picture is only worth describing once.
  */
 export async function prepareToolImages(
   messages: Message[],
   live: ResolvedLive,
-  signal: AbortSignal,
   described: Map<string, string>,
-  eyes: () => ResolvedLive | null = resolveVision,
   forceBlind = false,
 ): Promise<Message[]> {
   // Every picture, not just tool results and transient views: an image the
@@ -97,40 +90,21 @@ export async function prepareToolImages(
   const pictured = (m: Message) => (m.role === "tool" || m.role === "user") && !!m.images?.length;
   if (!messages.some(pictured)) return messages;
   if (!forceBlind && await takesImages(live.provider, live.model)) return messages;
-  const v = eyes();
-  const helper = v && !(v.provider.id === live.provider.id && v.model === live.model) ? v : null;
   return Promise.all(messages.map(async (m): Promise<Message> => {
     if (!pictured(m) || (m.role !== "tool" && m.role !== "user")) return m;
     const images = m.images!;
     let note = blindNote(live.model);
-    const said = m.role === "tool" ? `The ${m.name} tool returned this with it: ${m.result}` : m.text;
     const key = m.role === "tool" ? m.callId : `state:${createHash("sha1").update(images.map((i) => i.data).join()).digest("hex")}`;
     let text = described.get(key);
     if (text === undefined) {
-      text = "";
-      if (helper) {
-        try { text = await describe(helper, said, images, signal); } catch { text = ""; }
-      }
-      // The Rust alice-vision organ: OCR + local vision + honest blind
-      // fallback. Fires when no separate vision model answered; output is
-      // marked verbatim/literal or noted unread, never invented.
-      if (!text) {
-        try {
-          for (const img of images.slice(0, 2)) {
-            const bytes = Buffer.from(img.data, "base64");
-            const r = await aliceVisionRead(bytes, { ocr: true, processTimeoutMs: 45_000 });
-            if (r?.text && !r.text.includes("[A picture came with this message, but no vision organ answered")) {
-              text = (text ? `${text}\n` : "") + r.text;
-            }
-          }
-        } catch { /* honest blind note stands */ }
-      }
+      // The Rust alice-vision organ reads the words in the picture. There is no
+      // second model to load: OCR or nothing, and nothing is an honest note.
+      text = await readPictures(images);
       if (text) described.set(key, text);
     }
     if (text) {
-      const who = helper?.model ?? process.env.SIFTA_PERCEPTION_MODEL ?? "alice-vision";
       const what = m.role === "tool" ? "this result" : "this message";
-      note = `[${live.model} cannot take images, so ${who} looked at the picture that came with ${what} and reports: ${text}]`;
+      note = `[${live.model} cannot take images, so the text was read out of the picture that came with ${what}, verbatim: ${text}]`;
     }
     return m.role === "tool" ? { ...m, images: undefined, result: `${m.result}\n\n${note}` } : { ...m, images: undefined, text: `${m.text}\n\n${note}` };
   }));

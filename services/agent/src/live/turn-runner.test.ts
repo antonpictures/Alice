@@ -6,7 +6,7 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, describeFrames, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewSources, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewSources, viewKey } from "./turn-runner.ts";
 
 // A model that calls a tool on every step it is allowed to, and calls one anyway
 // when told not to, the worst a provider can do with the step cap.
@@ -38,15 +38,6 @@ vi.mock("../turn.js", async (importOriginal) => ({
       blindOnce = false;
       throw new Error('HTTP 500: {"error":{"message":"image input is not supported - this model does not accept images"}}');
     }
-    if (req.messages[0]?.role === "system" && "text" in req.messages[0] && req.messages[0].text.includes("You are the eyes")) {
-      const imgs = req.messages.flatMap((m) => ("images" in m && m.images ? m.images : []));
-      const said = req.messages.flatMap((m) => ("text" in m && m.text ? [m.text] : [])).join("\n");
-      const parts: string[] = [];
-      if (imgs.some((i) => i.label?.includes("live webcam"))) parts.push("CAMERA: the owner at the computer.");
-      if (imgs.some((i) => i.label?.includes("shared screen"))) parts.push("SCREEN: a page being watched together.");
-      const text = said.includes("merged") ? "one merged paragraph with nobody labelled" : parts.join("\n");
-      return { text, reasoning: "", toolCalls: [] as never[], usage: { input: 1, output: 1 } };
-    }
     if (fillerOnce) {
       const text = fillerOnce;
       fillerOnce = null;
@@ -61,7 +52,6 @@ vi.mock("../turn.js", async (importOriginal) => ({
 }));
 vi.mock("../providers.js", () => ({
   resolveLive: () => ({ provider: { keyless: true, protocol }, model: "m", apiKey: null }),
-  resolveVision: () => null,
   liveReasoning: () => ({}),
 }));
 vi.mock("../prompt.js", async (importOriginal) => ({ ...(await importOriginal<typeof import("../prompt.ts")>()), buildLivePrompt: () => "SYSTEM" }));
@@ -465,20 +455,6 @@ test("a webcam/screen mix-up the owner calls out stays corrected for the rest of
   const note = later.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
   expect(note).toContain("That earlier description was wrong and is not evidence");
   expect(note).toContain("Trust this turn's labelled pictures and the detection lines");
-});
-
-test("the vision describer answers under picture names, and unlabelled prose is refused", async () => {
-  const cam = { data: "CAM", mime: "image/jpeg", source: "camera" as const };
-  const scr = { data: "SCR", mime: "image/jpeg", source: "screen" as const };
-  const vision = { provider: { id: "v", name: "v", protocol: "anthropic", baseURL: "http://x", envKeys: [] }, model: "vision", apiKey: null } as never;
-  asked.length = 0;
-  const described = await describeFrames(vision, "what is that?", [scr, cam], "screen and camera", new AbortController().signal);
-  expect(described).toContain("CAMERA:");
-  expect(described).toContain("SCREEN:");
-  const refused = await describeFrames(vision, "merged please", [cam, scr], "camera and screen", new AbortController().signal);
-  expect(refused).toBe("");
-  const sent = asked.flatMap((r) => r.messages.flatMap((m) => ("images" in m && m.images ? m.images : [])));
-  expect(sent.map((i) => i.label)).toEqual([CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL]);
 });
 
 test("a moving shared screen is called moving; a still one is never called a video", async () => {

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // Provider + model are chosen live in Settings; nothing hardcoded. Live effort
 // defaults to "auto" (lowest the model supports → smoothest voice).
 const DEFAULTS = { liveEffort: "auto", assistantName: DEFAULT_ASSISTANT_NAME };
-const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "visionProviderId", "visionModel", "agentCwd", "customInstructions", "assistantName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
+const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "agentCwd", "customInstructions", "assistantName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
 // Per-agent config keys (acpCommand:<id> ACP override, agentHidden:<id>
 // visibility toggle) are also readable/writable.
 const PREFIXES = ["acpCommand:", "agentHidden:"];

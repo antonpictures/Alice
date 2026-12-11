@@ -5,11 +5,16 @@ import { join } from "node:path";
 import { BUILTIN_PROVIDERS, withSettings, type Message } from "@companion/harness";
 
 process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-toolimg-"));
-const { prepareToolImages, takesImages } = await import("./tool-images");
+
+// The Rust organ is the only reader: OCR or nothing. Stub it so the tests never
+// spawn a binary, and so "read nothing" is testable.
+const read = vi.fn<(bytes: Buffer, opts?: unknown) => Promise<{ ok: boolean; text: string; ocr: boolean; truncated: boolean } | null>>();
+vi.mock("./aliceVision.js", () => ({ aliceVisionRead: (b: Buffer, o?: unknown) => read(b, o) }));
+
+const { prepareToolImages, takesImages, readPictures } = await import("./tool-images");
 
 const ollama = withSettings(BUILTIN_PROVIDERS.find((p) => p.id === "ollama")!, { ollamaBaseUrl: "http://ollama.test:11434" });
 const groq = BUILTIN_PROVIDERS.find((p) => p.id === "groq")!;
-const signal = new AbortController().signal;
 
 const shot: Message[] = [
   { role: "user", text: "what is on screen" },
@@ -17,19 +22,25 @@ const shot: Message[] = [
   { role: "tool", callId: "c1", name: "screenshot", result: "The screen, 800 by 600.", images: [{ data: "AAA", mime: "image/png" }] },
 ];
 
-/** Ollama's /api/show for capabilities, and a Chat Completions stream for the vision model's description. */
-function serve(capabilities: string[], description = "A Safari window showing apple.com.") {
+/** Ollama's /api/show answers what the model can do. */
+function serve(capabilities: string[]) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     calls.push(String(url));
     if (String(url).endsWith("/api/show")) return Response.json({ capabilities });
-    const chunk = { choices: [{ delta: { content: description } }] };
-    return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, { status: 200 });
+    return new Response("nope", { status: 400 });
   }));
   return calls;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+const reads = (text: string) => {
+  read.mockResolvedValue({ ok: text.length > 0, text, ocr: text.length > 0, truncated: false });
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  read.mockReset();
+});
 
 describe("takesImages", () => {
   it("asks Ollama at the configured address, and remembers the answer", async () => {
@@ -46,53 +57,74 @@ describe("takesImages", () => {
   });
 });
 
+describe("readPictures", () => {
+  it("returns the words the organ read, and nothing when it read none", async () => {
+    reads("Save  Cancel");
+    expect(await readPictures([{ data: "AAA", mime: "image/png" }])).toBe("Save  Cancel");
+    reads("");
+    expect(await readPictures([{ data: "AAA", mime: "image/png" }])).toBe("");
+  });
+
+  it("fails open when the organ is missing", async () => {
+    read.mockRejectedValue(new Error("ENOENT"));
+    expect(await readPictures([{ data: "AAA", mime: "image/png" }])).toBe("");
+  });
+});
+
 describe("prepareToolImages", () => {
   const live = (model: string) => ({ provider: ollama, model, apiKey: null });
 
-  it("leaves pictures in place for a model that sees", async () => {
+  it("leaves pictures in place for a model that sees — no second model, no read", async () => {
     serve(["completion", "vision"]);
-    expect(await prepareToolImages(shot, live("see:1"), signal, new Map(), () => null)).toBe(shot);
+    expect(await prepareToolImages(shot, live("see:1"), new Map())).toBe(shot);
+    expect(read).not.toHaveBeenCalled();
   });
 
-  it("has the vision model describe the picture once, for a model that cannot see", async () => {
-    const calls = serve(["completion"]);
-    const eyes = { provider: groq, model: "llama-4-scout", apiKey: "k" };
-    const described = new Map<string, string>();
-    const first = await prepareToolImages(shot, live("blind:1"), signal, described, () => eyes);
-    const tool = first[2] as Extract<Message, { role: "tool" }>;
+  it("folds the words read out of the picture into a tool result for a blind model", async () => {
+    serve(["completion"]);
+    reads("A Safari window showing apple.com.");
+    const out = await prepareToolImages(shot, live("blind:1"), new Map());
+    const tool = out[2] as Extract<Message, { role: "tool" }>;
     expect(tool.images).toBeUndefined();
     expect(tool.result).toContain("The screen, 800 by 600.");
-    expect(tool.result).toContain("llama-4-scout looked at the picture");
-    expect(tool.result).toContain("A Safari window showing apple.com.");
+    expect(tool.result).toContain("text was read out of the picture that came with this result, verbatim: A Safari window showing apple.com.");
     expect(shot[2]).toHaveProperty("images");
-    await prepareToolImages(shot, live("blind:1"), signal, described, () => eyes);
-    expect(calls.filter((u) => u.endsWith("/chat/completions"))).toHaveLength(1);
   });
 
-  it("says plainly that no picture was sent when there is nothing to see with", async () => {
+  it("reads each picture once, however many turns resend the transcript", async () => {
     serve(["completion"]);
-    const out = await prepareToolImages(shot, live("blind:2"), signal, new Map(), () => null);
+    reads("1 button Save");
+    const described = new Map<string, string>();
+    await prepareToolImages(shot, live("blind:1"), described);
+    await prepareToolImages(shot, live("blind:1"), described);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("says plainly that no picture was sent when nothing readable was found", async () => {
+    serve(["completion"]);
+    reads("");
+    const out = await prepareToolImages(shot, live("blind:2"), new Map());
     const tool = out[2] as Extract<Message, { role: "tool" }>;
     expect(tool.images).toBeUndefined();
     expect(tool.result).toMatch(/cannot take images and nothing readable was extracted, so it was not sent\. Don't describe it or say you can see it/);
   });
 
-  it("describes the newest window state's picture too, once per picture", async () => {
-    const calls = serve(["completion"]);
-    const eyes = { provider: groq, model: "llama-4-scout", apiKey: "k" };
+  it("reads the newest window state's picture too, once per picture", async () => {
+    serve(["completion"]);
+    reads("1 button Save");
     const described = new Map<string, string>();
     const state: Message[] = [{ role: "user", text: "press save" }, { role: "user", text: "The newest window state:\n1 button Save", images: [{ data: "JPG", mime: "image/jpeg" }], transient: true }];
-    const out = await prepareToolImages(state, live("blind:4"), signal, described, () => eyes);
-    expect(out[1]).toEqual({ role: "user", transient: true, images: undefined, text: expect.stringContaining("1 button Save\n\n[blind:4 cannot take images, so llama-4-scout looked at the picture") });
-    await prepareToolImages(state, live("blind:4"), signal, described, () => eyes);
-    expect(calls.filter((u) => u.endsWith("/chat/completions"))).toHaveLength(1);
+    const out = await prepareToolImages(state, live("blind:4"), described);
+    expect(out[1]).toEqual({ role: "user", transient: true, images: undefined, text: expect.stringContaining("1 button Save\n\n[blind:4 cannot take images, so the text was read out of the picture that came with this message, verbatim: 1 button Save]") });
+    await prepareToolImages(state, live("blind:4"), described);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to the note when the vision model fails", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
-      String(url).endsWith("/api/show") ? Response.json({ capabilities: ["completion"] }) : new Response("nope", { status: 400 })));
-    const out = await prepareToolImages(shot, live("blind:3"), signal, new Map(), () => ({ provider: groq, model: "v", apiKey: "k" }));
-    expect((out[2] as { result: string }).result).toContain("was not sent");
+  it("a forced blind retry reads instead of resending a rejected picture", async () => {
+    serve(["completion", "vision"]);
+    reads("Hello");
+    const out = await prepareToolImages(shot, live("see:2"), new Map(), true);
+    expect((out[2] as { images?: unknown }).images).toBeUndefined();
   });
 });
 
@@ -101,9 +133,9 @@ describe("attached images on ordinary turns", () => {
 
   it("converts a user-attached image for a blind model instead of sending it raw", async () => {
     serve(["completion"]); // model can't take images
+    reads("A Safari window showing apple.com.");
     const attached: Message[] = [{ role: "user", text: "look at this", images: [{ data: "AAA", mime: "image/png" }] }];
-    const eyes = { provider: groq, model: "llama-4-scout", apiKey: "k" };
-    const out = await prepareToolImages(attached, live("blind:3"), signal, new Map(), () => eyes);
+    const out = await prepareToolImages(attached, live("blind:3"), new Map());
     const msg = out[0] as Extract<Message, { role: "user" }>;
     expect(msg.images).toBeUndefined();
     expect(msg.text).toContain("look at this");
@@ -114,8 +146,9 @@ describe("attached images on ordinary turns", () => {
 
   it("an attached image with no readable evidence gets an honest note, never invention", async () => {
     serve(["completion"]); // can't take images
+    reads("");
     const attached: Message[] = [{ role: "user", text: "look at this", images: [{ data: "AAA", mime: "image/png" }] }];
-    const out = await prepareToolImages(attached, live("blind:4"), signal, new Map(), () => null);
+    const out = await prepareToolImages(attached, live("blind:4"), new Map());
     const msg = out[0] as Extract<Message, { role: "user" }>;
     expect(msg.images).toBeUndefined();
     expect(msg.text).toContain("can't read it");

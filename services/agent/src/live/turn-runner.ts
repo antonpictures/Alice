@@ -8,7 +8,7 @@ import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js
 import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
-import { liveReasoning, resolveLive, resolveVision, type ResolvedLive } from "../providers.js";
+import { liveReasoning, resolveLive, type ResolvedLive } from "../providers.js";
 import { prepareToolImages } from "../tool-images.js";
 import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
@@ -39,7 +39,7 @@ export const blindModelError = (e: unknown): boolean =>
 /** What the model is told when it may not be sent pictures. */
 const BLIND_NOTE = "[The camera or screen is on, but this model cannot see images. Answer from what the owner said; never claim to see anything.]";
 /** What the owner hears once, when their model turns out to be text-only. */
-const BLIND_SAY = "I can't see images with this model, so I'm going by your words. Set a vision model in Settings to let me see.";
+const BLIND_SAY = "I can't see images with this model, so I'm going by your words. Pick a model that sees in Settings.";
 
 /** Where the frames came from, as a note to the model reads it: "camera and screen", "attached image". */
 export const frameSources = (frames: Frame[]): string =>
@@ -188,42 +188,6 @@ export function cameraFaceFact(faces: readonly { feature?: number[] }[], ownerPr
 export const directNameQuestion = (text: string): boolean =>
   /^\s*(?:what(?:'s|\s+is)\s+my\s+name|who\s+am\s+i|do\s+you\s+know\s+my\s+name|my\s+name)\s*[?.!]?\s*$/i.test(text);
 
-/** Have the dedicated vision model look at the frames and report what's there, so
- *  a text-only live model can still "see". One extra round-trip — only taken when
- *  the user has configured a vision model. Returns "" on failure (caller falls
- *  back to attaching the frames to the live model directly). */
-export async function describeFrames(v: ResolvedLive, userText: string, frames: Frame[], _sources: string, signal: AbortSignal): Promise<string> {
-  if (!frames.length) return "";
-  // One named section per picture. The describer is given the labels on the
-  // wire and must answer under the same names: a merged paragraph that never
-  // says which picture a person came from is how the screen's woman ended
-  // up described as the woman in the camera.
-  const ordered = [...orderedLiveFrames(frames), ...frames.filter((f) => f.source === "attachment")];
-  const has = (s: "camera" | "screen" | "attachment") => ordered.some((f) => (s === "camera" ? (f.source ?? "camera") === "camera" : f.source === s));
-  const sections: { heading: string; source: string; rule: string }[] = [];
-  if (has("camera")) sections.push({ heading: "CAMERA", source: "the live webcam picture (labelled webcam)", rule: "say only what is visible about the human in that webcam picture: face, body, hands, posture, expression and actions" });
-  if (has("screen")) sections.push({ heading: "SCREEN", source: "the shared-screen picture (labelled screen)", rule: "say only what is on that shared screen: the post or page, the people in it, the text and what is happening there" });
-  if (has("attachment")) sections.push({ heading: "ATTACHED IMAGE", source: "the attached-image picture", rule: "say only what is visible in that attached picture" });
-  const format = sections.map((s, i) => `${i + 1}. "${s.heading}:" then 1-3 tight sentences about ${s.source}: ${s.rule}.`).join("\n");
-  const eyes = `You are the eyes of the computer the user owns. The pictures are labelled immediately before each one. Never move a person, object or detail from one picture into another picture's section.\n${format}\nBegin directly with "${sections[0]!.heading}:" and use no other headings. If a picture is blank, dark or unreadable, say so in its own section.`;
-  const messages: Message[] = [
-    { role: "system", text: eyes },
-    { role: "user", text: userText ? `The user said: "${userText}". What's visible?` : "What's visible right now?", images: labeledImages(ordered) },
-  ];
-  const turn = await collectTurn(
-    streamProvider(v.provider, v.apiKey ?? undefined, { model: v.model, messages, tools: [], maxTokens: 512 }, signal),
-    () => {}, // its text is not spoken; we fold the description into the live turn
-  );
-  const described = turn.text.trim();
-  // Unlabelled prose over several pictures is not sight: when a required
-  // section is missing, the caller falls back to attaching the labelled
-  // pictures to the live model. Over a single picture there is nothing to
-  // mix up, so its one section is named here rather than discarded.
-  const hasSection = (s: { heading: string }) => new RegExp(`^\\s*${s.heading.replace(" ", "\\s+")}(?:\\s+view)?\\s*:`, "im").test(described);
-  if (sections.length === 1 && !hasSection(sections[0]!)) return `${sections[0]!.heading}: ${described}`;
-  return sections.every(hasSection) ? described : "";
-}
-
 /** Each step streams its text on its own, so "On it." and the next step's "No
  *  workspace…" would run together wherever the turn is stored as one text. */
 export const stepGap = (before: string, next: string): string =>
@@ -254,11 +218,11 @@ function withView(messages: Message[], view: { text: string; images: ImagePart[]
 // camera or screen frame(s) of each user turn.
 export class LiveTurnRunner {
   private messages: Message[];
-  /** What the vision model said about each tool's picture, by call id. */
+  /** Words read out of each tool's picture, by call id. */
   private described = new Map<string, string>();
-  /** The last live camera/screen view and what was said about it, so an unchanged
-   *  view is not described again on the next, unrelated turn. */
-  private viewMemo: { key: string; seen: readonly Frame[]; description: string } | null = null;
+  /** The last live camera/screen view, so an unchanged view is marked as the
+   *  same one on the next, unrelated turn. */
+  private viewMemo: { key: string; seen: readonly Frame[] } | null = null;
   /** The webcam frame last measured and its detection line, so an unchanged
    *  frame is measured once but the line still rides each turn. */
   private cameraFactMemo: { frame: Frame; fact: string } | null = null;
@@ -530,7 +494,7 @@ export class LiveTurnRunner {
     // description goes too, so an unchanged frame is described afresh.
     if (isViewCorrection(userText) && (frames.length || this.viewMemo)) {
       this.viewMistakeCorrected = true;
-      if (this.viewMemo) this.viewMemo = { ...this.viewMemo, description: "" };
+      this.viewMemo = null;
     }
     // A direct "what's her name?" turn seeds the pin from disk now, so the
     // face pass below can still clear or replace it for the frame in hand.
@@ -640,28 +604,15 @@ export class LiveTurnRunner {
           if (this.viewMistakeCorrected) {
             text += `\n\n[Earlier in this call a view description mixed the webcam and the shared screen and the owner corrected it. That earlier description was wrong and is not evidence. Trust this turn's labelled pictures and the detection lines above.]`;
           }
-          // If the user configured a separate vision model, let IT see and fold its
-          // description into this turn (so a text-only live model still works).
-          // Falls back to attaching the frames to the live model if it fails.
-          const vision = resolveVision();
-          let described = "";
-          if (vision && vision.model !== model) {
-            if (unchanged && this.viewMemo?.description) {
-              described = this.viewMemo.description; // same frame: don't pay for another vision call
-            } else {
-              try { described = await describeFrames(vision, userText, shown, sources, signal); } catch { /* fall back to frames */ }
-              if (signal.aborted) return;
-            }
-          }
-          this.viewMemo = { key, seen: shown, description: described };
+          // No second model: the model the owner picked gets the labelled
+          // pictures itself. Nothing is described on its behalf.
+          this.viewMemo = { key, seen: shown };
           // A screen whose pixels moved between samples is a video playing or a
           // page scrolling — say so, instead of the model calling it a photo.
           const motion = shared.includes("screen") && shown.some((f) => f.motion)
             ? "\n[The shared screen is moving.]"
             : "";
-          if (described) {
-            text += `\n\n[A vision model describes the live ${sources}: ${described}${unchanged ? " (same live view as last turn)" : ""}]${motion}`;
-          } else {
+          {
             // Factual context only, like a chat attachment: the labels on the
             // pictures themselves say which is the webcam and which the
             // screen. No stage directions about how to talk about them.
@@ -737,7 +688,7 @@ export class LiveTurnRunner {
                 this.currentPerson = { name: confirmed, firm: true };
                 this.pinSeeded = true;
               }
-              const ids = identify({ faces, texts: [userText, this.viewMemo?.description ?? ""] });
+              const ids = identify({ faces, texts: [userText] });
               const top = ids[0];
               if (top && top.score >= 2) {
                 const verdict = verdictOf(top);
@@ -908,7 +859,7 @@ export class LiveTurnRunner {
         // the reply does not need, and the turn must end in words.
         const ask = async (bare: boolean): Promise<Turn> => {
           const once = async (v: typeof viewNow, forceBlind = false) => collectTurn(
-            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described, undefined, forceBlind), v), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
+            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), v), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
             track,
           );
           // Were pictures actually sent? Attached images ride on sentNow;
@@ -980,7 +931,7 @@ export class LiveTurnRunner {
           guardSaw = false;
           try {
             turn = await collectTurn(
-              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described), retryView), tools: ctxLevel >= 2 ? [] : toolDefs, ...reasoning, maxTokens: 1024 }, signal),
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), retryView), tools: ctxLevel >= 2 ? [] : toolDefs, ...reasoning, maxTokens: 1024 }, signal),
               track,
             );
           } catch { turn = null; }
@@ -1009,7 +960,7 @@ export class LiveTurnRunner {
           guardSaw = false;
           try {
             turn = await collectTurn(
-              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, signal, this.described), retryView), tools: [], ...reasoning, maxTokens: 1024 }, signal),
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), retryView), tools: [], ...reasoning, maxTokens: 1024 }, signal),
               track,
             );
           } catch { turn = null; }

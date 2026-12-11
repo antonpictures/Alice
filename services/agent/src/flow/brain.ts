@@ -77,7 +77,7 @@ const message = (e: unknown) => {
 /** API mode: the same provider, key, model and effort Chat resolves, set once in Settings > Models. */
 export class LocalBrain implements Brain {
   readonly id = "local";
-  /** What the vision model said about each picture, by tool call id. */
+  /** Words read out of each picture, by tool call id. */
   private readonly described = new Map<string, string>();
   constructor(
     private readonly resolve: () => ResolvedLive = resolveLive,
@@ -93,7 +93,7 @@ export class LocalBrain implements Brain {
       provider = live.provider;
       if (!apiKey && !provider.keyless) throw new ClassedError(`No API key for ${provider.name}. Add one in Settings > Models.`, "no_key");
       const said: Message[] = req.tail ? [...req.messages, { role: "user", ...req.tail, transient: true }] : req.messages;
-      const messages: Message[] = [{ role: "system", text: req.systemPrompt }, ...await this.prepare(said, live, signal, this.described)];
+      const messages: Message[] = [{ role: "system", text: req.systemPrompt }, ...await this.prepare(said, live, this.described)];
       const gen = streamProvider(provider, apiKey ?? undefined, { model, messages, tools: req.tools, ...liveReasoning(live) }, signal);
       const map = createProviderMapper();
       for await (const ev of gen) {

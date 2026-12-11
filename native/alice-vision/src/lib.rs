@@ -3,10 +3,12 @@
 //! Preprocessing: decode PNG/JPEG/WebP, strip EXIF by re-encoding,
 //! downscale to MAX_SIDE, emit PNG bytes; content fingerprint (FNV-1a
 //! over ORIGINAL bytes + salient facts); original + output byte caps.
-//! Routing: `describe` asks a local vision model (Ollama /api/chat,
-//! `inner_vision` style prompt); `ocr` uses tesseract when present;
-//! anything that cannot be proven returns an honest blind note, never
-//! an invented description.
+//!
+//! Reading: OCR only (tesseract when present). There is no second model in
+//! this organ and no network call: every model the owner picks sees images
+//! itself, so loading another LLM to describe a picture only doubled the
+//! memory. What OCR cannot read comes back as an honest blind note, never an
+//! invented description.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,10 +22,8 @@ pub struct VisionOutput {
     pub ok: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<String>,
-    /// Literal description or OCR text, or a blind note; never invented.
+    /// OCR text, or a blind note; never invented.
     pub text: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
     pub ocr: bool,
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -34,10 +34,8 @@ pub struct VisionOutput {
     pub error: Option<String>,
 }
 
-pub fn blind_note(model: &str) -> String {
-    format!(
-        "[A picture came with this message, but no vision organ answered ({model} cannot take images and no vision model produced a description). Do not describe or claim to see it. Say plainly that you can't read the image; work from what the user tells you.]"
-    )
+pub fn blind_note() -> String {
+    "[A picture came with this message, but nothing readable was found in it, so it was not sent. Don't describe it or say you can see it: say plainly you can't read it, and work from text — a tool that reads the screen as text, or what they tell you.]".to_string()
 }
 
 fn fnv1a64_hex(bytes: &[u8], extra: &str) -> String {
@@ -178,108 +176,6 @@ pub fn truncate_chars(s: &str, max: usize) -> String {
     out
 }
 
-pub const FRAME_PROMPT: &str = "You are one labeled eye of an organism running on a Mac. Describe ONLY what is literally visible: concrete objects, colors, positions, and any text copied verbatim. One or two sentences, under 60 words. Do not identify the operator from this frame. Do not say 'I see you'. Do not infer what anyone is doing or feeling. Do not greet anyone. Do not mention any source label; it is added by the harness.";
-
-pub struct DescribeOutcome {
-    pub ok: bool,
-    pub text: String,
-    pub model: Option<String>,
-    pub error: Option<String>,
-}
-
-/// Ask a local Ollama vision model to describe the image. Honest blind
-/// note on any failure; never invents.
-pub fn describe_ollama(png_bytes: &[u8], model: &str, ollama_host: &str, timeout_s: u64) -> DescribeOutcome {
-    let url = format!("{}/api/chat", ollama_host.trim_end_matches('/'));
-    let body = serde_json::json!({
-        "model": model,
-        "messages": [{"role": "user", "content": FRAME_PROMPT, "images": [b64_encode(png_bytes)]}],
-        "stream": false,
-        "options": {"num_ctx": 8192, "num_predict": 120, "temperature": 0.2},
-    });
-    // No async runtime: shell out to curl? We avoid extra crates by
-    // using raw TCP? Simpler: use `ureq`? Offline check showed none.
-    // We implement a tiny HTTP POST over std::net::TcpStream for 127.0.0.1.
-    match http_post_json(&url, &body.to_string(), timeout_s) {
-        Ok(response_body) => match serde_json::from_str::<serde_json::Value>(&response_body) {
-            Ok(v) => {
-                let content = v
-                    .get("message")
-                    .and_then(|m| m.get("content"))
-                    .and_then(|c| c.as_str())
-                    .unwrap_or("")
-                    .trim();
-                if content.is_empty() {
-                    DescribeOutcome { ok: false, text: blind_note(model), model: Some(model.into()), error: Some("empty model reply".into()) }
-                } else {
-                    DescribeOutcome { ok: true, text: truncate_chars(content, MAX_CAPTION_CHARS), model: Some(model.into()), error: None }
-                }
-            }
-            Err(e) => DescribeOutcome { ok: false, text: blind_note(model), model: Some(model.into()), error: Some(format!("bad model reply: {e}")) },
-        },
-        Err(e) => DescribeOutcome { ok: false, text: blind_note(model), model: Some(model.into()), error: Some(e) },
-    }
-}
-
-/// Minimal HTTP POST for local Ollama (127.0.0.1-style URLs); other
-/// hosts fall back to `curl`, which exists on this Mac, kept simple.
-fn http_post_json(url: &str, json: &str, timeout_s: u64) -> Result<String, String> {
-    let strip = url.strip_prefix("http://").ok_or("only http:// supported natively; try https via curl")?;
-    if !(strip.starts_with("127.0.0.1") || strip.starts_with("localhost")) {
-        return curl_post_json(url, json, timeout_s);
-    }
-    let rest = strip;
-    let (hostport, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
-    let stream = std::net::TcpStream::connect(hostport).map_err(|e| format!("connect: {e}"))?;
-    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(timeout_s)));
-    let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(timeout_s)));
-    let mut stream = stream;
-    let req = format!(
-        "POST {path} HTTP/1.1\r\nHost: {hostport}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json}",
-        json.len()
-    );
-    use std::io::{Read, Write};
-    stream.write_all(req.as_bytes()).map_err(|e| format!("write: {e}"))?;
-    let mut raw = Vec::new();
-    stream.read_to_end(&mut raw).map_err(|e| format!("read: {e}"))?;
-    let raw_str = String::from_utf8_lossy(&raw);
-    let body_start = raw_str.find("\r\n\r\n").ok_or("no header end")? + 4;
-    let mut body = &raw_str[body_start..];
-    // Handle chunked transfer encoding (Ollama uses it).
-    let header = &raw_str[..body_start];
-    if header.to_ascii_lowercase().contains("transfer-encoding: chunked") {
-        let mut out = String::new();
-        let mut rest = body;
-        while let Some(size_end) = rest.find("\r\n") {
-            let size_str = rest[..size_end].trim();
-            let size = usize::from_str_radix(size_str, 16).unwrap_or(0);
-            rest = &rest[size_end + 2..];
-            if size == 0 { break; }
-            if rest.len() < size { out.push_str(rest); break; }
-            out.push_str(&rest[..size]);
-            rest = &rest[size..];
-            if rest.starts_with("\r\n") { rest = &rest[2..]; }
-        }
-        return Ok(out);
-    }
-    // Non-chunked
-    let s = body.to_string();
-    body = "";
-    let _ = body;
-    Ok(s)
-}
-
-fn curl_post_json(url: &str, json: &str, timeout_s: u64) -> Result<String, String> {
-    let out = std::process::Command::new("curl")
-        .args(["-sS", "-m", &timeout_s.to_string(), "-X", "POST", url, "-H", "Content-Type: application/json", "-d", json])
-        .output()
-        .map_err(|e| format!("curl: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("curl failed: {}", String::from_utf8_lossy(&out.stderr)));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,8 +242,8 @@ mod tests {
 
     #[test]
     fn blind_note_never_invents() {
-        let n = blind_note("AliceG4U");
-        assert!(n.contains("can't read the image") || n.contains("cannot take images"));
+        let n = blind_note();
+        assert!(n.contains("can't read it"));
         assert!(!n.contains("describe what"));
     }
 }

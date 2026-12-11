@@ -36,8 +36,8 @@ export function ModelQuickPick({ onOpenSettings }: { onOpenSettings: () => void 
 
   const effort = settings?.liveEffort ?? "auto";
   const model = models.find((m) => m.id === settings?.liveModel);
-  // Warn only on KNOWN-blind models (real metadata) with no vision model set.
-  const blind = model?.vision === false && !settings?.visionModel;
+  // Warn only on KNOWN-blind models (real metadata).
+  const blind = model?.vision === false;
   // Efforts the CURRENT provider/model supports — a non-reasoning model collapses
   // this to just "Auto", so the control tracks the model instead of offering
   // levels it would silently ignore.
@@ -74,7 +74,7 @@ export function ModelQuickPick({ onOpenSettings }: { onOpenSettings: () => void 
         )}
         {blind && (
           <p className="flex items-center gap-1 pt-1 text-micro text-arc-text">
-            <AlertCircle className="size-3 shrink-0" /> This model can&apos;t see. Set a vision model in Settings.
+            <AlertCircle className="size-3 shrink-0" /> This model can&apos;t see. Pick one with vision.
           </p>
         )}
       </Field>

@@ -21,8 +21,7 @@ import { hostedBy, readProjectMcpServers, type McpServerWire } from "./mcp-confi
 import { piBridge, type PiBridge } from "./pi-bridge.js";
 import { log } from "../log.js";
 import { emitEvent } from "../telemetry/emit.js";
-import { resolveVision } from "../providers.js";
-import { describeFrames, frameLabel, frameOrderNote, frameSources, orderedLiveFrames, viewSources } from "../live/turn-runner.js";
+import { frameLabel, frameOrderNote, frameSources, orderedLiveFrames, viewSources } from "../live/turn-runner.js";
 import { assistantName, clockLine, computerFirstPerson, customInstructions, ONLY_DONE_WHEN_DONE, OWNER_FIRST_VISION, rememberedNotes, sharedMemory } from "../prompt.js";
 import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import { disabledGroups } from "../capabilities/groups.js";
@@ -801,10 +800,7 @@ export class AcpAgent implements Agent {
     const shown = viewSources(live).length ? orderedLiveFrames(live) : [];
     const shownFrames = [...attached, ...shown];
     const sources = shownFrames.length ? frameSources(shownFrames) : "";
-    // An agent that takes no images sees through the vision model, as the built-in brain does.
-    const vision = sources && !this.supportsImages ? resolveVision() : null;
-    const seen = vision ? await describeFrames(vision, text, shownFrames, sources, signal).catch(() => "") : "";
-    if (signal.aborted) return;
+    // No second model: an agent that cannot take images is told so plainly.
 
     // The local time, as the API brains get it in their tail, when the reminder tools ride along.
     // Not ahead of a slash command, which must stay first to be read as one.
@@ -815,7 +811,6 @@ export class AcpAgent implements Agent {
     if (sources) {
       userText += this.supportsImages
         ? `\n\n[The user is sharing their ${sources} right now — ${frameOrderNote(shownFrames)}. Each picture is labelled immediately before it: trust the label. Talk about what's actually there, naturally, as what you're both looking at.]`
-        : seen ? `\n\n[A vision model is looking at the user's ${sources} live right now and reports: ${seen}\nTalk about what's actually there, as what you're both looking at. Don't mention "the image" or that another model described it.]`
         : `\n\n[The user is sharing their ${sources}, but you can't view images here — ask them to describe what they're showing.]`;
     }
     const body = this.seedText + this.cutNote + this.toolsNote + userText;

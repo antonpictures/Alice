@@ -272,17 +272,15 @@ test("a coding agent keeps its own memory of a reply, so its next turn says what
   b.ws.emit("close");
 }, 20_000);
 
-test("a coding agent that takes no images sees the camera through the vision model, as the built-in brain does", async () => {
+test("a coding agent that takes no images is told plainly, with no second model loaded", async () => {
   const { prompts, bindAgent } = await stubAgent();
-  await setSetting("visionProviderId", "ollama");
-  await setSetting("visionModel", "eyes");
-  const c = connect("agent-vision");
+  const c = connect("agent-blind");
   bindAgent(c.say);
   await c.started;
   c.say({ t: "user_text", text: "What do you see?", frames: [{ data: "AAAA", mime: "image/jpeg", source: "camera" }] });
   await c.done(1);
-  expect(prompts().at(-1)).toContain("[A vision model is looking at the user's camera live right now and reports: CAMERA: One. Two. Three.");
-  await setSetting("visionProviderId", "");
+  expect(prompts().at(-1)).toContain("you can't view images here");
+  expect(prompts().at(-1)).not.toContain("vision model");
   c.ws.emit("close");
 }, 20_000);
 

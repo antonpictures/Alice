@@ -116,8 +116,6 @@ export interface IdentifyInput {
   faces?: readonly FaceInfo[];
   /** Words seen or said around the sighting: OCR text, the owner's words. */
   texts?: readonly string[];
-  /** A name a vision model reported, when one was asked. */
-  visionName?: string;
   entries?: readonly PersonEntry[];
 }
 
@@ -149,10 +147,6 @@ export function identify(input: IdentifyInput): Identification[] {
     if (distance !== null && distance <= PRINT_MATCH) { score += 2; signals.push("face print"); }
     else if (distance !== null && distance <= PRINT_MAYBE) { score += 1; signals.push("face print (weak)"); }
 
-    if (input.visionName && names.some((n) => norm(input.visionName!) === norm(n))) {
-      score += 1;
-      signals.push("vision model");
-    }
     if (score > 0) out.push({ entry, score, signals, distance });
   }
   return out.sort((a, b) => b.score - a.score || (a.distance ?? 9) - (b.distance ?? 9));
