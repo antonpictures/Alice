@@ -166,7 +166,10 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
     <div className="@container group/composer relative mx-3 mb-3 shrink-0"
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
-      onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)); }}>
+      onDrop={(e) => {
+        e.preventDefault(); e.stopPropagation(); setDragging(false);
+        addFiles(Array.from(e.dataTransfer.files));
+      }}>
       <AnimatePresence>
         {menuOpen && (
           <motion.div initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.98, transition: leave }}
