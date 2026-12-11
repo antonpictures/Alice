@@ -82,7 +82,7 @@ const look: Tool<Record<string, never>, null> = {
     const frame = await ctx.share!.frame();
     if (!frame) return text("No fresh frame: it timed out. Ask the user to check their camera or screen share.");
     return {
-      content: [{ type: "text", text: `The user's ${showing}, right now. Talk about it as what you're both looking at.` }, { type: "image", ...frame }],
+      content: [{ type: "text", text: `The user's ${showing}, right now. Talk about it with him, as the thing he is showing you.` }, { type: "image", ...frame }],
       details: null,
     };
   },

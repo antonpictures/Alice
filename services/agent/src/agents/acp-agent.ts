@@ -810,7 +810,7 @@ export class AcpAgent implements Agent {
     if (!this.sentPreamble) { userText = `${this.preambleText()}\n\n${userText}`; this.sentPreamble = true; }
     if (sources) {
       userText += this.supportsImages
-        ? `\n\n[The user is sharing their ${sources} right now — ${frameOrderNote(shownFrames)}. Each picture is labelled immediately before it: trust the label. Talk about what's actually there, naturally, as what you're both looking at.]`
+        ? `\n\n[The user is sharing their ${sources} right now — ${frameOrderNote(shownFrames)}. Each picture is labelled immediately before it: trust the label. Talk about what's actually there, naturally, with him.]`
         : `\n\n[The user is sharing their ${sources}, but you can't view images here — ask them to describe what they're showing.]`;
     }
     const body = this.seedText + this.cutNote + this.toolsNote + userText;
