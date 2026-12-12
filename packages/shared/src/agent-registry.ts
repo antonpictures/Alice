@@ -357,7 +357,10 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
       posixShell: "curl -fsSL https://cli.kiro.dev/install | bash",
       winShell: "irm 'https://cli.kiro.dev/install.ps1' | iex",
     },
-    login: "kiro-cli login",
+    // Device flow: the default browser-callback flow fails with "invalid
+    // request" when its localhost callback can't complete (seen on macOS);
+    // --use-device-flow prints a code to approve anywhere and just works.
+    login: "kiro-cli login --use-device-flow",
     logout: "kiro-cli logout",
     sessionsDir: "~/.kiro/sessions/cli",
     sessionParser: "none",
