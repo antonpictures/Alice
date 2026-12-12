@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { client, methods, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk/unstable";
@@ -140,9 +141,17 @@ function adapterFor(id: AgentId, cwd?: string): { command: string; args: string[
   // (it symlinks ~/.local/bin/agent to its own CLI). `cursor-agent` is
   // unambiguous, so prefer it whenever it is on the widened PATH; the
   // older `agent`-only installs still fall through to the registry command.
+  // OpenCode: the official installer puts the current binary in
+  // ~/.opencode/bin, but a legacyV1 from a package manager (Homebrew's
+  // opencode-ai tap, npm) often sits earlier on the GUI PATH and dies on
+  // V2's permissions config ("V2 permissions are not supported by
+  // OpenCode V1"). Prefer the ~/.opencode/bin binary when it exists.
+  const homeBin = id === "opencode" ? join(homedir(), ".opencode", "bin", "opencode") : null;
   const resolved = !override && id === "cursor" && commandOnPath("cursor-agent", widenedPath())
     ? "cursor-agent"
-    : cmd || base.command;
+    : !override && homeBin && existsSync(homeBin)
+      ? homeBin
+      : cmd || base.command;
   // No $HOME fallback: agents file sessions per-project, so an unset folder would
   // strand the session under the home bucket, invisible to `claude --resume` run
   // in the real project. Empty here → start() throws a clear "pick a folder".

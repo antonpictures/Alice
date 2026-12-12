@@ -218,7 +218,16 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
     sessionsDir: "~/.local/share/opencode",
     sessionParser: "opencode-sqlite",
     externalDeletable: false,
-    credProbe: { kind: "json", path: "~/.local/share/opencode/auth.json", rule: "nonEmptyObject" },
+    // V1 keeps a JSON auth file; V2 (the ~/.opencode/bin binary) keeps
+    // credentials in the credential table of its sqlite store — the
+    // integration ids land in the file as plain text when rows exist.
+    credProbe: {
+      kind: "anyOf",
+      probes: [
+        { kind: "json", path: "~/.local/share/opencode/auth.json", rule: "nonEmptyObject" },
+        { kind: "fileMatch", path: "~/.local/share/opencode/opencode.db", pattern: "(google|opencode|subq)" },
+      ],
+    },
     // OPENCODE_PERMISSION merges into its permission config; with every one denied
     // `opencode debug agent build` lists no tool on (1.18.33).
     acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "passthrough", terminal: true, toolless: { env: { OPENCODE_PERMISSION: '{"*":"deny"}' } } },
