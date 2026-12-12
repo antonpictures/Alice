@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-merge-")); process.env.OPENLIVE_HOME = dir; vi.resetModules(); });
-afterEach(() => { delete process.env.OPENLIVE_HOME; rmSync(dir, { recursive: true, force: true }); });
+const realHome = process.env.HOME;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-merge-")); process.env.OPENLIVE_HOME = dir; process.env.HOME = dir; vi.resetModules(); });
+afterEach(() => { delete process.env.OPENLIVE_HOME; if (realHome === undefined) delete process.env.HOME; else process.env.HOME = realHome; rmSync(dir, { recursive: true, force: true }); });
 
 test("samePersonName: equal, fuller, or one first name a prefix of the other — never a 2-letter match", async () => {
   const { samePersonName } = await import("./memory-files");
@@ -106,6 +107,33 @@ test("one subject keeps one age: a newer claim replaces the older, other subject
   expect(texts()).toContain("Jade is 30 years old.");
   appendFacts([{ kind: "person", text: "Alva is 22 years old." }]);
   expect(texts().filter((t) => t.startsWith("Alva"))).toEqual(["Alva is 22 years old."]);
+});
+
+test("resetLearnedMemory also strips stored reasoning, harness traces and the legacy Ollama history", async () => {
+  const q = await import("./queries");
+  const { resetLearnedMemory } = await import("./memory-files");
+  const { getDb } = await import("./sqlite");
+  const { DATA_DIR } = await import("./paths");
+  const { existsSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { join: pathJoin, resolve } = await import("node:path");
+  const chat = await q.createChat("reasoning-chat", "Reasoning");
+  await q.addMessage(chat.id, "assistant", [
+    { type: "reasoning", text: "secret zarquon reasoning" },
+    { type: "text", text: "visible answer" },
+  ]);
+  const ollamaHistory = pathJoin(process.env.HOME!, ".ollama", "history");
+  mkdirSync(pathJoin(process.env.HOME!, ".ollama"), { recursive: true });
+  writeFileSync(ollamaHistory, "legacy reasoning\n", "utf8");
+  const traces = resolve(DATA_DIR, "..", "alice-traces.jsonl");
+  writeFileSync(traces, '{"text":"shadow draft"}\n', "utf8");
+
+  resetLearnedMemory();
+
+  const row = getDb().prepare("SELECT content FROM messages WHERE chat_id = ?").get(chat.id) as unknown as { content: string };
+  expect(row.content).not.toContain("zarquon reasoning");
+  expect(row.content).toContain("visible answer");
+  expect(existsSync(ollamaHistory)).toBe(false);
+  expect(existsSync(traces)).toBe(false);
 });
 
 test("resetLearnedMemory empties facts and people, and leaves the seedable roster names gone", async () => {

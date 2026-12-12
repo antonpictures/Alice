@@ -74,9 +74,10 @@ memoryRoutes.delete("/note/:id", async (c) =>
 memoryRoutes.delete("/", async (c) => { await clearNotes(); return c.json(memoryWire()); });
 
 /** Forget everything about the person in one action: notes, consolidated
- *  facts, the people roster and journal. The consolidator's watermark is
- *  pinned to the newest turn of each chat first, or the next idle pass would
- *  re-learn from the very conversations just forgotten. */
+ *  facts, the people roster and journal, and every stored reasoning trace
+ *  (in `resetLearnedMemory`). The consolidator's watermark is pinned to the
+ *  newest turn of each chat first, or the next idle pass would re-learn from
+ *  the very conversations just forgotten. */
 memoryRoutes.delete("/all", async (c) => {
   sealConsolidation();
   resetLearnedMemory();

@@ -4,12 +4,15 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "ol-memory-routes-"));
+const realHome = process.env.HOME;
 process.env.OPENLIVE_HOME = dir;
+process.env.HOME = dir;
 const { DATA_DIR, appendFacts, getMemory, readFacts, readPeopleIndex, updateMemory, upsertPerson } = await import("@companion/db");
 const { memoryRoutes } = await import("./routes.ts");
 
 afterAll(() => {
   delete process.env.OPENLIVE_HOME;
+  if (realHome === undefined) delete process.env.HOME; else process.env.HOME = realHome;
   rmSync(dir, { recursive: true, force: true });
 });
 

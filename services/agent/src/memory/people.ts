@@ -25,8 +25,6 @@ export const printDistance = (a: readonly number[], b: readonly number[]): numbe
  *  handle is listed only where the person's official account is well
  *  established — the name alone still matches. */
 const PUBLIC_SEED: { name: string; handles: string[]; works: string[] }[] = [
-  { name: "Taylor Swift", handles: ["taylorswift"], works: ["singer-songwriter"] },
-  { name: "Maisie Williams", handles: ["maisiewilliams"], works: ["actress", "Arya Stark in Game of Thrones"] },
   // The biggest names.
   { name: "Tom Cruise", handles: [], works: ["Mission: Impossible", "Top Gun: Maverick"] },
   { name: "Brad Pitt", handles: [], works: ["Fight Club", "Ocean's Eleven"] },
@@ -60,6 +58,8 @@ const PUBLIC_SEED: { name: string; handles: string[]; works: string[] }[] = [
   { name: "Michelle Yeoh", handles: ["michellyeoh_official"], works: ["Everything Everywhere All at Once", "Crouching Tiger, Hidden Dragon"] },
   { name: "Monica Bellucci", handles: [], works: ["Malèna", "The Matrix Reloaded"] },
   { name: "Penélope Cruz", handles: [], works: ["Volver", "Vicky Cristina Barcelona"] },
+  { name: "Taylor Swift", handles: ["taylorswift"], works: ["singer-songwriter"] },
+  { name: "Maisie Williams", handles: ["maisiewilliams"], works: ["actress", "Arya Stark in Game of Thrones"] },
 ];
 
 /** Make sure the day-one public roster exists. Idempotent, print-free. */

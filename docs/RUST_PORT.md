@@ -187,6 +187,31 @@ to `~/.alice-receipts.jsonl`; `alice-actions receipts` verifies the
 chain (live: 6 links valid after smoke deletes). Verify: crate tests
 17 passed across 8 consecutive parallel runs.
 
+## alice-memory — stigmergic ledger, Phase 0 (2026-12-12)
+
+`native/alice-memory` extended from the orphaned hash-chain scaffold to the
+stigmergic design in `~/.opencode/plan/alice-memory-stigmergic-plan.md`:
+people-pyramid rows (owner→family→friend→celebrity→public), computed
+evaporation (per-rank half-lives, owner never decays), reinforcement copies,
+CORRECTED/AVOID negative pheromones, distinct-agent consensus grouping,
+who/where/when queries, `tick` pressure scan, char-capped `header`, fs4-locked
+multi-writer append. One-way projection is the decided end state (Phase 3);
+TS fallback stays for failures. This is a capability port (tamper-evident
+chain, corrections, decay), not a latency one — Phase 2 storage numbers above
+still say keep TS for search speed.
+
+Verify: `cargo test` 15 passed (chain/tamper, v1-legacy verify fallback,
+decay halving, owner immortality, reinforcement collapse, AVOID/CORRECTED
+suppression, rank+consensus order,who/where/when, tick, header cap, %/brace
+text safety, 8-thread × 25 concurrent appends = one valid 200-link chain).
+Bench (`cargo run --release --example bench`, M5): append 10k rows 1,024 ms
+(0.102 ms/row, incl. lock + tail read), verify 10k 11 ms, recall 11.4 ms/query
+over 10k rows (full re-tokenize per query; sub-ms at realistic hundreds),
+header 0.45 ms. CLI smoke: append/recall/who/header/verify all green.
+Known scaling note: append re-reads the file tail under lock (O(n) bytes per
+append) — fine to ~100k rows, seek-from-end when measured necessary. No TS
+files changed this phase; bridge is Phase 1.
+
 ## Keep the old tech (decided)
 
 - **Web UI + orb + WebGL** (`apps/web`): browsers render this; Rust has

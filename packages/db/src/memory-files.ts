@@ -2,8 +2,10 @@
 // back up. SQLite stays the write-ahead source of truth; these are projections
 // written as turns land and facts are consolidated.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { DATA_DIR } from "./paths";
+import { purgeReasoning } from "./search";
 import type { MessageRole } from "@companion/shared";
 
 export const MEMORY_DIR = resolve(DATA_DIR, "memory");
@@ -529,12 +531,21 @@ export function searchFacts(query: string, limit = 6): Fact[] {
 
 /** Forget everything learned about people and the world: the facts file and
  *  its readable view, the people roster with their profiles and prints, props,
- *  the explorer journal, and the per-chat memory transcripts. Conversations
- *  themselves stay in SQLite; the caller clears notes and seals the
- *  consolidator's watermark, or the next idle pass re-learns what was just
- *  forgotten. */
+ *  the explorer journal, the per-chat memory transcripts — and every stored
+ *  reasoning trace: the reasoning blocks inside SQLite messages, the harness
+ *  shadow-trace file, and the legacy Ollama CLI history where sessions run
+ *  direct against Ollama left their thinking. Conversation text itself stays
+ *  in SQLite; the caller clears notes and seals the consolidator's watermark,
+ *  or the next idle pass re-learns what was just forgotten. */
 export function resetLearnedMemory(): void {
   writeFacts([]);
   for (const sub of [CHATS, PEOPLE, PROPS]) rmSync(sub, { recursive: true, force: true });
   try { rmSync(journalPath(), { force: true }); } catch { /* */ }
+  try { purgeReasoning(); } catch { /* no database yet: nothing to strip */ }
+  // The harness trace env points at the home root's alice-traces.jsonl (the
+  // parent of the data dir in the dev layout); sweep both spellings.
+  for (const traces of [resolve(DATA_DIR, "..", "alice-traces.jsonl"), resolve(DATA_DIR, "alice-traces.jsonl")]) {
+    try { rmSync(traces, { force: true }); } catch { /* */ }
+  }
+  try { rmSync(join(homedir(), ".ollama", "history"), { force: true }); } catch { /* legacy store absent */ }
 }

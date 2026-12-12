@@ -16,6 +16,10 @@ const face = (feature: number[]) => ({ x: 0, y: 0, width: 10, height: 10, confid
 test("the day-one public roster exists, print-free", async () => {
   const { ensureSeedPeople } = await import("./people.js");
   const entries = ensureSeedPeople();
+  // Roster order is the owner's: Tom Cruise first, Taylor Swift and Maisie
+  // Williams moved down to the end of the seeded list.
+  expect(entries[0]!.name).toBe("Tom Cruise");
+  expect(entries.slice(-2).map((e) => e.name)).toEqual(["Taylor Swift", "Maisie Williams"]);
   expect(entries.map((e) => e.name)).toContain("Taylor Swift");
   expect(entries.map((e) => e.name)).toContain("Maisie Williams");
   expect(entries.find((e) => e.name === "Taylor Swift")?.prints).toEqual([]);

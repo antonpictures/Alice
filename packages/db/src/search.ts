@@ -1,7 +1,7 @@
 // Full-text search over every chat, on disk. The brain never keeps old turns in
 // RAM (LiveTurnRunner caps them at 30), but SQLite has all of them — this is the
 // read path that makes "did I ever mention X?" answerable from evidence.
-import { getDb, withBusyRetry } from "./sqlite";
+import { getDb, scrubDeleted, withBusyRetry } from "./sqlite";
 import type { MessageBlock, MessageRole } from "@companion/shared";
 
 export interface SearchHit {
@@ -75,6 +75,31 @@ export function indexMessage(seq: number, chatId: string, role: MessageRole, con
       db.prepare("INSERT INTO message_fts(rowid, text, chat_id, role, created_at) VALUES (?, ?, ?, ?, ?)").run(seq, text, chatId, role, createdAt);
     });
   } catch { /* FTS is an index; a failed write never loses the message */ }
+}
+
+/** Strip every reasoning block from stored messages. Conversations keep their
+ *  text (and the FTS index of it); the model's private thinking is memory too,
+ *  so a reset forgets it with the rest. `secure_delete` zeroes the freed
+ *  pages and `scrubDeleted` empties the WAL, so the bytes leave the file as
+ *  well as the queries. Returns how many messages changed. */
+export function purgeReasoning(): number {
+  const db = getDb();
+  let changed = 0;
+  withBusyRetry(() => {
+    const rows = db.prepare("SELECT seq, content FROM messages WHERE content LIKE '%\"reasoning\"%'").all() as unknown as { seq: number; content: string }[];
+    const put = db.prepare("UPDATE messages SET content = ? WHERE seq = ?");
+    for (const r of rows) {
+      let blocks: MessageBlock[];
+      try { blocks = JSON.parse(r.content) as MessageBlock[]; } catch { continue; }
+      if (!Array.isArray(blocks)) continue;
+      const kept = blocks.filter((b) => b.type !== "reasoning");
+      if (kept.length === blocks.length) continue;
+      put.run(JSON.stringify(kept), r.seq);
+      changed++;
+    }
+  });
+  scrubDeleted();
+  return changed;
 }
 
 /** Turns after a seq, for the idle consolidator. Text only, oldest first. */

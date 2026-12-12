@@ -54,7 +54,7 @@ function ResetMemory() {
       <div className="min-w-0 flex-1 basis-60">
         <p className="text-body font-medium text-foreground">Reset memory</p>
         <p className="text-caption text-muted-foreground">
-          {armed ? "This forgets every note, fact and person, for good. Click again to do it." : "Forget every note, fact and person she has learned. Your conversations stay."}
+          {armed ? "This forgets every note, fact and person — and every stored reasoning trace — for good. Click again to do it." : "Forget every note, fact, person and reasoning trace she has learned. Your conversations stay."}
         </p>
       </div>
       <Button size="sm" variant="destructive" disabled={busy} onClick={() => void reset()}>
