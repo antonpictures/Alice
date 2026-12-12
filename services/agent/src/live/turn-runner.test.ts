@@ -28,6 +28,11 @@ let ctxRejects = 0;
 // The next collectTurn call carrying images fails the way Ollama refuses a
 // text-only model, once: the turn must come back without them.
 let blindOnce = false;
+// One-shot small-window overrides: a huge system prompt and a tiny verdict
+// window, so the budgeter's floor-overflow path (compact rules, schemas
+// dropped) can be exercised. Both reset in the test's finally.
+let longSystem = false;
+let verdictWindow: number | null = null;
 vi.mock("@companion/harness", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@companion/harness")>()),
   streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); return req; },
@@ -59,7 +64,11 @@ vi.mock("../providers.js", () => ({
   resolveLive: () => ({ provider: { keyless: true, protocol }, model: "m", apiKey: null }),
   liveReasoning: () => ({}),
 }));
-vi.mock("../prompt.js", async (importOriginal) => ({ ...(await importOriginal<typeof import("../prompt.ts")>()), buildLivePrompt: () => "SYSTEM" }));
+vi.mock("../prompt.js", async (importOriginal) => ({ ...(await importOriginal<typeof import("../prompt.ts")>()), buildLivePrompt: () => (longSystem ? "x".repeat(30000) : "SYSTEM"), buildCompactLivePrompt: () => "COMPACT RULES" }));
+vi.mock("./contextBudget.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./contextBudget.ts")>()),
+  harnessContextVerdict: async () => (verdictWindow ? { window: verdictWindow, used_tokens: 0, fraction: 0, should_compact: false, hard: false, via: "test" } : null),
+}));
 vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m }));
 vi.mock("../memory/notes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../memory/notes.js")>()),
@@ -430,6 +439,32 @@ test("the request estimate charges text by length and each picture at its encode
   expect(estimateRequestTokens(350)).toBe(100);
   expect(estimateRequestTokens(350, 1)).toBe(100 + 1200);
   expect(estimateRequestTokens(10, 2)).toBeGreaterThan(2400);
+});
+
+test("a window too small for the floor sends compact rules and no tool schemas, stored system untouched", async () => {
+  const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
+  const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
+  asked.length = 0;
+  final = "speak";
+  longSystem = true;
+  verdictWindow = 1024;
+  let runner!: LiveTurnRunner;
+  try {
+    runner = new LiveTurnRunner(look, {}, { approve: allowAll });
+    await runner.runTurn("what's on my screen?", [cam, scr], () => {}, new AbortController().signal);
+  } finally {
+    longSystem = false;
+    verdictWindow = null;
+  }
+  const req = asked[0]!;
+  // The compact rules ride this request only, and the schemas go before the
+  // picture does on a view turn in a window this small.
+  expect(req.messages[0]).toEqual({ role: "system", text: "COMPACT RULES" });
+  expect(req.tools).toEqual([]);
+  const images = req.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images.map((i) => i.data) : []));
+  expect(images).toEqual(["c2NyZWVu"]); // the asked source, kept
+  // The stored system message is never rewritten by the per-request shrink.
+  expect(((runner as unknown as { messages: Message[] }).messages[0] as { text: string }).text).toHaveLength(30000);
 });
 
 test("the request carries every live frame, webcam first and labelled, whatever order they arrived in", async () => {

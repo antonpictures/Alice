@@ -8,7 +8,7 @@ import { afterAll, beforeEach, expect, it } from "vitest";
 const dir = mkdtempSync(join(tmpdir(), "ol-frame-"));
 process.env.OPENLIVE_HOME = dir;
 const { updateMemory } = await import("@companion/db");
-const { buildLivePrompt, computerFirstPerson, OWNER_FIRST_VISION, identityLine } = await import("./prompt.js");
+const { buildCompactLivePrompt, buildLivePrompt, computerFirstPerson, OWNER_FIRST_VISION, identityLine } = await import("./prompt.js");
 const { addNote, clearNotes } = await import("./memory/notes.js");
 
 afterAll(() => {
@@ -57,4 +57,25 @@ it("stays inside a fixed budget, so the bloat cannot creep back", () => {
   // 2026-12-10, down from a synonym-heavy identity paragraph. The cap leaves
   // 600 chars of headroom — one bloated paragraph of synonyms busts it.
   expect(buildLivePrompt([]).length).toBeLessThan(5200);
+});
+
+it("the compact prompt keeps every identity and sight law in a fraction of the space", () => {
+  // A local model loaded at 4096 tokens cannot carry the full prompt plus its
+  // tool schemas; the compact form is what rides instead. It must keep the
+  // laws whose loss caused the camera/screen mix-ups, at well under half the
+  // full prompt's size.
+  const said = buildCompactLivePrompt();
+  expect(said.length).toBeLessThan(buildLivePrompt([]).length / 2);
+  expect(said.length).toBeLessThan(2600);
+  expect(said).toContain("address him as \"you\"");
+  expect(said).toContain("people on it are not in the room");
+  expect(said).toContain("Each picture is labelled (webcam or shared screen)");
+  expect(said).toContain("never invent details");
+  expect(said).toContain("Never say something is done unless a tool of yours did it");
+  expect(said).not.toMatch(/\b(?:the user|the operator|this machine)\b/i);
+});
+
+it("the compact prompt still names him once his name is known", async () => {
+  await addNote("My name is George.");
+  expect(buildCompactLivePrompt()).toContain("George is the person talking to you");
 });

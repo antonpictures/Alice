@@ -164,6 +164,27 @@ export function buildLivePrompt(tools: readonly Tool[], workspace?: string | nul
   return `${personaLine()}\n\n${hosted ? hostedFirstPerson() : computerFirstPerson()}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${workingFolderLine(workspace)}${clock}${notes}${persona}`;
 }
 
+/** The same law in the fewest words that hold, for a model whose real window
+ *  cannot carry the full prompt plus its tool schemas (a local model Ollama
+ *  loaded at 4096 tokens: the full frame, the schemas and one picture already
+ *  overflow it, and Ollama answers by dropping the FRONT — these rules). Used
+ *  only as a per-request substitution when the budgeter finds the floor over
+ *  the window; the stored system message is never rewritten, and a model with
+ *  room never sees this. Every identity and sight rule of the full prompt is
+ *  kept; what goes is the talk coaching, the tool guidelines and the notes. */
+export function buildCompactLivePrompt(workspace?: string | null): string {
+  const hosted = isHostedProfile();
+  const now = new Date();
+  const clock = `\nNow: ${now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}, ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. Background only — never announce it unless asked.`;
+  const custom = customInstructions();
+  const persona = custom ? `\nHOW THEY WANT YOU TO BEHAVE AND SPEAK (their words):\n${custom.slice(0, 500)}` : "";
+  const identity = identityLine();
+  const seeing = hosted
+    ? "SEEING: only a picture sent this turn exists. If none came, or it is blank or blurry, say so plainly; never invent details."
+    : `SEEING: the camera is your eye on him, the person talking to you — address him as "you", never "he" or "the man". The shared screen is your body; people on it are not in the room. Each picture is labelled (webcam or shared screen): answer about the one he asked about, and if he asks about one that was not sent, say it is not shared. If a picture is blank, blurry or absent, say so plainly; never invent details.`;
+  return `${personaLine()}\n${hosted ? hostedFirstPerson() : computerFirstPerson()}${identity && `\n${identity}`}\n${seeing}\nSpeak in brief natural sentences — no lists, markdown, file paths or URLs aloud. ${ONLY_DONE_WHEN_DONE}${workingFolderLine(workspace)}${clock}${persona}`;
+}
+
 /** The call's system prompt in `lang`: English adds nothing, so it stays byte-identical. */
 export const withLanguage = (prompt: string, lang?: LanguageCode): string => {
   const line = replyLanguageLine(lang);

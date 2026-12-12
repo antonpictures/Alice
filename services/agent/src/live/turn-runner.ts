@@ -786,10 +786,13 @@ export class LiveTurnRunner {
       // window it is sent into. A "can't see you" is then answerable from the
       // log, and silent front-truncation becomes visible instead of inferred.
       const win = await this.contextWindow(provider, model);
+      // historyChars already includes the system message (messages[0]); the
+      // tool schemas ride beside the messages, so they are charged here too.
       const historyChars = this.messages.reduce((n, m) => n + (("text" in m && typeof m.text === "string" ? m.text.length : 0) + (m.role === "tool" ? (m.result?.length ?? 0) : 0)), 0);
+      const toolChars = JSON.stringify(toolSpecs(this.tools.list)).length;
       const imageCount = (view?.images.length ?? 0) + (imgs?.length ?? 0);
-      const estTok = estimateRequestTokens(historyChars + this.system.text.length + text.length + (view?.text.length ?? 0), imageCount);
-      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${imageCount} prompt≈${estTok} tok / window ${Math.round(win)}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
+      const estTok = estimateRequestTokens(historyChars + toolChars + text.length + (view?.text.length ?? 0), imageCount);
+      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${imageCount} prompt≈${estTok} tok / window ${Math.round(win)}${estTok > win ? " (over window: shrunk to fit before sending)" : ""}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
       if (asksToSee(userText)) log.warn("live", receipt);
       else log.debug("live", receipt);
     }
@@ -968,6 +971,18 @@ export class LiveTurnRunner {
       // picture (set by buildSent, read by ask).
       let tightTools = false;
       let budgetLogged = false;
+      // The compressed system prompt, substituted per request (never stored)
+      // when even the floor — rules, schemas, pictures, newest exchange — does
+      // not fit the window this model really loaded. Built once per turn.
+      const compactSystem = (() => {
+        try { return CHAT.compactPrompt?.(this.tools.list, lang, this.session.workspace?.()) ?? this.system.text; }
+        catch { return this.system.text; }
+      })();
+      let tightSystem = false;
+      // Pictures kept this step when the window cannot carry them all: the
+      // asked source wins, else the webcam (canonical order) stays.
+      let viewImageCap = Infinity;
+      let tightLogged = false;
       // Loop until the model stops calling tools; the step budget / deadline
       // only force the final step, which runs tool-free so the turn always
       // ends in a spoken reply instead of silence.
@@ -1026,7 +1041,9 @@ export class LiveTurnRunner {
           const imagesIn = (arr: readonly Message[]): number =>
             arr.reduce((n, m) => n + ((m as { images?: unknown[] }).images?.length ?? 0), 0);
           const toolChars = toolDefs.length ? JSON.stringify(toolDefs).length : 0;
-          const overhead = this.system.text.length + toolChars + (tail?.text.length ?? 0);
+          // The system message is msgs[0] and already counted by size(); the
+          // overhead beside the messages is only the tool schemas and the tail.
+          const overhead = toolChars + (tail?.text.length ?? 0);
           const viewChars = view?.text.length ?? 0;
           const viewImgs = view?.images.length ?? 0;
           // Proactive fit: Ollama does not refuse an over-long request, it drops
@@ -1035,30 +1052,60 @@ export class LiveTurnRunner {
           // shrunk here, before it is sent, instead of after a refusal that
           // never comes. Pictures and the newest exchange stay; old turns go.
           tightTools = false;
+          tightSystem = false;
+          viewImageCap = Infinity;
           if (ctxLevel === 0 && turnWindow > 0) {
             const imgs = viewImgs + imagesIn(msgs);
+            const floorMsgs = () => [msgs[0]!, ...(msgs.length > 1 ? [msgs.at(-1)!] : [])];
             const est = estimateRequestTokens(overhead + viewChars + size(msgs), imgs);
-            // The floor: the rules, the tools, the pictures and the newest
-            // exchange, with no history at all. If even that does not fit, a
-            // history trim cannot make the request fit, so it only costs her
-            // memory for nothing.
-            const floor = estimateRequestTokens(overhead + viewChars + size([msgs[0]!, ...(msgs.length > 1 ? [msgs.at(-1)!] : [])]), imgs);
-            if (est > 0.85 * turnWindow && floor <= 0.85 * turnWindow) {
-              const room = Math.max(1200, Math.floor(0.85 * turnWindow * 3.5) - overhead - viewChars - imgs * IMAGE_TOKEN_COST * 3.5);
-              let start = 1;
-              while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > room)) start++;
-              if (start > 1) {
-                msgs = [msgs[0]!, ...msgs.slice(start)];
-                if (!budgetLogged) {
-                  budgetLogged = true;
-                  log.warn("live", `context: dropped ${start - 1} older message(s) to fit ~${est} tok in ${Math.round(turnWindow)} (the window the model really loaded)`);
+            if (est > 0.85 * turnWindow) {
+              // The floor: the rules, the tools, the pictures and the newest
+              // exchange, with no history at all. If even that does not fit, a
+              // history trim cannot make the request fit, so it only costs her
+              // memory for nothing.
+              const floor = estimateRequestTokens(overhead + viewChars + size(floorMsgs()), imgs);
+              const trimStart = (room: number): number => {
+                let start = 1;
+                while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > room)) start++;
+                return start;
+              };
+              const roomFor = (): number => Math.max(1200, Math.floor(0.85 * turnWindow * 3.5) - overhead - viewChars - imgs * IMAGE_TOKEN_COST * 3.5);
+              if (floor <= 0.85 * turnWindow) {
+                const start = trimStart(roomFor());
+                if (start > 1) {
+                  msgs = [msgs[0]!, ...msgs.slice(start)];
+                  if (!budgetLogged) {
+                    budgetLogged = true;
+                    log.warn("live", `context: dropped ${start - 1} older message(s) to fit ~${est} tok in ${Math.round(turnWindow)} (the window the model really loaded)`);
+                  }
+                }
+              } else {
+                // The floor itself overflows a small loaded window (Ollama's
+                // 4096: full prompt + schemas + a picture already bust it). Give
+                // up bulk in order — history is already gone at the floor, so:
+                // the full rules for the compact ones, then the tool schemas,
+                // then a surplus picture. The stored system message and the
+                // stored view are untouched; this is one request only.
+                tightSystem = true;
+                msgs = [{ role: "system" as const, text: compactSystem }, ...msgs.slice(1)];
+                const floorCompact = estimateRequestTokens(overhead + viewChars + size(floorMsgs()), imgs);
+                if (floorCompact > 0.85 * turnWindow) {
+                  const start = trimStart(roomFor());
+                  if (start > 1) msgs = [msgs[0]!, ...msgs.slice(start)];
+                }
+                const floorNow = estimateRequestTokens(overhead + viewChars + size(floorMsgs()), imgs);
+                // Sight outranks tools on a view turn, and tools outrank
+                // nothing on a plain conversation turn; an explicit action
+                // request keeps its schemas while they can possibly fit.
+                if (toolChars > 0 && floorNow > 0.95 * turnWindow && (!looksLikeRequest(userText) || !!viewImgs)) tightTools = true;
+                const floorFinal = estimateRequestTokens((tightTools ? overhead - toolChars : overhead) + viewChars + size(floorMsgs()), imgs);
+                if (floorFinal > 0.95 * turnWindow && viewImgs > 1) viewImageCap = 1;
+                if (!tightLogged) {
+                  tightLogged = true;
+                  log.warn("live", `context: window ${Math.round(turnWindow)} too small for the full prompt — sent compact rules${tightTools ? ", no tool schemas" : ""}${viewImageCap === 1 ? ", one picture" : ""} (floor ~${floorFinal} tok, full request est. ~${est} tok)`);
                 }
               }
             }
-            // Even the floor is over: on a view turn sight outranks tools, so
-            // the schemas go before the picture does.
-            const floorNoTools = estimateRequestTokens(overhead - toolChars + viewChars + size([msgs[0]!, ...(msgs.length > 1 ? [msgs.at(-1)!] : [])]), imgs);
-            tightTools = toolChars > 0 && !!viewImgs && floorNoTools > 0.95 * turnWindow;
           }
           if (ctxLevel > 0) {
             const budget = CTX_BUDGETS[Math.min(ctxLevel, CTX_BUDGETS.length - 1)]!;
@@ -1066,7 +1113,10 @@ export class LiveTurnRunner {
             while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > budget)) start++;
             msgs = [msgs[0]!, ...msgs.slice(start).map((m) => ({ ...m, images: undefined }))];
           }
-          const viewNowIn = ctxLevel > 0 && view ? { text: view.text, images: [] as ImagePart[] } : view;
+          const viewNowIn = ctxLevel > 0 && view ? { text: view.text, images: [] as ImagePart[] }
+            : view && viewImageCap < view.images.length
+              ? { text: view.text, images: [asksAboutScreen(userText) ? (view.images.find((i) => i.label === SCREEN_FRAME_LABEL) ?? view.images[0]!) : view.images[0]!] }
+              : view;
           // Once this model refused pictures, no later turn sends it any: the
           // viewing text would otherwise promise sight it does not have.
           const viewNow = this.imagesOff && viewNowIn?.images.length ? { text: BLIND_NOTE, images: [] as ImagePart[] } : viewNowIn;

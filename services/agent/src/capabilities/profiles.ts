@@ -1,5 +1,5 @@
 import type { LanguageCode } from "@companion/shared";
-import { buildLivePrompt, withLanguage } from "../prompt.js";
+import { buildCompactLivePrompt, buildLivePrompt, withLanguage } from "../prompt.js";
 import { buildFlowPrompt } from "../flow/prompt.js";
 import { askEach, consentApprove, type ConsentOpts } from "./approval.js";
 import type { Ordering } from "./registry.js";
@@ -19,6 +19,10 @@ export interface Profile<Host> extends Ordering {
   readonly name: "chat" | "flow";
   /** The API brain's system prompt. Each available tool adds its own lines. */
   prompt(tools: readonly Tool[], lang?: LanguageCode, workspace?: string | null): string;
+  /** The same prompt compressed for a window too small to carry the full one
+   *  plus the tool schemas. Optional: a profile without it falls back to the
+   *  full prompt. */
+  compactPrompt?(tools: readonly Tool[], lang?: LanguageCode, workspace?: string | null): string;
   /** The approval policy, built on what the session asks the user with. */
   approval(host: Host): Approve;
 }
@@ -30,6 +34,7 @@ export const CHAT: Profile<Ask> = {
   name: "chat",
   order: ["delegate", "update_todos", "remember", "look", "clipboard_read", "clipboard_write", "open_url", "list_dir", "read_file", "write_file", "edit_file", "delete_path", "move_path", "make_dir", "run_command", "run_shell", "skill_list", "skill_read", "skill_match", "skill_resource"],
   prompt: (tools, lang, workspace) => withLanguage(buildLivePrompt(tools, workspace), lang),
+  compactPrompt: (_tools, lang, workspace) => withLanguage(buildCompactLivePrompt(workspace), lang),
   approval: askEach,
 };
 

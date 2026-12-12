@@ -34,9 +34,13 @@ Releases before 0.1.9 predate this file — see the
   over-long request, it silently drops the FRONT of it (the system rules included),
   so the agent now estimates the request against the window the model really
   loaded and drops the oldest history first, keeping the rules, the pictures and
-  the newest exchange. If even the floor does not fit, a view turn gives up the
-  tool schemas before it gives up the picture. The view receipt now shows
-  `prompt≈N tok / window N`, so truncation is visible instead of inferred.
+  the newest exchange. If even the floor does not fit — a local model loaded at
+  4096 tokens, where the full prompt plus the tool schemas plus one picture
+  already overflow — the request swaps in a compact form of the same rules, then
+  gives up the tool schemas (on a view turn, before the picture), then a surplus
+  picture, instead of losing its instructions to truncation. The stored prompt
+  is never rewritten. The view receipt now shows `prompt≈N tok / window N`, so
+  truncation is visible instead of inferred.
 - **The context chip shows used of total** (`2.9k / 4k`) and colors itself by how full
   the window is, using Ollama's real loaded context for local models.
 - **History and model probes reuse a live agent connection** instead of starting a
