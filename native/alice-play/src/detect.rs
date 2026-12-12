@@ -41,10 +41,31 @@ impl Blob {
     }
 }
 
+/// The game canvas inside the captured window, in capture pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
+    pub x0: usize,
+    pub y0: usize,
+    pub x1: usize,
+    pub y1: usize,
+}
+
+impl Rect {
+    pub fn width(&self) -> usize {
+        self.x1 - self.x0
+    }
+    pub fn height(&self) -> usize {
+        self.y1 - self.y0
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct GameState {
     pub w: u32,
     pub h: u32,
+    /// The canvas the game actually draws into. Everything outside it —
+    /// mast, HUD, overlay — is not board state and must never be detected.
+    pub canvas: Option<Rect>,
     /// Capture pixels per game-canvas pixel (canvas is 960x640).
     pub scale: f32,
     pub ship: Option<Blob>,
@@ -164,7 +185,47 @@ fn want_class(c: u8) -> Class {
     class_of(c).unwrap_or(Class::Alien)
 }
 
-pub fn detect(bitmap: &Bitmap) -> GameState {
+/// The canvas is the large field of the game's exact background colour,
+/// `#080d18` = (8,13,24). The page around it is a different colour
+/// (`#080a10` = (8,10,16)) and the HUD lives above it, so the bounding box of
+/// those pixels is the canvas — with a tolerance tight enough that the page
+/// gradient cannot join it. `scanlines` darkens every fourth row, but three
+/// out of four rows keep the exact colour, so they do not break the box.
+fn find_canvas(w: usize, h: usize, rgba: &[u8]) -> Option<Rect> {
+    let mut x0 = w;
+    let mut y0 = h;
+    let mut x1 = 0;
+    let mut y1 = 0;
+    let mut n = 0usize;
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            if (rgba[i] as i32 - 8).abs() <= 2
+                && (rgba[i + 1] as i32 - 13).abs() <= 2
+                && (rgba[i + 2] as i32 - 24).abs() <= 2
+            {
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x + 1);
+                y1 = y1.max(y + 1);
+                n += 1;
+            }
+        }
+    }
+    if n < 1000 || x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let rw = x1 - x0;
+    let rh = y1 - y0;
+    // The canvas is 3:2. A stray dark region is not.
+    let aspect = rw as f32 / rh as f32;
+    if rw < 120 || rh < 80 || !(1.1..=1.9).contains(&aspect) {
+        return None;
+    }
+    Some(Rect { x0, y0, x1, y1 })
+}
+
+fn scan(bitmap: &Bitmap, canvas: Option<Rect>) -> GameState {
     let w = bitmap.shot.width as usize;
     let h = bitmap.shot.height as usize;
     let rgba = &bitmap.rgba;
@@ -173,14 +234,41 @@ pub fn detect(bitmap: &Bitmap) -> GameState {
         codes[i] = classify(px[0], px[1], px[2]);
     }
 
-    // The ship first: it is the only ship-green sprite, and its known width
-    // (44 canvas px) calibrates every other size in the frame.
+    // Outside the canvas there is chrome, not game state. The HUD is mint
+    // `#a9ffbd`, only 461 from the ship's `#9fffaa` (limit 4900), so without
+    // this clip a line of text outranks the ship and steals the slot.
+    if let Some(c) = canvas {
+        for row in 0..h {
+            if row < c.y0 || row >= c.y1 {
+                codes[row * w..(row + 1) * w].fill(0);
+            } else {
+                codes[row * w..row * w + c.x0].fill(0);
+                codes[row * w + c.x1..(row + 1) * w].fill(0);
+            }
+        }
+    }
+
+    // The ship first. With a canvas, its geometry is known exactly: it lives
+    // near the floor (player.y = 575 of 640) and is 44 canvas px wide. Both
+    // checks together make a chrome blob unable to pass as the ship.
     let ships = components(&codes, w, h, Class::Ship);
-    let ship = ships.iter().filter(|b| b.area >= 120).max_by_key(|b| b.area).copied();
-    let scale = match &ship {
-        Some(b) => (b.width() / 44.0).max(0.05),
-        None => (w as f32 / 960.0).max(0.05),
+    let ship = match canvas {
+        Some(c) => {
+            let s = (c.width() as f32 / 960.0).max(0.05);
+            let floor = c.y0 as f32 + c.height() as f32 * 0.70;
+            ships
+                .into_iter()
+                .filter(|b| {
+                    b.cy >= floor && b.width() >= 0.5 * 44.0 * s && b.width() <= 1.6 * 44.0 * s
+                })
+                .max_by_key(|b| b.area)
+        }
+        None => ships.iter().filter(|b| b.area >= 120).max_by_key(|b| b.area).copied(),
     };
+    let scale = canvas
+        .map(|c| (c.width() as f32 / 960.0).max(0.05))
+        .or_else(|| ship.map(|b| (b.width() / 44.0).max(0.05)))
+        .unwrap_or_else(|| (w as f32 / 960.0).max(0.05));
     let s2 = scale * scale;
 
     let mut aliens: Vec<Blob> = components(&codes, w, h, Class::Alien)
@@ -209,7 +297,22 @@ pub fn detect(bitmap: &Bitmap) -> GameState {
         .filter(|b| b.height() >= 10.0 * scale && b.width() <= 13.0 * scale && b.area as f32 >= 14.0 * s2)
         .collect();
 
-    GameState { w: w as u32, h: h as u32, scale, ship, aliens, barriers, enemy_shots, player_shots }
+    GameState { w: w as u32, h: h as u32, canvas, scale, ship, aliens, barriers, enemy_shots, player_shots }
+}
+
+/// Whole-window detection, used only to score candidate windows in `--auto`:
+/// it needs to see chrome too, to tell a game window from a blank one.
+pub fn detect(bitmap: &Bitmap) -> GameState {
+    scan(bitmap, None)
+}
+
+/// Detection as the player uses it: find the canvas first, then read only
+/// what is inside it. This is the path that decides keys.
+pub fn detect_game(bitmap: &Bitmap) -> GameState {
+    let w = bitmap.shot.width as usize;
+    let h = bitmap.shot.height as usize;
+    let canvas = find_canvas(w, h, &bitmap.rgba);
+    scan(bitmap, canvas)
 }
 
 #[cfg(test)]
@@ -274,5 +377,49 @@ mod tests {
         let st = detect(&bitmap(canvas()));
         assert!(st.ship.is_none());
         assert!(st.aliens.is_empty());
+    }
+
+    #[test]
+    fn canvas_first_beats_mint_chrome_text() {
+        // A window where the canvas is inset, with mint HUD text above it.
+        // The old detector picked the text as the ship (461 < 4900 from the
+        // ship palette) and then steered on a phantom.
+        let mut v = Vec::with_capacity(1200 * 800 * 4);
+        for _ in 0..1200 * 800 {
+            v.extend_from_slice(&[8, 10, 16, 255]); // page gradient, NOT canvas
+        }
+        for y in 100..700 {
+            for x in 200..1160 {
+                let i = (y * 1200 + x) * 4;
+                v[i..i + 3].copy_from_slice(&[8, 13, 24]); // canvas
+            }
+        }
+        fn put(v: &mut Vec<u8>, x: i32, y: i32, w: i32, h: i32, rgb: [u8; 3]) {
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    let i = ((yy * 1200 + xx) as usize) * 4;
+                    v[i..i + 3].copy_from_slice(&rgb);
+                }
+            }
+        }
+        put(&mut v, 20, 20, 240, 24, [169, 255, 189]); // HUD in mint
+        put(&mut v, 680, 675, 44, 28, [159, 255, 170]); // real ship
+
+        let st = detect_game(&Bitmap {
+            rgba: v,
+            shot: Shot::new(ScreenPoint::new(0.0, 0.0), 1.0, 1200, 800),
+        });
+        let c = st.canvas.expect("canvas");
+        assert_eq!(c, Rect { x0: 200, y0: 100, x1: 1160, y1: 700 });
+        assert!((st.scale - 960.0 / 960.0).abs() < 0.01);
+        let ship = st.ship.expect("ship");
+        assert!((ship.cx - 702.0).abs() < 3.0, "ship cx {}", ship.cx);
+        assert!((ship.cy - 689.0).abs() < 3.0, "ship cy {}", ship.cy);
+        // The unclipped path is still what sees chrome, for window scoring.
+        let raw = detect(&Bitmap {
+            rgba: vec![0u8; 1200 * 800 * 4],
+            shot: Shot::new(ScreenPoint::new(0.0, 0.0), 1.0, 1200, 800),
+        });
+        assert!(raw.canvas.is_none());
     }
 }

@@ -1,5 +1,6 @@
 //! alice-play — Alice's play reflex.
 //!
+//!   alice-play --dump-frame                        save one frame (alice-play-frame.png), post no keys
 //!   alice-play --probe [--frames N] [--window-id N]   measure capture/detect, touch nothing
 //!   alice-play --dry-run [--secs N]                   perceive + decide, post no keys
 //!   alice-play [--secs N] [--hz N] [--window-id N]    play, visibly, at frame rate
@@ -41,6 +42,7 @@ struct Cfg {
     secs: u64,
     hz: u32,
     aggression: f32,
+    dump_frame: bool,
 }
 
 fn parse_args() -> Result<Cfg, String> {
@@ -53,6 +55,7 @@ fn parse_args() -> Result<Cfg, String> {
         secs: 90,
         hz: 30,
         aggression: 1.0,
+        dump_frame: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -81,6 +84,7 @@ fn parse_args() -> Result<Cfg, String> {
                 i += 1;
                 cfg.aggression = args.get(i).and_then(|v| v.parse().ok()).ok_or("--aggression needs 0..1")?;
             }
+            "--dump-frame" => cfg.dump_frame = true,
             other => return Err(format!("unknown arg {other}")),
         }
         i += 1;
@@ -162,8 +166,12 @@ fn state_line(st: &GameState, fps: f32, dir: i32, fire: bool, focused: bool, dry
     // playing and our keys are being dropped; if nothing moves, the game is
     // paused or throttled. Motion is the diagnostic, not the counts.
     let a0 = st.aliens.first().map(|b| format!("[{:.0},{:.0}]", b.cx, b.cy)).unwrap_or_else(|| "null".into());
+    let canvas = st
+        .canvas
+        .map(|c| format!("[{},{},{},{}]", c.x0, c.y0, c.x1, c.y1))
+        .unwrap_or_else(|| "null".into());
     format!(
-        "{{\"fps\":{fps:.1},\"ship\":{ship},\"scale\":{:.2},\"a0\":{a0},\"aliens\":{},\"barriers\":{},\"eshots\":{},\"pshots\":{},\"dir\":{dir},\"fire\":{},\"focused\":{},\"dry\":{},\"inputs\":{inputs}}}",
+        "{{\"fps\":{fps:.1},\"ship\":{ship},\"scale\":{:.2},\"canvas\":{canvas},\"a0\":{a0},\"aliens\":{},\"barriers\":{},\"eshots\":{},\"pshots\":{},\"dir\":{dir},\"fire\":{},\"focused\":{},\"dry\":{},\"inputs\":{inputs}}}",
         st.scale,
         st.aliens.len(),
         st.barriers.len(),
@@ -173,6 +181,22 @@ fn state_line(st: &GameState, fps: f32, dir: i32, fire: bool, focused: bool, dry
         focused,
         dry,
     )
+}
+
+/// One captured frame, written for the owner to look at. Posts no keys.
+fn dump_frame(win: &WindowInfo) -> Result<(), String> {
+    let bmp = capture(win.id)?;
+    let st = detect::detect_game(&bmp);
+    println!("{}", state_line(&st, 0.0, 0, false, false, true, 0));
+    let path = "alice-play-frame.png";
+    let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut encoder = png::Encoder::new(file, bmp.shot.width, bmp.shot.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(&bmp.rgba).map_err(|e| e.to_string())?;
+    println!("{{\"dumped\":\"{path}\",\"w\":{},\"h\":{}}}", bmp.shot.width, bmp.shot.height);
+    Ok(())
 }
 
 fn probe(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
@@ -185,7 +209,7 @@ fn probe(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
         let t0 = Instant::now();
         let bmp = capture(win.id)?;
         let t1 = Instant::now();
-        let st = detect::detect(&bmp);
+        let st = detect::detect_game(&bmp);
         let t2 = Instant::now();
         cap_ms += t1.duration_since(t0).as_secs_f64() * 1000.0;
         det_ms += t2.duration_since(t1).as_secs_f64() * 1000.0;
@@ -262,7 +286,7 @@ fn play(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
                 continue;
             }
         };
-        let st = detect::detect(&bmp);
+        let st = detect::detect_game(&bmp);
 
         focused = window::foreground().ok().flatten().is_some_and(|f| f.pid == win.pid);
         let action = policy::decide(&st, &knobs);
@@ -388,6 +412,13 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if cfg.dump_frame {
+        if let Err(e) = dump_frame(&win) {
+            eprintln!("alice-play: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let result = if cfg.probe { probe(&cfg, &win) } else { play(&cfg, &win) };
     if let Err(e) = result {
         eprintln!("alice-play: {e}");

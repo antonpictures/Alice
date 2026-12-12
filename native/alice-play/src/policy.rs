@@ -105,6 +105,7 @@ mod tests {
         GameState {
             w: 960,
             h: 640,
+            canvas: None,
             scale: 1.0,
             ship: Some(blob(Class::Ship, 480.0, 575.0, 44.0, 28.0)),
             aliens: vec![blob(Class::Alien, 300.0, 200.0, 32.0, 28.0)],
