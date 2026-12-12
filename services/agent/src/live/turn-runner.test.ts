@@ -6,7 +6,7 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, turnDeadlineMs, turnStepBudget, viewSources, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, directNameQuestion, estimateRequestTokens, focusedSources, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, turnDeadlineMs, turnStepBudget, viewSources, viewKey } from "./turn-runner.ts";
 
 // These scenarios were written against the old 6-step cap; pin it here so
 // their step-count expectations stay exact. Production defaults to 40
@@ -405,6 +405,33 @@ test("every live source goes to the model, camera first, whatever the turn says"
   expect(viewSources([])).toEqual([]);
 });
 
+test("a question that names one source sends one picture: screen words the screen, self words the camera", () => {
+  const both = ["camera", "screen"] as const;
+  // Names the screen: only the screen, even with the camera on.
+  for (const text of ["can you see the screen I'm sharing?", "what's on this page?", "read the terminal window"]) {
+    expect(focusedSources(text, both)).toEqual(["screen"]);
+  }
+  // Names the owner's own image: only the camera.
+  for (const text of ["what am I wearing?", "how do I look?", "am I on camera?", "look at my belt"]) {
+    expect(focusedSources(text, both)).toEqual(["camera"]);
+  }
+  // Names neither (or both): everything shared, for awareness.
+  for (const text of ["hello", "what is that?", "how do I look, and what's on my screen?"]) {
+    expect(focusedSources(text, both)).toEqual(["camera", "screen"]);
+  }
+  // Names a source that is not shared: nothing is sent, so the turn can say so.
+  expect(focusedSources("what's on my screen?", ["camera"])).toEqual([]);
+  expect(focusedSources("how do I look?", ["screen"])).toEqual([]);
+  expect(focusedSources("hello", [])).toEqual([]);
+});
+
+test("the request estimate charges text by length and each picture at its encoder cost", () => {
+  expect(estimateRequestTokens(0)).toBe(0);
+  expect(estimateRequestTokens(350)).toBe(100);
+  expect(estimateRequestTokens(350, 1)).toBe(100 + 1200);
+  expect(estimateRequestTokens(10, 2)).toBeGreaterThan(2400);
+});
+
 test("the request carries every live frame, webcam first and labelled, whatever order they arrived in", async () => {
   const cam = { data: "Y2FtZXJh", mime: "image/jpeg", source: "camera" as const };
   const scr = { data: "c2NyZWVu", mime: "image/jpeg", source: "screen" as const };
@@ -534,19 +561,26 @@ test("a source the turn asks about but that is not shared is named, so the model
   const noteOf = (r: ChatRequest) => r.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
   asked.length = 0;
   final = "speak";
-  // Both on: nothing hidden, and both sources' guidance rides the turn.
+  // Both on, screen question: one picture, the screen's, labelled as such.
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's on my screen?", [cam, scr], () => {}, new AbortController().signal);
   const note = noteOf(asked[0]!);
   expect(note).not.toContain("is not shared right now");
-  expect(note).toContain("[Live camera and screen attached, labelled in order.]");
+  expect(note).toContain("[Live screen attached, labelled in order.]");
+  expect(note).not.toContain("Live camera and screen");
+  const sentLabels = asked[0]!.messages.flatMap((m) => ("images" in m && Array.isArray(m.images) ? m.images.map((i) => i.label) : []));
+  expect(sentLabels).toEqual([SCREEN_FRAME_LABEL]);
+  // Both on, a question naming neither: both pictures, for awareness.
+  asked.length = 0;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("hello there", [cam, scr], () => {}, new AbortController().signal);
+  expect(noteOf(asked[0]!)).toContain("[Live camera and screen attached, labelled in order.]");
   // Camera only: a screen question is told the screen isn't there.
   asked.length = 0;
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("what's on my screen?", [cam], () => {}, new AbortController().signal);
-  expect(noteOf(asked[0]!)).toContain("The screen is not shared right now");
+  expect(noteOf(asked[0]!)).toContain("no screen is being shared this turn");
   // Screen only: a self question is told the camera isn't there.
   asked.length = 0;
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("am I on camera?", [scr], () => {}, new AbortController().signal);
-  expect(noteOf(asked[0]!)).toContain("The camera is not shared right now");
+  expect(noteOf(asked[0]!)).toContain("the camera is off");
 });
 
 test("a scene reply the guard rejects whole is re-asked once, bare and plain — never spoken", async () => {

@@ -25,6 +25,18 @@ Releases before 0.1.9 predate this file — see the
   instead of shrinking the picture to 768px and reading light-on-dark as noise.
 
 ### Changed
+- **One picture when the question names one source.** "Can you see the screen I'm
+  sharing?" now sends the screen frame only, "what am I wearing?" the camera only;
+  a question naming neither (or both) still gets everything shared. A small model
+  attends to one image, and the second, unrelated one is how a screen question got
+  answered with the webcam.
+- **A request is shrunk to fit before it is sent.** Ollama does not refuse an
+  over-long request, it silently drops the FRONT of it (the system rules included),
+  so the agent now estimates the request against the window the model really
+  loaded and drops the oldest history first, keeping the rules, the pictures and
+  the newest exchange. If even the floor does not fit, a view turn gives up the
+  tool schemas before it gives up the picture. The view receipt now shows
+  `prompt≈N tok / window N`, so truncation is visible instead of inferred.
 - **The context chip shows used of total** (`2.9k / 4k`) and colors itself by how full
   the window is, using Ollama's real loaded context for local models.
 - **History and model probes reuse a live agent connection** instead of starting a

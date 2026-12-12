@@ -33,6 +33,14 @@ type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attac
  *  and a smaller output allowance, instead of ending in the error toast. */
 const CTX_BUDGETS = [Infinity, 9000, 5200, 2800];
 
+/** Rough request cost in tokens: text at 3.5 chars per token, each picture at a
+ *  conservative encoder cost. Deliberately pessimistic — over-shrinking costs a
+ *  little history, while over-sending loses the FRONT of the prompt (the system
+ *  rules included) to Ollama's silent truncation. */
+export const IMAGE_TOKEN_COST = 1200;
+export const estimateRequestTokens = (textChars: number, images = 0): number =>
+  Math.ceil(textChars / 3.5) + images * IMAGE_TOKEN_COST;
+
 /** The provider refused the frames: the model is text-only. Ollama says
  *  "image input is not supported"; others word it their own way. */
 export const blindModelError = (e: unknown): boolean =>
@@ -91,7 +99,7 @@ export const asksAboutScreen = (text: string): boolean =>
   /\b(?:screen|shares?|shared|safari|browser|instagram|desktop|window|feed|post|page)\b/i.test(text);
 
 /** A turn about the owner's own image: he is checking himself, not the share. */
-const SELF_VIEW = /\b(?:how\s+(?:do|does)\s+i\s+look|what\s+do\s+i\s+look\s+like|am\s+i\s+(?:on\s+)?(?:the\s+)?cam(?:era)?|what\s+am\s+i\s+doing|my\s+(?:face|hair|outfit|eyes|makeup|body)|look\s+at\s+me|watch\s+me)\b/i;
+const SELF_VIEW = /\b(?:how\s+(?:do|does)\s+i\s+look|what\s+do\s+i\s+look\s+like|am\s+i\s+(?:on\s+)?(?:the\s+)?cam(?:era)?|what\s+am\s+i\s+(?:doing|wearing)|my\s+(?:face|hair|outfit|eyes|makeup|body|belt|shirt|pants|jeans|clothes|jacket|hat|glasses)|look\s+at\s+me|watch\s+me)\b/i;
 
 export type ViewSource = "screen" | "camera";
 
@@ -135,6 +143,19 @@ export function viewSources(frames: readonly Frame[]): ViewSource[] {
   if (frames.some((f) => f.source === "screen")) out.push("screen");
   return out;
 }
+
+/** The live sources a question actually needs pictures from: the one it names
+ *  (screen words → the screen, self words → the camera), or every shared one
+ *  when it names none. A small model attends to one image; a second, unrelated
+ *  one is how "can you see the screen I'm sharing?" got answered with the
+ *  webcam instead. Empty means the named source is not shared this turn. */
+export const focusedSources = (text: string, shared: readonly ViewSource[]): ViewSource[] => {
+  const wantsScreen = asksAboutScreen(text);
+  const wantsSelf = SELF_VIEW.test(text);
+  if (wantsScreen === wantsSelf) return [...shared];
+  const want: ViewSource = wantsScreen ? "screen" : "camera";
+  return shared.includes(want) ? [want] : [];
+};
 
 /** The words that arrive immediately before a picture, on the wire. Each of
  *  the three sources has its own label: the model is never asked to infer
@@ -663,7 +684,13 @@ export class LiveTurnRunner {
       // conversation what matters. The camera stays local in code either way:
       // presence, face detection and the screen's face prints run on it.
       const shared = viewSources(live);
-      const shown = shared.length ? orderedLiveFrames(live) : [];
+      // One picture when the question names one source: a small model attends
+      // to a single image, and the second one is how a screen question got
+      // answered with the webcam.
+      const focused = focusedSources(userText, shared);
+      const shown = focused.length
+        ? orderedLiveFrames(live.filter((f) => focused.includes((f.source ?? "camera") as ViewSource)))
+        : [];
       if (attached.length) {
         text += `\n\n[You're viewing an image the user attached to this message.]`;
         imgs = labeledImages(attached);
@@ -675,7 +702,7 @@ export class LiveTurnRunner {
         // The view rides every turn while it is shared, and is never hidden
         // from the model; an unchanged scene is marked as the same view.
         if (!idea) {
-          activeSources = shared;
+          activeSources = focused;
           // The webcam measured in code, stated as a measurement: this is the
           // line that makes "the woman in the camera" impossible to say when
           // the picture with a woman in it is the shared screen.
@@ -755,7 +782,14 @@ export class LiveTurnRunner {
     // and the model refused it), instead of by guessing. Kept quiet unless the
     // owner asked to see something, which is exactly when it matters.
     {
-      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${(view?.images.length ?? 0) + (imgs?.length ?? 0)}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
+      // The receipt: what the brain got, and roughly what it cost against the
+      // window it is sent into. A "can't see you" is then answerable from the
+      // log, and silent front-truncation becomes visible instead of inferred.
+      const win = await this.contextWindow(provider, model);
+      const historyChars = this.messages.reduce((n, m) => n + (("text" in m && typeof m.text === "string" ? m.text.length : 0) + (m.role === "tool" ? (m.result?.length ?? 0) : 0)), 0);
+      const imageCount = (view?.images.length ?? 0) + (imgs?.length ?? 0);
+      const estTok = estimateRequestTokens(historyChars + this.system.text.length + text.length + (view?.text.length ?? 0), imageCount);
+      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${imageCount} prompt≈${estTok} tok / window ${Math.round(win)}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
       if (asksToSee(userText)) log.warn("live", receipt);
       else log.debug("live", receipt);
     }
@@ -926,6 +960,14 @@ export class LiveTurnRunner {
       const deadlineMs = turnDeadlineMs();
       const turnStartedAt = Date.now();
       let compactedThisTurn = false;
+      // The window this turn is really sent into: Ollama's loaded context for a
+      // local model (4096 unless its Modelfile says otherwise), the policy's
+      // window for the rest. Read once; it cannot change mid-turn.
+      const turnWindow = await this.contextWindow(provider, model);
+      // Whether this step's request had to drop the tool schemas to keep a
+      // picture (set by buildSent, read by ask).
+      let tightTools = false;
+      let budgetLogged = false;
       // Loop until the model stops calling tools; the step budget / deadline
       // only force the final step, which runs tool-free so the turn always
       // ends in a spoken reply instead of silence.
@@ -943,7 +985,17 @@ export class LiveTurnRunner {
           try {
             const local = !!provider.keyless || provider.id.startsWith("ollama");
             const verdict = await harnessContextVerdict(model, this.lastInputTokens, local);
-            const should = verdict ? verdict.should_compact : this.lastInputTokens >= 0.85 * localContextWindow(local);
+            const policyWindow = verdict?.window ?? localContextWindow(local);
+            // The policy knows the model's native window; Ollama decides its own
+            // at load time (4096 unless the Modelfile says otherwise) and silently
+            // truncates the FRONT of a longer prompt, taking the system prompt and
+            // the owner's instructions with it. Budget against the smaller of the
+            // two, or compaction never fires on a local model.
+            const runtimeWindow = await this.contextWindow(provider, model);
+            const window = Math.min(policyWindow, runtimeWindow);
+            const should = window < policyWindow
+              ? this.lastInputTokens >= 0.85 * window
+              : verdict ? verdict.should_compact : this.lastInputTokens >= 0.85 * policyWindow;
             if (should) {
               const cut = summaryCut(this.messages);
               if (cut < this.messages.length) {
@@ -969,10 +1021,47 @@ export class LiveTurnRunner {
         // pairs stay intact), pictures are dropped, tail text rides alone.
         const buildSent = (): { sentNow: Message[]; viewNow: { text: string; images: ImagePart[] } | null } => {
           let msgs = this.messages;
+          const size = (arr: readonly Message[]): number =>
+            arr.reduce((n, m) => n + (("text" in m && typeof m.text === "string" ? m.text.length : 0) + (m.role === "tool" ? (m.result?.length ?? 0) : 0)), 0);
+          const imagesIn = (arr: readonly Message[]): number =>
+            arr.reduce((n, m) => n + ((m as { images?: unknown[] }).images?.length ?? 0), 0);
+          const toolChars = toolDefs.length ? JSON.stringify(toolDefs).length : 0;
+          const overhead = this.system.text.length + toolChars + (tail?.text.length ?? 0);
+          const viewChars = view?.text.length ?? 0;
+          const viewImgs = view?.images.length ?? 0;
+          // Proactive fit: Ollama does not refuse an over-long request, it drops
+          // the FRONT of it (the system rules and the owner's instructions) and
+          // answers from what is left. So a request that would not fit is
+          // shrunk here, before it is sent, instead of after a refusal that
+          // never comes. Pictures and the newest exchange stay; old turns go.
+          tightTools = false;
+          if (ctxLevel === 0 && turnWindow > 0) {
+            const imgs = viewImgs + imagesIn(msgs);
+            const est = estimateRequestTokens(overhead + viewChars + size(msgs), imgs);
+            // The floor: the rules, the tools, the pictures and the newest
+            // exchange, with no history at all. If even that does not fit, a
+            // history trim cannot make the request fit, so it only costs her
+            // memory for nothing.
+            const floor = estimateRequestTokens(overhead + viewChars + size([msgs[0]!, ...(msgs.length > 1 ? [msgs.at(-1)!] : [])]), imgs);
+            if (est > 0.85 * turnWindow && floor <= 0.85 * turnWindow) {
+              const room = Math.max(1200, Math.floor(0.85 * turnWindow * 3.5) - overhead - viewChars - imgs * IMAGE_TOKEN_COST * 3.5);
+              let start = 1;
+              while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > room)) start++;
+              if (start > 1) {
+                msgs = [msgs[0]!, ...msgs.slice(start)];
+                if (!budgetLogged) {
+                  budgetLogged = true;
+                  log.warn("live", `context: dropped ${start - 1} older message(s) to fit ~${est} tok in ${Math.round(turnWindow)} (the window the model really loaded)`);
+                }
+              }
+            }
+            // Even the floor is over: on a view turn sight outranks tools, so
+            // the schemas go before the picture does.
+            const floorNoTools = estimateRequestTokens(overhead - toolChars + viewChars + size([msgs[0]!, ...(msgs.length > 1 ? [msgs.at(-1)!] : [])]), imgs);
+            tightTools = toolChars > 0 && !!viewImgs && floorNoTools > 0.95 * turnWindow;
+          }
           if (ctxLevel > 0) {
             const budget = CTX_BUDGETS[Math.min(ctxLevel, CTX_BUDGETS.length - 1)]!;
-            const size = (arr: readonly Message[]): number =>
-              arr.reduce((n, m) => n + (("text" in m && typeof m.text === "string" ? m.text.length : 0) + (m.role === "tool" ? (m.result?.length ?? 0) : 0)), 0);
             let start = 1;
             while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > budget)) start++;
             msgs = [msgs[0]!, ...msgs.slice(start).map((m) => ({ ...m, images: undefined }))];
@@ -991,7 +1080,7 @@ export class LiveTurnRunner {
         // the reply does not need, and the turn must end in words.
         const ask = async (bare: boolean): Promise<Turn> => {
           const once = async (v: typeof viewNow, forceBlind = false) => collectTurn(
-            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), v), tools: bare || ctxLevel >= 2 ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
+            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), v), tools: bare || ctxLevel >= 2 || tightTools ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
             track,
           );
           // Were pictures actually sent? Attached images ride on sentNow;
