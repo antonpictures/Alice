@@ -136,10 +136,17 @@ function adapterFor(id: AgentId, cwd?: string): { command: string; args: string[
   const base = AGENT_REGISTRY[id].adapter;
   const override = getSetting(`acpCommand:${id}`)?.trim(); // e.g. "npx @agentclientprotocol/claude-agent-acp"
   const [cmd, ...args] = override ? override.split(/\s+/) : [base.command, ...base.args];
+  // Cursor's binary is named `agent` — which Grok's installer also claims
+  // (it symlinks ~/.local/bin/agent to its own CLI). `cursor-agent` is
+  // unambiguous, so prefer it whenever it is on the widened PATH; the
+  // older `agent`-only installs still fall through to the registry command.
+  const resolved = !override && id === "cursor" && commandOnPath("cursor-agent", widenedPath())
+    ? "cursor-agent"
+    : cmd || base.command;
   // No $HOME fallback: agents file sessions per-project, so an unset folder would
   // strand the session under the home bucket, invisible to `claude --resume` run
   // in the real project. Empty here → start() throws a clear "pick a folder".
-  return { command: cmd || base.command, args: override ? args : base.args, cwd: cwd?.trim() || getSetting("agentCwd")?.trim() || "" };
+  return { command: resolved, args: override ? args : base.args, cwd: cwd?.trim() || getSetting("agentCwd")?.trim() || "" };
 }
 
 export class AcpAgent implements Agent {

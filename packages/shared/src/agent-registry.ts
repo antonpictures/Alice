@@ -183,8 +183,10 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
       posixShell: "rm -f ~/.local/bin/agent ~/.local/bin/cursor-agent && echo 'Removed cursor-agent from ~/.local/bin.'",
       winShell: "Remove-Item -Force \"$env:USERPROFILE\\.local\\bin\\agent.exe\",\"$env:USERPROFILE\\.local\\bin\\cursor-agent.exe\" -ErrorAction SilentlyContinue; echo 'Removed cursor-agent.'",
     },
-    login: "agent login",
-    logout: "agent logout",
+    // `cursor-agent`, not `agent`: Grok's installer claims the `agent` name
+    // (symlink to its own CLI), so the unambiguous binary signs Cursor in.
+    login: "cursor-agent login",
+    logout: "cursor-agent logout",
     sessionsDir: "~/.cursor",
     sessionParser: "cursor-meta",
     externalDeletable: true,
