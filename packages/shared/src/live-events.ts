@@ -98,9 +98,12 @@ export const liveServerMsgSchema = z.discriminatedUnion("t", [
   // Wrap an ordinary chat SSE event so the browser reuses the existing reducer.
   // `turn` echoes the user_text the event answers; absent on events outside a turn.
   z.object({ t: z.literal("sse"), event: sseEventSchema, turn: turnIdSchema.optional() }),
-  // Ask the client for ONE fresh hi-res frame (the `look` tool). The client
-  // replies with a frame_response then sends the JPEG as the next binary frame.
-  z.object({ t: z.literal("need_frame"), reqId: z.string() }),
+  // Ask the client for ONE fresh hi-res frame. `source` picks which share to
+  // capture: with camera and screen both on, every turn needs both, and the
+  // old camera-first default could never fetch the screen on its own. The
+  // client replies with a frame_response then sends the JPEG as the next
+  // binary frame.
+  z.object({ t: z.literal("need_frame"), reqId: z.string(), source: z.enum(["camera", "screen"]).optional() }),
   // Run an OS action on the user's machine (clipboard / open a URL) — desktop
   // only. The client executes it via the Electron bridge and replies with
   // tool_bridge_result. Enables agent-side clipboard_read/write + open_url tools.

@@ -72,19 +72,24 @@ const look: Tool<Record<string, never>, null> = {
   name: "look",
   group: "assistant",
   readOnly: true,
-  description: "A fresh, higher-resolution frame of what the user is sharing (camera or screen), for a closer or more current look. With nothing shared it returns nothing: ask them to turn on their camera or share their screen.",
+  description: "Fresh, higher-resolution frames of everything the user is sharing — camera and/or screen, both when both are on — for a closer or more current look. With nothing shared it returns nothing: ask them to turn on their camera or share their screen.",
   parameters: noParams,
   promptGuidelines: ["Need a sharper look, to read a small label, a serial, a setting? Call `look`. Nothing shared and you need to see? Ask them to turn on their camera or share their screen."],
   available: (s) => !!s.share,
   async execute(_args, ctx) {
-    const showing = ctx.share!.showing();
-    if (!showing) return text("Nothing is being shared right now. Ask the user to turn on their camera or share their screen.");
-    const frame = await ctx.share!.frame();
-    if (!frame) return text("No fresh frame: it timed out. Ask the user to check their camera or screen share.");
-    return {
-      content: [{ type: "text", text: `The user's ${showing}, right now. Talk about it with him, as the thing he is showing you.` }, { type: "image", ...frame }],
-      details: null,
-    };
+    const share = ctx.share!;
+    const showing = share.showing();
+    const sources = share.sources?.() ?? (showing ? [showing] : []);
+    if (!sources.length) return text("Nothing is being shared right now. Ask the user to turn on their camera or share their screen.");
+    const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mime: string }> = [];
+    for (const source of sources) {
+      const frame = await share.frame(source);
+      if (!frame) continue;
+      content.push({ type: "text", text: `The user's ${source}, right now. Talk about it with him, as the thing he is showing you.` });
+      content.push({ type: "image", ...frame });
+    }
+    if (!content.length) return text("No fresh frame: it timed out. Ask the user to check their camera or screen share.");
+    return { content, details: null };
   },
 };
 

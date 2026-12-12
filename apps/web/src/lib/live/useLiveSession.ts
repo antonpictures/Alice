@@ -505,9 +505,13 @@ export function useLiveSession(chatId: string) {
         // brain's own accounting).
         if (e.type === "usage") { set({ usage: { contextTokens: e.contextTokens, outputTokens: e.outputTokens, contextSize: e.contextSize, costUsd: e.costUsd } }); return; }
       },
-      onNeedFrame: async (reqId) => {
+      onNeedFrame: async (reqId, source) => {
         const st = useLiveStore.getState();
-        const src = st.cameraOn ? camRef.current : st.screenOn ? screenRef.current : null;
+        // The server names the source when it is gathering every active share
+        // for a turn. Fall back to the old camera-first pick when it doesn't.
+        const src = source === "screen" ? (st.screenOn ? screenRef.current : null)
+          : source === "camera" ? (st.cameraOn ? camRef.current : null)
+          : st.cameraOn ? camRef.current : st.screenOn ? screenRef.current : null;
         if (!src) { client.current?.frameResponse(reqId); return; }
         let jpeg: Awaited<ReturnType<typeof src.captureHiRes>>;
         try { jpeg = await src.captureHiRes(); }

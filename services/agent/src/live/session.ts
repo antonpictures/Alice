@@ -5,7 +5,7 @@ import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, startReasonOf
 import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore } from "@companion/db";
 import { historyKeep, KEEP_MS } from "@companion/flow-store/shared";
 import type { Message } from "@companion/harness";
-import type { Approve, Emit, Session, Tool } from "../capabilities/types.js";
+import type { Approve, Emit, LiveSource, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
 import { NOT_APPROVED } from "../capabilities/approval.js";
@@ -186,7 +186,11 @@ export class LiveSession {
     this.toolSession = {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),
-      share: { showing: () => (this.screenOn ? "screen" : this.cameraOn ? "camera" : null), frame: () => this.requestFrame() },
+      share: {
+        showing: () => (this.screenOn ? "screen" : this.cameraOn ? "camera" : null),
+        sources: () => this.shareSources(),
+        frame: (source) => this.requestFrame(source),
+      },
       // Read live, so the file tools track a folder change mid-call.
       workspace: () => this.boundCwd || (wholeComputer ? resolveWorkspaceRoot() : ""),
       ...(wholeComputer ? { fence: () => "/" } : {}),
@@ -433,6 +437,9 @@ export class LiveSession {
         ? await slashSkill(text, this.tools, { ...this.toolSession, signal: ac.signal, context: null })
         : null;
       if (skill) said = `${skill.content}\n\n${skill.rest || `Use the ${skill.name} skill.`}`;
+      // The eyes open on every turn — built-in brain or bound coding agent,
+      // spoken, typed or proactive. One source or both, current pixels.
+      frames = await this.fillShareFrames(frames, ac.signal);
       if (this.agent) {
         await this.agent.runTurn({ text: withReplyLanguage(said, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
         await gate.flush();
@@ -839,13 +846,52 @@ export class LiveSession {
   }
 
   // ── `look` handshake ────────────────────────────────────────────────────
+  /** Everything the owner is currently showing. Both can be on at once. */
+  private shareSources(): LiveSource[] {
+    const out: LiveSource[] = [];
+    if (this.cameraOn) out.push("camera");
+    if (this.screenOn) out.push("screen");
+    return out;
+  }
+
+  /**
+   * Every turn gets a fresh frame from EVERY active share, not just turns that
+   * happen to ask about the view and not just one camera-first source. The
+   * client attaches frames to spoken turns, but those are its newest cached
+   * samples and can be seconds old by the time a coding agent answers; a
+   * proactive reply or a tool-driven continuation carries none at all. Here
+   * the server asks for the current pixels of each source and replaces that
+   * source's stale frame, keeping attached pictures untouched.
+   *
+   * The handshake is a single binary slot, so the sources are fetched one at
+   * a time. A source that doesn't answer in time leaves the frame the client
+   * already sent (or nothing) — never a wait that stalls the whole turn.
+   */
+  private async fillShareFrames(frames: TurnFrame[], signal: AbortSignal): Promise<TurnFrame[]> {
+    const sources = this.shareSources();
+    if (!sources.length) return frames;
+    const out = [...frames];
+    for (const source of sources) {
+      if (signal.aborted || this.closed) break;
+      const fresh = await Promise.race([
+        this.requestFrame(source),
+        new Promise<null>((res) => setTimeout(() => res(null), 1500)),
+      ]).catch(() => null);
+      if (!fresh) continue;
+      const at = out.findIndex((f) => f.source === source);
+      const next: TurnFrame = { ...fresh, source };
+      if (at >= 0) out[at] = next; else out.push(next);
+    }
+    return out;
+  }
+
   /** Grab one fresh hi-res frame. SERIALIZED: the client↔server handshake has a
    *  single in-flight slot (binary frames carry no reqId), so two concurrent `look`
    *  calls (the turn-runner fans tool calls out with Promise.all) would otherwise
    *  overwrite each other's slot — the first promise would never resolve and the
    *  whole session would wedge (turnActive stuck true). Chaining makes each look
    *  wait its turn; every one resolves (frame or null on timeout). */
-  private requestFrame(): Promise<Frame | null> {
+  private requestFrame(source?: LiveSource): Promise<Frame | null> {
     const run = () => new Promise<Frame | null>((resolve) => {
       const reqId = randomUUID();
       const timer = setTimeout(() => {
@@ -853,7 +899,7 @@ export class LiveSession {
       }, 4000);
       this.lookPending = { reqId, resolve: (f) => { clearTimeout(timer); resolve(f); } };
       this.awaitingLookFrame = false;
-      this.send({ t: "need_frame", reqId });
+      this.send({ t: "need_frame", reqId, ...(source && { source }) });
     });
     const p = this.frameChain.then(run, run);
     this.frameChain = p.catch(() => {});

@@ -607,13 +607,17 @@ export class LiveTurnRunner {
     if (!recalling && !idea && (!frames.length || needScreen) && asksAboutView(userText)) {
       const share = this.session.share;
       const showing = share?.showing();
-      if (share && showing) {
+      // Both sources can be live. Ask for each one that isn't already on the
+      // turn, rather than letting a camera-first default hide the screen.
+      const sources = share?.sources?.() ?? (showing ? [showing] : []);
+      for (const source of sources) {
+        if (signal.aborted) return;
+        if (frames.some((f) => f.source === source)) continue;
         const fresh = await Promise.race([
-          share.frame(),
+          share!.frame(source),
           new Promise<null>((res) => setTimeout(() => res(null), 2500)),
         ]).catch(() => null);
-        if (signal.aborted) return;
-        if (fresh) frames.push({ ...fresh, source: showing });
+        if (fresh) frames.push({ ...fresh, source });
       }
     }
     if (!recalling && frames.length) {

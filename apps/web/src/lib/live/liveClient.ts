@@ -28,7 +28,9 @@ export interface LiveHandlers {
   onClose?: () => void;
   onReconnecting?: () => void;
   onSse?: (e: SseEvent) => void;
-  onNeedFrame?: (reqId: string) => void;
+  /** A frame was requested from one share source; `undefined` means the old
+   *  camera-first default (kept for clients that have not been updated). */
+  onNeedFrame?: (reqId: string, source?: "camera" | "screen") => void;
   onToolBridge?: (reqId: string, op: ToolBridgeOp, arg?: string) => void;
   /** One event of a Flow turn. Only a Flow connection ever receives these. */
   onFlow?: (event: FlowEventWire) => void;
@@ -147,7 +149,7 @@ export class LiveClient {
       try { m = JSON.parse(ev.data); } catch { return; }
       switch (m.t) {
         case "sse": return this.current(m.turn) ? this.h.onSse?.(m.event) : undefined;
-        case "need_frame": return this.h.onNeedFrame?.(m.reqId);
+        case "need_frame": return this.h.onNeedFrame?.(m.reqId, m.source);
         // A cancelled turn's action is answered empty at once rather than run, so
         // the server is not left waiting out its timeout.
         case "tool_bridge": return this.current(m.turn) ? this.h.onToolBridge?.(m.reqId, m.op, m.arg) : this.toolBridgeResult(m.reqId, "");

@@ -65,11 +65,20 @@ export interface ContextProvider {
   capture(signal: AbortSignal): Promise<FlowContext | null>;
 }
 
-/** The camera or screen a call is sharing live. */
+/** A live visual source. Both can be on at once. */
+export type LiveSource = "camera" | "screen";
+
+/**
+ * The camera and/or screen a call is sharing live. `showing()` stays for a
+ * single-source view; `sources()` is the full set a turn must see.
+ */
 export interface LiveShare {
-  showing(): "camera" | "screen" | null;
-  /** One fresh frame, or null when none came back in time. */
-  frame(): Promise<{ data: string; mime: string } | null>;
+  showing(): LiveSource | null;
+  /** Every source currently shared — camera and screen can both be on. Optional
+   *  so a minimal test share (or Flow) stays a valid Session. */
+  sources?(): LiveSource[];
+  /** One fresh frame from `source`, or from `showing()` when omitted. */
+  frame(source?: LiveSource): Promise<{ data: string; mime: string } | null>;
 }
 
 /**
