@@ -329,9 +329,10 @@ fn play(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
                                 }
                             }
                         }
-                    } else {
-                        keys.dir = Some((k, tick + MAX_HOLD));
                     }
+                    // Keep the ORIGINAL deadline when already held: refreshing
+                    // it every tick meant the scheduled release never fired,
+                    // so a key the OS dropped stayed dead for the whole game.
                 }
             }
             if action.fire && keys.space_until.is_none() {

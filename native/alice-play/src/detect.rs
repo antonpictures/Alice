@@ -185,13 +185,51 @@ fn want_class(c: u8) -> Class {
     class_of(c).unwrap_or(Class::Alien)
 }
 
-/// The canvas is the large field of the game's exact background colour,
-/// `#080d18` = (8,13,24). The page around it is a different colour
-/// (`#080a10` = (8,10,16)) and the HUD lives above it, so the bounding box of
-/// those pixels is the canvas — with a tolerance tight enough that the page
-/// gradient cannot join it. `scanlines` darkens every fourth row, but three
-/// out of four rows keep the exact colour, so they do not break the box.
-fn find_canvas(w: usize, h: usize, rgba: &[u8]) -> Option<Rect> {
+/// The canvas is framed by `.screen`'s 1px `border:1px solid #393a50`. That
+/// rectangle survives every game state: the GAME OVER / title overlay washes
+/// the *fill* from `#080d18` (8,13,24) to (8,11,19), so a fill-based search
+/// goes blind exactly when the owner needs us to press Enter. The border does
+/// not move or change colour. Find the two dominant full-width rows and the
+/// two dominant full-height columns; they are the frame.
+fn find_canvas_border(w: usize, h: usize, rgba: &[u8]) -> Option<Rect> {
+    let mut rows = vec![0u32; h];
+    let mut cols = vec![0u32; w];
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            if (rgba[i] as i32 - 57).abs() <= 8
+                && (rgba[i + 1] as i32 - 58).abs() <= 8
+                && (rgba[i + 2] as i32 - 80).abs() <= 8
+            {
+                rows[y] += 1;
+                cols[x] += 1;
+            }
+        }
+    }
+    let rmax = *rows.iter().max()?;
+    let cmax = *cols.iter().max()?;
+    if rmax < 120 || cmax < 80 {
+        return None;
+    }
+    let rmin = (rmax as f32 * 0.8) as u32;
+    let cmin = (cmax as f32 * 0.8) as u32;
+    let y0 = rows.iter().position(|&n| n >= rmin)?;
+    let y1 = rows.iter().rposition(|&n| n >= rmin)? + 1;
+    let x0 = cols.iter().position(|&n| n >= cmin)?;
+    let x1 = cols.iter().rposition(|&n| n >= cmin)? + 1;
+    let rw = x1 - x0;
+    let rh = y1 - y0;
+    if rw < 120 || rh < 80 || !(1.1..=1.9).contains(&(rw as f32 / rh as f32)) {
+        return None;
+    }
+    // Step inside the 1px frame.
+    Some(Rect { x0: x0 + 2, y0: y0 + 2, x1: x1 - 1, y1: y1 - 1 })
+}
+
+/// Fallback when the border has been antialiased out of recognition: the
+/// large exact `#080d18` field. The density test stops the page gradient —
+/// which shares near-black colours — from claiming the whole window.
+fn find_canvas_fill(w: usize, h: usize, rgba: &[u8]) -> Option<Rect> {
     let mut x0 = w;
     let mut y0 = h;
     let mut x1 = 0;
@@ -212,17 +250,19 @@ fn find_canvas(w: usize, h: usize, rgba: &[u8]) -> Option<Rect> {
             }
         }
     }
-    if n < 1000 || x1 <= x0 || y1 <= y0 {
+    if x1 <= x0 || y1 <= y0 || n * 10 < (x1 - x0) * (y1 - y0) * 6 {
         return None;
     }
     let rw = x1 - x0;
     let rh = y1 - y0;
-    // The canvas is 3:2. A stray dark region is not.
-    let aspect = rw as f32 / rh as f32;
-    if rw < 120 || rh < 80 || !(1.1..=1.9).contains(&aspect) {
+    if rw < 120 || rh < 80 || !(1.1..=1.9).contains(&(rw as f32 / rh as f32)) {
         return None;
     }
     Some(Rect { x0, y0, x1, y1 })
+}
+
+fn find_canvas(w: usize, h: usize, rgba: &[u8]) -> Option<Rect> {
+    find_canvas_border(w, h, rgba).or_else(|| find_canvas_fill(w, h, rgba))
 }
 
 fn scan(bitmap: &Bitmap, canvas: Option<Rect>) -> GameState {
@@ -274,8 +314,13 @@ fn scan(bitmap: &Bitmap, canvas: Option<Rect>) -> GameState {
     let mut aliens: Vec<Blob> = components(&codes, w, h, Class::Alien)
         .into_iter()
         .filter(|b| {
+            // An alien sprite is 32x28 canvas px. The amber GAME OVER text is
+            // the same hue family but 200px wide — cap the size so overlay
+            // lettering can never count as a target.
             b.width() >= 18.0 * scale
+                && b.width() <= 46.0 * scale
                 && b.height() >= 9.0 * scale
+                && b.height() <= 40.0 * scale
                 && b.area as f32 >= 55.0 * s2
                 && ship.as_ref().is_none_or(|s| b.cy < s.cy - 80.0 * scale)
         })
@@ -312,6 +357,22 @@ pub fn detect_game(bitmap: &Bitmap) -> GameState {
     let w = bitmap.shot.width as usize;
     let h = bitmap.shot.height as usize;
     let canvas = find_canvas(w, h, &bitmap.rgba);
+    if canvas.is_none() {
+        // No board means no game state. Never let chrome stand in for the
+        // ship: the old phantom made her "play" a GAME OVER screen instead
+        // of pressing Enter to restart it.
+        return GameState {
+            w: w as u32,
+            h: h as u32,
+            canvas: None,
+            scale: (w as f32 / 960.0).max(0.05),
+            ship: None,
+            aliens: Vec::new(),
+            barriers: Vec::new(),
+            enemy_shots: Vec::new(),
+            player_shots: Vec::new(),
+        };
+    }
     scan(bitmap, canvas)
 }
 
@@ -421,5 +482,38 @@ mod tests {
             shot: Shot::new(ScreenPoint::new(0.0, 0.0), 1.0, 1200, 800),
         });
         assert!(raw.canvas.is_none());
+    }
+
+    #[test]
+    fn game_over_overlay_finds_canvas_by_its_border_and_has_no_board() {
+        // The real dumped frame had `canvas:null` because the overlay washes
+        // #080d18 to (8,11,19). Its #393a50 frame is still there — use that.
+        let mut v = Vec::with_capacity(1200 * 800 * 4);
+        for _ in 0..1200 * 800 {
+            v.extend_from_slice(&[8, 10, 18, 255]);
+        }
+        fn put(v: &mut Vec<u8>, x: usize, y: usize, w: usize, h: usize, rgb: [u8; 3]) {
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    let i = (yy * 1200 + xx) * 4;
+                    v[i..i + 3].copy_from_slice(&rgb);
+                }
+            }
+        }
+        put(&mut v, 120, 100, 960, 1, [57, 58, 80]); // screen frame
+        put(&mut v, 120, 699, 960, 1, [57, 58, 80]);
+        put(&mut v, 120, 100, 1, 600, [57, 58, 80]);
+        put(&mut v, 1079, 100, 1, 600, [57, 58, 80]);
+        put(&mut v, 121, 101, 958, 598, [8, 11, 19]); // overlay wash
+        put(&mut v, 20, 20, 100, 20, [169, 255, 189]); // mint chrome
+        put(&mut v, 400, 300, 200, 26, [255, 226, 140]); // GAME OVER text
+
+        let st = detect_game(&Bitmap {
+            rgba: v,
+            shot: Shot::new(ScreenPoint::new(0.0, 0.0), 1.0, 1200, 800),
+        });
+        assert_eq!(st.canvas, Some(Rect { x0: 122, y0: 102, x1: 1079, y1: 699 }));
+        assert!(st.ship.is_none(), "a game-over screen has no ship");
+        assert!(st.aliens.is_empty());
     }
 }
