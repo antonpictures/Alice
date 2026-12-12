@@ -10,6 +10,7 @@ import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
 import { NOT_APPROVED } from "../capabilities/approval.js";
 import { alwaysAllowDefault, loadAlwaysAllowed, rememberAlwaysAllowed } from "./always-allow.js";
+import { rememberShare, shareIntent, shareSources as globalShareSources } from "./share-state.js";
 import { offerOf, ToolSet } from "../capabilities/dispatch.js";
 import { bridgedDevice, DEVICE_TIMEOUT_MS } from "../capabilities/device.js";
 import { computer } from "../computer/helper.js";
@@ -187,8 +188,8 @@ export class LiveSession {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),
       share: {
-        showing: () => (this.screenOn ? "screen" : this.cameraOn ? "camera" : null),
-        sources: () => this.shareSources(),
+        showing: () => globalShareSources()[0] ?? null,
+        sources: () => globalShareSources(),
         frame: (source) => this.requestFrame(source),
       },
       // Read live, so the file tools track a folder change mid-call.
@@ -196,7 +197,7 @@ export class LiveSession {
       ...(wholeComputer ? { fence: () => "/" } : {}),
       emit: (e) => this.toolEmit(e),
       elicit: (req) => this.askElicitation(req),
-      ...(device && { device: bridgedDevice((arg) => this.bridge("flow_device", arg, DEVICE_TIMEOUT_MS), async () => (this.cameraOn ? this.requestFrame() : null)) }),
+      ...(device && { device: bridgedDevice((arg) => this.bridge("flow_device", arg, DEVICE_TIMEOUT_MS), async () => (globalShareSources().includes("camera") ? this.requestFrame("camera") : null)) }),
       ...(device && computer.available() && { computer }),
     };
     this.tools = this.callTools();
@@ -228,14 +229,20 @@ export class LiveSession {
       if (isBinary) this.onBinary(data);
       else this.onText(data.toString()).catch((e) => log.error("live", "text:", e));
     });
-    ws.on("close", () => this.dispose());
-    ws.on("error", () => this.dispose());
+    ws.on("close", (code, reason) => this.dispose(`socket close ${code}${reason?.length ? ` ${reason.toString()}` : ""}`));
+    ws.on("error", (e) => { log.error("live", "socket error:", e); this.dispose("socket error"); });
     hearReminders(this.hear);
   }
 
   start(): Promise<void> { return (this.startup = this.boot()); }
 
   private async boot() {
+    // The camera and screen belong to the computer, not to this socket. A new
+    // session (after a reload or a chat switch) starts with the owner's current
+    // share choice, so a bound agent isn't blind on its first turn.
+    const intent = shareIntent();
+    this.screenOn = intent.screen;
+    this.cameraOn = intent.camera;
     // Persist the chat row + rehydrate recent history (so a reconnect mid-call
     // doesn't make the agent forget what was already said).
     if (this.chatId) {
@@ -316,10 +323,10 @@ export class LiveSession {
         else if (msg.spoken != null) this.cutSavedReply(msg.spoken);
         return this.interrupt();
       case "control":
-        if (msg.action === "camera_on") { this.cameraOn = true; emitFact("call", { camera_used: true }); this.runner.onModalityChange("camera turned on"); this.armIdle(); }
-        else if (msg.action === "camera_off") { this.cameraOn = false; this.runner.onModalityChange("camera turned off"); if (!this.screenOn) this.disarmIdle(); }
-        else if (msg.action === "screen_on") { this.screenOn = true; emitFact("call", { screen_used: true }); this.runner.onModalityChange("screen share turned on"); this.armIdle(); }
-        else if (msg.action === "screen_off") { this.screenOn = false; this.runner.onModalityChange("screen share turned off"); if (!this.cameraOn) this.disarmIdle(); }
+        if (msg.action === "camera_on") { this.cameraOn = true; void rememberShare("camera", true); emitFact("call", { camera_used: true }); this.runner.onModalityChange("camera turned on"); this.armIdle(); }
+        else if (msg.action === "camera_off") { this.cameraOn = false; void rememberShare("camera", false); this.runner.onModalityChange("camera turned off"); if (!this.screenOn && !this.cameraOn) this.disarmIdle(); }
+        else if (msg.action === "screen_on") { this.screenOn = true; void rememberShare("screen", true); emitFact("call", { screen_used: true }); this.runner.onModalityChange("screen share turned on"); this.armIdle(); }
+        else if (msg.action === "screen_off") { this.screenOn = false; void rememberShare("screen", false); this.runner.onModalityChange("screen share turned off"); if (!this.screenOn && !this.cameraOn) this.disarmIdle(); }
         else if (msg.action === "end") this.dispose();
         return;
       case "frame_response":
@@ -848,10 +855,7 @@ export class LiveSession {
   // ── `look` handshake ────────────────────────────────────────────────────
   /** Everything the owner is currently showing. Both can be on at once. */
   private shareSources(): LiveSource[] {
-    const out: LiveSource[] = [];
-    if (this.cameraOn) out.push("camera");
-    if (this.screenOn) out.push("screen");
-    return out;
+    return globalShareSources();
   }
 
   /**
@@ -921,7 +925,7 @@ export class LiveSession {
   private async idleCheck(): Promise<void> {
     if (this.closed) return;
     const enabled = proactiveEnabled(getSetting("proactivePresence"));
-    const sharing = this.screenOn || this.cameraOn;
+    const sharing = globalShareSources().length > 0;
     // Built-in brain only: a bound coding agent owns its own turns.
     if (!enabled || !sharing || this.agent || this.boundId) return;
     if (this.turnActive || this.queued || this.permPending.size || this.elicitPending.size) { this.armIdle(); return; }
@@ -946,9 +950,13 @@ export class LiveSession {
     this.ws.send(JSON.stringify(m));
   }
 
-  private dispose() {
+  private dispose(reason = "client end") {
     if (this.closed) return;
     this.closed = true;
+    // Why the socket went away: a renderer reload or a second launcher closes
+    // it with no message, then every bound agent exits 143. Without this line
+    // the churn only shows up as those exits, with no cause in the log.
+    log.warn("live", `session closed (${reason}) chat=${this.chatId ?? "-"} camera=${this.cameraOn} screen=${this.screenOn}`);
     this.disarmIdle();
     liveSockets.delete(this.hear);
     this.warmAc?.abort();

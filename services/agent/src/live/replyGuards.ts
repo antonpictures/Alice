@@ -161,6 +161,56 @@ export const unseenClaim = (sentence: string, liveSources: readonly string[]): b
   return false;
 };
 
+/** The camera looks at the man who is talking to us. A masculine/neutral third
+ *  person in a sentence that is not about the shared screen is therefore him —
+ *  and has to be said as "you". "She/her" is left alone: a woman in the room or
+ *  in the "be that person on screen" bit is not the owner. */
+const OWNER_THIRD_PERSON = /\b(?:he|him|his|the (?:person|man|guy)|this guy|that guy)\b/i;
+const SCREEN_MENTION = /\b(?:on (?:the|your) (?:screen|picture|photo|image)|in (?:the|that) (?:picture|photo|image|screen)|shared screen|instagram|safari|browser|photo|picture|screenshot|post|page|profile|caption|likes)\b/i;
+
+export const ownerInThirdPerson = (sentence: string): boolean =>
+  OWNER_THIRD_PERSON.test(sentence) && !SCREEN_MENTION.test(sentence);
+
+/** Closed rewrite table for a sentence about the man on camera. Verb agreement
+ *  has to be listed: "he looks" -> "you look", not "you looks". The bare "he"
+ *  rule is last so the conjugated forms win. Noun phrases only lead a sentence
+ *  ("The man looks tired" -> "You look tired"); mid-sentence "the person I was
+ *  referring to" is a sentence *about the word*, not about him, and stays. */
+const THIRD_TO_SECOND: readonly (readonly [RegExp, string])[] = [
+  [/\bhe's got\b/gi, "you've got"],
+  [/\bhe's\b/gi, "you're"],
+  [/\bhe is\b/gi, "you are"],
+  [/\bhe was\b/gi, "you were"],
+  [/\bhe has\b/gi, "you have"],
+  [/\bhe looks\b/gi, "you look"],
+  [/\bhe seems\b/gi, "you seem"],
+  [/\bhe appears\b/gi, "you appear"],
+  [/\bhe wears\b/gi, "you wear"],
+  [/\bhe sounds\b/gi, "you sound"],
+  [/\bhe likes\b/gi, "you like"],
+  [/\bhe loves\b/gi, "you love"],
+  [/\bhe wants\b/gi, "you want"],
+  [/\bhe knows\b/gi, "you know"],
+  [/\bhe smiles\b/gi, "you smile"],
+  [/\bhe sits\b/gi, "you sit"],
+  [/\bhe stands\b/gi, "you stand"],
+  [/\bhis\b/gi, "your"],
+  [/\bhim\b/gi, "you"],
+  [/\bhe\b/gi, "you"],
+];
+
+export const toSecondPerson = (sentence: string): string => {
+  if (!ownerInThirdPerson(sentence)) return sentence;
+  // A noun phrase is the subject only when a describing verb follows it right
+  // away: "The man looks tired" -> "He looks tired" -> "You look tired".
+  // "The person I was referring to is you" is a sentence about the word, so it
+  // never reaches this rule.
+  const lead = /^(\s*["“]?)(?:the person|the man|this guy|that guy)\b(?:'s)?(?=\s+(?:is|was|has|had|looks?|seems?|appears?|wears?|sounds?|smiles?|sits?|stands?)\b)/i;
+  let out = sentence.replace(lead, (_m, s: string) => s + "He");
+  out = THIRD_TO_SECOND.reduce((s, [re, to]) => s.replace(re, to), out);
+  return out.replace(/^(\s*["“]?)(\p{L})/u, (_m, s: string, c: string) => s + c.toUpperCase());
+};
+
 /** Two sentences saying the same thing (word-set overlap), scene descriptions
  *  included. Short fragments never count: they are cheap to say again. */
 export const sameSentence = (a: string, b: string): boolean => {
@@ -327,11 +377,9 @@ export class ReplyGuard {
       if (decided) out += this.budget(collapseRepeat(decided));
     }
     // The turn ended mid-sentence: speak what is there, it is the natural end.
-    if (this.pending) {
-      out += this.pending;
-      this.spoken += this.pending;
-      this.pending = "";
-    }
+    // A trailing separator after the last full sentence is not a sentence.
+    if (this.pending.trim()) out += this.flushSentence();
+    this.pending = "";
     this.sentences = 0;
     this.cut = false;
     this.moodSent = false;
@@ -395,7 +443,9 @@ export class ReplyGuard {
     if (key && key !== "i see" && this.opts.openers.includes(key)) {
       // Only the matched opener goes; the words after it are the content.
       const rest = words.slice(3).join(" ").replace(/^[-–—,:;.!?]+\s*/, "");
-      t = rest.length >= 3 ? rest.charAt(0).toUpperCase() + rest.slice(1) : "Right.";
+      // The stand-in keeps a trailing space: the next streamed chunk starts a
+      // new sentence, and buffering must not weld "Right." to "Two. ".
+      t = rest.length >= 3 ? rest.charAt(0).toUpperCase() + rest.slice(1) : "Right. ";
     } else {
       // No exact opener repeat, but a filler starter ("Well,") opening the
       // last replies wears the same way: strip it when it already opened one
@@ -518,29 +568,42 @@ export class ReplyGuard {
     return t.slice(spans[drop]!.start).replace(/^\s+/, "");
   }
 
-  // Stop speaking once the step has spent its sentences, always at a sentence
-  // boundary: the last allowed sentence is held until it ends, so nothing is
-  // ever cut mid-word.
+  // Hold one whole sentence at a time: that is where the second-person fix
+  // applies ("he looks" -> "you look"), and it keeps every cut at a boundary.
+  // A full stop only ends a sentence once a space follows it, so "1.5" and
+  // "Mr. Smith" do not split one.
   private budget(s: string): string {
     if (!s || this.cut) return "";
     const max = this.opts.maxSentences ?? (asksForDetail(this.opts.userText) ? LONG : SHORT);
     let out = "";
     for (const ch of s) {
       if (this.cut) break;
-      if (this.sentences >= max - 1) {
-        this.pending += ch;
-        if (/[.!?]/.test(ch)) {
-          this.sentences++;
-          out += this.pending;
-          this.pending = "";
-          this.cut = true;
-        }
-      } else {
-        out += ch;
-        if (/[.!?]/.test(ch)) this.sentences++;
+      if (this.sentences >= max) { this.cut = true; break; }
+      this.pending += ch;
+      if (/[.!?]["”']?\s$/.test(this.pending) && !/\b(?:mr|mrs|ms|dr|st|vs|etc)\.\s$/i.test(this.pending)) {
+        out += this.flushSentence();
+        if (this.sentences >= max) this.cut = true;
       }
     }
-    this.spoken += out;
     return out;
+  }
+
+  private flushSentence(): string {
+    const full = this.pending;
+    const trail = full.match(/\s+$/)?.[0] ?? "";
+    const sentence = this.secondPerson(full.slice(0, full.length - trail.length));
+    // Carry the space to the next sentence so no reply ends with one.
+    this.pending = trail;
+    this.sentences++;
+    this.spoken += sentence;
+    return sentence;
+  }
+
+  /** The camera is his eye on the person talking to us: when it is live, the
+   *  man in the frame is "you". A turn asking who he is or how he looks is
+   *  about him rather than a description of a stranger, so it stays as said. */
+  private secondPerson(sentence: string): string {
+    if (!this.opts.liveSources?.includes("camera") || NAME_OK_TURN.test(this.opts.userText)) return sentence;
+    return toSecondPerson(sentence);
   }
 }

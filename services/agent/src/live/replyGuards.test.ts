@@ -276,6 +276,33 @@ test("retry note names write_file for a file-producing request", async () => {
   expect(retryNoteFor("delete the folder")).not.toContain("write_file");
 });
 
+test("the man on the live camera is 'you', never 'he' — every sentence, not just the lead", async () => {
+  const { ownerInThirdPerson, toSecondPerson } = await import("./replyGuards.ts");
+  const said = "He looks really focused right now, looking directly at the camera. He seems pretty serious, but maybe a little thoughtful. He's got his glasses on, and he seems pretty relaxed, sitting there in what looks like a kitchen.";
+  expect(ownerInThirdPerson("He looks really focused right now.")).toBe(true);
+  expect(toSecondPerson("He's got his glasses on.")).toBe("You've got your glasses on.");
+  expect(toSecondPerson("I can see you in the kitchen, and he looks really relaxed.")).toBe("I can see you in the kitchen, and you look really relaxed.");
+  const g = new ReplyGuard({ openers: [], userText: "what can you see now?", liveSources: ["camera"] });
+  let out = "";
+  for (const ch of said) out += g.push(ch);
+  out += g.endStep();
+  expect(out).not.toMatch(/\b(?:he|him|his)\b/i);
+  expect(out).toContain("You look really focused");
+  expect(out).toContain("You've got your glasses on");
+  expect(out).toContain("you seem pretty relaxed");
+
+  // A man in the shared screen is someone else; so is a woman in the room.
+  expect(toSecondPerson("He's in the Instagram post with the glasses on.")).toBe("He's in the Instagram post with the glasses on.");
+  expect(toSecondPerson("She looks focused in the kitchen.")).toBe("She looks focused in the kitchen.");
+  const screenOnly = new ReplyGuard({ openers: [], userText: "who is that?", liveSources: ["screen"] });
+  expect(screenOnly.push("He looks focused in that post.") + screenOnly.endStep()).toContain("He looks focused");
+  // A turn about who he is or how he looks is not a stranger description.
+  const self = new ReplyGuard({ openers: [], userText: "how do I look?", liveSources: ["camera"] });
+  expect(self.push("He looks calm tonight.") + self.endStep()).toBe("He looks calm tonight.");
+  // A sentence about the word "person" is not a sentence about him.
+  expect(toSecondPerson("The person I was referring to is you.")).toBe("The person I was referring to is you.");
+});
+
 test("the owner's stated name is read from their own words", async () => {
   const { ownerNameFrom } = await import("../memory/notes.ts");
   expect(ownerNameFrom("my name is george")).toBe("george");

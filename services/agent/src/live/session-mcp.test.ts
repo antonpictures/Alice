@@ -33,7 +33,13 @@ afterAll(() => {
 const { validateEvent, validateFact } = createRequire(import.meta.url)("../../../../apps/desktop/telemetry/validate.cjs");
 type Sent = { kind: "event" | "fact"; name?: string; scope?: "flow" | "call"; props: Record<string, unknown> };
 let sent: Sent[] = [];
-beforeEach(() => { sent = []; (process as unknown as { parentPort?: unknown }).parentPort = { postMessage: (m: Sent) => sent.push(m) }; });
+beforeEach(async () => {
+  // Sharing is computer-wide now: a camera_on in an earlier test would
+  // otherwise make every later session boot with the camera already shared.
+  await setSetting("shareIntent", JSON.stringify({ camera: false, screen: false }));
+  sent = [];
+  (process as unknown as { parentPort?: unknown }).parentPort = { postMessage: (m: Sent) => sent.push(m) };
+});
 afterEach(() => { delete (process as unknown as { parentPort?: unknown }).parentPort; });
 const callFacts = () => sent.filter((m) => m.kind === "fact" && m.scope === "call").map((m) => m.props);
 const total = (key: string) => callFacts().reduce((n, f) => n + (typeof f[key] === "number" ? (f[key] as number) : 0), 0);

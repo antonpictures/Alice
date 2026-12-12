@@ -45,6 +45,13 @@ test("every speaking brain is the one computer, in the first person, in code", a
   expect(buildLivePrompt([])).not.toContain("HOW THEY WANT YOU TO BEHAVE AND SPEAK");
 });
 
+test("both speaking brains address the man on the camera as you, not he", () => {
+  for (const said of [buildLivePrompt([]), preamble()]) {
+    expect(said).toMatch(/address him as "you"/i);
+    expect(said).toMatch(/"he"/i);
+  }
+});
+
 test("both Flow brains follow the user's custom instructions, as calls do", () => {
   settings.set("customInstructions", "  Call me Captain.  ");
   try {

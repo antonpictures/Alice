@@ -32,7 +32,10 @@ await setSetting("liveProviderId", "ollama");
 await setSetting("liveModel", "stub");
 await setSetting("ollamaBaseUrl", `http://127.0.0.1:${(model.address() as AddressInfo).port}`);
 
-afterAll(() => {
+afterAll(async () => {
+  // The db module keeps one data dir per worker: leave no share intent behind
+  // for the next test file, whose sessions would boot with both eyes on.
+  await setSetting("shareIntent", JSON.stringify({ camera: false, screen: false }));
   model.close();
   delete process.env.OPENLIVE_HOME;
   closeDbForTests();
@@ -63,4 +66,31 @@ test("a turn with both shares on requests a camera frame and a screen frame by n
   const needs = ws.sent.filter((m) => m.t === "need_frame");
   expect(needs.map((m) => m.source).sort()).toEqual(["camera", "screen"]);
   expect(needs.every((m) => typeof m.reqId === "string" && m.reqId.length > 0)).toBe(true);
+  ws.emit("close");
 });
+
+test("a session opened after a reload inherits the computer's stored share intent", async () => {
+  const { parseShareIntent } = await import("./share-state.ts");
+  expect(parseShareIntent(undefined)).toEqual({ camera: false, screen: false });
+  expect(parseShareIntent("not json")).toEqual({ camera: false, screen: false });
+  await setSetting("shareIntent", JSON.stringify({ camera: true, screen: true }));
+
+  const ws = Object.assign(new EventEmitter(), { OPEN: 1, readyState: 1, sent: [] as Record<string, any>[] });
+  const say = (m: unknown) => ws.emit("message", Buffer.from(JSON.stringify(m)), false);
+  // No binary frames answered: this test only needs to see which sources the
+  // server asks for, and unanswered frames keep the Rust sense bus untouched
+  // for the next test file in this worker.
+  (ws as any).send = (raw: string) => ws.sent.push(JSON.parse(raw));
+  const started = new LiveSession(ws as never, "share-inherit").start();
+  say({ t: "bind", agentId: null, cwd: "" });
+  say({ t: "user_text", text: "hello" });
+  const needs = () => ws.sent.filter((m) => m.t === "need_frame").map((m) => m.source);
+  // Sources are fetched one at a time, with up to 1.5s each when a client
+  // does not answer — allow for both under a loaded test worker.
+  for (let i = 0; i < 500 && new Set(needs()).size < 2; i++) await new Promise((r) => setTimeout(r, 10));
+
+  // No camera_on / screen_on control message this time — boot adopted them.
+  expect(needs().sort()).toEqual(["camera", "screen"]);
+  ws.emit("close");
+  await started.catch(() => {});
+}, 20_000);
