@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
 import { getSetting } from "@companion/db";
 import { widenedPath, wslHostFor } from "@companion/shared/node";
-import { AcpAgent } from "./acp-agent.js";
+import { AcpAgent, servingAgent } from "./acp-agent.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type AgentId } from "./index.js";
 import type { AgentMeta, AgentSession } from "./types.js";
 import { log } from "../log.js";
@@ -96,6 +96,20 @@ async function onPath(bin: string): Promise<boolean> {
 }
 
 async function listProbe(id: AgentId): Promise<Listed> {
+  // A conversation is already bound to this agent: ask its live connection
+  // instead of spawning a second copy of the CLI every minute just to list
+  // sessions. Never during a turn — the connection belongs to that request.
+  const live = servingAgent(id);
+  if (live && !live.busy) {
+    // The live connection owes this route nothing: a wedged request must not
+    // hold the history poll, so it answers empty instead.
+    const sessions = await Promise.race([
+      live.listSessions(LIST_MAX).catch(() => undefined),
+      new Promise<undefined>((r) => setTimeout(() => r(undefined), 10_000)),
+    ]);
+    if (sessions !== undefined) return { supported: sessions !== null, sessions: sessions ?? [] };
+    return listCache.get(id)?.listed ?? { supported: false, sessions: [] };
+  }
   const { bins, adapter } = AGENT_REGISTRY[id];
   const onWindows = await Promise.all(bins.map(onPath));
   if (!onWindows.some(Boolean) && !(await wslHostFor(getSetting("wslDistro"), bins, adapter.command, () => false))) return { supported: false, sessions: [] };

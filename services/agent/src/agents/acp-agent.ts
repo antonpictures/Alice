@@ -158,6 +158,18 @@ function adapterFor(id: AgentId, cwd?: string): { command: string; args: string[
   return { command: resolved, args: override ? args : base.args, cwd: cwd?.trim() || getSetting("agentCwd")?.trim() || "" };
 }
 
+// Instances serving a real conversation (never probes), by agent. The history
+// and models probes ask one of these instead of spawning a second copy of the
+// same CLI: a second copy is seconds of work every minute, and for an agent
+// with a shared daemon it can close the stream the live session is reading.
+const serving = new Map<AgentId, Set<AcpAgent>>();
+export function servingAgent(id: AgentId): AcpAgent | null {
+  const set = serving.get(id);
+  if (!set) return null;
+  for (const a of [...set].reverse()) if (a.isAlive) return a;
+  return null;
+}
+
 export class AcpAgent implements Agent {
   readonly id: AgentId;
   private child: ChildProcessWithoutNullStreams | null = null;
@@ -168,6 +180,9 @@ export class AcpAgent implements Agent {
   private toolsNote = "";
   private turnEmit: Emit | null = null;
   private alive = false;
+  get isAlive(): boolean { return this.alive; }
+  /** A prompt is in flight: the connection is the turn's, so a probe keeps out. */
+  busy = false;
   private supportsImages = false; // agent accepts image content blocks (camera/screen frames)
   private sentPreamble = false;   // the voice+vision context is sent once per session
   private meta: AgentMeta = { models: [], currentModelId: null, modes: [], currentModeId: null, options: [], commands: [], resumeAcrossRestart: true };
@@ -302,6 +317,12 @@ export class AcpAgent implements Agent {
 
     await Promise.race([new Promise<void>((r) => child.once("spawn", () => r())), died]);
     this.alive = true;
+    // A probe is a short-lived copy, not a conversation: only real ones serve.
+    if (!this.opts.probe) {
+      const set = serving.get(this.id) ?? new Set<AcpAgent>();
+      set.add(this);
+      serving.set(this.id, set);
+    }
 
     const stream = ndJsonStream(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>);
     this.conn = this.clientApp().connect(stream).agent;
@@ -871,6 +892,7 @@ export class AcpAgent implements Agent {
       this.terminals.killAll();
     };
     signal.addEventListener("abort", onAbort, { once: true });
+    this.busy = true;
     try {
       // Awaiting the prompt also waits out a barge-in: after we send session/cancel
       // the agent still resolves this with stopReason "cancelled" (per spec), so the
@@ -887,8 +909,13 @@ export class AcpAgent implements Agent {
       // A JSON-RPC error RESPONSE means the agent is alive but rejected the turn
       // (e.g. an outdated Codex hitting a model its backend won't allow). Surface
       // the REAL, actionable message instead of a generic "crashed"; don't recycle.
-      if (typeof (e as { code?: unknown } | null)?.code === "number") {
-        await emit({ type: "error", message: `${labelFor(this.id)}: ${extractAcpError(e)}`, code: "agent_rejected" });
+      // A closed pipe is the transport dying, whatever shape it arrives in:
+      // the bundled SDKs report it as "v: WritableIterable is closed" or
+      // "write after end", sometimes as a JSON-RPC error. That is not a
+      // rejection to show raw — the supervisor recycles the agent and says so.
+      const said = extractAcpError(e);
+      if (typeof (e as { code?: unknown } | null)?.code === "number" && !/writable|closed|write after end|EPIPE/i.test(said)) {
+        await emit({ type: "error", message: `${labelFor(this.id)}: ${said}`, code: "agent_rejected" });
       } else {
         throw e; // transport failure / agent died → let the supervisor recycle it
       }
@@ -899,6 +926,7 @@ export class AcpAgent implements Agent {
         const held = this.unstamped.splice(0).join("");
         if (!this.stampsMessages) { this.neverStamps = true; await emit({ type: "text_delta", text: held }); }
       }
+      this.busy = false;
       signal.removeEventListener("abort", onAbort);
       if (this.turnEmit === emit) this.turnEmit = null;
       this.turnTools.clear(); // per-turn state — never accumulates across turns
@@ -925,6 +953,8 @@ export class AcpAgent implements Agent {
 
   async dispose(): Promise<void> {
     this.alive = false;
+    this.busy = false;
+    serving.get(this.id)?.delete(this);
     this.turnEmit = null;
     this.terminals.disposeAll(); // hosted commands die with the session
     const child = this.child;
