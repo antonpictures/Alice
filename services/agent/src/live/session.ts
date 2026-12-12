@@ -9,7 +9,7 @@ import type { Approve, Emit, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
 import { NOT_APPROVED } from "../capabilities/approval.js";
-import { loadAlwaysAllowed, rememberAlwaysAllowed } from "./always-allow.js";
+import { alwaysAllowDefault, loadAlwaysAllowed, rememberAlwaysAllowed } from "./always-allow.js";
 import { offerOf, ToolSet } from "../capabilities/dispatch.js";
 import { bridgedDevice, DEVICE_TIMEOUT_MS } from "../capabilities/device.js";
 import { computer } from "../computer/helper.js";
@@ -203,6 +203,9 @@ export class LiveSession {
       const alwaysAllowed = loadAlwaysAllowed();
       return async ({ tool, args, ctx }, signal) => {
         if (!tool.confirm) return {};
+        // The owner's standing default: always-allow set in Settings means
+        // her own tools never ask. Read live, so it applies mid-call too.
+        if (alwaysAllowDefault()) return {};
         if (alwaysAllowed.has(tool.name)) return {};
         if (signal.aborted) return { block: true, reason: "cancelled" };
         const id = await this.askPermission(`OpenLive wants to ${tool.confirm(args, ctx)}. Allow it?`, ALLOW_OR_DENY);

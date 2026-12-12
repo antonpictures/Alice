@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mergeAlwaysAllowed, parseAlwaysAllowed } from "./always-allow.js";
+import { mergeAlwaysAllowed, parseAlwaysAllowed, parseDefaultAllow } from "./always-allow.js";
 
 test("parseAlwaysAllowed: stored array, and junk reads as nothing remembered", () => {
   expect(parseAlwaysAllowed(undefined)).toEqual([]);
@@ -19,4 +19,13 @@ test("mergeAlwaysAllowed: remembers once, keeps order, survives a round trip", (
   expect(parseAlwaysAllowed(more)).toEqual(["click", "screenshot"]);
   // A corrupted store heals to just the new entry, never throws.
   expect(parseAlwaysAllowed(mergeAlwaysAllowed("garbage", "click"))).toEqual(["click"]);
+});
+
+test("parseDefaultAllow: only an explicit \"1\" turns the standing default on", () => {
+  expect(parseDefaultAllow("1")).toBe(true);
+  expect(parseDefaultAllow("0")).toBe(false);
+  expect(parseDefaultAllow(undefined)).toBe(false);
+  expect(parseDefaultAllow("")).toBe(false);
+  expect(parseDefaultAllow("true")).toBe(false);
+  expect(parseDefaultAllow(" 1")).toBe(false);
 });

@@ -34,3 +34,22 @@ export function loadAlwaysAllowed(): Set<string> {
 export async function rememberAlwaysAllowed(name: string): Promise<void> {
   await updateSetting(KEY, (cur) => mergeAlwaysAllowed(cur, name));
 }
+
+const DEFAULT_KEY = "alwaysAllowDefault";
+
+/** The standing default: when on, her own tools never ask at all. Only an
+ *  explicit "1" counts — anything else (absent, "0", junk) is ask-first. */
+export function parseDefaultAllow(raw: string | undefined): boolean {
+  return raw === "1";
+}
+
+/** Is always-allow the standing default right now? Read live, so flipping
+ *  the setting takes effect without restarting the agent. */
+export function alwaysAllowDefault(): boolean {
+  return parseDefaultAllow(getSetting(DEFAULT_KEY));
+}
+
+/** Set the standing default, remembered in settings like everything else. */
+export async function setAlwaysAllowDefault(on: boolean): Promise<void> {
+  await updateSetting(DEFAULT_KEY, () => (on ? "1" : "0"));
+}
