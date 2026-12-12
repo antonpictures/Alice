@@ -6,6 +6,8 @@
 //! instead of raw screenshots on every turn.
 //!
 //! Modules:
+//! - `context`   — context-window budget policy (window lookup, 85%/95%
+//!                 compaction thresholds, user-boundary cut advice)
 //! - `gate`      — deterministic output checks (fake-done, third person,
 //!                 canned phrases, clock leaks, TTS hygiene, public-lane
 //!                 procedure tripwire, explicit narration tripwire)
@@ -14,6 +16,7 @@
 //! - `scientist` — replay grader + prompt-clause ablation suggestions
 
 pub mod boundary;
+pub mod context;
 pub mod gate;
 pub mod prompt;
 pub mod scientist;

@@ -120,7 +120,7 @@ export interface Tool<P = any, D = any> {
   readOnly?: boolean;
   /** It changes something the user may want to stop first. Finishes the
    *  sentence "OpenLive wants to …" for a policy that asks per action. */
-  confirm?: (args: P) => string;
+  confirm?: (args: P, ctx?: ToolCtx) => string;
   /** Cheap checks dispatch runs before asking for approval, so nobody is asked
    *  to approve a call that would fail anyway. Throws to refuse, as `execute` does. */
   precheck?: (args: P, ctx: ToolCtx) => Promise<void> | void;
@@ -135,6 +135,6 @@ export interface Tool<P = any, D = any> {
 
 /** May this call run? Must not throw; a throw is treated as a block. */
 export type Approve = (
-  req: { tool: Tool; args: unknown },
+  req: { tool: Tool; args: unknown; ctx?: ToolCtx },
   signal: AbortSignal,
 ) => Promise<{ block: true; reason: string } | { block?: false }>;

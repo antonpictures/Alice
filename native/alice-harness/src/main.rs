@@ -7,6 +7,7 @@
 //!   alice-harness turn    < turn.json        (prompt + world + gate, JSON)
 //!   alice-harness scientist [--builtin] [trace.jsonl]
 //!   alice-harness models
+//!   alice-harness context < req.json   (window + compaction verdict, JSON)
 //!
 //! JSON in/out on stdin/stdout except `prompt`/`world` which print text.
 //! No network, no model calls: this binary is milliseconds, always.
@@ -217,6 +218,18 @@ fn cmd_judge_reply(args: &[String]) -> Result<ExitCode, String> {
     Ok(if out.blocked { ExitCode::from(2) } else { ExitCode::SUCCESS })
 }
 
+fn cmd_context() -> Result<ExitCode, String> {
+    let raw = read_stdin()?;
+    let req: alice_harness::context::ContextRequest =
+        serde_json::from_str(&raw).map_err(|e| format!("context JSON: {e}"))?;
+    let out = alice_harness::context::verdict_for(&req);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
 fn cmd_models() -> Result<ExitCode, String> {
     let report = run_scientist(&builtin_cases());
     for c in &report.model_costs {
@@ -239,6 +252,7 @@ fn main() -> ExitCode {
         "turn" => cmd_turn(),
         "scientist" => cmd_scientist(rest),
         "models" => cmd_models(),
+        "context" => cmd_context(),
         "boundary" => cmd_boundary(rest),
         "judge-reply" => cmd_judge_reply(rest),
         "-h" | "--help" | "help" => {

@@ -1,4 +1,5 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -75,6 +76,49 @@ describe("coding hands (actions)", () => {
 
   it("escapes are refused before the binary is called", async () => {
     await expect(tool("delete_path").execute({ path: "../evil" }, ctx)).rejects.toThrow(/outside/);
+  });
+
+  it("run_shell talks to the persistent-shell daemon and reports cwd", async () => {
+    // In-process stand-in for alice-shell: NDJSON in, NDJSON out, one
+    // request per connection (the real daemon is covered by Rust tests).
+    const sockPath = join(workspace, "shell.sock");
+    const seen: string[] = [];
+    const server: Server = createServer((s) => {
+      let buf = "";
+      s.on("data", (d) => { buf += String(d); });
+      s.on("end", () => {
+        const req = JSON.parse(buf.trim());
+        seen.push(req.command);
+        expect(req.op).toBe("exec");
+        expect(req.root).toBe(workspace);
+        if (String(req.command).includes("curl")) {
+          s.end(JSON.stringify({ ok: false, error: "command 'curl' is not allowed", cwd: req.cwd }) + "\n");
+          return;
+        }
+        s.end(JSON.stringify({ ok: true, exit_code: 0, stdout: "checked", cwd: req.cwd, timed_out: false }) + "\n");
+      });
+    });
+    await new Promise<void>((r) => server.listen(sockPath, r));
+    const prevSock = process.env.ALICE_SHELL_SOCK;
+    process.env.ALICE_SHELL_SOCK = sockPath;
+    try {
+      const out = textOf(await tool("run_shell").execute({ command: "cd sub && node --check f.js" }, ctx));
+      expect(out).toContain("Exit code 0");
+      expect(out).toContain("checked");
+      expect(out).toContain(`cwd: ${workspace}`);
+      expect(seen).toEqual(["cd sub && node --check f.js"]);
+      // A daemon refusal (allowlist) is handed back to the model verbatim.
+      const refused = await tool("run_shell").execute({ command: "curl https://x" }, ctx).catch((e: Error) => e);
+      expect(String((refused as Error).message)).toContain("not allowed");
+    } finally {
+      if (prevSock === undefined) delete process.env.ALICE_SHELL_SOCK; else process.env.ALICE_SHELL_SOCK = prevSock;
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it("run_shell fails open to run_command when no daemon is listening", async () => {
+    process.env.ALICE_SHELL_SOCK = join(workspace, "no-such.sock");
+    await expect(tool("run_shell").execute({ command: "ls" }, ctx)).rejects.toThrow(/run_command/);
   });
 
   it("run_command returns exit code and output for the coding loop", async () => {

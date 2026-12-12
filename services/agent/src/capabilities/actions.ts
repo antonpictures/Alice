@@ -7,6 +7,8 @@
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { connect } from "node:net";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { confine, root, within } from "./files.js";
@@ -82,7 +84,7 @@ const deletePath: Tool<{ path: string }, null> = {
   confirm: (a) => `move ${relPath(a.path)} to the trash folder in your workspace (recoverable)`,
   precheck: (args, ctx) => { within(ctx, relPath(args.path)); },
   promptGuidelines: [
-    "`delete_path` never permanently deletes: it moves the file or folder to `.alice-trash` inside the workspace. Use it when asked to delete or clean up, after the user approves. When asked, call it in that same reply — do not only announce that you will. Absolute paths work in whole-computer mode (/Users/<you>/Desktop/Pong); relatives start in the picked folder, or in the home folder when none was picked.",
+    "`delete_path` never permanently deletes: it moves the file or folder to `.alice-trash` inside the workspace. Use it when asked to delete or clean up, after the user approves. When asked, call it in that same reply — do not only announce that you will. Absolute paths work in whole-computer mode (/Users/<you>/Desktop/Pong); relatives start in the picked folder, or in your working folder when none was picked (home-folder names like Desktop/ start at home).",
   ],
   async execute(args, ctx) {
     const rel = checkedRel(ctx, relPath(args.path));
@@ -172,6 +174,120 @@ const runCommand: Tool<{ argv: string[]; cwd?: string; timeout_s?: number }, nul
     const out = [r.stdout, r.stderr].filter(Boolean).join("\n").trimEnd();
     const head = r.timed_out ? `Timed out after ${timeoutS}s.` : `Exit code ${r.exit_code ?? "?"}.`;
     return t(out ? `${head}\n${out}` : head);
+  },
+};
+
+/** ── Persistent shell (native/alice-shell) ────────────────────────────────
+ *  One zsh per conversation behind a 0600 unix socket: cwd and variables
+ *  survive between calls, pipes/&&/redirects work, binaries stay
+ *  allowlisted in Rust. Fail-open like alice-bus: no daemon → a readable
+ *  refusal telling the model to use run_command, never a wedged turn. */
+export function shellSocketCandidates(): string[] {
+  const env = process.env.ALICE_SHELL_SOCK?.trim();
+  if (env) return [env];
+  const out: string[] = [];
+  const home = process.env.OPENLIVE_HOME?.trim();
+  if (home) out.push(path.join(home, "shell.sock"));
+  const data = process.env.OPENLIVE_DATA_DIR?.trim();
+  if (data) out.push(path.join(data, "shell.sock"));
+  out.push(path.join(homedir(), ".openlive", "shell.sock"));
+  try {
+    out.push(fileURLToPath(new URL("../../../../data/shell.sock", import.meta.url)));
+  } catch { /* candidates above stand */ }
+  return out;
+}
+
+/** One shell per session: keyed by the session's workspace function
+ *  identity, which is stable for a call's life and distinct per call. */
+const shellSessions = new WeakMap<object, string>();
+let shellSessionSeq = 0;
+function shellSessionId(ctx: ToolCtx): string {
+  const key = (ctx.workspace ?? ctx.fence) as object | undefined;
+  if (!key) return "default";
+  let id = shellSessions.get(key);
+  if (!id) {
+    id = `s${++shellSessionSeq}`;
+    shellSessions.set(key, id);
+  }
+  return id;
+}
+
+interface ShellReply {
+  ok: boolean;
+  exit_code?: number | null;
+  stdout?: string;
+  cwd?: string;
+  timed_out?: boolean;
+  error?: string;
+}
+
+function shellExec(sockPath: string, payload: unknown, timeoutMs: number): Promise<ShellReply> {
+  return new Promise((resolve, reject) => {
+    const sock = connect(sockPath);
+    let buf = "";
+    const timer = setTimeout(() => { sock.destroy(); reject(new Error("shell timed out")); }, timeoutMs);
+    sock.on("connect", () => sock.end(`${JSON.stringify(payload)}\n`));
+    sock.on("data", (d) => { buf += String(d); });
+    sock.on("end", () => {
+      clearTimeout(timer);
+      try { resolve(JSON.parse(buf.trim()) as ShellReply); }
+      catch { reject(new Error("the shell daemon answered something unreadable")); }
+    });
+    sock.on("error", (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+
+const shellTool: Tool<{ command: string; timeout_s?: number }, null> = {
+  // `shell` is already the computer-use helper's tool name; this is the
+  // persistent coding shell, so it carries its own name.
+  name: "run_shell",
+  group: "files",
+  description: "Run a shell command in your persistent shell session and return its output. The shell REMEMBERS: cd into a folder and it stays there for your next shell call; variables you set survive too. Pipes, redirects and && work (e.g. \"cd Desktop && node --check invaders.html\", \"cargo test 2>&1 | tail -20\"). Binaries are allowlisted (cargo, node, pnpm, npm, npx, python3, git, ls, echo, cat, pwd, open, plus everyday utilities); command substitution $(…) is refused. The user approves first. For a single argv run with no shell features, run_command does the same job.",
+  parameters: {
+    type: "object",
+    properties: {
+      command: { type: "string", description: "The shell command line, e.g. \"cd src && cargo test\"" },
+      timeout_s: { type: "number", description: "Seconds before the command is stopped (optional; default 120, max 600). The shell session itself survives a timeout." },
+    },
+    required: ["command"],
+    additionalProperties: false,
+  },
+  available: inProject,
+  confirm: (a) => `run in your shell: ${String(a.command ?? "").trim().slice(0, 140)}`,
+  precheck: (args, ctx) => {
+    if (!String(args.command ?? "").trim()) fail("shell needs a command: a string like \"cd src && cargo test\".");
+    root(ctx);
+  },
+  promptGuidelines: [
+    "Your shell remembers where you cd'd: `cd ~/Documents/Alice` once, then plain `node --check invaders.html` next call — no repeating the path. Chain with &&, pipe output to tail/grep when it's long, and read the cwd the result reports.",
+    "Code loop with the shell: write_file/edit_file → shell to build and test (\"cargo test\", \"pnpm test\", \"node --check file.js\") → read the output → fix. Report results from the command's actual output only. If the shell daemon is down, fall back to run_command with an argv array.",
+  ],
+  async execute(args, ctx) {
+    const command = String(args.command ?? "").trim();
+    if (!command) fail("shell needs a command: a string like \"cd src && cargo test\".");
+    const timeoutS = typeof args.timeout_s === "number" && args.timeout_s > 0 ? Math.min(args.timeout_s, 600) : 120;
+    const fenceRoot = root(ctx);
+    const wsAbs = path.resolve(ctx.workspace?.().trim() || fenceRoot);
+    const payload = { op: "exec", session: shellSessionId(ctx), root: fenceRoot, cwd: wsAbs, command, timeout_s: timeoutS };
+    const candidates = shellSocketCandidates();
+    let lastErr = "";
+    let daemonRefusal: string | null = null;
+    for (const sockPath of candidates) {
+      if (!existsSync(sockPath)) continue;
+      try {
+        const r = await shellExec(sockPath, payload, (timeoutS + 15) * 1000);
+        // The daemon answered and refused (allowlist, root escape, …):
+        // that refusal IS the result — never dress it as "daemon down".
+        if (r.error && !r.stdout) { daemonRefusal = r.error; break; }
+        const head = r.timed_out ? `Timed out after ${timeoutS}s (shell session kept, cwd unchanged).` : `Exit code ${r.exit_code ?? "?"}.`;
+        const where = r.cwd ? `\ncwd: ${r.cwd}` : "";
+        return t(r.stdout ? `${head}${where}\n${r.stdout}` : `${head}${where}`);
+      } catch (e: any) {
+        lastErr = String(e?.message ?? e);
+      }
+    }
+    if (daemonRefusal) return fail(daemonRefusal);
+    return fail(`Your persistent shell is not running (${lastErr || "no socket found"}). Use run_command with an argv array instead — it runs the same allowlisted binaries without a shell.`);
   },
 };
 
@@ -280,4 +396,4 @@ export async function skillMatchHint(query: string, workspaceDir: string): Promi
   }
 }
 
-export const ACTION_TOOLS: Tool[] = [deletePath, movePath, makeDir, runCommand, skillList, skillRead, skillMatch, skillResource];
+export const ACTION_TOOLS: Tool[] = [deletePath, movePath, makeDir, runCommand, shellTool, skillList, skillRead, skillMatch, skillResource];

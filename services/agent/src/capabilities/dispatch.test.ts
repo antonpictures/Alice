@@ -251,7 +251,12 @@ describe("precheck", () => {
     const approve = asked();
     const ctx = ctxOf({ workspace: () => dir });
     const edit = (find: string) => drain(dispatch([{ id: "1", name: "edit_file", args: { path: "a.txt", find, replace: "x" } }], files, ctx, { approve }));
-    expect(textOf((await edit("three")).results[0]!)).toContain("Couldn't find that exact text");
+    // Read-before-edit guard (opencode-go's edit rule): blind edits refuse.
+    expect(textOf((await edit("one")).results[0]!)).toContain("Read that file with read_file before editing");
+    expect(approve).not.toHaveBeenCalled();
+    const readTool = files.resolve("read_file")!;
+    await readTool.execute({ path: "a.txt" }, { ...ctx, callId: "r" } as never);
+    expect(textOf((await edit("three")).results[0]!)).toContain("find that text");
     expect(textOf((await edit("two")).results[0]!)).toContain("appears 2 times");
     expect(approve).not.toHaveBeenCalled();
     const ok = await edit("one");

@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
 import type { WebSocket } from "ws";
 import type { SseEvent, MessageBlock, LiveServerMsg } from "@companion/shared";
 import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
@@ -17,6 +16,7 @@ import { MCP_SERVER_NAME, serveMcp } from "../capabilities/mcp.js";
 import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
+import { resolveWorkspaceRoot } from "./workspace.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
 import { hostedBy } from "../agents/mcp-config.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
@@ -167,16 +167,17 @@ export class LiveSession {
     // frame for the device comes from the share the call already holds.
     // Whole-computer mode is the DEFAULT (ALICE_FULL_COMPUTER=0 opts out;
     // the Desktop launcher sets =1): fence at /, and with no folder picked
-    // the workspace is the home folder, so "Desktop/Pong" resolves the way a
-    // person says it while absolute paths anywhere still work. Picking a
-    // folder moves the relative start point; the fence stays /.
+    // the workspace is the visible working folder (~/Documents/Alice by
+    // default, changeable in Settings), while relatives naming a home folder
+    // ("Desktop/Pong") still resolve from home and absolute paths anywhere
+    // work. Picking a folder moves the relative start point; the fence stays /.
     const wholeComputer = !["0", "false"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
     this.toolSession = {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),
       share: { showing: () => (this.screenOn ? "screen" : this.cameraOn ? "camera" : null), frame: () => this.requestFrame() },
       // Read live, so the file tools track a folder change mid-call.
-      workspace: () => this.boundCwd || (wholeComputer ? homedir() : ""),
+      workspace: () => this.boundCwd || (wholeComputer ? resolveWorkspaceRoot() : ""),
       ...(wholeComputer ? { fence: () => "/" } : {}),
       emit: (e) => this.toolEmit(e),
       elicit: (req) => this.askElicitation(req),
@@ -188,11 +189,11 @@ export class LiveSession {
       // "Always allow" remembers a tool for the rest of this call only: a
       // reconnect starts clean, so a yes never outlives the conversation.
       const alwaysAllowed = new Set<string>();
-      return async ({ tool, args }, signal) => {
+      return async ({ tool, args, ctx }, signal) => {
         if (!tool.confirm) return {};
         if (alwaysAllowed.has(tool.name)) return {};
         if (signal.aborted) return { block: true, reason: "cancelled" };
-        const id = await this.askPermission(`OpenLive wants to ${tool.confirm(args)}. Allow it?`, ALLOW_OR_DENY);
+        const id = await this.askPermission(`OpenLive wants to ${tool.confirm(args, ctx)}. Allow it?`, ALLOW_OR_DENY);
         if (id === "allow") return {};
         if (id === "allow_always") { alwaysAllowed.add(tool.name); return {}; }
         return { block: true, reason: NOT_APPROVED };

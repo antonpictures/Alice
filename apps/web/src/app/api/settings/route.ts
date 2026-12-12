@@ -1,4 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
+import { homedir } from "node:os";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { cleanAssistantName, DEFAULT_ASSISTANT_NAME } from "@companion/shared";
 import { listWslDistros } from "@companion/shared/node";
@@ -11,7 +13,21 @@ export const dynamic = "force-dynamic";
 // Provider + model are chosen live in Settings; nothing hardcoded. Live effort
 // defaults to "auto" (lowest the model supports → smoothest voice).
 const DEFAULTS = { liveEffort: "auto", assistantName: DEFAULT_ASSISTANT_NAME };
-const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "agentCwd", "customInstructions", "assistantName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
+const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "agentCwd", "workspaceRoot", "customInstructions", "assistantName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
+
+/** Alice's default working folder (~/Documents/Alice). Reported, never created
+ *  here: the agent creates it on first use. `workspaceRootDefault` rides along
+ *  so Settings can tell "the default" from a folder the person picked. */
+const workspaceRootDefault = (): string => path.join(homedir(), "Documents", "Alice");
+const effectiveWorkspaceRoot = (): string => getSetting("workspaceRoot")?.trim() || workspaceRootDefault();
+
+/** A working folder as an absolute path: `~/x` and bare relatives root at home. */
+function absoluteFolder(v: string): string {
+  const s = v.trim();
+  if (s === "~") return homedir();
+  if (s.startsWith("~/") || s.startsWith("~\\")) return path.join(homedir(), s.slice(2));
+  return path.isAbsolute(s) ? s : path.join(homedir(), s);
+}
 // Per-agent config keys (acpCommand:<id> ACP override, agentHidden:<id>
 // visibility toggle) are also readable/writable.
 const PREFIXES = ["acpCommand:", "agentHidden:"];
@@ -56,7 +72,7 @@ function confirmedByPerson(req: Request): boolean {
 }
 
 export function GET() {
-  return NextResponse.json({ ...DEFAULTS, ...exposedSettings() });
+  return NextResponse.json({ ...DEFAULTS, ...exposedSettings(), workspaceRoot: effectiveWorkspaceRoot(), workspaceRootDefault: workspaceRootDefault() });
 }
 
 export async function PUT(req: Request) {
@@ -83,6 +99,16 @@ export async function PUT(req: Request) {
       await setSetting(k, cleanAssistantName(v));
       continue;
     }
+    // The working folder lands in system prompts and file tools on this
+    // computer, so it is stored as the absolute path it means. Empty goes
+    // back to the default (~/Documents/Alice, via effectiveWorkspaceRoot).
+    if (k === "workspaceRoot") {
+      if (v.length > 1024 || /[\0\r\n]/.test(v)) {
+        return NextResponse.json({ error: "That working folder path is too long or has line breaks in it." }, { status: 400 });
+      }
+      await setSetting(k, v.trim() ? absoluteFolder(v) : "");
+      continue;
+    }
     // Names the distro every agent is launched in: only one wsl.exe lists, and never an option-looking name.
     if (k === "wslDistro" && v.trim() && (v.trim().startsWith("-") || !(await listWslDistros()).includes(v.trim()))) {
       return NextResponse.json({ error: `Rejected unknown WSL distro for ${k}` }, { status: 400 });
@@ -101,5 +127,5 @@ export async function PUT(req: Request) {
     }
     await setSetting(k, v);
   }
-  return NextResponse.json({ ...DEFAULTS, ...exposedSettings() });
+  return NextResponse.json({ ...DEFAULTS, ...exposedSettings(), workspaceRoot: effectiveWorkspaceRoot(), workspaceRootDefault: workspaceRootDefault() });
 }

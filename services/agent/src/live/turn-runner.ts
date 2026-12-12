@@ -22,6 +22,7 @@ import { turnEnded, turnStarted } from "../memory/consolidate.js";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.js";
 import { ReplyGuard, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor } from "./replyGuards.js";
 import { isNearReaction, isReaction, nextReactionLine } from "./reaction.js";
+import { applyCompactionNote, harnessContextVerdict, localContextWindow, summarizeHistory, summaryCut } from "./contextBudget.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };
 
@@ -194,9 +195,21 @@ export const directNameQuestion = (text: string): boolean =>
 export const stepGap = (before: string, next: string): string =>
   before && next && !/\s$/.test(before) && !/^\s/.test(next) ? " " : "";
 
-// Lower than a text chat's step cap ON PURPOSE. Every tool round before the model
-// speaks is dead air in a live call, so cap the worst case tightly.
-const MAX_STEPS = 6;
+// There is no fixed step ceiling any more: opencode loops until the model
+// stops calling tools, and a coding turn (read → edit → re-read → fix →
+// verify → open) cannot fit in six steps. The bounds are now a generous
+// step budget plus a wall-clock deadline — whichever hits first forces one
+// final tool-free step, so the turn still ends in words. Both env-tunable
+// (ALICE_MAX_STEPS / ALICE_TURN_DEADLINE_MS); tests pin the budget to 6.
+export const turnStepBudget = (): number => {
+  const n = Number(process.env.ALICE_MAX_STEPS?.trim());
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 40;
+};
+export const turnDeadlineMs = (): number => {
+  const n = Number(process.env.ALICE_TURN_DEADLINE_MS?.trim());
+  return Number.isFinite(n) && n >= 1000 ? n : 900_000;
+};
+const MAX_STEPS = 40;
 
 /** Said when the last, tool-free step still comes back without words. */
 export const OUT_OF_STEPS = "I couldn't quite finish that one. Want me to keep going?";
@@ -236,6 +249,10 @@ export class LiveTurnRunner {
   private imagesOff = false;
   /** Turns that reached the model, and how many carried an image: the receipt. */
   readonly stats = { turns: 0, withImage: 0 };
+  /** Prompt+completion tokens of the last request that reported usage: the
+   *  input to the compaction verdict (contextBudget.ts). Survives across
+   *  turns so a long call compacts before an over-window request is sent. */
+  private lastInputTokens = 0;
   /** How the last few turns opened, so the next one can differ (see ReplyGuard). */
   private openers: string[] = [];
   /** The frame last identified, so one view is sighted once, not every turn. */
@@ -352,7 +369,7 @@ export class LiveTurnRunner {
     const { provider, model, apiKey } = resolved;
     if (!model || (!apiKey && !provider.keyless)) return;
     const toolDefs = toolSpecs(this.tools.list);
-    this.system.text = CHAT.prompt(this.tools.list, lang);
+    this.system.text = CHAT.prompt(this.tools.list, lang, this.session.workspace?.());
     try {
       // maxTokens:1 — we only want the prefill (cache write); the output is discarded.
       const gen = streamProvider(provider, apiKey ?? undefined, { model, messages: this.messages, tools: toolDefs, maxTokens: 1 }, signal);
@@ -766,7 +783,7 @@ export class LiveTurnRunner {
       return;
     }
     // Per turn, so a language change in the middle of a call applies from the next turn.
-    this.system.text = CHAT.prompt(this.tools.list, lang);
+    this.system.text = CHAT.prompt(this.tools.list, lang, this.session.workspace?.());
     // Skill activation hint (opt-in, typed chat only): top matches for this
     // request, names and one-line descriptions only — the playbook body
     // costs tokens only when she chooses skill_read. Voice calls never pay
@@ -848,16 +865,44 @@ export class LiveTurnRunner {
       // grading: a final-step completion claim is judged against these.
       let dispatchedTools = 0;
       let dispatchedToolFailed = false;
-      // Once the tool budget is spent, one more step with tools forbidden, so the
-      // turn always ends in a spoken reply instead of silence.
-      for (let step = 0; step <= MAX_STEPS; step++) {
+      const budget = turnStepBudget();
+      const deadlineMs = turnDeadlineMs();
+      const turnStartedAt = Date.now();
+      let compactedThisTurn = false;
+      // Loop until the model stops calling tools; the step budget / deadline
+      // only force the final step, which runs tool-free so the turn always
+      // ends in a spoken reply instead of silence.
+      for (let step = 0; ; step++) {
         if (signal.aborted) return;
+        const pastDeadline = step > 0 && Date.now() - turnStartedAt > deadlineMs;
+        // `budget` counts TOOL steps; the step after them is the closer.
+        const last = step >= budget || pastDeadline || step >= 200;
+        // Compaction (opencode's Summarize, Alice's thresholds): when the
+        // last request's usage crossed the Rust policy line, replace the old
+        // history with a continuation note BEFORE the next request goes out,
+        // so the request itself never falls out of the model's window.
+        if (!compactedThisTurn && this.lastInputTokens > 0 && this.messages.length > 10 && !signal.aborted) {
+          compactedThisTurn = true;
+          try {
+            const local = !!provider.keyless || provider.id.startsWith("ollama");
+            const verdict = await harnessContextVerdict(model, this.lastInputTokens, local);
+            const should = verdict ? verdict.should_compact : this.lastInputTokens >= 0.85 * localContextWindow(local);
+            if (should) {
+              const cut = summaryCut(this.messages);
+              if (cut < this.messages.length) {
+                const dropped = this.messages.slice(1, cut);
+                const summary = await summarizeHistory(provider, apiKey, model, dropped, signal).catch(() => null);
+                applyCompactionNote(this.messages, cut, summary);
+                log.warn("live", `compacted history at ${cut}: ${summary ? "summarized" : "note-only"} (used ${this.lastInputTokens}, window ${verdict?.window ?? localContextWindow(local)})`);
+              }
+            }
+          } catch { /* bookkeeping never breaks a turn */ }
+        }
         if (partial) before = partial;
         partial = "";
         // As in Flow: only the newest tool pictures show the screen as it is, and every picture kept is sent again each step.
         const trimmed = trimImages(this.messages);
         if (trimmed) this.messages.splice(0, this.messages.length, ...trimmed);
-        const last = step === MAX_STEPS;
         // The local time and the newest window state ride after the conversation on this request only, so no stored message changes.
         const shown = newestState.get(this.messages);
         const clock = mentionsTime(userText) ? clockNote(this.tools.list) : "";
@@ -1044,6 +1089,7 @@ export class LiveTurnRunner {
           reasoningSignature: turn?.reasoningSignature,
           toolCalls: toolCalls.length ? toolCalls : undefined,
         });
+        if (turn && (turn.usage.input || turn.usage.output)) this.lastInputTokens = turn.usage.input + turn.usage.output;
         if (turn) await emit({ type: "usage", contextTokens: turn.usage.input, outputTokens: turn.usage.output, costUsd: 0 });
         if (!toolCalls.length) break;
         // Run this step's tool calls CONCURRENTLY. Serializing them was extra dead

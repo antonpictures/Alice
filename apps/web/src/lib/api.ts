@@ -14,6 +14,11 @@ export interface AppSettings {
   ollamaBaseUrl?: string;
   /** Working directory a bound coding agent runs in (its file-access scope). */
   agentCwd?: string;
+  /** Alice's working folder: where files go when no place is named. The server
+   *  always reports the effective path (~/Documents/Alice when unset). */
+  workspaceRoot?: string;
+  /** The default working folder, so Settings can offer a reset to it. */
+  workspaceRootDefault?: string;
   /** Who answers by default (defaultBrain in @companion/flow-store/shared): a coding agent's id, or unset for the API key. */
   defaultAgent?: string;
   defaultAgentModel?: string;

@@ -133,7 +133,7 @@ describe("approval per mode", () => {
 
   it("asks in a call before an action changes something on the machine or in the workspace", () => {
     expect(confirming.sort()).toEqual([
-      "add_connector", "click", "delete_path", "double_click", "drag", "edit_file", "keypress", "make_dir", "mouse_down", "mouse_up", "move_path", "open_app", "right_click", "run_command",
+      "add_connector", "click", "delete_path", "double_click", "drag", "edit_file", "keypress", "make_dir", "mouse_down", "mouse_up", "move_path", "open_app", "right_click", "run_command", "run_shell",
       "save_skill", "scroll", "shell", "type", "undo_edit", "window_activate", "window_close", "window_minimize", "window_move", "window_resize", "write_file",
     ]);
   });

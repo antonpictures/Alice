@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync } from "node:fs";
+import { homedir } from "node:os";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -94,6 +95,37 @@ describe("the default", () => {
     expect(getSetting("defaultAgent")).toBe("codex");
     await put({ defaultAgent: "", defaultAgentModel: "", defaultAgentEffort: "" });
     expect(getSetting("defaultAgent")).toBe("");
+  });
+});
+
+describe("workspaceRoot", () => {
+  const defaultRoot = join(homedir(), "Documents", "Alice");
+
+  it("reports ~/Documents/Alice until one is picked, and names that default", async () => {
+    await put({ workspaceRoot: "" });
+    const got = (await GET().json()) as Record<string, string>;
+    expect(got.workspaceRoot).toBe(defaultRoot);
+    expect(got.workspaceRootDefault).toBe(defaultRoot);
+  });
+
+  it("stores a picked folder as the absolute path it means, and reads it back", async () => {
+    expect((await put({ workspaceRoot: "~/MyWork" })).status).toBe(200);
+    expect(getSetting("workspaceRoot")).toBe(join(homedir(), "MyWork"));
+    expect(((await GET().json()) as Record<string, string>).workspaceRoot).toBe(join(homedir(), "MyWork"));
+    await put({ workspaceRoot: "Work" });
+    expect(getSetting("workspaceRoot")).toBe(join(homedir(), "Work"));
+  });
+
+  it("goes back to the default when cleared", async () => {
+    await put({ workspaceRoot: "" });
+    expect(((await GET().json()) as Record<string, string>).workspaceRoot).toBe(defaultRoot);
+  });
+
+  it("refuses a path with line breaks, and keeps the one it had", async () => {
+    await put({ workspaceRoot: "~/Kept" });
+    expect((await put({ workspaceRoot: "~/a\nb" })).status).toBe(400);
+    expect(getSetting("workspaceRoot")).toBe(join(homedir(), "Kept"));
+    await put({ workspaceRoot: "" });
   });
 });
 

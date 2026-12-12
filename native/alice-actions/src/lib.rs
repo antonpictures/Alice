@@ -10,6 +10,7 @@
 //!   only, timeout + output caps
 //! - skills are plain SKILL.md files under known roots, read by name
 
+pub mod edit;
 pub mod fsops;
 pub mod receipts;
 pub mod run;

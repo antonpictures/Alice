@@ -135,11 +135,19 @@ export const clockLine = (now: Date = new Date()): string => {
   return `\n\n---\nRIGHT NOW IT IS ${date}, ${time}${zone ? ` ${zone}` : ""}. This is background awareness only, pulled fresh every turn so "today", "tomorrow", "in five minutes", "tonight" and scheduling resolve correctly: never announce, mention or confirm the date or time out loud unless they ask what time or date it is, or you must state it to schedule something they asked for — not even while acknowledging an instruction about time. That is the real current time: use it, never guess or default to your training date. For anything that changes over time (news, weather, prices, scores, "latest", "current", "today"), the clock alone isn't enough: delegate to look it up.`;
 };
 
+/** Where this call's files go when no place is named. Read per turn (the folder
+ *  can change mid-call), and only on this computer: the hosted companion has no
+ *  folders of its own to name. */
+export const workingFolderLine = (workspace?: string | null): string =>
+  !isHostedProfile() && workspace?.trim()
+    ? `\n\n---\nYour working folder is ${workspace.trim()}. Files you make without a named location go there. "On my desktop" still means ~/Desktop, "in downloads" ~/Downloads, "in documents" ~/Documents.`
+    : "";
+
 /** Slim, spoken-conversation system prompt for live voice mode. Injects the real
  *  current date (so the agent never guesses "the date"), the lines each of
  *  `tools` brings, and any facts the user asked to be remembered (the `remember`
  *  tool) so they persist. */
-export function buildLivePrompt(tools: readonly Tool[]): string {
+export function buildLivePrompt(tools: readonly Tool[], workspace?: string | null): string {
   const clock = clockLine();
   const notes = rememberedNotes();
   // The user's own instructions from Settings → General (same text every ACP
@@ -152,7 +160,7 @@ export function buildLivePrompt(tools: readonly Tool[]): string {
   // prompt carries that body instead of the machine's, and no "owner of this
   // computer" vision law. Desktop composes byte-identically to before.
   const hosted = isHostedProfile();
-  return `${personaLine()}\n\n${hosted ? hostedFirstPerson() : computerFirstPerson()}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${clock}${notes}${persona}`;
+  return `${personaLine()}\n\n${hosted ? hostedFirstPerson() : computerFirstPerson()}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${workingFolderLine(workspace)}${clock}${notes}${persona}`;
 }
 
 /** The call's system prompt in `lang`: English adds nothing, so it stays byte-identical. */

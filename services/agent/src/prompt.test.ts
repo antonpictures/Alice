@@ -45,3 +45,17 @@ describe("assistantName", () => {
     expect(buildFlowAcpPreamble({ tools: [] })).toContain("through Chad Flow");
   });
 });
+
+describe("workingFolderLine", () => {
+  it("names the call's working folder and keeps home-folder names at home", () => {
+    const said = buildLivePrompt([], "/Users/george/Documents/Alice");
+    expect(said).toContain("Your working folder is /Users/george/Documents/Alice.");
+    expect(said).toContain("Files you make without a named location go there.");
+    expect(said).toContain('"On my desktop" still means ~/Desktop');
+  });
+
+  it("says nothing about a folder when the call has none", () => {
+    expect(buildLivePrompt([])).not.toContain("Your working folder is");
+    expect(buildLivePrompt([], "")).not.toContain("Your working folder is");
+  });
+});

@@ -5,7 +5,7 @@ import path from "node:path";
 import { layout, resolveHome, writeAtomic } from "@companion/shared/home";
 import type { EditWire } from "@companion/shared";
 import { localZone, spokenTime } from "../reminders/time.js";
-import { confine, root, within } from "./files.js";
+import { confine, noteFileTouched, root, within } from "./files.js";
 import type { Tool, ToolCtx, ToolResult } from "./types.js";
 
 // Every write_file and edit_file keeps the file as it was, so it can be undone.
@@ -257,6 +257,7 @@ const undoEdit: Tool<{ id?: string; path?: string; force?: boolean }, { edit: Ed
     const base = baseOf(root(ctx));
     const e = targets.get(args) ?? pickFor(base, args, ctx);
     const done = await undo(base, e, !!args.force);
+    noteFileTouched(within(ctx, e.path));
     return text(`Undid the ${when(e.at)} change to ${e.path}${e.before === null ? ", so it is gone again" : ""}. To redo it, undo edit ${done.id}.`, { edit: done });
   },
 };

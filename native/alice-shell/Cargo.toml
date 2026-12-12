@@ -1,0 +1,25 @@
+[package]
+name = "alice-shell"
+version = "0.1.0"
+edition = "2021"
+description = "Alice's persistent shell: one zsh per session behind a 0600 unix socket, allowlisted commands, cwd that survives, receipted runs"
+license = "Apache-2.0"
+
+[lib]
+name = "alice_shell"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alice-shell"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Receipts: every shell command joins Alice's hash-chained ledger, the
+# same one run_command/delete/move write to in alice-actions.
+alice-actions = { path = "../alice-actions" }
+
+[profile.release]
+lto = true
+strip = "symbols"

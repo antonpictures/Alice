@@ -329,18 +329,31 @@ async function pickFolder(chatId: string) {
   try { const p = await bridge("pick_folder"); if (p) setConversationFolder(chatId, p); } catch (e) { log.error("lobby", "pick_folder:", e); toast("Couldn\u2019t open the folder picker."); }
 }
 
+/** A home path the short way: /Users/george/Documents/Alice → ~/Documents/Alice. */
+const prettyPath = (p: string): string => p.replace(/^\/Users\/[^/]+/, "~");
+
+/** The folder this call's files live in, named plainly: a picked project folder,
+ *  or Alice's working folder (Settings, ~/Documents/Alice by default). */
+export function workingFolderLabel(cwd: string, root: string | undefined, isDefault: boolean): string {
+  if (cwd) return prettyPath(cwd);
+  return `${prettyPath(root || "~/Documents/Alice")}${isDefault ? " · default" : ""}`;
+}
+
 // Compact project-folder picker: a label row with Browse on the right, recent
 // folders as one-line chips beneath. REQUIRED for a coding agent (its file-access
-// scope); optional for the built-in assistant.
+// scope); for the built-in assistant it shows the working folder she uses.
 function WorkspaceField({ cwd, name, required }: { cwd: string; name: string; required?: boolean }) {
   const chatId = useUi((s) => s.activeChatId);
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled: !required });
   const recents = recentFolders().slice(0, 3).filter((f) => f !== cwd);
   const b = bridge;
+  const workingRoot = settings?.workspaceRoot;
+  const isDefaultRoot = !workingRoot || workingRoot === settings?.workspaceRootDefault;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-h-control-sm flex-wrap items-center justify-between gap-2">
         <p className="text-label font-medium text-muted-strong">
-          {required ? <>Project folder <span className="text-danger">*</span></> : <>Project folder <span className="font-normal text-faint">(optional)</span></>}
+          {required ? <>Project folder <span className="text-danger">*</span></> : <>Working folder <span className="font-normal text-faint">({isDefaultRoot ? "default" : "from Settings"})</span></>}
         </p>
         {b && !cwd && (
           <Button variant="ghost" size="sm" onClick={() => pickFolder(chatId)} aria-label={`Choose a folder for ${name}`}>
@@ -357,6 +370,13 @@ function WorkspaceField({ cwd, name, required }: { cwd: string; name: string; re
         </div>
       ) : (
         <>
+          {!required && (
+            <div className="flex min-h-control-lg items-center gap-2.5 rounded-lg bg-secondary pl-3 pr-1.5 shadow-rim">
+              <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <Tooltip label={workingRoot || "~/Documents/Alice"} truncated className="min-w-0 flex-1"><span className="truncate font-mono text-label text-foreground">{workingFolderLabel("", workingRoot, isDefaultRoot)}</span></Tooltip>
+              {b && <Button variant="ghost" size="sm" onClick={() => pickFolder(chatId)}>Change</Button>}
+            </div>
+          )}
           {recents.length > 0 && (
             <div className="flex flex-col">
               {recents.map((f) => (

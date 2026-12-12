@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
-import { Monitor, Sun, Moon, Keyboard } from "lucide-react";
+import { Monitor, Sun, Moon, Keyboard, FolderOpen } from "lucide-react";
 import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
 import { api } from "@/lib/api";
 import { useUi } from "@/lib/uiStore";
-import { desktopPlatform, isDesktop, MOD } from "@/lib/platform";
+import { bridge, desktopPlatform, isDesktop, MOD } from "@/lib/platform";
 import { toast } from "@/lib/toast";
 import type { InsertionMethod } from "@companion/flow-store";
 import { Switch, Button, Input, ListGroup, ListRow, Segmented, type SegOption, Select, Textarea, Advanced, Slider } from "@/components/ui";
@@ -170,6 +170,43 @@ function CustomInstructions() {
   );
 }
 
+/** Alice's working folder: where files she makes go when no place is named
+ *  (~/Documents/Alice unless changed). The server reports the effective path
+ *  plus the default, so Reset here clears back to that default. */
+function WorkingFolderRow() {
+  const qc = useQueryClient();
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const [text, setText] = useState<string | null>(null);
+  const effective = settings?.workspaceRoot ?? "";
+  const isDefault = !effective || effective === settings?.workspaceRootDefault;
+  const value = text ?? effective;
+  const save = useMutation({
+    mutationFn: (workspaceRoot: string) => api.updateSettings({ workspaceRoot }),
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); setText(null); },
+    onError: () => toast("Couldn’t save that folder. Try again."),
+  });
+  const browse = async () => {
+    if (!bridge) return;
+    try { const p = await bridge("pick_folder"); if (p) save.mutate(p); }
+    catch { toast("Couldn’t open the folder picker."); }
+  };
+  const commit = () => { const v = value.trim(); if (v && v !== effective) save.mutate(v); else setText(null); };
+  return (
+    <ListRow label="Working folder" detail={isDefault ? "Default" : "Your folder"} info="Where Alice puts files she makes when you don’t name a place. “On my desktop” still means your Desktop. Picked project folders in a call still win for that call.">
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
+        <Input value={value} onChange={(e) => setText(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
+          spellCheck={false} aria-label="Working folder path" className="min-w-0 flex-1 font-mono" placeholder="~/Documents/Alice" />
+        {bridge && <Button size="sm" onClick={() => void browse()} aria-label="Choose a working folder"><FolderOpen /> Change</Button>}
+        <Button size="sm" onClick={() => save.mutate("")} disabled={isDefault || save.isPending}>Reset</Button>
+      </div>
+      {text !== null && text.trim() && text.trim() !== effective && (
+        <div className="basis-full"><Button size="sm" onClick={commit} disabled={save.isPending}>Save folder</Button></div>
+      )}
+    </ListRow>
+  );
+}
+
 const METHODS: SegOption<InsertionMethod>[] = [{ id: "paste", label: "Paste" }, { id: "type", label: "Type it out" }];
 
 /** How Flow and Dictate put text where the cursor is. Stored in Flow's config,
@@ -317,6 +354,14 @@ export function GeneralSettings() {
         <AssistantName />
         <CustomInstructions />
       </Section>
+
+      {!hosted && (
+        <Section id="set-general-workspace" title="Working folder" desc="Where Alice puts files she makes when you don’t name a place.">
+          <ListGroup>
+            <WorkingFolderRow />
+          </ListGroup>
+        </Section>
+      )}
 
       <Section id="set-general-shortcuts" title="Keyboard shortcuts" desc="Every shortcut in one sheet.">
         <ListGroup>

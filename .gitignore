@@ -31,3 +31,6 @@ assets/milestone-200.svg
 # agent notes next dev writes on every run
 apps/web/AGENTS.md
 apps/web/CLAUDE.md
+
+# Rust build outputs (per-crate target dirs are never committed)
+native/*/target/

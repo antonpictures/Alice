@@ -6,7 +6,12 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, viewSources, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, directNameQuestion, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, turnDeadlineMs, turnStepBudget, viewSources, viewKey } from "./turn-runner.ts";
+
+// These scenarios were written against the old 6-step cap; pin it here so
+// their step-count expectations stay exact. Production defaults to 40
+// steps + a 15-minute deadline (asserted in the budget test below).
+process.env.ALICE_MAX_STEPS = "6";
 
 // A model that calls a tool on every step it is allowed to, and calls one anyway
 // when told not to, the worst a provider can do with the step cap.
@@ -224,6 +229,24 @@ const spentTurn = async (how: typeof final, via = "anthropic") => {
   const spoken = events.flatMap((e) => (e.type === "text_delta" ? [e.text] : []));
   return { spoken, errors: events.filter((e) => e.type === "error"), last: (runner as unknown as { messages: Message[] }).messages.at(-1)! };
 };
+
+test("the step budget defaults to 40 steps and a 15-minute deadline, env-tunable", () => {
+  const prevSteps = process.env.ALICE_MAX_STEPS;
+  const prevDeadline = process.env.ALICE_TURN_DEADLINE_MS;
+  try {
+    delete process.env.ALICE_MAX_STEPS;
+    delete process.env.ALICE_TURN_DEADLINE_MS;
+    expect(turnStepBudget()).toBe(40);
+    expect(turnDeadlineMs()).toBe(900_000);
+    process.env.ALICE_MAX_STEPS = "3";
+    expect(turnStepBudget()).toBe(3);
+    process.env.ALICE_MAX_STEPS = "0"; // nonsense falls back to the default
+    expect(turnStepBudget()).toBe(40);
+  } finally {
+    if (prevSteps === undefined) delete process.env.ALICE_MAX_STEPS; else process.env.ALICE_MAX_STEPS = prevSteps;
+    if (prevDeadline === undefined) delete process.env.ALICE_TURN_DEADLINE_MS; else process.env.ALICE_TURN_DEADLINE_MS = prevDeadline;
+  }
+});
 
 test("a last step that still says nothing ends in a short spoken line", async () => {
   const { spoken, last } = await spentTurn("silent");

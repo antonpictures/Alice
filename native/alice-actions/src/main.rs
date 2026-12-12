@@ -14,6 +14,7 @@ use std::io::Read as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use alice_actions::edit;
 use alice_actions::fsops;
 use alice_actions::run;
 use alice_actions::skills;
@@ -126,6 +127,12 @@ fn main() -> ExitCode {
             "skill_resource" => {
                 let a: skills::SkillResourceArgs = read_stdin_json()?;
                 let r = skills::read_resource(&root, &a);
+                let ok = r.ok;
+                (ok, Box::new(move || print(&r)) as Box<dyn FnOnce() -> Result<(), String>>)
+            }
+            "edit" => {
+                let a: edit::EditArgs = read_stdin_json()?;
+                let r = edit::apply_edit(&a);
                 let ok = r.ok;
                 (ok, Box::new(move || print(&r)) as Box<dyn FnOnce() -> Result<(), String>>)
             }

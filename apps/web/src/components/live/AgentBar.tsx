@@ -61,20 +61,28 @@ function PillMenu({ icon: Icon, label, title, items, current, onPick, footer }: 
   );
 }
 
-/** The bound agent's project folder (with recents + Browse). Split out of AgentBar
- *  so the top bar can order it BEFORE the agent selector (Workspace → Agent → …). */
+/** The call's working folder (with recents + Browse): the folder picked for this
+ *  chat, else Alice's working folder from Settings. Always on screen mid-call —
+ *  for the built-in brain too, which is where files she makes actually go.
+ *  Split out of AgentBar so the top bar can order it BEFORE the agent selector
+ *  (Workspace → Agent → …). */
 export function WorkspacePill() {
   const activeChatId = useUi((s) => s.activeChatId);
-  const boundAgent = useLiveStore((s) => s.boundAgent);
   const boundCwd = useLiveStore((s) => s.boundCwd);
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled: !!activeChatId && !isHosted() });
   // The website has no folder picker: a call there runs in the person's own
   // folder on the server, chosen for them. The desktop app keeps the pill.
-  if (isHosted() || !boundAgent || !activeChatId) return null;
-  const folderItems: Item[] = recentFolders().map((f) => ({ id: f, label: basename(f), sub: f }));
+  if (isHosted() || !activeChatId) return null;
+  const workingRoot = settings?.workspaceRoot || "~/Documents/Alice";
+  const effective = boundCwd || workingRoot;
+  const folderItems: Item[] = [
+    { id: "", label: "Working folder", sub: workingRoot },
+    ...recentFolders().filter((f) => f !== workingRoot).map((f) => ({ id: f, label: basename(f), sub: f })),
+  ];
   const b = bridge;
   const browse = async () => { if (!b) return; const p = await b("pick_folder"); if (p) setConversationFolder(activeChatId, p); };
   return (
-    <PillMenu icon={Folder} title="Project folder" label={boundCwd ? basename(boundCwd) : "Pick folder"}
+    <PillMenu icon={Folder} title={`Working folder: ${effective}`} label={basename(effective)}
       items={folderItems} current={boundCwd} onPick={(id) => setConversationFolder(activeChatId, id)}
       footer={b && (
         <button role="menuitem" onClick={browse} className={cn(menuItem, "text-label text-foreground")}>

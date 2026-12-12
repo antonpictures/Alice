@@ -322,7 +322,7 @@ export async function* dispatch(
     catch (e) { p.error = errText(e); continue; }
     try {
       const already = opts.preflighted?.get(p.call.id);
-      const verdict = await (already ?? opts.approve({ tool: p.tool, args: p.args }, ctx.signal));
+      const verdict = await (already ?? opts.approve({ tool: p.tool, args: p.args, ctx: { ...ctx, callId: p.call.id } }, ctx.signal));
       if (verdict.block) p.error = `Blocked: ${verdict.reason}`;
     } catch (e) {
       p.error = `Blocked: ${errText(e)}`;
