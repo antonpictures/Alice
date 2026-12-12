@@ -1,6 +1,6 @@
 import { mkdirSync, realpathSync } from "node:fs";
 import { getSetting, setSetting, setChatAgentSession } from "@companion/db";
-import { isAgentId } from "@companion/shared";
+import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
 import { layout, resolveHome } from "@companion/shared/home";
 import { AcpAgent, callPreamble, type AcpOpts } from "./acp-agent.js";
 import type { McpServerWire } from "./mcp-config.js";
@@ -80,7 +80,7 @@ export function createBoundAgent(chatId: string, askPermission: AskPermission, h
     replay: hooks.replay,
     onResumed: hooks.onResumed,
     ...(hooks.mcp && { mcpServers: [hooks.mcp.wire], preamble: callPreamble(hooks.mcp.tools) }),
-  }), askPermission, { startMs: 60_000 }, "call");
+  }), askPermission, { startMs: 60_000, ...AGENT_REGISTRY[id].acp.timeouts }, "call");
 }
 
 /** Flow's own folder under the OpenLive home, made on first use: where a

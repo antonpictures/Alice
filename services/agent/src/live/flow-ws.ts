@@ -19,7 +19,7 @@ import { AgentSupervisor } from "../agents/supervisor.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type Agent, type AgentMeta, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption } from "../agents/index.js";
 import { emitEvent, emitFact } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent } from "../telemetry/facts.js";
-import { isAgentId } from "@companion/shared";
+import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
 import { runFlow } from "../flow/loop.js";
 import { buildFlowAcpPreamble } from "../flow/prompt.js";
 import { isDeclined, isUnanswered } from "../capabilities/approval.js";
@@ -727,7 +727,7 @@ export class FlowLiveSession {
         askElicitation: (req) => this.elicit(req),
       }),
       (question, options, toolCallId) => this.answerForAgent(question, options, toolCallId, signal),
-      { startMs: 60_000 },
+      { startMs: 60_000, ...AGENT_REGISTRY[agentId].acp.timeouts },
       "flow",
     );
     const startedAt = performance.now();

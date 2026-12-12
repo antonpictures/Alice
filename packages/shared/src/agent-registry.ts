@@ -88,6 +88,11 @@ export interface AgentDef {
      *  files sessions where `claude --resume` finds them — verified 2026-07-15
      *  against claude 2.1.198 / adapter 0.59.0). */
     env?: Record<string, string>;
+    /** Supervisor watchdog overrides (ms) for agents whose first turn is
+     *  legitimately slow to produce output — cold local-model loads behind
+     *  a big system prompt. Defaults: start 60s (call surface), first
+     *  output 30s, stall 60s. */
+    timeouts?: { startMs?: number; firstOutputMs?: number; stallMs?: number };
     /** How a session that may only answer in text (Dictate's rewrite) starts with
      *  no tools: extra adapter args and env, and for Gemini a policy passed as
      *  `--policy <file>`. An agent without one keeps its tools with every ask
@@ -403,7 +408,11 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
     },
     // pi reads its own ~/.pi/agent/mcp.json and .pi/mcp.json, which the adapter ignores
     // in the wire, so passing .mcp.json would only be dropped.
-    acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "native", terminal: false, mcpBridge: "piExtension" },
+    // Pi's first turn is slow by construction: pi-rpc ingests a ~20k-token
+    // prompt (its full tool/skill context) before the first token — measured
+    // 29s for a three-word reply against a warm local model, over the 30s
+    // default watchdog once ACP overhead lands. Give it room to answer.
+    acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "native", terminal: false, mcpBridge: "piExtension", timeouts: { firstOutputMs: 120_000, stallMs: 180_000 } },
     startHint: "Make sure Pi 0.99 or newer is installed (npm i -g @earendil-works/pi-coding-agent) and has a provider (run `pi`, then /login).",
   },
 };
