@@ -20,7 +20,21 @@ import { cosine, fold, informative } from "../../../packages/shared/src/speech/v
 import type { WorkerEvent, WorkerRequest } from "../../../services/agent/src/voice/native-worker";
 import { probeDevice, threadsFor } from "../../../services/agent/src/voice/device";
 import { band, clip, mix, pink, rng, room, scale, windowOf } from "./audio";
-import { eer, far, frr, quantile, thresholdAtFrr } from "./metrics";
+import { fileURLToPath } from "node:url";
+
+// The verification metrics run in alice-evals (native/alice-evals); these
+// keep the old call shapes. JSON has no NaN, so null comes back as NaN.
+const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL("../../../native/alice-evals/target/release/alice-evals", import.meta.url));
+const rust = <T>(op: string, job: unknown): T => {
+  const r = spawnSync(EVALS_BIN, [op], { input: JSON.stringify(job), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`alice-evals ${op}: ${r.stderr || r.stdout} (build: cargo build --release --manifest-path native/alice-evals/Cargo.toml)`);
+  return JSON.parse(r.stdout) as T;
+};
+const eer = (tar: number[], imp: number[]) => rust<{ eer: number; threshold: number }>("vp-eer", { tar, imp });
+const frr = (tar: number[], t: number) => rust<{ value: number }>("vp-frr", { tar, t }).value;
+const far = (imp: number[], t: number) => rust<{ value: number }>("vp-far", { imp, t }).value;
+const thresholdAtFrr = (tar: number[], rate: number) => rust<{ value: number }>("vp-threshold", { tar, rate }).value;
+const quantile = (values: number[], p: number) => rust<{ value: number }>("quantile", { values, p }).value;
 
 const { values: args } = parseArgs({ options: { models: { type: "string" }, per: { type: "string" }, json: { type: "string" }, frr: { type: "string" } } });
 

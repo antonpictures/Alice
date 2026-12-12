@@ -19,7 +19,20 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, vi } from "vitest";
-import { overlapMs, pct, voicedSpans, type Span } from "./measure";
+import { fileURLToPath } from "node:url";
+
+// The timeline measures run in alice-evals; these keep the old call shapes.
+type Span = [number, number];
+const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL("../../../native/alice-evals/target/release/alice-evals", import.meta.url));
+function rust<T>(op: string, job: unknown): T {
+  const r = spawnSync(EVALS_BIN, [op], { input: JSON.stringify(job), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`alice-evals ${op}: ${r.stderr || r.stdout} (build: cargo build --release --manifest-path native/alice-evals/Cargo.toml)`);
+  return JSON.parse(r.stdout) as T;
+}
+const pct = (values: number[], p: number) => rust<{ value: number }>("quantile", { values, p: p / 100 }).value;
+const overlapMs = (a: Span[], b: Span[]) => rust<{ ms: number }>("measure-overlap", { a, b }).ms;
+const voicedSpans = (pcm: Float32Array, t0: number): Span[] =>
+  rust<{ spans: Span[] }>("measure-voiced", { pcm_b64: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64"), t0 }).spans;
 
 const AGENT = process.env.AGENT_URL ?? "http://127.0.0.1:8787";
 const LANG = (process.env.LANG_CODE ?? "en") as "en" | "es";

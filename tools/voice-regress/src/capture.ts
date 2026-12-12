@@ -6,9 +6,52 @@
 // real audio clock, gaps included.
 //   pnpm voice:capture <a reply dir, a run dir, or the whole tts-capture dir>
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { edge, HOP_S, leadTail, median, semitones, speech, track } from "./analyze";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// The frame track (FFT, F0, activity) is computed by alice-evals; the small
+// reductions over a track stay here, as they were when analyze.ts held them.
+const HOP_S = 0.01;
+const SILENCE = 10 ** (-50 / 20);
+interface Track { rms: number[]; f0: number[]; active: number[] }
+const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL("../../../native/alice-evals/target/release/alice-evals", import.meta.url));
+function track(x: Float32Array, sr: number): Track {
+  const r = spawnSync(EVALS_BIN, ["analyze-track"], {
+    input: JSON.stringify({ samples_b64: Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString("base64"), sr }),
+    encoding: "utf8", maxBuffer: 256 * 1024 * 1024,
+  });
+  if (r.status !== 0) throw new Error(`alice-evals analyze-track: ${r.stderr || r.stdout} (build: cargo build --release --manifest-path native/alice-evals/Cargo.toml)`);
+  const walk = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(walk)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, y]) => [k, walk(y)]))
+    : v === null ? NaN : v;
+  return walk(JSON.parse(r.stdout)) as Track;
+}
+const median = (xs: Iterable<number>): number => {
+  const s = [...xs].filter(Number.isFinite).sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? s[s.length >> 1]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : NaN;
+};
+const semitones = (a: number, b: number) => 12 * Math.log2(a / b);
+const speech = (t: Track, a: number, b: number): [number, number] => {
+  let s = Math.max(0, a), e = Math.min(t.active.length, b);
+  while (s < e && !t.active[s]) s++;
+  while (e > s && !t.active[e - 1]) e--;
+  return s < e ? [s, e] : [a, a];
+};
+const EDGE_FRAMES = 50;
+const edge = (t: Track, at: number, before: boolean): { f0: number; db: number } => {
+  const idx: number[] = [];
+  if (before) for (let f = at - 1; f >= 0 && idx.length < EDGE_FRAMES; f--) { if (t.active[f]) idx.push(f); }
+  else for (let f = at; f < t.active.length && idx.length < EDGE_FRAMES; f++) { if (t.active[f]) idx.push(f); }
+  return { f0: median(idx.map((f) => t.f0[f]!)), db: 10 * Math.log10(idx.reduce((s, f) => s + t.rms[f]! ** 2, 0) / Math.max(1, idx.length) + 1e-18) };
+};
+const leadTail = (x: Float32Array, sr: number): { lead: number; tail: number } => {
+  let a = 0, b = x.length;
+  while (a < b && !(Math.abs(x[a]!) >= SILENCE)) a++;
+  while (b > a && !(Math.abs(x[b - 1]!) >= SILENCE)) b--;
+  return { lead: a / sr, tail: (x.length - b) / sr };
+};
 
 const PAUSE_S = 0.15;    // a silent run this long inside speech is a pause, not articulation
 const EDGE_S = 0.002, SPIKE_S = 0.002;

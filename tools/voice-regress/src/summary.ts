@@ -1,7 +1,37 @@
 // The regression's corpus chunking and its per-engine summary, shared by
 // run.ts and bakeoff.ts.
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { stripMarkdown, toSpeech, SentenceChunker } from "../../../apps/web/src/lib/live/voiceText";
-import type { ReplyMetrics } from "./analyze";
+
+/** One join between chunks, as the Rust analyzer (alice-evals) reports it. */
+export interface Join { f0Step: number; refF0Step: number; pause: number; refPause: number; loudStep: number; refLoudStep: number }
+export interface ReplyMetrics {
+  joins: Join[];
+  /** Per chunk: |semitones| between its first 0.6 s of speech and the same words in the one-go render. */
+  headDev: number[];
+  lead: number; tail: number; durationRatio: number;
+  nan: number; clipped: number; emptyChunks: number;
+}
+
+const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL("../../../native/alice-evals/target/release/alice-evals", import.meta.url));
+/** One alice-evals operation: JSON job on stdin, JSON result on stdout.
+ *  JSON has no NaN, so null comes back as NaN (the analyzer's unvoiced frames). */
+export function rust<T>(op: string, job: unknown): T {
+  const r = spawnSync(EVALS_BIN, [op], { input: JSON.stringify(job), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`alice-evals ${op}: ${r.stderr || r.stdout} (build: cargo build --release --manifest-path native/alice-evals/Cargo.toml)`);
+  const walk = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(walk)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+    : v === null ? NaN : v;
+  return walk(JSON.parse(r.stdout)) as T;
+}
+/** f32 samples as base64 little-endian, the evals binary's sample encoding. */
+export const f32b64 = (x: Float32Array) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString("base64");
+
+/** Chunked-vs-one-go comparison of one reply, computed by alice-evals. */
+export const compareReply = (chunks: Float32Array[], ref: Float32Array, sr: number): ReplyMetrics =>
+  rust<ReplyMetrics>("analyze-compare", { chunks: chunks.map(f32b64), ref: f32b64(ref), sr });
 
 // Means over the corpus, each against the one-go render. `max` is the
 // absolute threshold, for the mean and, for the four join metrics, for each

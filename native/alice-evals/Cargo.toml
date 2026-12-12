@@ -1,0 +1,21 @@
+[package]
+name = "alice-evals"
+version = "0.1.0"
+edition = "2021"
+description = "Pure compute cores of the voice eval tools (voiceprint metrics, addressee head, converse measure, voice-regress analysis) ported from TypeScript to Rust"
+license = "Apache-2.0"
+
+[lib]
+name = "alice_evals"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alice-evals"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = "symbols"

@@ -14,11 +14,18 @@ import { parseArgs } from "node:util";
 import { KEEP_S, trimSilence } from "../../../packages/shared/src/speech/trim";
 import { stripMarkdown, toSpeech } from "../../../apps/web/src/lib/live/voiceText";
 import type { Accel, BenchResult } from "../../../services/agent/src/voice/accel";
-import { compareReply, percentile, type ReplyMetrics } from "./analyze";
 import { CHATTERBOX_RATE, loadChatterbox } from "./chatterbox";
 import { cacheDir, ENGINES, fetchPinned, verify, type Synth } from "./engines";
-import { tagProb, wer, words } from "./score";
-import { chunks, round, summarize } from "./summary";
+import { chunks, compareReply, round, rust, summarize, type ReplyMetrics } from "./summary";
+
+/** Lowercase words, numbers spelled out as the app speaks them (P7), so "72"
+ *  from the recognizer and "seventy two" in the text are the same words.
+ *  (Was score.ts `words`; the WER itself now runs in alice-evals.) */
+const words = (text: string): string[] =>
+  toSpeech(text, "en").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/'(?!\p{L})|(?<!\p{L})'/gu, "").split(/\s+/).filter(Boolean);
+const wer = (ref: string, hyp: string): number => rust<{ value: number }>("score-wer", { ref: words(ref), hyp: words(hyp) }).value;
+const tagProb = (tag: string, events: { name: string; prob: number }[]): number => rust<{ value: number }>("score-tagprob", { tag, events }).value;
+const percentile = (xs: number[], p: number): number => rust<{ value: number }>("quantile", { values: xs, p }).value;
 
 const { values: args } = parseArgs({ options: { engine: { type: "string" }, out: { type: "string" }, table: { type: "string" } } });
 const HERE = new URL("../", import.meta.url);

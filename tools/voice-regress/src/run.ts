@@ -10,9 +10,8 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { stripMarkdown, toSpeech, SentenceChunker as AppChunker } from "../../../apps/web/src/lib/live/voiceText";
-import { compareReply, type ReplyMetrics } from "./analyze";
 import { cacheDir, ENGINES, type Engine, type Synth } from "./engines";
-import { chunks as chunksWith, METRICS, round, summarize, type Summary } from "./summary";
+import { chunks as chunksWith, METRICS, compareReply, round, summarize, type ReplyMetrics, type Summary } from "./summary";
 
 const { values: args } = parseArgs({ options: {
   engine: { type: "string" }, update: { type: "boolean" }, strict: { type: "boolean" }, chunker: { type: "string" }, report: { type: "string" },

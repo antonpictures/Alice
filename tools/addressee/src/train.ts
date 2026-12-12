@@ -19,14 +19,33 @@
 // more than --rate (or the shipped head's share, if higher) of either synthetic
 // held-out split's addressed sentences ignored.
 import { renameSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { featureVector, FEATURES, isSideTalk, sideScore, type Feats, type Scene } from "../../../packages/shared/src/speech/addressee";
 import { HEAD } from "../../../packages/shared/src/speech/addressee-head";
 import { ADDRESSEE_MODEL, HEAD_FILE, LOG_FILE, readLog, type PersonalHead } from "../../../services/agent/src/voice/addressee";
 import { engineInstalled } from "../../../services/agent/src/voice/native-models";
 import { embed } from "../../../services/agent/src/voice/native";
-import { auc, fit, outOfFold, rates, thresholdAt } from "./head";
 import { synthetic } from "./data";
+
+// The logistic head and its judging numbers run in alice-evals; these keep
+// the old call shapes. JSON has no NaN, so null comes back as NaN.
+const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL("../../../native/alice-evals/target/release/alice-evals", import.meta.url));
+function rust<T>(op: string, job: unknown): T {
+  const r = spawnSync(EVALS_BIN, [op], { input: JSON.stringify(job), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`alice-evals ${op}: ${r.stderr || r.stdout} (build: cargo build --release --manifest-path native/alice-evals/Cargo.toml)`);
+  const walk = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(walk)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+    : v === null ? NaN : v;
+  return walk(JSON.parse(r.stdout)) as T;
+}
+const fit = (x: readonly ArrayLike<number>[], y: number[], wt?: number[]): { w: number[]; b: number } => rust("head-fit", { x: x.map((r) => Array.from(r)), y, wt });
+const outOfFold = (x: readonly ArrayLike<number>[], y: number[], k: number, fold: number[], wt?: number[]): number[] => rust<{ scores: number[] }>("head-oof", { x: x.map((r) => Array.from(r)), y, wt, k, fold }).scores;
+const thresholdAt = (scores: number[], rate: number) => rust<{ value: number }>("head-threshold", { scores, rate }).value;
+const auc = (sideScores: number[], toScores: number[]) => rust<{ value: number }>("head-auc", { sideScores, toScores }).value;
+const rates = (side: boolean[], ignored: boolean[]) => rust<{ falseIgnore: number; caught: number; precision: number; fi: number; nTo: number; hits: number; nSide: number }>("head-rates", { side, ignored });
 
 const { values: args } = parseArgs({ options: { rate: { type: "string" }, dry: { type: "boolean" } } });
 const RATE = Number(args.rate ?? 0.01);
