@@ -17,6 +17,7 @@ import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
 import { resolveWorkspaceRoot } from "./workspace.js";
+import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
 import { hostedBy } from "../agents/mcp-config.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
@@ -110,6 +111,12 @@ export class LiveSession {
   private agentAc: AbortController | null = null;
   private permPending = new Map<string, (optionId: string, outcome?: PermissionOutcome) => void>(); // agent permission asks awaiting the user
   private agentStartMs = 0; // what the bound agent took to start; 0 without one
+  /** Repeated-failure fallback: consecutive turns failing with the same
+   *  error signature. At 3 strikes the call drops to a local model (see
+   *  noteTurnFailure) instead of leaving the owner repeating themselves. */
+  private failSig = "";
+  private failStreak = 0;
+  private fallbackApplied = false;
   // How the agent's session came up. It is known in the lobby, before the call's
   // record opens, so each turn's fact carries it in.
   private resumed: AgentFactProps<"call">["resumed"];
@@ -380,7 +387,16 @@ export class LiveSession {
     const hosted = new Set<string>();
     const foldCtx = newFoldCtx();
     const turnStats = { timer: new TurnTimer(), failed: false };
-    const emit = this.blockEmit(blocks, ac.signal, foldCtx, turnStats);
+    // Repeated-failure fallback counting: the LAST error this turn (code +
+    // message) decides the streak — see noteTurnFailure. Wrapped here so
+    // every error path (agent throw, runner-emitted error, start failure
+    // surfaced mid-turn) is counted exactly once per turn.
+    let turnErrorSig = "";
+    const rawEmit = this.blockEmit(blocks, ac.signal, foldCtx, turnStats);
+    const emit: Emit = (e) => {
+      if (e.type === "error") turnErrorSig = `${e.code ?? ""}:${e.message ?? ""}`;
+      return rawEmit(e);
+    };
 
     if (this.chatId && !proactive) {
       await addMessage(this.chatId, "user", [{ type: "text", text, ...(wordsAt && { wordsAt }), ...(speaker && { speaker }), ...(typed && { typed }) }], true /* live */).catch((e) => log.error("live", "persist user turn:", e));
@@ -434,6 +450,12 @@ export class LiveSession {
         try { await emit({ type: "error", message: `That didn't go through: ${String((e as Error)?.message ?? e)}`, code: classifyError(e) }); } catch { /* emit is best-effort */ }
       }
     } finally {
+      // Same-error streak bookkeeping for the local fallback (3 strikes →
+      // drop to a local model). A clean turn clears the streak.
+      if (!proactive) {
+        if (turnErrorSig && !ac.signal.aborted) void this.noteTurnFailure(turnErrorSig);
+        else if (!turnErrorSig) { this.failSig = ""; this.failStreak = 0; }
+      }
       // Turn is over (normally, barge-in, watchdog cut, or error) — never leave an
       // agent permission ask dangling; answer it cancelled (ACP MUST). No-op unless
       // one was actually pending.
@@ -577,6 +599,10 @@ export class LiveSession {
     // never finds the old agent with its session already gone.
     const agentChanged = !!this.chatId && id !== boundAgent(this.chatId); // a different agent can't load the old one's session
     if (this.chatId) await setBoundAgent(this.chatId, id);
+    // A fresh bind starts a fresh failure streak (the fallback itself binds
+    // null through here: its applied-flag deliberately survives, so the
+    // notice fires once per call).
+    this.failSig = ""; this.failStreak = 0;
     if (epoch !== this.bindEpoch) return;
     // Resuming one of the agent's OWN prior sessions (from History): stamp its ACP
     // session id so createBoundAgent loadSession-s it instead of starting fresh.
@@ -661,7 +687,39 @@ export class LiveSession {
         const event = { type: "error" as const, message: startReasonOf(e) ? text : `Couldn't start ${id}: ${text}`, code: classifyError(e, "agent_start_failed") };
         this.send({ t: "sse", event });
         reportTurnError("call", this.brain(), { ...event, startReason: startReasonOf(e) });
+        void this.noteTurnFailure(`${event.code}:${event.message}`).catch(() => {});
       });
+  }
+
+  /** Count one failed turn by signature; on the third identical failure in
+   *  a row, fall back to a local model. Signatures compare code + a trimmed
+   *  message, so timing noise in the words doesn't reset the streak. A
+   *  manual rebind (applyBind) resets everything. */
+  private async noteTurnFailure(sig: string): Promise<void> {
+    const key = `${sig.split(":")[0] ?? ""}:${(sig.split(":").slice(1).join(":") || "").trim().slice(0, 60)}`;
+    if (key === this.failSig) this.failStreak++;
+    else { this.failSig = key; this.failStreak = 1; }
+    if (this.failStreak < 3 || this.fallbackApplied) return;
+    this.fallbackApplied = true;
+    try {
+      const local = await discoverLocalModel();
+      if (!local) {
+        log.warn("live", `fallback: ${this.failStreak}× "${key.slice(0, 80)}" but no local Ollama model is available`);
+        return;
+      }
+      const wasBound = !!this.boundId;
+      // Drop any bound coding agent, then aim the built-in brain at the
+      // local model for the rest of this call (settings untouched).
+      if (wasBound) await this.applyBind(null, undefined, undefined);
+      this.runner.setModelOverride(local);
+      const notice = wasBound
+        ? `That kept failing the same way, so I've switched you to me on this machine (local model ${local.model}). Ask me again.`
+        : `That provider keeps failing the same way, so I've switched to a local model (${local.model}) on this machine. Ask me again.`;
+      this.send({ t: "sse", event: { type: "status", text: notice } });
+      log.warn("live", `local fallback engaged after ${this.failStreak}× ${key.slice(0, 80)} → ${local.model}`);
+    } catch (e) {
+      log.error("live", "local fallback:", e);
+    }
   }
 
   /** Who answers this call, as telemetry names it; nothing when settings cannot say. */

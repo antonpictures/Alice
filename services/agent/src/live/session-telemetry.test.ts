@@ -23,6 +23,11 @@ let reply: { status: number; body: string } = { status: 200, body: "" };
 const model = createServer((req, res) => {
   req.resume();
   req.on("end", () => {
+    if ((req.url ?? "").includes("/api/tags")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ models: [{ name: "stub-local", size: 10 }] }));
+      return;
+    }
     if (reply.status !== 200) { res.writeHead(reply.status, { "retry-after": "0" }).end(reply.body); return; }
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.end(`data: ${JSON.stringify({ type: "response.output_text.delta", delta: "Hi." })}\n\ndata: ${JSON.stringify({ type: "response.completed", response: {} })}\n\n`);
@@ -168,6 +173,35 @@ test("in whole-computer mode a bound agent starts in the working folder by defau
     if (prev === undefined) delete process.env.ALICE_FULL_COMPUTER; else process.env.ALICE_FULL_COMPUTER = prev;
   }
 }, 20_000);
+
+test("three identical failures fall back to a local model and the next turn lands", async () => {
+  await useStub();
+  reply = { status: 200, body: "" };
+  const prev = process.env.ALICE_FULL_COMPUTER;
+  process.env.ALICE_FULL_COMPUTER = "0"; // bound agent refuses: no folder (the whole-computer default would supply one)
+  try {
+    const { ws, started, turn, errors } = connect("fallback-local", { agentId: "codex", cwd: "" });
+    await started;
+    await turn("Hello.");
+    await turn("Hello.");
+    expect(errors().map((e) => e.code)).toEqual(["agent_no_folder", "agent_no_folder"]);
+    await turn("Hello.");
+    expect(errors().map((e) => e.code)).toEqual(["agent_no_folder", "agent_no_folder", "agent_no_folder"]);
+    // Third strike: notice + unbind to the built-in brain on the local model.
+    const waitFor = async (ok: () => boolean) => {
+      for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));
+      expect(ok()).toBe(true);
+    };
+    await waitFor(() => ws.sent.some((m) => m.t === "sse" && m.event?.type === "status" && String(m.event.text).includes("stub-local")));
+    await waitFor(() => ws.sent.some((m) => m.t === "bound_state" && m.agentId === null));
+    await turn("Hello.");
+    // No fourth agent_no_folder: the local stub brain answered instead.
+    expect(errors().map((e) => e.code)).toEqual(["agent_no_folder", "agent_no_folder", "agent_no_folder"]);
+    ws.emit("close");
+  } finally {
+    if (prev === undefined) delete process.env.ALICE_FULL_COMPUTER; else process.env.ALICE_FULL_COMPUTER = prev;
+  }
+}, 30_000);
 
 test("Stop and camera and screen are told as they happen", async () => {
   await useStub();

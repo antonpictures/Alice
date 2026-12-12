@@ -411,8 +411,16 @@ export class LiveTurnRunner {
     this.messages.splice(1, cut - 1, ...(carried ? [{ role: "user" as const, text: `[${CARRIED_HEAD}]\n${carried}` }] : []));
   }
 
+  /** Session-scoped model override (local fallback after repeated failures):
+   *  when set, turns run on this provider/model instead of the settings one,
+   *  without touching the person's saved settings. */
+  private modelOverride: ResolvedLive | null = null;
+  setModelOverride(o: ResolvedLive | null): void {
+    this.modelOverride = o;
+  }
+
   async runTurn(userText: string, frames: Frame[], emit: Emit, signal: AbortSignal, lang?: LanguageCode, proactive = false, typed = false): Promise<void> {
-    const live = resolveLive();
+    const live = this.modelOverride ?? resolveLive();
     const { provider, model, apiKey, effort } = live;
     if (!model) { await emit({ type: "error", message: "No model selected. Open Settings and pick a provider + model.", code: "no_model" }); return; }
     if (!apiKey && !provider.keyless) { await emit({ type: "error", message: `No API key for ${provider.name}. Add one in Settings.`, code: "no_key" }); return; }
