@@ -1,0 +1,19 @@
+[package]
+name = "alice-play"
+version = "0.1.0"
+edition = "2021"
+description = "Alice's play reflex: capture a game window, read it by palette, and act at frame rate — no model in the keypress path"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "alice-play"
+path = "src/main.rs"
+
+[dependencies]
+ol-input = { path = "../ol-input" }
+libc = "0.2"
+
+[profile.release]
+lto = true
+strip = "symbols"

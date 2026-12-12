@@ -722,6 +722,36 @@ pub fn key_chord(chord: &str, times: u32) -> Result<(), String> {
     send(&inputs)
 }
 
+/// Virtual-key codes for the names a held-key caller speaks.
+fn held_vk(key: &str) -> Option<u16> {
+    Some(match key.to_ascii_lowercase().as_str() {
+        "left" | "arrowleft" => 0x25,
+        "right" | "arrowright" => 0x27,
+        "up" | "arrowup" => 0x26,
+        "down" | "arrowdown" => 0x28,
+        "space" => 0x20,
+        "enter" | "return" => 0x0D,
+        "a" => 0x41,
+        "d" => 0x44,
+        "w" => 0x57,
+        "s" => 0x53,
+        "p" => 0x50,
+        _ => return None,
+    })
+}
+
+/// Hold one named key down (`left`, `right`, `space`, …) until `key_up`.
+pub fn key_down(key: &str) -> Result<(), String> {
+    let vk = held_vk(key).ok_or_else(|| format!("\"{key}\" has no held-key code"))?;
+    send(&[key_input(vk, 0, Default::default())])
+}
+
+pub fn key_up(key: &str) -> Result<(), String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::KEYEVENTF_KEYUP;
+    let vk = held_vk(key).ok_or_else(|| format!("\"{key}\" has no held-key code"))?;
+    send(&[key_input(vk, 0, KEYEVENTF_KEYUP)])
+}
+
 pub fn ocr(png: &[u8], _width: f64, _height: f64) -> Result<Vec<ShotBox>, String> {
     use windows::Graphics::Imaging::BitmapDecoder;
     use windows::Media::Ocr::OcrEngine;

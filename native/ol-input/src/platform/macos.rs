@@ -320,6 +320,36 @@ pub fn send_chord(
     Ok(())
 }
 
+/// One held-key event: a real keydown or keyup with no chord around it, so a
+/// caller can hold a key across frames and let the app's own repeat/velocity
+/// logic see a held key, not a tap.
+pub fn post_key(code: u16, down: bool) -> Result<(), String> {
+    let source = event_source();
+    let event = CGEvent::new_keyboard_event(source.as_deref(), code, down)
+        .ok_or_else(|| "could not create a keyboard event".to_string())?;
+    CGEvent::post(CGEventTapLocation::HIDEventTap, Some(&event));
+    Ok(())
+}
+
+/// Keycodes for the names a held-key caller speaks. This is the small set a
+/// reflex loop needs (arrows, space, enter, WASD); chords keep `send_chord`.
+pub fn named_keycode(name: &str) -> Option<u16> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "left" | "arrowleft" => 123,
+        "right" | "arrowright" => 124,
+        "up" | "arrowup" => 126,
+        "down" | "arrowdown" => 125,
+        "space" => 49,
+        "enter" | "return" => 36,
+        "a" => 0,
+        "d" => 2,
+        "w" => 13,
+        "s" => 1,
+        "p" => 35,
+        _ => return None,
+    })
+}
+
 pub fn send_paste_chord(keycode: u16, hold: Duration) -> Result<(), String> {
     const LEFT_COMMAND: u16 = 55;
     send_chord(keycode, CGEventFlags::MaskCommand, &[LEFT_COMMAND], hold, 1)

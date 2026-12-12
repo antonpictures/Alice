@@ -858,6 +858,20 @@ pub fn key_chord(chord: &str, times: u32) -> Result<(), String> {
     )
 }
 
+/// Hold one named key down (`left`, `right`, `space`, …) until `key_up`. No
+/// modifiers, no auto-release: the caller owns the matching release.
+pub fn key_down(key: &str) -> Result<(), String> {
+    let code = crate::platform::macos::named_keycode(key)
+        .ok_or_else(|| format!("\"{key}\" has no held-key code on this layout"))?;
+    crate::platform::macos::post_key(code, true)
+}
+
+pub fn key_up(key: &str) -> Result<(), String> {
+    let code = crate::platform::macos::named_keycode(key)
+        .ok_or_else(|| format!("\"{key}\" has no held-key code on this layout"))?;
+    crate::platform::macos::post_key(code, false)
+}
+
 pub fn ocr(png: &[u8], width: f64, height: f64) -> Result<Vec<ShotBox>, String> {
     let data = NSData::with_bytes(png);
     let request = VNRecognizeTextRequest::new();

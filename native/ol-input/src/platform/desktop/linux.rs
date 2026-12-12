@@ -587,6 +587,36 @@ pub fn key_chord(chord: &str, times: u32) -> Result<(), String> {
     run("ydotool", &ydotool_presses(&codes, times).iter().map(String::as_str).collect::<Vec<_>>())
 }
 
+/// The keys held-key callers speak, as xdotool keysyms.
+fn held_keysym(key: &str) -> Option<&'static str> {
+    Some(match key.to_ascii_lowercase().as_str() {
+        "left" | "arrowleft" => "Left",
+        "right" | "arrowright" => "Right",
+        "up" | "arrowup" => "Up",
+        "down" | "arrowdown" => "Down",
+        "space" => "space",
+        "enter" | "return" => "Return",
+        "a" => "a",
+        "d" => "d",
+        "w" => "w",
+        "s" => "s",
+        "p" => "p",
+        _ => return None,
+    })
+}
+
+/// Hold one named key down (`left`, `right`, `space`, …) until `key_up`.
+/// xdotool is the held-key path on Linux; without it there is no honest one.
+pub fn key_down(key: &str) -> Result<(), String> {
+    let sym = held_keysym(key).ok_or_else(|| format!("\"{key}\" has no held-key keysym"))?;
+    run("xdotool", &["keydown", "--clearmodifiers", sym])
+}
+
+pub fn key_up(key: &str) -> Result<(), String> {
+    let sym = held_keysym(key).ok_or_else(|| format!("\"{key}\" has no held-key keysym"))?;
+    run("xdotool", &["keyup", "--clearmodifiers", sym])
+}
+
 /// The X keysym for a key named as the binding grammar names it. xdotool reads
 /// keysyms, which are case sensitive: "enter" is not one, "Return" is.
 fn keysym(key: &str) -> &str {

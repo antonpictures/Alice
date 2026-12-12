@@ -177,3 +177,24 @@ pub fn keypress(keys: &[String], times: u32) -> Result<(), String> {
 /// Enough to take back a long dictation, short enough that a bad count cannot
 /// hold the keyboard for long.
 pub const MAX_REPEAT: u32 = 2000;
+
+/// Hold one named key down (`left`, `right`, `space`, `enter`, WASD) until the
+/// matching `key_up`. Unlike `keypress` this posts a bare keydown with no
+/// release behind it — a reflex loop holding a direction across frames needs
+/// exactly that, and owns the release.
+pub fn key_down(key: &str) -> Result<(), String> {
+    if key.trim().is_empty() {
+        return Err("a held key needs a name".into());
+    }
+    platform::guard_injection()?;
+    platform::key_down(key)
+}
+
+/// Release a key held by `key_down`.
+pub fn key_up(key: &str) -> Result<(), String> {
+    if key.trim().is_empty() {
+        return Err("a held key needs a name".into());
+    }
+    platform::guard_injection()?;
+    platform::key_up(key)
+}
