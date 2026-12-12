@@ -156,10 +156,14 @@ impl Keys {
     }
 }
 
-fn state_line(st: &GameState, fps: f32, dir: i32, fire: bool, focused: bool, dry: bool) -> String {
+fn state_line(st: &GameState, fps: f32, dir: i32, fire: bool, focused: bool, dry: bool, inputs: u64) -> String {
     let ship = st.ship.map(|b| format!("[{:.0},{:.0}]", b.cx, b.cy)).unwrap_or_else(|| "null".into());
+    // First alien's position: if IT moves while the ship doesn't, the game is
+    // playing and our keys are being dropped; if nothing moves, the game is
+    // paused or throttled. Motion is the diagnostic, not the counts.
+    let a0 = st.aliens.first().map(|b| format!("[{:.0},{:.0}]", b.cx, b.cy)).unwrap_or_else(|| "null".into());
     format!(
-        "{{\"fps\":{fps:.1},\"ship\":{ship},\"scale\":{:.2},\"aliens\":{},\"barriers\":{},\"eshots\":{},\"pshots\":{},\"dir\":{dir},\"fire\":{},\"focused\":{},\"dry\":{}}}",
+        "{{\"fps\":{fps:.1},\"ship\":{ship},\"scale\":{:.2},\"a0\":{a0},\"aliens\":{},\"barriers\":{},\"eshots\":{},\"pshots\":{},\"dir\":{dir},\"fire\":{},\"focused\":{},\"dry\":{},\"inputs\":{inputs}}}",
         st.scale,
         st.aliens.len(),
         st.barriers.len(),
@@ -186,7 +190,7 @@ fn probe(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
         cap_ms += t1.duration_since(t0).as_secs_f64() * 1000.0;
         det_ms += t2.duration_since(t1).as_secs_f64() * 1000.0;
         if frame % 30 == 0 || frame + 1 == cfg.frames {
-            println!("{}", state_line(&st, 0.0, 0, false, false, true));
+            println!("{}", state_line(&st, 0.0, 0, false, false, true, 0));
         }
         last = Some(st);
         if STOP.load(Ordering::SeqCst) {
@@ -271,8 +275,10 @@ fn play(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
         } else if st.ship.is_none() {
             keys.release_all();
             if tick.duration_since(last_enter) > Duration::from_secs(2) {
-                let _ = control::keypress(&["enter".to_string()], 1);
-                keys.inputs += 1;
+                match control::keypress(&["enter".to_string()], 1) {
+                    Ok(()) => keys.inputs += 1,
+                    Err(e) => eprintln!("keypress enter: {e}"),
+                }
                 last_enter = tick;
             }
         } else {
@@ -317,7 +323,7 @@ fn play(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
         let dt = tick.elapsed().as_secs_f32().max(0.001);
         fps_ema += ((1.0 / dt) - fps_ema) * 0.08;
         if tick.duration_since(last_log) >= Duration::from_millis(250) {
-            println!("{}", state_line(&st, fps_ema, action.dir, fire_now, focused, cfg.dry_run));
+            println!("{}", state_line(&st, fps_ema, action.dir, fire_now, focused, cfg.dry_run, keys.inputs));
             last_log = tick;
         }
         let spent = tick.elapsed();
