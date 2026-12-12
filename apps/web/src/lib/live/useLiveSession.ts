@@ -26,6 +26,7 @@ import { reportSetting, savedDefaultModel } from "../settingChanges";
 import { useUi } from "../uiStore";
 import { telemetry } from "../telemetry";
 import { MIC_COPY } from "./micCopy";
+import { shareReannounce } from "./shareAnnounce";
 import { agentPrefsOf, chatPrefsOf, setAgentPrefs, setChatPrefs, useSessionPrefs } from "../prefs";
 import { captionWords, heardText, wordsHeard } from "@companion/shared/speech/timing";
 import { isHosted } from "@/lib/hosted";
@@ -316,6 +317,11 @@ export function useLiveSession(chatId: string) {
         }
         set({ phase: engine.current?.currentPhase() ?? "idle", error: undefined, warming: true });
         const st = useLiveStore.getState(); client.current?.bind(st.boundAgent, st.boundCwd, readResume(chatId) || undefined);
+        // The fresh server session starts with screenOn/cameraOn false, and
+        // share state is otherwise announced only at toggle time — so a
+        // reconnect silently blinded `look` while the preview stayed on.
+        // Replay the store's truth right after bind.
+        for (const a of shareReannounce(st)) client.current?.control(a);
       },
       onReconnecting: () => {
         if (linkUp) { linkUp = false; fact.current.linkDrops++; }
@@ -395,6 +401,10 @@ export function useLiveSession(chatId: string) {
       onBoundState: (agentId, cwd, agentActive) => {
         const st = useLiveStore.getState();
         if (agentId !== st.boundAgent) return; // stale echo from a superseded bind
+        // The bound echo proves THIS session is live — re-announce shares
+        // here too, so ordering never depends on onOpen alone. Idempotent:
+        // the server just sets the flags true again.
+        for (const a of shareReannounce(st)) client.current?.control(a);
         if (agentId && agentActive) { cwdHealTried.current = false; }
         // Server has a folder the client doesn't (e.g. restored from a prior bind) —
         // adopt it so the chip shows the truth.
