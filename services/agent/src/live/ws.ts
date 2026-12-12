@@ -16,6 +16,10 @@ function secretMatches(given: string | undefined, expected: string): boolean {
 /** No Origin is a non-browser client (the web proxy, a test); a browser always sends one. */
 export function loopbackOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
+  // The Ask Alice browser extension: an installed extension is the user's own
+  // code (a hostile one is already game over), and its origin is the
+  // extension id, never a loopback host — trust it like a local page.
+  if (origin.startsWith("chrome-extension://") || origin.startsWith("moz-extension://")) return true;
   try { return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname); }
   catch { return false; }
 }

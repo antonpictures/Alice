@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <span class="ant" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 64 64" fill="none">
+        <g stroke="#5b9dff" stroke-width="3.4" stroke-linecap="round">
+          <path d="M30 40 L24 50"/><path d="M35 41 L33 52"/><path d="M40 40 L42 51"/>
+          <path d="M27 41 L20 49"/><path d="M33 42 L28 52"/><path d="M43 40 L48 49"/>
+        </g>
+        <ellipse cx="17" cy="36" rx="10.5" ry="7.5" fill="#5b9dff"/>
+        <ellipse cx="33" cy="35" rx="7" ry="5.5" fill="#5b9dff"/>
+        <circle cx="47" cy="33" r="6.5" fill="#5b9dff"/>
+        <path d="M30.5 30.5 L35.5 30.5 L35.5 39.5 L30.5 39.5 Z" fill="#ffb020"/>
+        <circle cx="49.5" cy="31.5" r="1.6" fill="#0b0b0c"/>
+        <g stroke="#5b9dff" stroke-width="2.8" stroke-linecap="round" fill="none">
+          <path d="M51 28 Q56 20 62 19"/><path d="M48 27 Q50 18 56 15"/>
+        </g>
+        <circle cx="62" cy="19" r="2.4" fill="#ffb020"/><circle cx="56" cy="15" r="2.4" fill="#ffb020"/>
+      </svg>
+    </span>
+    <div class="head-text">
+      <div class="title">Alice</div>
+      <div class="status" id="status">connecting…</div>
+    </div>
+    <button id="settings-btn" class="icon-btn" title="Connection settings" aria-label="Connection settings">⚙</button>
+  </header>
+
+  <div id="settings" class="settings hidden">
+    <label>Agent address
+      <input id="agent-url" type="text" placeholder="ws://127.0.0.1:47833" />
+    </label>
+    <label>Access token (only if your agent runs with one)
+      <input id="agent-token" type="password" placeholder="optional" />
+    </label>
+    <button id="reconnect">Reconnect</button>
+  </div>
+
+  <main id="log" aria-live="polite">
+    <div class="empty" id="empty-state">
+      <div class="spark">✦</div>
+      <p>Ask Alice about this page, your screen, or anything she can do
+         on this machine — files, code, apps. She answers here.</p>
+    </div>
+  </main>
+
+  <div id="chips" class="chips hidden">
+    <span class="chip" id="selection-chip">
+      <span id="selection-label">Ask about selected text</span>
+      <button id="selection-x" class="chip-x" aria-label="Clear selected text">✕</button>
+    </span>
+    <span class="chip" id="region-chip">
+      <span>Screen area attached</span>
+      <button id="region-x" class="chip-x" aria-label="Remove screen area">✕</button>
+    </span>
+    <span class="chip" id="file-chip">
+      <span id="file-label">file</span>
+      <button id="file-x" class="chip-x" aria-label="Remove file">✕</button>
+    </span>
+  </div>
+
+  <div class="composer-wrap">
+    <div id="attach-menu" class="attach-menu hidden" role="menu">
+      <div id="attach-main">
+        <button class="attach-row" id="menu-tab" role="menuitemcheckbox" aria-checked="true">
+          <span class="attach-ico">🗂</span>
+          <span class="attach-label" id="menu-tab-label">Current tab</span>
+          <span class="attach-check" id="menu-tab-check">✓</span>
+        </button>
+        <button class="attach-row" id="menu-region" role="menuitem">
+          <span class="attach-ico">⛶</span><span class="attach-label">Select from screen</span>
+        </button>
+        <label class="attach-row" id="menu-upload" role="menuitem">
+          <span class="attach-ico">📎</span><span class="attach-label">Upload files</span>
+          <input id="file-input" type="file" multiple hidden />
+        </label>
+        <div class="attach-sep"></div>
+        <button class="attach-row" id="menu-memory" role="menuitemcheckbox" aria-checked="true">
+          <span class="attach-ico">✦</span>
+          <span class="attach-label">Personal Intelligence</span>
+          <span class="switch on" id="memory-switch"><span class="knob"></span></span>
+        </button>
+        <div class="attach-hint" id="memory-hint">Her memory of you rides along on every ask.</div>
+        <div class="attach-sep"></div>
+        <button class="attach-row" id="menu-skills" role="menuitem" aria-haspopup="true">
+          <span class="attach-ico">▤</span><span class="attach-label">Skills</span>
+          <span class="attach-chev">›</span>
+        </button>
+      </div>
+      <div id="attach-skills" class="hidden">
+        <button class="attach-row" id="skills-back"><span class="attach-chev">‹</span><span class="attach-label">Skills</span></button>
+        <div id="skill-list"><div class="attach-hint">loading her skills…</div></div>
+      </div>
+    </div>
+
+    <form id="composer">
+      <button type="button" id="attach-btn" class="icon-btn big" title="Attach" aria-label="Attach">+</button>
+      <textarea id="input" rows="1" placeholder="Ask Alice about this page…" aria-label="Message Alice"></textarea>
+      <button type="submit" id="send" class="send-btn" title="Send" aria-label="Send">↑</button>
+    </form>
+    <div class="foot">She can act on this machine — permission asks appear here.</div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

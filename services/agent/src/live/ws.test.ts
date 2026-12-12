@@ -87,6 +87,9 @@ describe("the dev gate with no secret", () => {
     expect(loopbackOrigin("https://example.com")).toBe(false);
     expect(loopbackOrigin("http://localhost.example.com")).toBe(false);
     expect(loopbackOrigin("null")).toBe(false);
+    // The Ask Alice extension: user-installed code, trusted like a local page.
+    expect(loopbackOrigin("chrome-extension://abcdefghijklmnop")).toBe(true);
+    expect(loopbackOrigin("moz-extension://abc-123")).toBe(true);
   });
 
   it("refuses another site's writes over HTTP and a DNS-rebound page's every request", async () => {
