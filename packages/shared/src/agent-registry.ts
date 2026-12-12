@@ -230,7 +230,9 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
     },
     // OPENCODE_PERMISSION merges into its permission config; with every one denied
     // `opencode debug agent build` lists no tool on (1.18.33).
-    acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "passthrough", terminal: true, toolless: { env: { OPENCODE_PERMISSION: '{"*":"deny"}' } } },
+    // Image turns on the free tier run 10-30s+ to first output (measured 13.3s on a
+    // 742KB screen frame vs 1.2s text-only) — the 30s default watchdog kills them.
+    acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "passthrough", terminal: true, toolless: { env: { OPENCODE_PERMISSION: '{"*":"deny"}' } }, timeouts: { firstOutputMs: 120_000, stallMs: 180_000 } },
     startHint: "Make sure OpenCode is installed (opencode.ai) and signed in — run `opencode` in a terminal once.",
   },
   "hermes": {
