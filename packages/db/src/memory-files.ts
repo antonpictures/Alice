@@ -334,6 +334,30 @@ export function compactFacts(): number {
   return facts.length - kept.length;
 }
 
+/** Forget one exact fact — a correction, or one that never should have been
+ *  kept — and rebuild the readable view and derived person/prop lines.
+ *  A person profile left with no fact lines at all goes with it (the owner's
+ *  own profile never does). Returns how many facts were removed. */
+export function forgetFact(text: string): number {
+  const facts = readFacts();
+  const target = clean(text).toLowerCase();
+  const removed = facts.filter((f) => clean(f.text).toLowerCase() === target);
+  if (!removed.length) return 0;
+  const kept = facts.filter((f) => !removed.includes(f));
+  writeFacts(kept);
+  rebuildDerived(kept, removed);
+  for (const f of removed) {
+    if (f.kind !== "person") continue;
+    const who = personOf(f.text);
+    if (who === "owner") continue;
+    const file = resolve(PEOPLE, `${who}.md`);
+    if (existsSync(file) && !readFileSync(file, "utf8").split("\n").some((l) => l.startsWith("- "))) {
+      try { rmSync(file, { force: true }); } catch { /* */ }
+    }
+  }
+  return removed.length;
+}
+
 export function readFacts(): Fact[] {
   const file = resolve(MEMORY_DIR, "facts.jsonl");
   if (!existsSync(file)) return [];
@@ -438,11 +462,13 @@ function writePersonFile(text: string): void {
   writeFileSync(file, `${head}\n- ${text}\n`, "utf8");
 }
 
-/** A human the owner named, with whatever handle was actually on screen. A real
- *  write, so "I have noted this information" is only said when it is true. */
+/** A human the owner named, with the handle the owner gave. A real
+ *  write, so "I have noted this information" is only said when it is true.
+ *  The handle fact asserts no platform: the owner may never have named one,
+ *  and a template that adds "on Instagram" invents a fact of its own. */
 export function rememberPerson(name: string, handle?: string, note?: string, chatId?: string): void {
   const facts: Fact[] = [];
-  if (handle) facts.push({ kind: "person", text: `${name} is ${handle} on Instagram.`, ...(chatId ? { chatId } : {}) });
+  if (handle) facts.push({ kind: "person", text: `${name}'s handle is ${handle}.`, ...(chatId ? { chatId } : {}) });
   const said = note ? clean(note) : "";
   if (said) facts.push({ kind: "person", text: `${name} came up when the owner said: ${said.slice(0, 160)}`, ...(chatId ? { chatId } : {}) });
   if (!facts.length) facts.push({ kind: "person", text: `${name} was introduced by the owner.`, ...(chatId ? { chatId } : {}) });

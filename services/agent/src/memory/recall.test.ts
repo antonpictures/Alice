@@ -108,6 +108,22 @@ test("a plain statement of a name is a memory claim — \"Her name is avaryana\"
   expect(personRememberTarget("hello there", [])).toBeNull();
 });
 
+test("past prose verbs and screen handles never mint a person", async () => {
+  const { personRememberTarget, latestStatedPerson } = await import("./recall.js");
+  // The incident: lyrics pasted with screen OCR riding along. "save" sits
+  // mid-sentence, "Every" is followed by a lowercase word, and the handle
+  // came from the screen — none of it may become a person.
+  const lyrics =
+    "Two fierce hearts that he can never save Every rule is only made to break Wide awake through the static";
+  expect(personRememberTarget(lyrics, ["@cmssisin\n‘Wal raver res veal"])).toBeNull();
+  expect(personRememberTarget(lyrics, [])).toBeNull();
+  expect(personRememberTarget("Two hearts beating, never save Every rule is made to break", [])).toBeNull();
+  // A handle in quoted-back text is not the owner's to save with the name.
+  expect(personRememberTarget("remember Jade", ["she said her handle is 'jade.x'"])).toEqual({ name: "Jade", handle: undefined });
+  // The platform-neutral handle fact parses back to name + handle.
+  expect(latestStatedPerson([{ kind: "person", text: "Jade's handle is jade.syret." }])).toEqual({ name: "Jade", handle: "jade.syret" });
+});
+
 test("the last stated person wins; invalid came-up records are skipped", async () => {
   const { latestStatedPerson, directScreenPersonQuestion, spelledName, personRememberTarget } = await import("./recall.js");
   const facts = [

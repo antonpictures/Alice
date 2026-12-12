@@ -86,7 +86,7 @@ describe("disk search + readable memory files", () => {
   it("keeps another human, with the handle that was on screen, and drops junk facts", async () => {
     const files = await import("./memory-files");
     files.rememberPerson("Jade", "jade.syret", "store this human in your memory");
-    expect(files.findPerson("jade.syret")).toContain("Jade is jade.syret on Instagram.");
+    expect(files.findPerson("jade.syret")).toContain("Jade's handle is jade.syret.");
     expect(files.searchFacts("jade.syret").length).toBeGreaterThan(0);
     // A fragment and a clock reading are not memories.
     files.appendFacts([{ kind: "fact", text: "the facts from the memory." }, { kind: "fact", text: "1:58 PM on Tuesday, December 8, 2026" }]);

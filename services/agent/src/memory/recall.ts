@@ -43,7 +43,7 @@ export function stripReasoning(text: string): string {
 export const isFaceRemember = (text: string): boolean =>
   /\b(?:remember|note|keep|memorize)\s+(?:what\s+i\s+look\s+like|my\s+face|the\s+way\s+i\s+look)\b/i.test(text.trim());
 
-const NOT_A_NAME = new Set(["can", "could", "would", "you", "please", "remember", "store", "memorize", "save", "instagram", "database", "memory", "her", "his", "their", "yes", "okay", "the", "this", "that", "and", "but", "so", "human", "person", "enjoy", "right", "left", "yeah", "next", "back", "home", "thanks", "hello", "saved"]);
+const NOT_A_NAME = new Set(["can", "could", "would", "you", "please", "remember", "store", "memorize", "save", "instagram", "database", "memory", "her", "his", "their", "yes", "okay", "the", "this", "that", "and", "but", "so", "human", "person", "enjoy", "right", "left", "yeah", "next", "back", "home", "thanks", "hello", "saved", "every"]);
 
 /** A plain statement of a name — "Her name is avaryana", "That's Avaryana Rose",
  *  "she's Lindsay" — is a memory claim even without "remember": the owner naming
@@ -68,7 +68,13 @@ export function statedName(text: string): string | null {
  *  plain statement of their name — or null. The write has to happen before
  *  anything like "I've noted it" is said. */
 export function personRememberTarget(text: string, recent: readonly string[] = []): { name: string; handle?: string } | null {
-  const wants = /\b(?:remember|memorize|store|save)\b/i.test(text);
+  // An instruction, not a word in passing. "remember Jade", "can you save her
+  // handle", "Alice, remember…" count; a "save" sitting inside pasted prose
+  // does not — lyrics ("…never save Every rule…") once saved a person called
+  // Every, with a handle harvested from screen OCR riding along on the turn.
+  const ASK_PREFIX = String.raw`(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|(?:i|we)\s+want\s+you\s+to\s+|want\s+you\s+to\s+|need\s+you\s+to\s+|hey\s+(?:alice\s+)?|alice\s*[,.:]?\s*|and\s+|also\s+)?`;
+  const IMPERATIVE = new RegExp(String.raw`(?:^|[.!?;\n]\s*|,\s*)${ASK_PREFIX}(?:remember|memorize|store|save)\b`, "i");
+  const wants = IMPERATIVE.test(text);
   const about = /\b(?:human|person|instagram|handle|girl|woman|man|name)\b/i.test(text)
     || /\bthat name\b/i.test(text) || /\b[A-Z][a-z]{2,}\b/.test(text);
   const hay = [text, ...recent].join("\n");
@@ -79,17 +85,31 @@ export function personRememberTarget(text: string, recent: readonly string[] = [
     // capitalised word anywhere in a long message: that is how a pasted
     // paragraph ending "Enjoy the call." saved a person called Enjoy.
     const named = hay.match(/\b(?:her|his|their|our|jer)\s+name(?:'s|\s+is)\s+([A-Za-z][\w'-]*)/i)?.[1];
-    const asked = text.match(/\b(?:remember|memorize|store|save)(?:\s+(?:this|the|her|his|their))?(?:\s+(?:human|person|girl|woman|man))?\s+([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)\b/)?.[1];
+    const askedM = text.match(new RegExp(String.raw`(?:^|[.!?;\n]\s*|,\s*)${ASK_PREFIX}(?:remember|memorize|store|save)(?:\s+(?:this|the|her|his|their))?(?:\s+(?:human|person|girl|woman|man))?\s+([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)\b`));
+    let asked = askedM?.[1];
+    if (asked && askedM) {
+      // A capitalised word followed by a lowercase word is prose — "save Every
+      // rule is only made to break" — not a name being handed over. End of
+      // utterance, punctuation, a possessive, or "is/was" after it are fine.
+      const after = text.slice((askedM.index ?? 0) + askedM[0].length);
+      if (/^\s+[a-z]/.test(after) && !/^\s+(?:is|was)\b/i.test(after)) asked = undefined;
+      if (asked && NOT_A_NAME.has(asked.split(/\s+/)[0]!.toLowerCase())) asked = undefined;
+    }
     name = (named ? named.charAt(0).toUpperCase() + named.slice(1) : undefined) ?? asked ?? statedName(text) ?? undefined;
   } else {
     name = statedName(text) ?? spelledName(text, recent) ?? undefined; // no "remember" needed: a stated name is a claim
   }
   if (!name) return null;
+  // A handle the owner frames as a handle counts from her own words this
+  // utterance. A bare @handle counts only inside an actual save instruction
+  // ("remember that name" — the handle said a turn earlier is the point);
+  // with no instruction, screen OCR riding along on the turn is never
+  // harvested into a fact about a person.
   const handle =
-    hay.match(/["“']([a-z0-9_.]{3,})["”']\s+as part of the Instagram handle/i)?.[1] ??
-    hay.match(/instagram[^.\n]{0,80}?@([a-z0-9_.]{3,})/i)?.[1] ??
-    hay.match(/@([a-z0-9_.]{3,})/)?.[1] ??
-    hay.match(/\bhandle[^.\n]{0,40}?["“']?([a-z][a-z0-9_]{2,}(?:\.[a-z0-9_]+)?)["”']?/i)?.[1];
+    text.match(/["“']([a-z0-9_.]{3,})["”']\s+as part of the Instagram handle/i)?.[1] ??
+    text.match(/instagram[^.\n]{0,80}?@([a-z0-9_.]{3,})/i)?.[1] ??
+    (wants ? hay.match(/@([a-z0-9_.]{3,})/)?.[1] : undefined) ??
+    text.match(/\bhandle[^.\n]{0,40}?["“']?([a-z][a-z0-9_]{2,}(?:\.[a-z0-9_]+)?)["”']?/i)?.[1];
   return { name, handle };
 }
 
@@ -133,7 +153,7 @@ export function salienceOf(fact: Fact, now = Date.now()): number {
 
 /** The last person name the owner actually stated, from kept facts: the
  *  newest "<Name> came up when the owner said: her name is <Name>" (or a
- *  spelled-out quote, or "<Name> is <handle> on Instagram") that validates.
+ *  spelled-out quote, or "<Name>'s handle is <handle>") that validates.
  *  One name, not every candidate ever kept — a long call's working memory
  *  cap drops the turn itself, so this is what survives it. */
 export function latestStatedPerson(facts: readonly Fact[]): { name: string; handle?: string } | null {
@@ -141,7 +161,9 @@ export function latestStatedPerson(facts: readonly Fact[]): { name: string; hand
     const f = facts[i]!;
     if (f.kind !== "person") continue;
     const t = f.text.trim();
-    const withHandle = t.match(/^([A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)?)\s+is\s+([\w.]{2,})\s+on Instagram\./);
+    const withHandle =
+      t.match(/^([A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)?)\s+is\s+([\w.]{2,})\s+on Instagram\./) ??
+      t.match(/^([A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)?)(?:'s|\s+is)\s+handle\s+is\s+@?([\w]+(?:\.[\w]+)*)\.?$/);
     if (withHandle && !NOT_A_NAME.has(withHandle[1]!.split(/\s+/)[0]!.toLowerCase())) {
       return { name: withHandle[1]!, handle: withHandle[2] };
     }

@@ -73,6 +73,28 @@ test("compactFacts drops junk facts and their derived people lines", async () =>
   expect(findPerson("Enjoy") ?? "").not.toContain("Enjoy came up");
 });
 
+test("rememberPerson's handle fact names no platform", async () => {
+  const { rememberPerson, readFacts } = await import("./memory-files");
+  rememberPerson("Jade", "jade.syret", "store this human in your memory");
+  const texts = readFacts().map((f) => f.text);
+  expect(texts).toContain("Jade's handle is jade.syret.");
+  expect(texts.join("\n")).not.toContain("Instagram");
+});
+
+test("forgetFact removes one fact, its derived line, and its orphaned profile", async () => {
+  const { appendFacts, forgetFact, readFacts } = await import("./memory-files");
+  const { existsSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { DATA_DIR } = await import("./paths");
+  appendFacts([{ kind: "person", text: "Jade's handle is jade.syret." }]);
+  const profile = join(DATA_DIR, "memory", "people", "jade.md");
+  expect(existsSync(profile)).toBe(true);
+  expect(forgetFact("Jade's handle is jade.syret.")).toBe(1);
+  expect(readFacts()).toHaveLength(0);
+  expect(existsSync(profile)).toBe(false);
+  expect(forgetFact("Jade's handle is jade.syret.")).toBe(0);
+});
+
 test("one subject keeps one age: a newer claim replaces the older, other subjects stay", async () => {
   const { appendFacts, readFacts } = await import("./memory-files");
   appendFacts([{ kind: "person", text: "Alva was eighteen years old in the photo from 2021." }]);
