@@ -240,15 +240,21 @@ export class LiveTurnRunner {
   /** The webcam frame last measured and its detection line, so an unchanged
    *  frame is measured once but the line still rides each turn. */
   private cameraFactMemo: { frame: Frame; fact: string } | null = null;
-  /** The owner corrected a webcam/screen mix-up in this call. The correction
-   *  rides every later view turn: one turn's repair note does not out-argue
-   *  her own earlier wrong description sitting in the history. */
-  private viewMistakeCorrected = false;
+  /** The owner corrected a description of the view (webcam/screen mix-up, "I'm
+   *  not wearing glasses") in this call, in his words. The correction rides
+   *  every later view turn: one turn's repair note does not out-argue her own
+   *  earlier wrong description sitting in the history. */
+  private viewMistakeCorrected: string | null = null;
   /** This call's model refused images once: it is text-only, so no later turn
    *  sends it any. Reset per call (a new runner). */
   private imagesOff = false;
   /** Turns that reached the model, and how many carried an image: the receipt. */
   readonly stats = { turns: 0, withImage: 0 };
+  /** The window this call is really budgeting against, for the context pill.
+   *  Looked up once: Ollama's loaded context for a local model (it decides at
+   *  load time, so the model's native window is not the honest number), the
+   *  Rust policy's window otherwise. */
+  private windowCache: { model: string; size: number } | null = null;
   /** Prompt+completion tokens of the last request that reported usage: the
    *  input to the compaction verdict (contextBudget.ts). Survives across
    *  turns so a long call compacts before an over-window request is sent. */
@@ -419,6 +425,32 @@ export class LiveTurnRunner {
     this.modelOverride = o;
   }
 
+  /** The context window shown next to the tokens used. Ollama's runtime value
+   *  for a local model (4096 unless its Modelfile says otherwise), the Rust
+   *  policy's window for the rest. One lookup per call; a failure falls back. */
+  private async contextWindow(provider: ProviderInfo, model: string): Promise<number> {
+    if (this.windowCache?.model === model) return this.windowCache.size;
+    const local = !!provider.keyless || provider.id.startsWith("ollama");
+    let size: number | null = null;
+    if (local) {
+      try {
+        const base = provider.baseURL.replace(/\/v1\/?$/, "");
+        const r = await fetch(`${base}/api/ps`, { signal: AbortSignal.timeout(1500) });
+        if (r.ok) {
+          const d = await r.json() as { models?: { name?: string; model?: string; context_length?: number }[] };
+          const hit = d.models?.find((m) => m.name === model || m.model === model);
+          if (hit?.context_length) size = hit.context_length;
+        }
+      } catch { /* not Ollama, or not up: the policy below answers */ }
+    }
+    if (size == null) {
+      const v = await harnessContextVerdict(model, 0, local).catch(() => null);
+      size = v?.window ?? localContextWindow(local);
+    }
+    this.windowCache = { model, size };
+    return size;
+  }
+
   async runTurn(userText: string, frames: Frame[], emit: Emit, signal: AbortSignal, lang?: LanguageCode, proactive = false, typed = false): Promise<void> {
     const live = this.modelOverride ?? resolveLive();
     const { provider, model, apiKey, effort } = live;
@@ -535,7 +567,7 @@ export class LiveTurnRunner {
     // in the history and would otherwise be re-read as fact. The memo's
     // description goes too, so an unchanged frame is described afresh.
     if (isViewCorrection(userText) && (frames.length || this.viewMemo)) {
-      this.viewMistakeCorrected = true;
+      this.viewMistakeCorrected = userText.trim().slice(0, 200);
       this.viewMemo = null;
     }
     // A direct "what's her name?" turn seeds the pin from disk now, so the
@@ -620,7 +652,11 @@ export class LiveTurnRunner {
         if (fresh) frames.push({ ...fresh, source });
       }
     }
-    if (!recalling && frames.length) {
+    // Even a memory question keeps its eyes when something is shared: "so did
+    // you look?" after a view turn used to arrive with the frame attached and
+    // then be withheld for being a recall question, so she answered from saved
+    // records while the camera was live.
+    if (frames.length) {
       const attached = frames.filter((f) => f.source === "attachment");
       const live = frames.filter((f) => f.source !== "attachment");
       // Every live source goes with the turn; the model decides from the
@@ -648,7 +684,7 @@ export class LiveTurnRunner {
           if (signal.aborted) return;
           if (cameraFact) text += `\n\n${cameraFact}`;
           if (this.viewMistakeCorrected) {
-            text += `\n\n[Earlier in this call a view description mixed the webcam and the shared screen and the owner corrected it. That earlier description was wrong and is not evidence. Trust this turn's labelled pictures and the detection lines above.]`;
+            text += `\n\n[Earlier in this call the owner corrected your description of the view, in his words: "${this.viewMistakeCorrected}". His words and this turn's labelled picture outrank your earlier description: do not repeat the corrected claim.]`;
           }
           // No second model: the model the owner picked gets the labelled
           // pictures itself. Nothing is described on its behalf.
@@ -713,6 +749,15 @@ export class LiveTurnRunner {
             ? "[He's asking about himself, but the camera is off — you cannot see him. Say so plainly; never describe him as if he were on screen.]"
             : "[No frame is attached this turn — do not describe any view. Answer from the words alone; never claim to see something you were not sent.]";
       view = { text: note, images: [] };
+    }
+    // The receipt: one line naming what the brain actually got. A "can't see
+    // you" is then answerable from the log (no frame arrived vs a frame arrived
+    // and the model refused it), instead of by guessing. Kept quiet unless the
+    // owner asked to see something, which is exactly when it matters.
+    {
+      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${(view?.images.length ?? 0) + (imgs?.length ?? 0)}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
+      if (asksToSee(userText)) log.warn("live", receipt);
+      else log.debug("live", receipt);
     }
     // Who is on the shared screen? Local face prints + the words around them,
     // matched against the kept roster in code. Two signals name a person;
@@ -1102,8 +1147,13 @@ export class LiveTurnRunner {
           toolCalls: toolCalls.length ? toolCalls : undefined,
         });
         if (turn && (turn.usage.input || turn.usage.output)) this.lastInputTokens = turn.usage.input + turn.usage.output;
-        if (turn) await emit({ type: "usage", contextTokens: turn.usage.input, outputTokens: turn.usage.output, costUsd: 0 });
-        if (!toolCalls.length) break;
+        if (turn) await emit({ type: "usage", contextTokens: turn.usage.input, outputTokens: turn.usage.output, contextSize: await this.contextWindow(provider, model), costUsd: 0 });
+        if (!toolCalls.length) {
+          // After tool results, an empty step means she looked and never said
+          // what she saw: the owner is left hanging with no error. Receipt it.
+          if (dispatchedTools > 0 && !said.trim()) log.warn("live", `empty closing step after ${dispatchedTools} tool result(s)`);
+          break;
+        }
         // Run this step's tool calls CONCURRENTLY. Serializing them was extra dead
         // air (two web_searches back-to-back); fanned out, they finish while the
         // model's spoken bridge line is still being voiced. A tool's events go to

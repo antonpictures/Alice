@@ -129,9 +129,13 @@ What every mode is built on, the ears, mouth and eyes:
   allow models with a restricted license. Profiles preview with any
   text, rename, and export/import between machines. Clone only your own voice or
   one you have clear permission to use; impersonation is on you, not the tool.
-- **It can see.** Camera or screen frames ride each turn, and the `look` tool grabs
-  a crisp hi-res frame on demand. A text-only model can borrow a separate vision
-  model's eyes.
+- **It can see.** Camera or screen frames ride each turn — even a follow-up that
+  reads as a memory question keeps its eyes while something is shared — and the
+  `look` tool grabs a crisp hi-res frame on demand. A shared screen is also read
+  as text by the Rust OCR organ (original resolution, dark themes flipped) so a
+  small model can still follow a terminal or a page. A model that cannot take
+  pictures is told plainly and answers from words; nothing is described on its
+  behalf.
 - **Barge-in.** Interrupt any time and it stops mid-word, like a real conversation.
 - **Your assistant, your way.** **Assistant style** in Settings > General, your own
   instructions, applies to whoever answers, your API key's model or a coding agent. Speaking speed and spoken progress narration live

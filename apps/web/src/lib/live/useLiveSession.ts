@@ -514,7 +514,10 @@ export function useLiveSession(chatId: string) {
           : st.cameraOn ? camRef.current : st.screenOn ? screenRef.current : null;
         if (!src) { client.current?.frameResponse(reqId); return; }
         let jpeg: Awaited<ReturnType<typeof src.captureHiRes>>;
-        try { jpeg = await src.captureHiRes(); }
+        // A screen's small text needs more pixels than a face does; the camera
+        // keeps its 1280.
+        const size = source === "screen" || (!source && st.screenOn && !st.cameraOn) ? 2000 : 1280;
+        try { jpeg = await src.captureHiRes(size); }
         catch { client.current?.frameResponse(reqId, true); return; } // answer now, not at the server's timeout
         client.current?.frameResponse(reqId);   // server arms for the look frame FIRST
         if (jpeg) client.current?.sendFrame(jpeg);
@@ -692,7 +695,11 @@ export function useLiveSession(chatId: string) {
       // How you talk is shared with Flow and Dictate: push to talk shuts the gate between holds.
       eng.setGate(useLiveStore.getState().talk.mode === "ptt");
       await eng.start(openMic);
-      if (tornDown.current) return;
+      // The call was ended while the mic was opening: the engine just started
+      // listening for a call that no longer exists, and nothing else would ever
+      // stop it. Close it here, or its turns keep arriving with no UI and a
+      // mute that only reaches the visible engine.
+      if (tornDown.current) { try { eng.stop(); } catch { /* */ } if (engine.current === eng) engine.current = null; return; }
 
       // 4. Socket — reuse the pre-call agent connection if the lobby already opened
       //    it (prewarm), otherwise open it now. The voice engine above drives turns

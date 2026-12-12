@@ -117,8 +117,55 @@ pub fn b64_encode(data: &[u8]) -> String {
     out
 }
 
-/// Tesseract OCR on the preprocessed PNG, when the binary exists.
+/// Tesseract OCR on an image already prepared for reading, when the binary exists.
 pub fn ocr_tesseract(png_bytes: &[u8]) -> Option<String> {
+    run_tesseract(png_bytes).map(|t| truncate_chars(t.trim(), MAX_CAPTION_CHARS * 4))
+}
+
+/// OCR tuned for a screen, from the ORIGINAL bytes: the chat path shrinks to
+/// 768px, where small text is already gone, so this keeps up to 1280px, reads
+/// it in grey, stretches the contrast, and flips a dark theme to dark-on-light
+/// (tesseract expects ink on paper). This is what makes a shared terminal or
+/// browser legible instead of a soup of letters.
+pub fn ocr_screen(input: &[u8]) -> Option<String> {
+    let img = image::load_from_memory(input).ok()?;
+    let max_side = 1280u32;
+    let (w0, h0) = (img.width(), img.height());
+    let scale = (max_side as f64 / w0.max(h0) as f64).min(1.0);
+    let img = if scale < 1.0 {
+        img.resize(
+            ((w0 as f64 * scale).round() as u32).max(1),
+            ((h0 as f64 * scale).round() as u32).max(1),
+            image::imageops::FilterType::Lanczos3,
+        )
+    } else {
+        img
+    };
+    let mut gray = img.to_luma8();
+    // Contrast stretch: JPEG + antialiasing leave text at a few greys.
+    let (mut lo, mut hi) = (255u8, 0u8);
+    for p in gray.pixels() {
+        lo = lo.min(p[0]);
+        hi = hi.max(p[0]);
+    }
+    if hi > lo + 8 {
+        let span = (hi - lo) as f32;
+        for p in gray.pixels_mut() {
+            p[0] = (((p[0] - lo) as f32 / span) * 255.0) as u8;
+        }
+    }
+    // Dark background (a dark-theme screen): flip so the text is the ink.
+    let mean: f64 = gray.pixels().map(|p| p[0] as f64).sum::<f64>() / (gray.width() as f64 * gray.height() as f64);
+    if mean < 128.0 {
+        image::imageops::invert(&mut gray);
+    }
+    let mut png: Vec<u8> = Vec::new();
+    gray.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    run_tesseract(&png).map(|t| truncate_chars(t.trim(), MAX_CAPTION_CHARS * 4))
+}
+
+/// One tesseract call on a PNG, text or nothing. No shell, no network.
+fn run_tesseract(png_bytes: &[u8]) -> Option<String> {
     let tess = find_tesseract()?;
     let dir = std::env::temp_dir().join(format!("alice-vision-ocr-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
@@ -140,7 +187,7 @@ pub fn ocr_tesseract(png_bytes: &[u8]) -> Option<String> {
         _ => None,
     };
     let _ = std::fs::remove_dir_all(&dir);
-    text.map(|t| truncate_chars(t.trim(), MAX_CAPTION_CHARS * 4))
+    text
 }
 
 fn find_tesseract() -> Option<std::path::PathBuf> {

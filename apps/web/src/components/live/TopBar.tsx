@@ -23,17 +23,21 @@ function UsageChip() {
   if (!usage || (!usage.contextTokens && !usage.outputTokens)) return null;
   const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
   const pct = usage.contextSize ? Math.min(100, Math.round((usage.contextTokens / usage.contextSize) * 100)) : null;
+  // How full the window is, worn by the words and the bar together: calm while
+  // there is room, orange when it starts to pinch, red near the compaction line.
+  const tone = pct == null ? "text-muted-strong" : pct >= 90 ? "text-destructive-text" : pct >= 70 ? "text-arc" : "text-accent";
+  const bar = pct == null ? "bg-accent" : pct >= 90 ? "bg-destructive" : pct >= 70 ? "bg-arc" : "bg-accent";
   return (
-    <Tooltip label={pct != null ? `Context: ${k(usage.contextTokens)} of ${k(usage.contextSize!)} tokens used · cost so far` : "Context used this session · cost so far"} className="shrink-0">
-      <span className={cn(pill, "font-mono text-caption font-normal tabular-nums text-muted-strong")}>
+    <Tooltip label={pct != null ? `Context: ${k(usage.contextTokens)} of ${k(usage.contextSize!)} tokens used (${pct}%) · cost so far` : "Context used this session · cost so far"} className="shrink-0">
+      <span className={cn(pill, "font-mono text-caption font-normal tabular-nums", tone)}>
         {pct != null && (
           <span className="relative h-1 w-8 overflow-hidden rounded-full bg-foreground/10">
-            <span className={cn("absolute inset-0 origin-left rounded-full transition-transform duration-slow ease-out-quart", pct >= 90 ? "bg-destructive" : "bg-accent")}
+            <span className={cn("absolute inset-0 origin-left rounded-full transition-transform duration-slow ease-out-quart", bar)}
               style={{ transform: `scaleX(${pct / 100})` }} />
           </span>
         )}
         {/* Each figure rolls in when it changes, the rest of the line holds still. */}
-        <Tick value={pct != null ? `${pct}%` : `${k(usage.contextTokens)} ctx`} />
+        <Tick value={usage.contextSize ? `${k(usage.contextTokens)} / ${k(usage.contextSize)}` : `${k(usage.contextTokens)} ctx`} />
         {usage.costUsd > 0 && <> · <Tick value={`$${usage.costUsd.toFixed(2)}`} /></>}
       </span>
     </Tooltip>

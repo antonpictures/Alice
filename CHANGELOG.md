@@ -6,6 +6,35 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Fixed
+- **Mute now silences everything.** A muted mic sends no audio to speech recognition,
+  opens no segment and commits no turn, even if the VAD had already started when mute
+  was pressed (push-to-talk remains the one deliberate lift). A call torn down while
+  the microphone was still opening no longer leaves a second engine listening
+  invisibly, and muting drops the streaming recognizer's buffered audio too.
+- **A recall follow-up keeps its eyes.** "So did you look?" used to arrive with the
+  live frame attached and then be withheld because it read as a memory question, so
+  she answered from saved records while the camera was on. Frames now ride every turn
+  while something is shared.
+- **Sign-in failures fall back locally, once.** An expired subscription or OAuth
+  session now says what is needed (a subscription or API key) and switches the call
+  to the built-in brain on a local model instead of repeating the same failure. The
+  lobby offers the same choice before a call starts.
+- **Screen OCR reads what is actually there.** The Rust OCR organ now works from the
+  original resolution in grayscale with contrast stretched and dark themes flipped,
+  instead of shrinking the picture to 768px and reading light-on-dark as noise.
+
+### Changed
+- **The context chip shows used of total** (`2.9k / 4k`) and colors itself by how full
+  the window is, using Ollama's real loaded context for local models.
+- **History and model probes reuse a live agent connection** instead of starting a
+  second copy of the same CLI every minute. A closed pipe is reported as an agent
+  that restarted, never as a minified SDK error.
+- **A view correction rides the whole call.** When the owner says a description was
+  wrong ("you mixed me and her", "I'm not wearing glasses"), his words are kept and
+  repeated to the model on later view turns instead of being out-argued by its own
+  earlier claim in the history.
+
 ## [0.4.2] - 2026-11-21
 
 ### Added

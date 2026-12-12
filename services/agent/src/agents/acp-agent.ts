@@ -929,7 +929,14 @@ export class AcpAgent implements Agent {
       // rejection to show raw — the supervisor recycles the agent and says so.
       const said = extractAcpError(e);
       if (typeof (e as { code?: unknown } | null)?.code === "number" && !isClosedPipe(e)) {
-        await emit({ type: "error", message: `${labelFor(this.id)}: ${said}`, code: "agent_rejected" });
+        // A sign-in rejection is a decision, not a bug: name what it needs
+        // (a subscription or an API key) instead of only echoing the CLI.
+        const authish = /auth|oauth|subscription|api.?key|sign.?in|login|credential|expired/i.test(said);
+        await emit({
+          type: "error",
+          message: authish ? `${labelFor(this.id)} needs a subscription or an API key to sign in (${said}).` : `${labelFor(this.id)}: ${said}`,
+          code: "agent_rejected",
+        });
       } else {
         throw e; // transport failure / agent died → let the supervisor recycle it
       }

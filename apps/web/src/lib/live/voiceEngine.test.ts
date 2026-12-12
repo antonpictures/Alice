@@ -756,6 +756,19 @@ it("a verdict that comes back after a mute drops the segment acts on nothing", a
   expect(eng.currentPhase()).toBe("speaking");
 });
 
+it("a muted mic commits nothing even when the VAD still fires", async () => {
+  tts.heard = "you can still hear me";
+  const { eng, seen } = gated("gate");
+  Object.assign(eng, { micRms: 0, vad: { pause() {}, start() {} } });
+  eng.setMuted(true);
+  // A start already in flight when mute was pressed still delivers its events.
+  eng.onSpeechStart();
+  for (let i = 0; i < 32; i++) eng.onFrame(frame, true);
+  await eng.onSpeechEnd(second);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(seen.sent).toEqual([]);
+});
+
 it("the agent's own voice through the speakers stays echo, and without the agent the gate asks nothing more", async () => {
   vp.verdicts = [other()]; vp.asked = [];
   const { eng, seen } = gated("gate", "speaking");

@@ -317,12 +317,14 @@ impl SenseAggregator {
         }
     }
 
-    /// The real OCR: alice-vision preprocessing (EXIF-stripped re-encode)
-    /// then tesseract, exactly as the agent's blind-model path does it.
+    /// The real OCR: alice-vision's screen-tuned reader (original resolution,
+    /// grey, contrast-stretched, dark themes flipped) then tesseract. The
+    /// fingerprint still comes from the shared preprocess, so a screen frame
+    /// is OCR'd once per distinct picture.
     pub fn with_real_ocr() -> Self {
         Self::new(Box::new(|bytes: &[u8]| {
             let p = alice_vision::preprocess(bytes).ok()?;
-            let text = alice_vision::ocr_tesseract(&p.png_bytes)?;
+            let text = alice_vision::ocr_screen(bytes)?;
             let text = text.trim();
             if text.is_empty() {
                 return None;

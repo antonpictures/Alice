@@ -80,7 +80,10 @@ export class CameraCapture {
   /** Share a screen / window / tab. `onEnded` fires if the user stops sharing
    *  from the OS/browser chrome (the "Stop sharing" bar). */
   async startScreen(onEnded?: () => void) {
-    this.sampleSize = 1100; // screens carry small text — sample larger than the camera
+    // Screens carry small text: a full desktop shrunk to 1100px turns a terminal
+    // line into a few pixels, which neither OCR nor the model can read. 1600
+    // keeps it legible without making every turn picture enormous.
+    this.sampleSize = 1600;
     this.screenMode = true;
     this.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 3 } }, audio: false });
     this.video.srcObject = this.stream;

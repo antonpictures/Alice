@@ -10,7 +10,12 @@ test("repairs are called out before anything else", () => {
   expect(classifySpeechAct("stop, let me finish")).toBe("repair");
   expect(classifySpeechAct("That's beautiful, you mixed me and her.")).toBe("repair");
   expect(isViewCorrection("you mixed me and her")).toBe(true);
+  expect(isViewCorrection("no im not wearing glasses")).toBe(true);
+  expect(isViewCorrection("I don't have a beard")).toBe(true);
+  expect(isViewCorrection("No, my glasses are not on.")).toBe(true);
+  expect(isViewCorrection("And I have glasses, yes or no?")).toBe(false);
   expect(isViewCorrection("what is that?")).toBe(false);
+  expect(isViewCorrection("I am not sure about that")).toBe(false);
 });
 
 test("questions split by whether they are about the view", () => {

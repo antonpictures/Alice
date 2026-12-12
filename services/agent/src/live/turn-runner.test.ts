@@ -476,8 +476,8 @@ test("a webcam/screen mix-up the owner calls out stays corrected for the rest of
   await runner.runTurn("what is that?", [cam, scr], () => {}, new AbortController().signal);
   const later = asked.slice(mark).find((r) => r.messages.some((m) => m.text?.includes("what is that?")))!;
   const note = later.messages.flatMap((m) => ("text" in m && typeof m.text === "string" ? [m.text] : [])).join("\n");
-  expect(note).toContain("That earlier description was wrong and is not evidence");
-  expect(note).toContain("Trust this turn's labelled pictures and the detection lines");
+  expect(note).toContain('the owner corrected your description of the view, in his words: "you mixed me and her"');
+  expect(note).toContain("do not repeat the corrected claim");
 });
 
 test("a moving shared screen is called moving; a still one is never called a video", async () => {

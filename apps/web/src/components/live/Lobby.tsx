@@ -171,11 +171,28 @@ export function Lobby(props: LobbyProps) {
 
   // Shown before the download too, so nobody fetches the models to only then learn
   // the brain cannot answer yet.
+  // A coding agent that can't sign in must never dead-end the call: say what it
+  // needs, and offer the local brain (the owner's Ollama) in one tap. Never a
+  // silent swap — the button names who answers next.
   const agentNotice = agentGap && (
-    <button onClick={() => { leaveVia("settings"); useUi.getState().openSettingsTab("agents"); }} className={cn(notice("warning", true), "items-center py-1.5 font-medium")}>
-      <Wrench aria-hidden />
-      {agentGap === "install" ? `${agentLabel(boundAgent)} isn't installed. Set it up` : `${agentLabel(boundAgent)} needs a sign-in. Open Settings`}
-    </button>
+    <div className="flex max-w-[22rem] flex-col items-center gap-2">
+      <p className={cn(notice("warning"), "py-1.5 font-medium")}>
+        <Wrench aria-hidden />
+        {agentGap === "install"
+          ? `${agentLabel(boundAgent)} isn't installed.`
+          : `${agentLabel(boundAgent)} needs a subscription or an API key to sign in.`}
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {agentGap === "signin" && (
+          <Button variant="secondary" size="sm" onClick={() => setConversationBind(chatId, null)}>
+            Use Alice locally instead
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={() => { leaveVia("settings"); useUi.getState().openSettingsTab("agents"); }}>
+          Open Settings
+        </Button>
+      </div>
+    </div>
   );
   const keyNotice = keyGap && provDef && (
     <div className="flex w-full max-w-[24rem] flex-col gap-2 rounded-lg bg-secondary p-3 text-left shadow-rim">

@@ -554,6 +554,10 @@ export class VoiceEngine {
 
   // ── user speech ─────────────────────────────────────────────────────────
   private onSpeechStart() {
+    // Mute is authoritative, not just a VAD pause: if a start was already in
+    // flight when the owner muted, its speech event arrives anyway, and a muted
+    // mic must never open a segment. Push to talk is the one deliberate lift.
+    if (this.muted && !this.ptt) return;
     this.segment++;
     this.voicedMs = 0;
     this.interimClass = "unknown";
@@ -621,6 +625,9 @@ export class VoiceEngine {
   }
 
   private onFrame(frame: Float32Array, speech: boolean) {
+    // A muted mic sends nothing, whatever the VAD still delivers: no ASR
+    // frames, no captions, no turn. A push-to-talk hold is the one lift.
+    if (this.muted && !this.ptt) return;
     if (this.player.playing()) this.agentSoundAt = performance.now();
     if (speech && this.cuePlayer?.playing()) this.cuePlayer.flush(0); // never over the user
     // Mic level for the orb (smoothed RMS).
@@ -840,6 +847,13 @@ export class VoiceEngine {
   // `overReply`: said over a paused reply. Talk after it can cut the reply before
   // its words are in, and a sound said over the reply is still never a turn.
   private async onSpeechEnd(audio: Float32Array, final?: Promise<Heard>, verdict?: Verdict, vadEnded = true, voiced = this.voicedMs, overReply = !!this.tentative) {
+    // The matching half of the mute guard above: a segment that began muted (or
+    // a late end from before the pause) is dropped, never transcribed or sent.
+    if (this.muted && !this.ptt) {
+      if (vadEnded) { this.hearing = false; this.segmentLost(); }
+      if (this.phase === "listening") this.setPhase("idle");
+      return;
+    }
     const seg = this.segment;
     if (vadEnded) {
       if (this.echo) {
@@ -1543,7 +1557,19 @@ export class VoiceEngine {
   setMuted(muted: boolean) {
     this.muted = muted;
     if (!this.vad) return;
-    if (muted) { this.clearHold(); this.pending = null; this.streaming = false; this.segmentLost(); this.ring.clear(); this.micRms = 0; this.listen(false).catch(() => { /* */ }); if (this.phase === "listening") this.setPhase("idle"); }
+    if (muted) {
+      this.clearHold();
+      this.pending = null;
+      this.streaming = false;
+      this.segmentLost();
+      this.ring.clear();
+      // Whatever the streaming engine already holds is dropped server-side too,
+      // or its partials would keep arriving for a mic that is shut.
+      this.asr?.reset();
+      this.micRms = 0;
+      this.listen(false).catch(() => { /* */ });
+      if (this.phase === "listening") this.setPhase("idle");
+    }
     else if (!this.gated || this.ptt) this.listen(true).catch(this.micFailed);
   }
 

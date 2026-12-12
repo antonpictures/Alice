@@ -727,12 +727,17 @@ export class LiveSession {
     const key = `${sig.split(":")[0] ?? ""}:${(sig.split(":").slice(1).join(":") || "").trim().slice(0, 60)}`;
     if (key === this.failSig) this.failStreak++;
     else { this.failSig = key; this.failStreak = 1; }
-    if (this.failStreak < 3 || this.fallbackApplied) return;
+    // A sign-in failure is not a flaky turn: three strikes just makes the owner
+    // repeat themselves. One is enough to say what is needed and answer locally.
+    const authish = /auth|oauth|subscription|api.?key|sign.?in|login/i.test(key);
+    if ((!authish && this.failStreak < 3) || this.fallbackApplied) return;
     this.fallbackApplied = true;
+    const who = this.boundId ? agentLabel(this.boundId) : "";
     try {
       const local = await discoverLocalModel();
       if (!local) {
         log.warn("live", `fallback: ${this.failStreak}× "${key.slice(0, 80)}" but no local Ollama model is available`);
+        if (authish) this.send({ t: "sse", event: { type: "status", text: `${who || "That agent"} needs a subscription or an API key, and I found no local model to take over.` } });
         return;
       }
       const wasBound = !!this.boundId;
@@ -740,9 +745,11 @@ export class LiveSession {
       // local model for the rest of this call (settings untouched).
       if (wasBound) await this.applyBind(null, undefined, undefined);
       this.runner.setModelOverride(local);
-      const notice = wasBound
-        ? `That kept failing the same way, so I've switched you to me on this machine (local model ${local.model}). Ask me again.`
-        : `That provider keeps failing the same way, so I've switched to a local model (${local.model}) on this machine. Ask me again.`;
+      const notice = authish
+        ? `${who || "That agent"} needs a subscription or an API key, so I've switched you to me on this machine (local model ${local.model}). Ask me again.`
+        : wasBound
+          ? `That kept failing the same way, so I've switched you to me on this machine (local model ${local.model}). Ask me again.`
+          : `That provider keeps failing the same way, so I've switched to a local model (${local.model}) on this machine. Ask me again.`;
       this.send({ t: "sse", event: { type: "status", text: notice } });
       log.warn("live", `local fallback engaged after ${this.failStreak}× ${key.slice(0, 80)} → ${local.model}`);
     } catch (e) {

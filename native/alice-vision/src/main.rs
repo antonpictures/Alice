@@ -1,5 +1,5 @@
 //! alice-vision CLI:
-//!   alice-vision read [--ocr] < image   → OCR text, or the honest blind note
+//!   alice-vision read [--ocr] [--screen] < image → OCR text, or the honest blind note
 //!   alice-vision process < image        → {fingerprint,width,height,truncated,png_b64}
 //!   alice-vision fingerprint < image    → fingerprint only
 //!
@@ -73,7 +73,10 @@ fn main() -> ExitCode {
             let mut text = String::new();
             let mut used_ocr = false;
             if want_ocr {
-                if let Some(read) = ocr_tesseract(&p.png_bytes) {
+                // --screen: the original resolution and polarity, for a screen
+                // whose small text the 768px chat shrink already destroys.
+                let read = if has_flag(rest, "--screen") { alice_vision::ocr_screen(&bytes) } else { ocr_tesseract(&p.png_bytes) };
+                if let Some(read) = read {
                     if !read.trim().is_empty() {
                         text.push_str("Text read from the picture:\n");
                         text.push_str(read.trim());
