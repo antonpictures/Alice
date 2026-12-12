@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Alice — the SIFTA ant">
+  <title>Alice — SIFTA ant</title>
+  <!-- legs -->
+  <g stroke="#5b9dff" stroke-width="3" stroke-linecap="round">
+    <path d="M30 40 L24 50"/>
+    <path d="M35 41 L33 52"/>
+    <path d="M40 40 L42 51"/>
+    <path d="M27 41 L20 49"/>
+    <path d="M33 42 L28 52"/>
+    <path d="M43 40 L48 49"/>
+  </g>
+  <!-- abdomen, thorax, head -->
+  <ellipse cx="17" cy="36" rx="10.5" ry="7.5" fill="#5b9dff"/>
+  <ellipse cx="33" cy="35" rx="7" ry="5.5" fill="#5b9dff"/>
+  <circle cx="47" cy="33" r="6.5" fill="#5b9dff"/>
+  <!-- amber thorax band: the spark in the swarm -->
+  <path d="M30.5 30.5 L35.5 30.5 L35.5 39.5 L30.5 39.5 Z" fill="#ffb020"/>
+  <!-- eye -->
+  <circle cx="49.5" cy="31.5" r="1.6" fill="#0b0b0c"/>
+  <!-- antennae with amber tips -->
+  <g stroke="#5b9dff" stroke-width="2.6" stroke-linecap="round" fill="none">
+    <path d="M51 28 Q56 20 62 19"/>
+    <path d="M48 27 Q50 18 56 15"/>
+  </g>
+  <circle cx="62" cy="19" r="2.2" fill="#ffb020"/>
+  <circle cx="56" cy="15" r="2.2" fill="#ffb020"/>
+</svg>

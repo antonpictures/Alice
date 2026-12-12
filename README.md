@@ -1,40 +1,55 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.gif" />
-  <img src="assets/logo-light.gif" alt="Companion" width="96" height="96" />
-</picture>
+<img src="assets/alice-ant.svg" alt="Alice — the SIFTA ant" width="112" height="112" />
 
-# Companion
+# ALICE
 
-### The open voice and vision layer for AI agents.
+### SIFTA — Power to the Swarm 🐜⚡
 
-Your AI can think. Companion gives it ears, a mouth, and eyes.
-Bring your own model, or talk to the coding agents you already use, with the whole
-voice loop running on your own machine. An open alternative to ElevenLabs Agents,
-Gemini Live, and OpenAI Realtime.
+One organism, many surfaces: the Talk window, Flow, Dictate, the coding hands —
+all arms of the same Alice, with one shared memory and one voice. She sees your
+screen, hears you, talks back, and writes code on your machine — and proves it
+worked before she says it's done.
 
+Your AI can think. Alice gives it ears, a mouth, eyes, and hands.
+Bring your own model (fully local Ollama works), or talk to the coding agents you
+already use, with the whole voice loop running on your own machine. An open
+alternative to ElevenLabs Agents, Gemini Live, and OpenAI Realtime.
 
 > A personal, heavily modified fork of [OpenLive](https://github.com/katipally/openlive)
-> by Yashwanth Reddy Katipally (Apache-2.0; see NOTICE). The assistant's name is
-> configurable in Settings → General — "Companion" is only the neutral default.
-
-&nbsp;
-[![Download for Linux](https://img.shields.io/badge/Download-Linux-0b0b0c?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/katipally/openlive/releases/latest)
+> by Yashwanth Reddy Katipally (Apache-2.0; see NOTICE). OpenLive's pipeline became
+> Alice's body; the Rust organs, working-folder coding loop, and SIFTA identity are
+> the fork's own work. Her name is configurable in Settings → General.
 
 </div>
 
-## Demo
+## She codes
 
+Alice is driven the way you'd drive her yourself — by talking to her. Receipts
+from a live session (task: *"add a P-pause to the invaders game, then prove it
+with your shell"*):
 
-https://github.com/user-attachments/assets/e5fc3732-55b5-4084-9a8f-2f8ed48041b8
+```
+> Read it first. Then add a pause feature: pressing P pauses and resumes.
+  Edit the real code. After editing, use your shell to check the file.
+● alice        I'm reading invaders.html first.
+● permission   edit invaders.html (+1 -0 lines)            → allowed
+● permission   run in your shell: cd ~/Documents/Alice     → allowed
+…her first edit broke the syntax. She found it with node --check through
+ her own shell, fixed the brace balance, and re-verified. Then she caught
+ the pause/resume loop bug herself and rewrote the file whole.
+Independent check afterwards: syntax OK · pause freezes ·
+resume advances · arrows / shoot / score / lives / restart present.
+```
 
-
-https://github.com/user-attachments/assets/065775b0-0a4a-4adf-8fa7-bcf065e6337f
-
-https://github.com/user-attachments/assets/d53d041c-9e7d-49e6-b838-35060ce9ba44
-
-
+The coding loop underneath is Rust where it counts: a persistent shell
+(`native/alice-shell`, allowlisted, cwd survives between calls, every command
+receipted), a fuzzy edit ladder (`native/alice-actions/src/edit.rs` — exact →
+punctuation-folded → per-line, CRLF-safe), read-before-edit guards, and a
+completeness tripwire that refuses skeleton files ("would go here") before
+approval. The turn loop runs until the work is done — no six-step ceiling —
+and compacts its own history (Rust policy in `alice-harness/context.rs`) when
+the model's window fills. See [How it works](#how-it-works).
 
 ---
 
@@ -46,7 +61,7 @@ the model turn, streaming text-to-speech, and barge-in so you can interrupt. The
 camera and screen on top. Hosted platforms rent you that pipeline by the minute and
 run it on their cloud.
 
-OpenLive is that pipeline, open and local. The listening, the speaking, and the
+Alice is that pipeline, open and local. The listening, the speaking, and the
 watching all run on-device (WebGPU in the app, or native engines on your CPU or GPU). You pick who answers, and anyone works:
 
 - **A model you have a key for.** Anthropic, OpenAI, Google Gemini, xAI, DeepSeek,
@@ -59,7 +74,7 @@ watching all run on-device (WebGPU in the app, or native engines on your CPU or 
   under your own login. Talk to your agent, watch it work, answer its permission
   asks by voice.
 
-Whoever answers, OpenLive is the same thing it has always been: the ears,
+Whoever answers, Alice is the same thing she has always been: the ears,
 mouth, and eyes around it. Nothing you say leaves the machine. The only thing that
 goes out is the final transcript (plus camera or screen frames if you turn them on),
 to whoever answers. Anonymous usage counts are separate, and off in one
