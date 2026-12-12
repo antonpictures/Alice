@@ -134,13 +134,39 @@ test("an exhausted quota, a missing server and a missing key each carry their ow
 }, 30_000);
 
 test("a coding agent with no folder is told so, with the class main hears", async () => {
-  const { ws, started, turn, errors } = connect("fail-folder", { agentId: "codex", cwd: "" });
-  await started;
-  await turn("Hello.");
-  expect(errors().map((e) => e.code)).toEqual(["agent_no_folder"]);
-  expect(brainErrors()).toEqual([{ surface: "call", brain_kind: "acp", brain_id: "codex", class: "agent_no_folder", http_class: "none" }]);
-  expect(allAccepted()).toBe(true);
-  ws.emit("close");
+  // Outside whole-computer mode the folder pick stays mandatory.
+  const prev = process.env.ALICE_FULL_COMPUTER;
+  process.env.ALICE_FULL_COMPUTER = "0";
+  try {
+    const { ws, started, turn, errors } = connect("fail-folder", { agentId: "codex", cwd: "" });
+    await started;
+    await turn("Hello.");
+    expect(errors().map((e) => e.code)).toEqual(["agent_no_folder"]);
+    expect(brainErrors()).toEqual([{ surface: "call", brain_kind: "acp", brain_id: "codex", class: "agent_no_folder", http_class: "none" }]);
+    expect(allAccepted()).toBe(true);
+    ws.emit("close");
+  } finally {
+    if (prev === undefined) delete process.env.ALICE_FULL_COMPUTER; else process.env.ALICE_FULL_COMPUTER = prev;
+  }
+}, 20_000);
+
+test("in whole-computer mode a bound agent starts in the working folder by default", async () => {
+  const prev = process.env.ALICE_FULL_COMPUTER;
+  delete process.env.ALICE_FULL_COMPUTER; // the default: whole-computer on
+  const { realpathSync } = await import("node:fs");
+  try {
+    await setSetting("workspaceRoot", dir);
+    const { ws, started } = connect("whole-default", { agentId: "codex", cwd: "" });
+    await started;
+    // The bind echo reports the folder the agent actually runs in: the
+    // working folder, not "" (which was the agent_no_folder refusal above).
+    const bound = ws.sent.filter((m) => m.t === "bound_state").at(-1);
+    expect(bound?.cwd).toBe(realpathSync.native(dir));
+    expect(bound?.agentId).toBe("codex");
+    ws.emit("close");
+  } finally {
+    if (prev === undefined) delete process.env.ALICE_FULL_COMPUTER; else process.env.ALICE_FULL_COMPUTER = prev;
+  }
 }, 20_000);
 
 test("Stop and camera and screen are told as they happen", async () => {

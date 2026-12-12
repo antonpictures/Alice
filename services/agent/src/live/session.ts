@@ -132,6 +132,9 @@ export class LiveSession {
   // its text far faster than speech, so most barge-ins land after the turn is over.
   private lastReply: { id: string; blocks: MessageBlock[]; byRunner: boolean } | null = null;
   private startup: Promise<void> = Promise.resolve();
+  /** Whole-computer mode (default; ALICE_FULL_COMPUTER=0 opts out): fence at
+   *  /, working folder is the default start — for bound agents too. */
+  private readonly wholeComputer = !["0", "false"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
   private bindEpoch = 0;                      // guards applyBind against re-entrant/overlapping binds
   private expectReplay = false;               // this chat was empty when a resume began → persist recovered turns
   private frameChain: Promise<unknown> = Promise.resolve(); // serialize concurrent `look` frame grabs
@@ -171,7 +174,7 @@ export class LiveSession {
     // default, changeable in Settings), while relatives naming a home folder
     // ("Desktop/Pong") still resolve from home and absolute paths anywhere
     // work. Picking a folder moves the relative start point; the fence stays /.
-    const wholeComputer = !["0", "false"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
+    const wholeComputer = this.wholeComputer;
     this.toolSession = {
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
       openUrl: (url) => this.bridge("open_url", url),
@@ -581,7 +584,18 @@ export class LiveSession {
     if (epoch !== this.bindEpoch) return;
     // Canonical, per-chat→global — the SAME resolution the agent spawns in, so the
     // rebuild guard below and History grouping stay consistent.
-    const effectiveCwd = this.chatId ? agentCwd(this.chatId) : "";
+    let effectiveCwd = this.chatId ? agentCwd(this.chatId) : "";
+    // Whole-computer mode: a bound agent (Codex, OpenCode, …) starts in the
+    // working folder when no folder was picked — the same default the
+    // built-in brain gets — instead of refusing to start. Persisted per-chat
+    // so History grouping and the agent's own on-disk session resume agree
+    // on the folder. Outside whole-computer mode there is no fallback: the
+    // folder pick stays mandatory there.
+    if (!effectiveCwd && id && this.chatId && this.wholeComputer) {
+      effectiveCwd = resolveWorkspaceRoot();
+      await setSetting(`agentCwd:${this.chatId}`, effectiveCwd);
+      if (epoch !== this.bindEpoch) return;
+    }
     // Stamp the session's agent + workspace so the History sidebar can file it
     // under agent → workspace → session.
     if (this.chatId) await setChatContext(this.chatId, id, effectiveCwd, agentChanged);
