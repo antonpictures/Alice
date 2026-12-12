@@ -210,6 +210,12 @@ fn probe(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
 
 fn play(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
     if !cfg.dry_run {
+        // Fail loud, before touching any window: without the Accessibility
+        // grant macOS drops every posted key in silence, which otherwise
+        // looks exactly like playing — deciding forever, ship frozen.
+        platform::guard_injection().map_err(|e| {
+            format!("{e} [alice-play posts keys as the app that launched it — grant Accessibility to THAT app (Terminal when run from a terminal window)]")
+        })?;
         window::activate(win.id)?;
     }
     let knobs = Knobs {
@@ -280,11 +286,22 @@ fn play(cfg: &Cfg, win: &WindowInfo) -> Result<(), String> {
                 Some(k) => {
                     if keys.dir.map(|(h, _)| h) != Some(k) {
                         keys.release_dir();
-                        if control::key_down(k).is_ok() {
-                            keys.inputs += 1;
+                        match control::key_down(k) {
+                            Ok(()) => {
+                                keys.inputs += 1;
+                                keys.dir = Some((k, tick + MAX_HOLD));
+                            }
+                            Err(e) => {
+                                // Not held: retry next tick, and say so (throttled).
+                                if tick.duration_since(last_err_log) > Duration::from_secs(2) {
+                                    eprintln!("key_down {k}: {e}");
+                                    last_err_log = tick;
+                                }
+                            }
                         }
+                    } else {
+                        keys.dir = Some((k, tick + MAX_HOLD));
                     }
-                    keys.dir = Some((k, tick + MAX_HOLD));
                 }
             }
             if action.fire && keys.space_until.is_none() {
