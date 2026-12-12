@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertCircle, ArrowDown, Brain, Check, ChevronRight, Copy, Download, Image as ImageIcon, Keyboard, ListTodo, Loader2, PanelRightClose } from "lucide-react";
+import { AlertCircle, Brain, Check, ChevronRight, Copy, Download, Image as ImageIcon, Keyboard, ListTodo, Loader2, PanelRightClose, Rabbit } from "lucide-react";
 import { useChat, type ChatMsg, type Part } from "@/lib/chatStore";
 import { usePresence } from "@/lib/usePopIn";
 import { useLiveStore } from "@/lib/live/liveStore";
@@ -132,7 +132,7 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
               transition={{ ...smooth, opacity: fade }}
               className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
               <Button size="sm" onClick={toLatest} className="pointer-events-auto border-hairline shadow-pop surface-float">
-                <ArrowDown /> Jump to latest
+                <Rabbit /> Down the rabbit hole
               </Button>
             </motion.div>
           )}
