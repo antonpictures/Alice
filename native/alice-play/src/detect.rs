@@ -288,22 +288,42 @@ fn scan(bitmap: &Bitmap, canvas: Option<Rect>) -> GameState {
         }
     }
 
-    // The ship first. With a canvas, its geometry is known exactly: it lives
-    // near the floor (player.y = 575 of 640) and is 44 canvas px wide. Both
-    // checks together make a chrome blob unable to pass as the ship.
-    let ships = components(&codes, w, h, Class::Ship);
+    // The ship first. With a canvas its geometry is exact: bottom ~18% of
+    // the field, 44 canvas px wide. Its colour is NOT: the canvas carries a
+    // heavy inset vignette right where the ship sits, darkening `#9fffaa`
+    // until nearest-palette says Barrier (the live run reported barriers:5
+    // for a game with four) or drops it out of the palette altogether. So in
+    // that bottom band read the ship by its green shape, not by class.
     let ship = match canvas {
         Some(c) => {
             let s = (c.width() as f32 / 960.0).max(0.05);
-            let floor = c.y0 as f32 + c.height() as f32 * 0.70;
-            ships
+            let floor_f = c.y0 as f32 + c.height() as f32 * 0.82;
+            let floor = (floor_f.ceil() as usize).clamp(c.y0, c.y1);
+            let mut mask = vec![0u8; w * h];
+            for row in floor..c.y1 {
+                for x in c.x0..c.x1 {
+                    let i = (row * w + x) * 4;
+                    let (r, g, b) =
+                        (i32::from(rgba[i]), i32::from(rgba[i + 1]), i32::from(rgba[i + 2]));
+                    if g >= 90 && r >= 40 && b >= 40 && g - r >= 20 && g - b >= 20 {
+                        mask[row * w + x] = code(Class::Ship);
+                    }
+                }
+            }
+            components(&mask, w, h, Class::Ship)
                 .into_iter()
                 .filter(|b| {
-                    b.cy >= floor && b.width() >= 0.5 * 44.0 * s && b.width() <= 1.6 * 44.0 * s
+                    b.cy >= floor_f
+                        && b.width() >= 0.5 * 44.0 * s
+                        && b.width() <= 1.6 * 44.0 * s
                 })
                 .max_by_key(|b| b.area)
         }
-        None => ships.iter().filter(|b| b.area >= 120).max_by_key(|b| b.area).copied(),
+        None => components(&codes, w, h, Class::Ship)
+            .iter()
+            .filter(|b| b.area >= 120)
+            .max_by_key(|b| b.area)
+            .copied(),
     };
     let scale = canvas
         .map(|c| (c.width() as f32 / 960.0).max(0.05))
@@ -515,5 +535,38 @@ mod tests {
         assert_eq!(st.canvas, Some(Rect { x0: 122, y0: 102, x1: 1079, y1: 699 }));
         assert!(st.ship.is_none(), "a game-over screen has no ship");
         assert!(st.aliens.is_empty());
+    }
+
+    #[test]
+    fn vignette_darkened_ship_is_still_the_ship() {
+        // The live frame showed a visible ship but `ship:null` and barriers:5
+        // for a four-barrier game: the inset vignette darkened the ship into
+        // the barrier colour, so nearest-palette lost it.
+        let mut v = Vec::with_capacity(1200 * 800 * 4);
+        for _ in 0..1200 * 800 {
+            v.extend_from_slice(&[8, 13, 24, 255]);
+        }
+        fn put(v: &mut Vec<u8>, x: usize, y: usize, w: usize, h: usize, rgb: [u8; 3]) {
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    let i = (yy * 1200 + xx) * 4;
+                    v[i..i + 3].copy_from_slice(&rgb);
+                }
+            }
+        }
+        put(&mut v, 120, 100, 960, 1, [57, 58, 80]);
+        put(&mut v, 120, 699, 960, 1, [57, 58, 80]);
+        put(&mut v, 120, 100, 1, 600, [57, 58, 80]);
+        put(&mut v, 1079, 100, 1, 600, [57, 58, 80]);
+        put(&mut v, 400, 500, 60, 40, [146, 221, 145]); // barrier, above the band
+        put(&mut v, 680, 675, 44, 28, [100, 160, 110]); // vignette-darkened ship
+
+        let st = detect_game(&Bitmap {
+            rgba: v,
+            shot: Shot::new(ScreenPoint::new(0.0, 0.0), 1.0, 1200, 800),
+        });
+        let ship = st.ship.expect("ship");
+        assert!((ship.cx - 702.0).abs() < 3.0, "ship cx {}", ship.cx);
+        assert!((ship.cy - 689.0).abs() < 3.0, "ship cy {}", ship.cy);
     }
 }
