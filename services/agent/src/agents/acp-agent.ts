@@ -438,12 +438,12 @@ export class AcpAgent implements Agent {
   /** Surface the agent's modes + config options (from session/new|load) to the UI. */
   private reportMeta(r: { modes?: SessionModeState | null; configOptions?: SessionConfigOption[] | null; models?: LegacyModels | null }) {
     if (r.modes) {
-      this.meta = { ...this.meta, modes: r.modes.availableModes.map((m) => ({ id: m.id, name: m.name })), currentModeId: r.modes.currentModeId ?? null };
+      this.meta = { ...this.meta, modes: dedupeById(r.modes.availableModes.map((m) => ({ id: m.id, name: m.name }))), currentModeId: r.modes.currentModeId ?? null };
     }
     // Gemini and Kiro list models as session state, not a `model` config option.
     if (r.models?.availableModels?.length) {
       this.legacyModels = true;
-      this.meta = { ...this.meta, models: r.models.availableModels.map((m) => ({ id: m.modelId, name: m.name || m.modelId })), currentModelId: r.models.currentModelId ?? null };
+      this.meta = { ...this.meta, models: dedupeById(r.models.availableModels.map((m) => ({ id: m.modelId, name: m.name || m.modelId }))), currentModelId: r.models.currentModelId ?? null };
     }
     this.applyConfig(r.configOptions);
     this.opts.onMeta?.(this.meta);
@@ -1015,14 +1015,22 @@ export function sessionsFromAcp(list: SessionInfo[]): AgentSession[] {
   }));
 }
 
+/** First occurrence wins per id. Agents repeat entries (Kiro lists its
+ *  "Auto" model twice in session state), and the picker would render the
+ *  same row — both checked — for every duplicate. */
+function dedupeById<T extends { id: string }>(list: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
+}
+
 /** Flatten ACP select options (which may be flat or grouped) into {id,name}. */
-function flattenSelect(opts: unknown): { id: string; name: string }[] {
+export function flattenSelect(opts: unknown): { id: string; name: string }[] {
   const out: { id: string; name: string }[] = [];
   for (const o of (Array.isArray(opts) ? opts : []) as Array<Record<string, unknown>>) {
     if (o && typeof o.value === "string") out.push({ id: o.value, name: typeof o.name === "string" ? o.name : o.value });
     else if (o && Array.isArray(o.options)) out.push(...flattenSelect(o.options));
   }
-  return out;
+  return dedupeById(out);
 }
 
 /** Pull a human-readable message out of an ACP/JSON-RPC error — agents often nest

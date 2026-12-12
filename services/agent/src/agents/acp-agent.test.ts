@@ -29,7 +29,7 @@ vi.mock("@companion/shared/node", async (importOriginal) => {
 const wslFake = vi.hoisted(() => ({ host: null as { distro: string; path: string; bins: Record<string, string> } | null, mirrored: false, untranslatable: false }));
 const adapter = vi.hoisted(() => ({ command: undefined as string | undefined, off: undefined as string | undefined, wsl: undefined as string | undefined }));
 
-const { AcpAgent, commandsFromAcp, isAdvertised, optionFromAcp, sessionsFromAcp } = await import("./acp-agent.ts");
+const { AcpAgent, commandsFromAcp, flattenSelect, isAdvertised, optionFromAcp, sessionsFromAcp } = await import("./acp-agent.ts");
 
 const cwd = mkdtempSync(join(tmpdir(), "acp-agent-test-"));
 const live: { dispose(): Promise<void> }[] = [];
@@ -107,6 +107,22 @@ test("a boolean option is set with a typed boolean and reads back as a switch", 
   await a.setOption("fast", "true");
   assert.equal(fast().currentId, "true");
 }, 20_000);
+
+test("duplicate model ids from the agent collapse to one row (Kiro's double Auto)", () => {
+  // Kiro lists its Auto model twice in session state; grouped config options
+  // can repeat ids the same way. First occurrence wins, order preserved.
+  assert.deepEqual(
+    flattenSelect([
+      { value: "auto", name: "Auto" },
+      { value: "auto", name: "Auto" },
+      { name: "group", options: [{ value: "auto", name: "Auto" }, { value: "m1", name: "Model 1" }] },
+    ]),
+    [
+      { id: "auto", name: "Auto" },
+      { id: "m1", name: "Model 1" },
+    ],
+  );
+});
 
 test("session/list pages through the cursor, newest first, capped", async () => {
   const { a, metas } = agent({ connectOnly: true });
