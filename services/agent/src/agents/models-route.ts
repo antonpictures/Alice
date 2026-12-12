@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
 import { getSetting } from "@companion/db";
 import { widenedPath, wslHostFor } from "@companion/shared/node";
-import { AcpAgent, servingAgent } from "./acp-agent.js";
+import { AcpAgent, isClosedPipe, servingAgent } from "./acp-agent.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type AgentId } from "./index.js";
 import type { AgentMeta, AgentSession } from "./types.js";
 import { log } from "../log.js";
@@ -32,7 +32,31 @@ interface Models {
 const cache = new Map<AgentId, { at: number; models: Models }>();
 const inflight = new Map<AgentId, Promise<Models>>();
 
+function modelsFromMeta(meta: AgentMeta): Models {
+  const effort = meta.options.find((o) => o.category === "thought_level") ?? null;
+  return {
+    models: meta.models,
+    currentModelId: meta.currentModelId,
+    effort: effort && { id: effort.id, label: effort.label, values: effort.values, currentId: effort.currentId },
+  };
+}
+
+/** Wait (bounded) for a just-selected conversation to finish starting: a second
+ *  copy spawned in that window is what closes its stream. */
+async function waitReady(a: AcpAgent, ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (!a.isAlive && !a.isClosed && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+  return a.isAlive;
+}
+
 async function probe(id: AgentId): Promise<Models> {
+  // A conversation for this agent already exists: read its handshake metadata
+  // instead of starting a second copy of the CLI just to ask the same question.
+  const live = servingAgent(id);
+  if (live) {
+    if (await waitReady(live, PROBE_MS)) return modelsFromMeta(live.metaNow);
+    return cache.get(id)?.models ?? modelsFromMeta(live.metaNow);
+  }
   const seen: AgentMeta[] = [];
   const agent = new AcpAgent(id, async () => PERMISSION_CANCELLED, {
     cwd: flowAgentCwd(),
@@ -43,13 +67,9 @@ async function probe(id: AgentId): Promise<Models> {
   const bell = setTimeout(() => ac.abort(), PROBE_MS);
   try {
     await agent.start(ac.signal);
-    const meta = seen.at(-1);
-    const effort = meta?.options.find((o) => o.category === "thought_level") ?? null;
-    return {
-      models: meta?.models ?? [],
-      currentModelId: meta?.currentModelId ?? null,
-      effort: effort && { id: effort.id, label: effort.label, values: effort.values, currentId: effort.currentId },
-    };
+    return modelsFromMeta(seen.at(-1) ?? {
+      models: [], currentModelId: null, modes: [], currentModeId: null, options: [], commands: [], resumeAcrossRestart: true,
+    });
   } finally {
     clearTimeout(bell);
     try { await agent.dispose(); } catch { /* it is going away either way */ }
@@ -74,7 +94,7 @@ agentRoutes.get("/models", async (c) => {
     return c.json(models);
   } catch (e) {
     log.error("agents", `models(${id}):`, e);
-    return c.json({ error: e instanceof Error ? e.message : "the agent did not start" }, 502);
+    return c.json({ error: friendlyProbeError(e) }, 502);
   }
 });
 
@@ -82,10 +102,13 @@ agentRoutes.get("/models", async (c) => {
 // the models probe: initialize only (no session is made), cached, one probe per
 // agent at a time. An agent that is not on PATH is never spawned, since `npx -y`
 // would download an adapter for a CLI the user doesn't have.
-const LIST_CACHE_MS = 60_000;
+// Minutes, not a minute: each miss starts a whole CLI, and History's poll asks
+// for every agent. A new CLI session shows up on the next window focus anyway.
+const LIST_CACHE_MS = 5 * 60_000;
+const LIST_RETRY_MS = 60_000; // a failing agent gets quiet for a minute, then one more try
 const LIST_MAX = 60;
 type Listed = { supported: boolean; sessions: AgentSession[] };
-const listCache = new Map<AgentId, { at: number; listed: Listed }>();
+const listCache = new Map<AgentId, { at: number; listed: Listed; ttl?: number }>();
 const listInflight = new Map<AgentId, Promise<Listed>>();
 
 async function onPath(bin: string): Promise<boolean> {
@@ -97,10 +120,12 @@ async function onPath(bin: string): Promise<boolean> {
 
 async function listProbe(id: AgentId): Promise<Listed> {
   // A conversation is already bound to this agent: ask its live connection
-  // instead of spawning a second copy of the CLI every minute just to list
-  // sessions. Never during a turn — the connection belongs to that request.
+  // instead of spawning a second copy of the CLI. Never spawn a second copy
+  // while one exists, even mid-turn or mid-start: that copy is what closes the
+  // stream the conversation is reading. While it is busy, serve the last list.
   const live = servingAgent(id);
-  if (live && !live.busy) {
+  if (live && (!live.isAlive || live.busy)) return listCache.get(id)?.listed ?? { supported: false, sessions: [] };
+  if (live) {
     // The live connection owes this route nothing: a wedged request must not
     // hold the history poll, so it answers empty instead.
     const sessions = await Promise.race([
@@ -137,7 +162,7 @@ agentRoutes.get("/sessions", async (c) => {
   const id = c.req.query("agent")?.trim() ?? "";
   if (!isAgentId(id)) return c.json({ error: "unknown agent" }, 400);
   const hit = listCache.get(id);
-  if (hit && Date.now() - hit.at < LIST_CACHE_MS) return c.json(hit.listed);
+  if (hit && Date.now() - hit.at < (hit.ttl ?? LIST_CACHE_MS)) return c.json(hit.listed);
   let run = listInflight.get(id);
   if (!run) {
     run = listProbe(id)
@@ -149,6 +174,17 @@ agentRoutes.get("/sessions", async (c) => {
     return c.json(await run);
   } catch (e) {
     log.warn("agents", `sessions(${id}):`, e);
-    return c.json({ error: e instanceof Error ? e.message : "the agent did not start" }, 502);
+    // One minute of quiet, not a respawn on every poll.
+    listCache.set(id, { at: Date.now(), listed: { supported: false, sessions: [] }, ttl: LIST_RETRY_MS });
+    return c.json({ error: e instanceof Error ? friendlyProbeError(e) : "the agent did not start" }, 502);
   }
 });
+
+/** A probe's own transport failure is not something the owner can act on, and
+ *  the minified SDK text ("v: WritableIterable is closed") reads like a crash.
+ *  Say what actually happened; the detail is in the log. */
+function friendlyProbeError(e: unknown): string {
+  return isClosedPipe(e)
+    ? "The agent's connection closed while I was asking it. Wait a moment and try again."
+    : e instanceof Error ? e.message : String(e);
+}

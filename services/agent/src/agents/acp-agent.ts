@@ -163,10 +163,13 @@ function adapterFor(id: AgentId, cwd?: string): { command: string; args: string[
 // same CLI: a second copy is seconds of work every minute, and for an agent
 // with a shared daemon it can close the stream the live session is reading.
 const serving = new Map<AgentId, Set<AcpAgent>>();
+/** The newest conversation instance for `id`, starting or ready. A probe must
+ *  keep out whenever one exists: a second copy of the same CLI can close the
+ *  stream the conversation is reading (a shared daemon serves one client). */
 export function servingAgent(id: AgentId): AcpAgent | null {
   const set = serving.get(id);
   if (!set) return null;
-  for (const a of [...set].reverse()) if (a.isAlive) return a;
+  for (const a of [...set].reverse()) if (!a.isClosed) return a;
   return null;
 }
 
@@ -181,8 +184,12 @@ export class AcpAgent implements Agent {
   private turnEmit: Emit | null = null;
   private alive = false;
   get isAlive(): boolean { return this.alive; }
+  private closed = false;
+  get isClosed(): boolean { return this.closed; }
   /** A prompt is in flight: the connection is the turn's, so a probe keeps out. */
   busy = false;
+  /** The agent's current model/mode/option list, as the last handshake left it. */
+  get metaNow(): AgentMeta { return this.meta; }
   private supportsImages = false; // agent accepts image content blocks (camera/screen frames)
   private sentPreamble = false;   // the voice+vision context is sent once per session
   private meta: AgentMeta = { models: [], currentModelId: null, modes: [], currentModeId: null, options: [], commands: [], resumeAcrossRestart: true };
@@ -212,6 +219,15 @@ export class AcpAgent implements Agent {
 
   constructor(id: AgentId, private askPermission: AskPermission, private opts: AcpOpts = {}) {
     this.id = id;
+    // Registered from the moment it exists, not when its child spawns: selecting
+    // an agent starts a conversation while the models probe is still asking, and
+    // a second copy spawned in that window is what closes the stream. Probes are
+    // short-lived copies, never conversations, so they never register.
+    if (!opts.probe) {
+      const set = serving.get(id) ?? new Set<AcpAgent>();
+      set.add(this);
+      serving.set(id, set);
+    }
   }
 
   seed(history: Message[]) {
@@ -308,6 +324,10 @@ export class AcpAgent implements Agent {
         : new ClassedError(`Couldn't run "${cfg.command}": ${e.message}. Is ${labelFor(this.id)} installed?`, "agent_start_failed")));
       child.once("exit", (code) => {
         this.alive = false;
+        // A dead child serves nobody: the next probe may start its own copy
+        // instead of asking a corpse (a live session restarts into a new one).
+        this.closed = true;
+        serving.get(this.id)?.delete(this);
         exitCode = code;
         if (!ready) reject(exitFailure(this.id, code, stderr, cfg.command));
         else if (code) log.error(`agent:${this.id}`, `${cfg.command} exited ${code}`);
@@ -317,12 +337,6 @@ export class AcpAgent implements Agent {
 
     await Promise.race([new Promise<void>((r) => child.once("spawn", () => r())), died]);
     this.alive = true;
-    // A probe is a short-lived copy, not a conversation: only real ones serve.
-    if (!this.opts.probe) {
-      const set = serving.get(this.id) ?? new Set<AcpAgent>();
-      set.add(this);
-      serving.set(this.id, set);
-    }
 
     const stream = ndJsonStream(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>);
     this.conn = this.clientApp().connect(stream).agent;
@@ -914,7 +928,7 @@ export class AcpAgent implements Agent {
       // "write after end", sometimes as a JSON-RPC error. That is not a
       // rejection to show raw — the supervisor recycles the agent and says so.
       const said = extractAcpError(e);
-      if (typeof (e as { code?: unknown } | null)?.code === "number" && !/writable|closed|write after end|EPIPE/i.test(said)) {
+      if (typeof (e as { code?: unknown } | null)?.code === "number" && !isClosedPipe(e)) {
         await emit({ type: "error", message: `${labelFor(this.id)}: ${said}`, code: "agent_rejected" });
       } else {
         throw e; // transport failure / agent died → let the supervisor recycle it
@@ -954,6 +968,7 @@ export class AcpAgent implements Agent {
   async dispose(): Promise<void> {
     this.alive = false;
     this.busy = false;
+    this.closed = true;
     serving.get(this.id)?.delete(this);
     this.turnEmit = null;
     this.terminals.disposeAll(); // hosted commands die with the session
@@ -1095,6 +1110,13 @@ export function flattenSelect(opts: unknown): { id: string; name: string }[] {
 /** Pull a human-readable message out of an ACP/JSON-RPC error — agents often nest
  *  the provider's real error JSON inside `data.message` (e.g. Codex's model/version
  *  rejection hidden under a generic "Internal error"). */
+/** The transport died under the agent ("v: WritableIterable is closed" from a
+ *  bundled SDK, "write after end", EPIPE), whatever shape it arrives in. This is
+ *  never the agent's opinion of the request: it means the pipe to it is gone. */
+export function isClosedPipe(e: unknown): boolean {
+  return /writable\s*iterable|write after end|EPIPE|stream is closed|writable stream/i.test(extractAcpError(e));
+}
+
 function extractAcpError(e: unknown): string {
   const err = e as { message?: string; data?: { message?: string } } | null;
   const raw = typeof err?.data?.message === "string" ? err.data.message

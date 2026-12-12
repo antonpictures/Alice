@@ -22,6 +22,7 @@ import { resolveWorkspaceRoot } from "./workspace.js";
 import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
 import { hostedBy } from "../agents/mcp-config.js";
+import { isClosedPipe } from "../agents/acp-agent.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
 import { emitFact, type AgentFactProps } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent, type PermissionOutcome } from "../telemetry/facts.js";
@@ -706,8 +707,12 @@ export class LiveSession {
       })
       .catch((e) => {
         if (this.closed) return;
-        const text = String((e as Error)?.message ?? e);
-        const event = { type: "error" as const, message: startReasonOf(e) ? text : `Couldn't start ${id}: ${text}`, code: classifyError(e, "agent_start_failed") };
+        // A closed pipe is a transport accident, not an install problem: the
+        // minified SDK text ("v: WritableIterable is closed") helps nobody.
+        const text = isClosedPipe(e)
+          ? `${agentLabel(id)}'s connection closed while starting. Try again.`
+          : String((e as Error)?.message ?? e);
+        const event = { type: "error" as const, message: startReasonOf(e) || isClosedPipe(e) ? text : `Couldn't start ${id}: ${text}`, code: classifyError(e, "agent_start_failed") };
         this.send({ t: "sse", event });
         reportTurnError("call", this.brain(), { ...event, startReason: startReasonOf(e) });
         void this.noteTurnFailure(`${event.code}:${event.message}`).catch(() => {});
