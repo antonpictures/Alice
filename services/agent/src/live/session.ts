@@ -9,6 +9,7 @@ import type { Approve, Emit, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
 import { NOT_APPROVED } from "../capabilities/approval.js";
+import { loadAlwaysAllowed, rememberAlwaysAllowed } from "./always-allow.js";
 import { offerOf, ToolSet } from "../capabilities/dispatch.js";
 import { bridgedDevice, DEVICE_TIMEOUT_MS } from "../capabilities/device.js";
 import { computer } from "../computer/helper.js";
@@ -196,16 +197,21 @@ export class LiveSession {
     };
     this.tools = this.callTools();
     this.approve = (() => {
-      // "Always allow" remembers a tool for the rest of this call only: a
-      // reconnect starts clean, so a yes never outlives the conversation.
-      const alwaysAllowed = new Set<string>();
+      // "Always allow" is remembered permanently (settings), not for this
+      // call only: a yes the owner gave on Monday is still hers on Tuesday.
+      // Seeded from disk here; new always-allows are written back at once.
+      const alwaysAllowed = loadAlwaysAllowed();
       return async ({ tool, args, ctx }, signal) => {
         if (!tool.confirm) return {};
         if (alwaysAllowed.has(tool.name)) return {};
         if (signal.aborted) return { block: true, reason: "cancelled" };
         const id = await this.askPermission(`OpenLive wants to ${tool.confirm(args, ctx)}. Allow it?`, ALLOW_OR_DENY);
         if (id === "allow") return {};
-        if (id === "allow_always") { alwaysAllowed.add(tool.name); return {}; }
+        if (id === "allow_always") {
+          alwaysAllowed.add(tool.name);
+          void rememberAlwaysAllowed(tool.name).catch(() => { /* disk is best effort */ });
+          return {};
+        }
         return { block: true, reason: NOT_APPROVED };
       };
     })();
