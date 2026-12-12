@@ -86,6 +86,9 @@ agent()
     }
     if (first.includes("[launch]")) { await text(p.sessionId, JSON.stringify([process.env.INITIAL_AGENT_MODE ?? null, JSON.parse(process.env.CODEX_CONFIG ?? "{}")["features.shell_tool"] ?? null])); return { stopReason: "end_turn" }; }
     if (first.includes("[mcp]")) { await text(p.sessionId, JSON.stringify(servers.map((s) => s.name))); return { stopReason: "end_turn" }; }
+    // Slow prompt: still busy when Alice-side already gave up on it (barge-in
+    // race probe). The echo lands late, so receipt order proves serialization.
+    if (first.includes("[slow]")) await new Promise((r) => setTimeout(r, 1200));
     await text(p.sessionId, JSON.stringify(p.prompt.map((b) => b.text ?? b.type)));
     return { stopReason: "end_turn" };
   })

@@ -841,7 +841,27 @@ export class AcpAgent implements Agent {
     return this.prompt(prompt, emit, signal);
   }
 
+  /** Serialises session/prompt calls: a barge-in settles Alice-side at once
+   *  (the supervisor stops waiting), but the agent may still be unwinding
+   *  its cancel — firing the queued turn into the same session then earns
+   *  "Session already has an active ACP prompt" and that turn (frames and
+   *  all) is lost. Chain behind the previous prompt; bound the wait so a
+   *  wedged agent can't wedge the queue forever. */
+  private promptTail: Promise<void> = Promise.resolve();
+
   private async prompt(prompt: ContentBlock[], emit: Emit, signal: AbortSignal): Promise<void> {
+    const prev = this.promptTail;
+    let release: () => void = () => {};
+    this.promptTail = new Promise<void>((r) => { release = r; });
+    try {
+      await Promise.race([prev, new Promise((r) => setTimeout(r, 20_000))]);
+      await this.promptNow(prompt, emit, signal);
+    } finally {
+      release();
+    }
+  }
+
+  private async promptNow(prompt: ContentBlock[], emit: Emit, signal: AbortSignal): Promise<void> {
     if (!this.conn) return;
     this.turnEmit = emit;
     const onAbort = () => {

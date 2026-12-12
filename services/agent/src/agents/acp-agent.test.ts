@@ -124,6 +124,24 @@ test("duplicate model ids from the agent collapse to one row (Kiro's double Auto
   );
 });
 
+test("a barge-in queued turn waits for the busy prompt to settle instead of colliding with it", async () => {
+  const { a } = agent();
+  await a.start(new AbortController().signal);
+  const order: string[] = [];
+  const collect = (e: { type: string; text?: string }) => { if (e.type === "text_delta" && e.text) order.push(e.text); };
+  const ac = new AbortController();
+  const first = a.runTurn({ text: "[slow] first", frames: [] }, collect, ac.signal);
+  await new Promise((r) => setTimeout(r, 150));
+  ac.abort(); // barge-in: Alice-side the turn is over, agent-side it's still unwinding
+  const second = a.runTurn({ text: "second", frames: [] }, collect, new AbortController().signal);
+  await Promise.allSettled([first, second]);
+  await a.dispose();
+  // The slow first echo lands BEFORE the second prompt is even sent — no
+  // "already has an active prompt" rejection, no lost turn.
+  const joined = order.join("");
+  assert.ok(joined.indexOf("first") >= 0 && joined.indexOf("second") > joined.indexOf("first"), `echo order: ${joined}`);
+}, 20_000);
+
 test("session/list pages through the cursor, newest first, capped", async () => {
   const { a, metas } = agent({ connectOnly: true });
   await a.start(new AbortController().signal);
