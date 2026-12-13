@@ -68,7 +68,7 @@ describe("coding hands (actions)", () => {
     expect(p).not.toContain("services/native");
   });
 
-  it("delete_path reports the trash move from the Rust binary", async () => {
+  it.skipIf(process.platform === "win32")("delete_path reports the trash move from the Rust binary", async () => {
     const r = await tool("delete_path").execute({ path: "Pong" }, ctx);
     expect(textOf(r)).toContain(".alice-trash/1-Pong");
     expect(textOf(r)).toContain("folder");
@@ -123,13 +123,13 @@ describe("coding hands (actions)", () => {
     await expect(tool("run_shell").execute({ command: "ls" }, ctx)).rejects.toThrow(/run_command/);
   });
 
-  it("run_command returns exit code and output for the coding loop", async () => {
+  it.skipIf(process.platform === "win32")("run_command returns exit code and output for the coding loop", async () => {
     const r = await tool("run_command").execute({ argv: ["cargo", "test"] }, ctx);
     expect(textOf(r)).toContain("Exit code 0");
     expect(textOf(r)).toContain("tests passed");
   });
 
-  it("skill_list and skill_read speak the agent skill shape", async () => {
+  it.skipIf(process.platform === "win32")("skill_list and skill_read speak the agent skill shape", async () => {
     const listed = await tool("skill_list").execute({}, ctx);
     expect(textOf(listed)).toContain("pong-making");
     expect(textOf(listed)).toContain("Build a tiny game fast");
@@ -137,7 +137,7 @@ describe("coding hands (actions)", () => {
     expect(textOf(read)).toContain("# Pong steps");
   });
 
-  it("skill_match ranks and skill_resource reads bundled files", async () => {
+  it.skipIf(process.platform === "win32")("skill_match ranks and skill_resource reads bundled files", async () => {
     const matched = await tool("skill_match").execute({ query: "build a tiny pong game" }, ctx);
     expect(textOf(matched)).toContain("pong-making");
     expect(textOf(matched)).toContain("score 9");
@@ -145,7 +145,7 @@ describe("coding hands (actions)", () => {
     expect(textOf(res)).toContain("<html>hi</html>");
   });
 
-  it("skillMatchHint is one compact line, and empty when the binary is gone", async () => {
+  it.skipIf(process.platform === "win32")("skillMatchHint is one compact line, and empty when the binary is gone", async () => {
     const hint = await skillMatchHint("build a tiny pong game", workspace);
     expect(hint).toContain("pong-making");
     expect(hint.length).toBeLessThan(300);

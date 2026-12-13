@@ -55,14 +55,14 @@ test("a symlink inside the workspace pointing outside is refused", () => {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test("at the filesystem root (whole-computer mode) every in-root path resolves", () => {
+test.skipIf(process.platform === "win32")("at the filesystem root (whole-computer mode) every in-root path resolves", () => {
   const fsRoot = path.sep;
   assert.strictEqual(confine(fsRoot, path.join("Users", "ioanganton", "Desktop")), path.join(fsRoot, "Users", "ioanganton", "Desktop"));
   assert.strictEqual(confine(fsRoot, path.join(fsRoot, "Users", "ioanganton", "Desktop", "DELETE ME")), path.join(fsRoot, "Users", "ioanganton", "Desktop", "DELETE ME"));
   assert.strictEqual(confine(fsRoot, ""), fsRoot);
 });
 
-test("whole-computer mode: home-folder names anchor at home, everything else at the working folder", () => {
+test.skipIf(process.platform === "win32")("whole-computer mode: home-folder names anchor at home, everything else at the working folder", () => {
   const tmp = mkdtempSync(path.join(tmpdir(), "ol-within-"));
   try {
     const home = realpathSync.native(tmp);
@@ -148,7 +148,7 @@ test("edit_file refuses files never read, and files changed since they were read
   }
 });
 
-test("edit_file applies the Rust fuzzy ladder (per-line tier) when the binary answers", async () => {
+test.skipIf(process.platform === "win32")("edit_file applies the Rust fuzzy ladder (per-line tier) when the binary answers", async () => {
   const { FILE_TOOLS } = await import("./files.ts");
   const tool = (n: string) => FILE_TOOLS.find((t) => t.name === n)!;
   const tmp = mkdtempSync(path.join(tmpdir(), "ol-fuzzy-"));

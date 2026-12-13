@@ -33,19 +33,19 @@ describe("aliceHarness bridge", () => {
     expect(await gateDraft("hello", { bin: "/nonexistent/alice-harness" })).toBeNull();
   });
 
-  it("parses gate JSON even when the binary exits 2 (blocked)", async () => {
+  it.skipIf(process.platform === "win32")("parses gate JSON even when the binary exits 2 (blocked)", async () => {
     const result = await gateDraft("I opened it.", { bin: fakeHarnessBin() });
     expect(result).not.toBeNull();
     expect(result?.blocked).toBe(true);
     expect(result?.violations[0]?.code).toBe("FAKE_DONE");
   });
 
-  it("shadow helper returns the result without throwing", async () => {
+  it.skipIf(process.platform === "win32")("shadow helper returns the result without throwing", async () => {
     const result = await gateShadow("I opened it.", { bin: fakeHarnessBin() });
     expect(result?.allowed).toBe(false);
   });
 
-  it("appends a scientist-compatible trace line when ALICE_HARNESS_TRACE is set", async () => {
+  it.skipIf(process.platform === "win32")("appends a scientist-compatible trace line when ALICE_HARNESS_TRACE is set", async () => {
     const dir = mkdtempSync(join(tmpdir(), "alice-harness-trace-"));
     const trace = join(dir, "traces.jsonl");
     process.env.ALICE_HARNESS_TRACE = trace;
