@@ -42,7 +42,7 @@ export interface LiveHandlers {
   onReloadHistory?: () => void;
   /** Authoritative bind echo: what agent + folder the server session is ACTUALLY
    *  using, and whether the coding agent is running. */
-  onBoundState?: (agentId: AgentId | null, cwd: string, agentActive: boolean) => void;
+  onBoundState?: (agentId: AgentId | null, cwd: string, agentActive: boolean, healed?: boolean) => void;
   onError?: (message: string, code?: ErrorClass) => void;
   /** A timer or reminder went off, outside any turn. */
   onReminder?: (title: string, body: string) => void;
@@ -159,7 +159,7 @@ export class LiveClient {
         case "elicitation_resolved": return this.h.onElicitationResolved?.(m.reqId);
         case "flow": return this.current(m.turn) ? this.h.onFlow?.(m.event) : undefined;
         case "agent_meta": return this.h.onAgentMeta?.(m);
-        case "bound_state": return this.h.onBoundState?.(m.agentId, m.cwd, m.agentActive);
+        case "bound_state": return this.h.onBoundState?.(m.agentId, m.cwd, m.agentActive, m.healed === true);
         case "reload_history": return this.h.onReloadHistory?.();
         case "error": return this.h.onError?.(m.message, m.code);
         case "reminder": return this.h.onReminder?.(m.title, m.body);

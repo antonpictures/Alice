@@ -19,7 +19,7 @@ import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
 import { echoGate } from "./nativeSay.js";
-import { resolveWorkspaceRoot } from "./workspace.js";
+import { isExistingDir, resolveWorkspaceRoot } from "./workspace.js";
 import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
 import { hostedBy } from "../agents/mcp-config.js";
@@ -107,6 +107,7 @@ export class LiveSession {
   private agent: Agent | null = null;
   private boundId: AgentId | null = null;
   private boundCwd = ""; // the agent's project folder for this conversation (rebuild on change)
+  private boundHealed = false; // the last bind replaced a folder that no longer exists; echoed once so the client can say so
   private lastMeta: AgentMetaWire | null = null; // last agent_meta sent — re-sent on a same-bind rebind
   private elicitPending = new Map<string, (a: ElicitationAnswer) => void>(); // by reqId
   private elicitById = new Map<string, (a: ElicitationAnswer) => void>();    // by agent elicitationId (URL completion)
@@ -623,11 +624,12 @@ export class LiveSession {
     // superseding-bind and no-folder paths that return early above), tell the client
     // what the session is ACTUALLY using so its chips can't drift from reality.
     if (epoch === this.bindEpoch && !this.closed) {
-      this.send({ t: "bound_state", agentId: this.boundId, cwd: this.boundCwd, agentActive: !!this.agent });
+      this.send({ t: "bound_state", agentId: this.boundId, cwd: this.boundCwd, agentActive: !!this.agent, ...(this.boundHealed ? { healed: true } : {}) });
     }
   }
 
   private async applyBindInner(id: AgentId | null, cwd: string | undefined, resumeSessionId: string | undefined, epoch: number) {
+    this.boundHealed = false;
     // These two MUST land before agentCwd()/createBoundAgent read them back.
     if (cwd !== undefined && this.chatId) await setSetting(`agentCwd:${this.chatId}`, cwd);
     if (epoch !== this.bindEpoch) return; // superseded while awaiting
@@ -648,6 +650,20 @@ export class LiveSession {
     // Canonical, per-chat→global — the SAME resolution the agent spawns in, so the
     // rebuild guard below and History grouping stay consistent.
     let effectiveCwd = this.chatId ? agentCwd(this.chatId) : "";
+    // A saved folder that is no longer there (deleted, renamed, or from another
+    // machine/old install) heals to the working folder instead of stranding the
+    // conversation on a "folder doesn't exist" refusal — recorded on the chat so
+    // History, the agent's own session resume and every later bind agree, and
+    // echoed with `healed` so the client can say it once and drop the dead path
+    // from its recents.
+    if (effectiveCwd && !isExistingDir(effectiveCwd)) {
+      const gone = effectiveCwd;
+      effectiveCwd = resolveWorkspaceRoot();
+      if (this.chatId) await setSetting(`agentCwd:${this.chatId}`, effectiveCwd);
+      if (epoch !== this.bindEpoch) return;
+      this.boundHealed = true;
+      log.warn("live", `folder ${gone} no longer exists; working in ${effectiveCwd} instead`);
+    }
     // Whole-computer mode: a bound agent (Codex, OpenCode, …) starts in the
     // working folder when no folder was picked — the same default the
     // built-in brain gets — instead of refusing to start. Persisted per-chat

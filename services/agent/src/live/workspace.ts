@@ -2,7 +2,7 @@
 // A single setting (`workspaceRoot`), defaulting to ~/Documents/Alice, created
 // on first use with owner-only permissions. Read live per call, so a change in
 // Settings applies from the next turn without a restart.
-import { chmodSync, mkdirSync, realpathSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { getSetting } from "@companion/db";
@@ -15,6 +15,13 @@ export function expandHome(p: string, home: string = homedir()): string {
   if (s === "~") return home;
   if (s.startsWith("~/") || s.startsWith("~\\")) return path.join(home, s.slice(2));
   return path.isAbsolute(s) ? s : path.join(home, s);
+}
+
+/** True when `p` is there and is a folder — the check a saved conversation folder
+ *  must pass before anything spawns in it (a deleted/renamed/off-machine folder
+ *  fails here, on every OS the same way). */
+export function isExistingDir(p: string): boolean {
+  try { return statSync(p).isDirectory(); } catch { return false; }
 }
 
 /**

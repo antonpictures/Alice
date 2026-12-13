@@ -63,6 +63,41 @@ test("re-pointing a chat at another agent forgets the old agent's ACP session, r
   expect(getSetting("acpSession:moved-chat")).toBe("");
 });
 
+test("a saved folder that no longer exists heals to the working folder", async () => {
+  const { setSetting, getSetting } = await import("@companion/db");
+  const workroot = join(dir, "workroot");
+  mkdirSync(workroot);
+  await setSetting("workspaceRoot", workroot);
+  const healed = realpathSync.native(workroot);
+  const bind = async (chat: string, cwd: string) => {
+    const ws = Object.assign(new EventEmitter(), { OPEN: 1, readyState: 1, sent: [] as Record<string, any>[] });
+    (ws as any).send = (raw: string) => ws.sent.push(JSON.parse(raw));
+    const session = new LiveSession(ws as never, chat);
+    const started = session.start();
+    ws.emit("message", Buffer.from(JSON.stringify({ t: "bind", agentId: null, cwd })), false);
+    await started;
+    ws.emit("close");
+    return ws.sent.filter((m) => m.t === "bound_state").at(-1);
+  };
+
+  // Deleted/renamed/never-on-this-machine: the conversation lands in the working
+  // folder, echoes that it healed, and keeps the healed path as its own.
+  const gone = join(dir, "no-such-folder");
+  const healedEcho = await bind("healed-chat", gone);
+  expect(healedEcho).toMatchObject({ agentId: null, cwd: healed, healed: true });
+  expect(getSetting("agentCwd:healed-chat")).toBe(healed);
+  expect(listChats().find((c) => c.id === "healed-chat")?.cwd).toBe(healed);
+
+  // A folder that is there binds as-is, with no heal flag.
+  const kept = join(dir, "kept-folder");
+  mkdirSync(kept);
+  const keptEcho = await bind("kept-folder-chat", kept);
+  expect(keptEcho).toMatchObject({ cwd: realpathSync.native(kept) });
+  expect(keptEcho.healed).toBeUndefined();
+
+  await setSetting("workspaceRoot", "");
+});
+
 test("a bind superseded before it commits leaves the original agent's ACP session alone", async () => {
   const { setSetting, getSetting } = await import("@companion/db");
   const workspace = join(dir, "flipflop");
