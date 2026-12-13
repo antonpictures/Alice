@@ -187,8 +187,26 @@ pub fn b64_encode(data: &[u8]) -> String {
 }
 
 /// Tesseract OCR on an image already prepared for reading, when the binary exists.
+/// Polarity fallback: white-on-dark label text (a woven CK label on cream
+/// knit) is invisible to tesseract as-is, so an empty first pass retries on
+/// the inverted image before giving up.
 pub fn ocr_tesseract(png_bytes: &[u8]) -> Option<String> {
-    run_tesseract(png_bytes).map(|t| truncate_chars(t.trim(), MAX_CAPTION_CHARS * 4))
+    let first = run_tesseract(png_bytes).map(|t| t.trim().to_string());
+    if let Some(t) = &first {
+        if !t.is_empty() {
+            return Some(truncate_chars(t, MAX_CAPTION_CHARS * 4));
+        }
+    }
+    let img = image::load_from_memory(png_bytes).ok()?;
+    let mut gray = img.to_luma8();
+    image::imageops::invert(&mut gray);
+    let mut png: Vec<u8> = Vec::new();
+    gray.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    let second = run_tesseract(&png).map(|t| t.trim().to_string());
+    match second {
+        Some(t) if !t.is_empty() => Some(truncate_chars(&t, MAX_CAPTION_CHARS * 4)),
+        _ => first.map(|t| truncate_chars(&t, MAX_CAPTION_CHARS * 4)),
+    }
 }
 
 /// OCR tuned for a screen, from the ORIGINAL bytes: the chat path shrinks to

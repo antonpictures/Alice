@@ -139,6 +139,22 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
   return parts.join("\n\n");
 }
 
+/** OCR-only reading of a picture (the letter-by-letter witness): the Rust
+ *  organ's tesseract over the original bytes, no model involved. */
+export async function readOcrText(images: ImagePart[]): Promise<string> {
+  const parts: string[] = [];
+  for (const img of images.slice(0, 2)) {
+    try {
+      const r = await aliceVisionRead(Buffer.from(img.data, "base64"), { ocr: true, processTimeoutMs: 30_000 });
+      if (r?.ok && r.text.trim()) parts.push(r.text.trim());
+    } catch { /* no witness this time */ }
+  }
+  return parts.join("\n\n");
+}
+
+/** The turn is asking about wording/brands/labels in a picture. */
+const TEXT_QUESTION = /\b(brand|label|logo|tag|wording|what (?:does|is) (?:it|the label|the tag|the logo) say|read (?:the|that|what|this)|text on)\b/i;
+
 const blindNote = (model: string) =>
   `[A picture came with this message or result, but ${model} cannot take images and nothing readable was extracted, so it was not sent. Don't describe it or say you can see it: say plainly you can't read it, and work from text — a tool that reads the screen as text, or what they tell you.]`;
 
@@ -162,7 +178,32 @@ export async function prepareToolImages(
   // provider that rejected images despite capability detection.
   const pictured = (m: Message) => (m.role === "tool" || m.role === "user") && !!m.images?.length;
   if (!messages.some(pictured)) return messages;
-  if (!forceBlind && await takesImages(live.provider, live.model)) return messages;
+  if (!forceBlind && await takesImages(live.provider, live.model)) {
+    // The model has eyes — but eyes pattern-match monograms into confident
+    // wrong brands ("Jordan" for a CK label). When the turn is about wording
+    // or the picture was attached by hand, OCR rides beside the pixels as a
+    // letter-by-letter witness the model is told to trust for exact text.
+    // Ordinary live frames skip the OCR spawn entirely.
+    const wantsText = messages.some((m) => m.role === "user" && "text" in m && TEXT_QUESTION.test(m.text ?? ""));
+    const hasAttached = messages.some((m) => m.role === "user" && !(m as { transient?: boolean }).transient && !!m.images?.length);
+    if (!wantsText && !hasAttached) return messages;
+    return Promise.all(messages.map(async (m): Promise<Message> => {
+      if (!pictured(m) || (m.role !== "tool" && m.role !== "user")) return m;
+      const images = m.images!;
+      const key = m.role === "tool" ? m.callId : `state:${createHash("sha1").update(images.map((i) => i.data).join()).digest("hex")}`;
+      let text = described.get(key);
+      if (text === undefined) {
+        text = await readOcrText(images);
+        if (text) described.set(key, text);
+      }
+      if (!text) {
+        const note = `[OCR found no readable text in this picture. If asked for a brand or exact wording, say it is unclear rather than guessing from visual impression.]`;
+        return m.role === "tool" ? { ...m, result: `${m.result}\n\n${note}` } : { ...m, text: `${m.text}\n\n${note}` };
+      }
+      const note = `[Text read from this picture by OCR, letter by letter: ${text}. Trust this reading over visual impression for exact wording or a brand name; if the two disagree, say the label is unclear rather than naming one.]`;
+      return m.role === "tool" ? { ...m, result: `${m.result}\n\n${note}` } : { ...m, text: `${m.text}\n\n${note}` };
+    }));
+  }
   return Promise.all(messages.map(async (m): Promise<Message> => {
     if (!pictured(m) || (m.role !== "tool" && m.role !== "user")) return m;
     const images = m.images!;

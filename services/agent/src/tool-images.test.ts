@@ -114,6 +114,46 @@ describe("prepareToolImages", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("a seeing model keeps its pixels and gains the OCR witness on an attached image", async () => {
+    serve(["completion", "vision"]);
+    reads("CK KLEIN");
+    const described = new Map<string, string>();
+    const attached: Message[] = [{ role: "user", text: "look at this", images: [{ data: "AAA", mime: "image/png" }] }];
+    const out = await prepareToolImages(attached, live("see:9"), described);
+    const msg = out[0] as Extract<Message, { role: "user" }>;
+    expect(msg.images).toEqual([{ data: "AAA", mime: "image/png" }]); // pixels stay
+    expect(msg.text).toContain("Text read from this picture by OCR");
+    expect(msg.text).toContain("CK KLEIN");
+    expect(msg.text).toContain("say the label is unclear");
+    await prepareToolImages(attached, live("see:9"), described);
+    expect(read).toHaveBeenCalledTimes(1); // cached per picture
+  });
+
+  it("a seeing model gets the OCR witness on a tool picture when the turn asks about a brand", async () => {
+    serve(["completion", "vision"]);
+    reads("CK KLEIN");
+    const brandShot: Message[] = [
+      { role: "user", text: "what brand is on the hat?" },
+      { role: "assistant", toolCalls: [{ id: "c9", name: "screenshot", arguments: "{}" }] },
+      { role: "tool", callId: "c9", name: "screenshot", result: "The screen.", images: [{ data: "AAA", mime: "image/png" }] },
+    ];
+    const out = await prepareToolImages(brandShot, live("see:10"), new Map());
+    const tool = out[2] as Extract<Message, { role: "tool" }>;
+    expect(tool.images).toBeDefined();
+    expect(tool.result).toContain("CK KLEIN");
+  });
+
+  it("a seeing model is told when OCR found no text, instead of guessing a brand", async () => {
+    serve(["completion", "vision"]);
+    reads("");
+    const attached: Message[] = [{ role: "user", text: "what brand is this?", images: [{ data: "AAA", mime: "image/png" }] }];
+    const out = await prepareToolImages(attached, live("see:11"), new Map());
+    const msg = out[0] as Extract<Message, { role: "user" }>;
+    expect(msg.images).toBeDefined();
+    expect(msg.text).toContain("OCR found no readable text");
+    expect(msg.text).toContain("say it is unclear rather than guessing");
+  });
+
   it("folds the words read out of the picture into a tool result for a blind model", async () => {
     serve(["completion"]);
     reads("A Safari window showing apple.com.");
