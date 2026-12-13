@@ -10,7 +10,7 @@ import {
   ReplyGuard, openerKey, asksForDetail, asksForTime, collapseRepeat, isMetaSentence,
   claimsUnbackedAction, looksLikeRequest, retryNoteFor, unseenClaim, ownerInThirdPerson,
   toSecondPerson, sameSentence, isFabricatedQuote, reactsTo, isNarratorSentence,
-  isPurpleSentence, isFillerSentence, isFillerOnly, needsFillerRetry, applyPhraseRewrites,
+  isPurpleSentence, isFillerSentence, isFillerOnly, needsFillerRetry, applyPhraseRewrites, stripTemplateTokens,
 } from "./replyGuards.ts";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.ts";
 import { reactionKey, isReaction, isNearReaction } from "./reaction.ts";
@@ -51,6 +51,7 @@ describe.skipIf(!nat)("alice-say parity with the TypeScript guards", () => {
       expect(nat.isFillerSentence(t), t).toBe(isFillerSentence(t));
       expect(nat.isFillerOnly(t), t).toBe(isFillerOnly(t));
       expect(nat.applyPhraseRewrites(t), t).toBe(applyPhraseRewrites(t));
+      expect(nat.stripTemplateTokens(t), t).toBe(stripTemplateTokens(t));
       expect(nat.classifySpeechAct(t, ""), t).toBe(classifySpeechAct(t));
       expect(nat.isViewCorrection(t), t).toBe(isViewCorrection(t));
       expect(nat.rhythmCue(t), t).toBe(rhythmCue(t));
@@ -77,6 +78,8 @@ describe.skipIf(!nat)("alice-say parity with the TypeScript guards", () => {
       { name: "unseen", opts: { userText: "what is on screen?", liveSources: ["camera"] }, chunks: ["I can see the Instagram post. It has many likes. Nice one though."] },
       { name: "rewrite", opts: { userText: "remind me" }, chunks: ["Got it, I'll keep that time", " in mind for any scheduling questions."] },
       { name: "chars", opts: { userText: "hello" }, chunks: [..."Well hello there friend, around us all around us we go."] },
+      { name: "token-leak", opts: { userText: "hi" }, chunks: ["Hello there friend.<|im_end|><|im_start|>user invented turn here"] },
+      { name: "token-split", opts: { userText: "hi" }, chunks: ["Hello there friend.<|im_", "end|><|im_start|>user invented"] },
     ];
     for (const sc of scenarios) {
       const tsMoods: string[] = [];

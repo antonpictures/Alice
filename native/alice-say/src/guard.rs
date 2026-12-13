@@ -461,6 +461,82 @@ impl PhraseRewriteFilter {
     }
 }
 
+/// Chat-template tokens a model must never be heard saying. The first one
+/// ends the turn's real speech: everything after it is the model inventing
+/// the next turn (`<|im_end|>` then a fake `<|im_start|>user …`).
+const TEMPLATE_TOKENS: &[&str] = &["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>"];
+
+/// Stateless form: truncate at the first leaked template token.
+pub fn strip_template_tokens(s: &str) -> String {
+    match TEMPLATE_TOKENS.iter().filter_map(|t| s.find(t)).min() {
+        Some(idx) => s[..idx].to_string(),
+        None => s.to_string(),
+    }
+}
+
+/// Streaming form: a token can split across chunks (`<|im_` then `end|>`),
+/// so a trailing partial token is held back instead of spoken, and once a
+/// complete token lands the rest of the step is dropped until reset.
+pub struct TemplateTokenFilter {
+    carry: String,
+    cut: bool,
+}
+
+impl Default for TemplateTokenFilter {
+    fn default() -> Self {
+        Self { carry: String::new(), cut: false }
+    }
+}
+
+impl TemplateTokenFilter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn push(&mut self, chunk: &str) -> String {
+        if self.cut {
+            return String::new();
+        }
+        let mut data = std::mem::take(&mut self.carry);
+        data.push_str(chunk);
+        if let Some(idx) = TEMPLATE_TOKENS.iter().filter_map(|t| data.find(t)).min() {
+            self.cut = true;
+            return data[..idx].to_string();
+        }
+        // Hold the longest trailing suffix that could still grow into a token.
+        let mut hold = 0usize;
+        for tok in TEMPLATE_TOKENS {
+            let max = tok.len().saturating_sub(1).min(data.len());
+            for k in (1..=max).rev() {
+                let tail = &data[data.len() - k..];
+                if tok.starts_with(tail) && k > hold {
+                    hold = k;
+                }
+            }
+        }
+        if hold > 0 {
+            self.carry = data[data.len() - hold..].to_string();
+            data.truncate(data.len() - hold);
+        }
+        data
+    }
+
+    /// End of step: a held fragment is an incomplete token — debris, dropped.
+    pub fn flush(&mut self) -> String {
+        self.carry.clear();
+        String::new()
+    }
+
+    pub fn reset(&mut self) {
+        self.carry.clear();
+        self.cut = false;
+    }
+
+    pub fn is_cut(&self) -> bool {
+        self.cut
+    }
+}
+
 pub struct ReplyGuard {
     opts: GuardOpts,
     prefix_done: bool,
@@ -471,6 +547,7 @@ pub struct ReplyGuard {
     pending: String,
     mood_sent: bool,
     phrase_filter: PhraseRewriteFilter,
+    template_filter: TemplateTokenFilter,
     moods: Vec<String>,
 }
 
@@ -508,6 +585,7 @@ impl ReplyGuard {
             pending: String::new(),
             mood_sent: false,
             phrase_filter: PhraseRewriteFilter::default(),
+            template_filter: TemplateTokenFilter::default(),
             moods: Vec::new(),
         }
     }
@@ -525,6 +603,10 @@ impl ReplyGuard {
             return String::new();
         }
         let mut text = self.phrase_filter.push(chunk);
+        text = self.template_filter.push(&text);
+        if self.template_filter.is_cut() && text.is_empty() {
+            return String::new();
+        }
         if !self.prefix_done {
             self.prefix_buf.push_str(&text);
             match self.decide_prefix(&self.prefix_buf.clone(), false) {
@@ -544,9 +626,13 @@ impl ReplyGuard {
         let mut out = String::new();
         let held = self.phrase_filter.flush();
         if !held.is_empty() {
-            let c = collapse_repeat(&held);
-            out.push_str(&self.budget(&c));
+            let cleaned = self.template_filter.push(&held);
+            if !cleaned.is_empty() {
+                let c = collapse_repeat(&cleaned);
+                out.push_str(&self.budget(&c));
+            }
         }
+        let _ = self.template_filter.flush();
         if !self.prefix_done && !self.prefix_buf.is_empty() {
             if let Some(decided) = self.decide_prefix(&self.prefix_buf.clone(), true) {
                 self.prefix_done = true;
@@ -563,6 +649,7 @@ impl ReplyGuard {
         self.cut = false;
         self.mood_sent = false;
         self.prefix_done = false;
+        self.template_filter.reset();
         out
     }
 
@@ -951,6 +1038,23 @@ mod tests {
         let mut g = ReplyGuard::new(opts(vec!["right".to_string()]));
         let _ = g.push("Right.");
         let _ = g.end_step();
+    }
+
+    #[test]
+    fn template_tokens_truncate_and_hold_partials() {
+        assert_eq!(strip_template_tokens("Hello.<|im_end|>invented"), "Hello.");
+        assert_eq!(strip_template_tokens("plain"), "plain");
+        let mut f = TemplateTokenFilter::new();
+        assert_eq!(f.push("Hello friend.<|im_"), "Hello friend.");
+        assert_eq!(f.push("end|>invented"), "");
+        assert!(f.is_cut());
+        assert_eq!(f.push("more"), "");
+        f.reset();
+        assert_eq!(f.push("clean now"), "clean now");
+        // A trailing partial at flush is debris, never spoken.
+        let mut f2 = TemplateTokenFilter::new();
+        assert_eq!(f2.push("Hello<|im_"), "Hello");
+        assert_eq!(f2.flush(), "");
     }
 
     #[test]

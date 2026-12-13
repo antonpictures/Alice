@@ -335,6 +335,70 @@ export class PhraseRewriteFilter {
   }
 }
 
+/** Chat-template tokens a model must never be heard saying. The first one
+ *  ends the turn's real speech: everything after it is the model inventing
+ *  the next turn (`<|im_end|>` then a fake `<|im_start|>user …`). */
+export const TEMPLATE_TOKENS = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>"] as const;
+
+/** Stateless form: truncate at the first leaked template token. */
+export const stripTemplateTokens = (s: string): string => {
+  let cut = -1;
+  for (const tok of TEMPLATE_TOKENS) {
+    const i = s.indexOf(tok);
+    if (i >= 0 && (cut < 0 || i < cut)) cut = i;
+  }
+  return cut >= 0 ? s.slice(0, cut) : s;
+};
+
+/** Streaming form: a token can split across chunks (`<|im_` then `end|>`),
+ *  so a trailing partial token is held back instead of spoken, and once a
+ *  complete token lands the rest of the step is dropped until reset. */
+export class TemplateTokenFilter {
+  private carry = "";
+  private cutNow = false;
+
+  push(chunk: string): string {
+    if (this.cutNow) return "";
+    let data = this.carry + chunk;
+    this.carry = "";
+    let idx = -1;
+    for (const tok of TEMPLATE_TOKENS) {
+      const i = data.indexOf(tok);
+      if (i >= 0 && (idx < 0 || i < idx)) idx = i;
+    }
+    if (idx >= 0) {
+      this.cutNow = true;
+      return data.slice(0, idx);
+    }
+    let hold = 0;
+    for (const tok of TEMPLATE_TOKENS) {
+      for (let k = Math.min(tok.length - 1, data.length); k >= 1; k--) {
+        if (tok.startsWith(data.slice(data.length - k)) && k > hold) hold = k;
+      }
+    }
+    if (hold > 0) {
+      this.carry = data.slice(data.length - hold);
+      data = data.slice(0, data.length - hold);
+    }
+    return data;
+  }
+
+  /** End of step: a held fragment is an incomplete token — debris, dropped. */
+  flush(): string {
+    this.carry = "";
+    return "";
+  }
+
+  reset(): void {
+    this.carry = "";
+    this.cutNow = false;
+  }
+
+  get cut(): boolean {
+    return this.cutNow;
+  }
+}
+
 export class ReplyGuard {
   private prefixDone = false;
   private prefixBuf = "";
@@ -347,12 +411,16 @@ export class ReplyGuard {
   private moodSent = false;
   /** Rewrites phrases across chunk boundaries before speech. */
   private phraseFilter = new PhraseRewriteFilter();
+  /** Truncates at the first leaked chat-template token. */
+  private templateFilter = new TemplateTokenFilter();
 
   constructor(private readonly opts: GuardOpts) {}
 
   push(chunk: string): string {
     if (this.cut) return "";
     let text = this.phraseFilter.push(chunk);
+    text = this.templateFilter.push(text);
+    if (this.templateFilter.cut && !text) return "";
     if (!this.prefixDone) {
       this.prefixBuf += text;
       const decided = this.decidePrefix(this.prefixBuf);
@@ -369,7 +437,11 @@ export class ReplyGuard {
     let out = "";
     // Release anything the phrase rewriter was holding back.
     const heldPhrase = this.phraseFilter.flush();
-    if (heldPhrase) out += this.budget(collapseRepeat(heldPhrase));
+    if (heldPhrase) {
+      const cleaned = this.templateFilter.push(heldPhrase);
+      if (cleaned) out += this.budget(collapseRepeat(cleaned));
+    }
+    this.templateFilter.flush();
     if (!this.prefixDone && this.prefixBuf) {
       const decided = this.decidePrefix(this.prefixBuf, true);
       this.prefixDone = true;
@@ -384,6 +456,7 @@ export class ReplyGuard {
     this.cut = false;
     this.moodSent = false;
     this.prefixDone = false;
+    this.templateFilter.reset();
     return out;
   }
 

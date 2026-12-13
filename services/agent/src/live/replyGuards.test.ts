@@ -311,3 +311,28 @@ test("the owner's stated name is read from their own words", async () => {
   expect(ownerNameFrom("alva is on our screen")).toBe(null);
   expect(ownerNameFrom("what is the weather")).toBe(null);
 });
+
+test("leaked chat-template tokens truncate speech, even split across chunks", async () => {
+  const { ReplyGuard, stripTemplateTokens } = await import("./replyGuards.ts");
+  expect(stripTemplateTokens("Hello there.<|im_end|><|im_start|>user invented")).toBe("Hello there.");
+  expect(stripTemplateTokens("plain text")).toBe("plain text");
+
+  // Whole token in one chunk: the invented next turn never reaches speech.
+  const g1 = new ReplyGuard({ openers: [], userText: "hi" });
+  const out1 = g1.push("Hello there friend.<|im_end|><|im_start|>user invented turn") + g1.endStep();
+  expect(out1).toContain("Hello there friend.");
+  expect(out1).not.toContain("invented");
+
+  // Token split across chunks: the partial prefix is held, then dropped.
+  const g2 = new ReplyGuard({ openers: [], userText: "hi" });
+  const out2 = g2.push("Hello there friend.<|im_") + g2.push("end|><|im_start|>user invented") + g2.endStep();
+  expect(out2).toContain("Hello there friend.");
+  expect(out2).not.toContain("invented");
+  expect(out2).not.toContain("<|");
+
+  // A trailing partial token at step end is debris, not speech.
+  const g3 = new ReplyGuard({ openers: [], userText: "hi" });
+  const out3 = g3.push("Hello there friend<|im_") + g3.endStep();
+  expect(out3).toContain("Hello there friend");
+  expect(out3).not.toContain("<|");
+});

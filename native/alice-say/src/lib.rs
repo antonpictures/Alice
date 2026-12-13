@@ -228,3 +228,8 @@ pub fn needs_filler_retry(
 pub fn apply_phrase_rewrites(s: String) -> String {
     guard::apply_phrase_rewrites(&s)
 }
+
+#[napi]
+pub fn strip_template_tokens(s: String) -> String {
+    guard::strip_template_tokens(&s)
+}

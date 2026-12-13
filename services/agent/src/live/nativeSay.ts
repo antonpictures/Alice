@@ -18,6 +18,7 @@ import {
   looksLikeRequest as tsLooksLikeRequest,
   needsFillerRetry as tsNeedsFillerRetry,
   retryNoteFor as tsRetryNoteFor,
+  stripTemplateTokens as tsStripTemplateTokens,
   type GuardOpts,
 } from "./replyGuards.js";
 import { classifySpeechAct as tsClassifySpeechAct, isViewCorrection as tsIsViewCorrection, rhythmCue as tsRhythmCue } from "./speechAct.js";
@@ -34,6 +35,7 @@ interface NativeSay {
   looksLikeRequest(userText: string): boolean;
   retryNoteFor(userText: string): string;
   needsFillerRetry(said: string, guardSaw: boolean, stepLeak: boolean, proactive: boolean, hasToolCalls: boolean, alreadyRetried: boolean): boolean;
+  stripTemplateTokens(s: string): string;
   ReplyGuard: new (opts: Record<string, unknown>) => NativeGuardInstance;
 }
 
@@ -89,6 +91,9 @@ export const looksLikeRequest = (userText: string): boolean =>
 
 export const retryNoteFor = (userText: string): string =>
   loadNative()?.retryNoteFor(userText) ?? tsRetryNoteFor(userText);
+
+export const stripTemplateTokens = (s: string): string =>
+  loadNative()?.stripTemplateTokens(s) ?? tsStripTemplateTokens(s);
 
 export const needsFillerRetry = (
   said: string,
