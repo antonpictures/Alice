@@ -5,7 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useLiveSession } from "@/lib/live/useLiveSession";
-import { useChatReadiness } from "@/lib/live/chatReadiness";
+import { useChatReadiness, type ChatReadiness } from "@/lib/live/chatReadiness";
+import { Settings2, X, Phone } from "lucide-react";
+import { OpenLiveOrb } from "@/components/OpenLiveOrb";
+import { Button, Tooltip, notice } from "@/components/ui";
+import { isMacDesktop } from "@/lib/platform";
+import { cn } from "@/lib/cn";
 import type { CallEndedBy } from "@/lib/live/callFact";
 import { usePtt } from "@/lib/live/usePtt";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
@@ -16,28 +21,26 @@ import { isHosted } from "@/lib/hosted";
 import { useUi } from "@/lib/uiStore";
 import { api } from "@/lib/api";
 import { chatStore } from "@/lib/chatStore";
-import { Lobby } from "./Lobby";
 import { InCall } from "./InCall";
 import { PermissionPrompt } from "./AgentControls";
 import { ElicitationPrompt } from "./ElicitationPrompt";
 import { openliveBridge, setPanelCmdHandler } from "@/lib/live/panelBridge";
 import { useHydrated } from "@/lib/useHydrated";
 
-// Hosts one live call: a full-page lobby before the call (self-preview, agent /
-// model pick, devices, model download) then the full-screen in-call view — both
-// share the same TopBar + main + sidebar skeleton so the switch feels continuous.
+// Hosts one live call: dialing lands straight in the full-screen in-call view.
+// Before it starts, CallStage waits with the orb and names anything the call
+// still needs as a banner — there is no pre-call setup screen.
 export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => void }) {
-  const { start, startTextOnly, stop, prewarm, download, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel } = useLiveSession(chatId);
+  const { start, startTextOnly, stop, prewarm, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel } = useLiveSession(chatId);
   // Narrow selector: this component must NOT subscribe to the hot per-chunk
   // fields (captions, toolStatus, todos, usage, terminals) — InCall and
   // TranscriptPanel own those. Whole-store destructuring made the entire call
   // UI re-render on every caption tick.
-  const { active, phase, modelsDownloaded, downloading, downloadPct, downloadLoaded, downloadTotal, downloadModels, muted, cameraOn, screenOn, cameraStream, screenStream, error, mics, cams, micId, camId, boundAgent, boundCwd } = useLiveStore(useShallow((s) => ({
+  const { active, phase, muted, cameraOn, screenOn, cameraStream, screenStream, error, boundAgent, boundCwd } = useLiveStore(useShallow((s) => ({
     // A reply waiting on an ask is waiting on the user, once the question is voiced.
-    active: s.active, phase: s.phase === "thinking" && (s.permission || s.elicitation) ? "idle" : s.phase, modelsDownloaded: s.modelsDownloaded, downloading: s.downloading,
-    downloadPct: s.downloadPct, downloadLoaded: s.downloadLoaded, downloadTotal: s.downloadTotal, downloadModels: s.downloadModels,
+    active: s.active, phase: s.phase === "thinking" && (s.permission || s.elicitation) ? "idle" : s.phase,
     muted: s.muted, cameraOn: s.cameraOn, screenOn: s.screenOn, cameraStream: s.cameraStream, screenStream: s.screenStream,
-    error: s.error, mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, boundAgent: s.boundAgent, boundCwd: s.boundCwd,
+    error: s.error, boundAgent: s.boundAgent, boundCwd: s.boundCwd,
   })));
   const openSettings = useUi((s) => s.openSettings);
   // Hosted = the public website. It has no pre-call setup and no push-to-talk:
@@ -66,16 +69,16 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
 
   // Only warm up an agent that can actually start. Prewarming an uninstalled or
   // signed-out agent spawns a binary that isn't there and dumps its raw failure
-  // ("spawn hermes-acp ENOENT") into the lobby — next to the Start button already
+  // ("spawn hermes-acp ENOENT") onto the stage — next to the banner already
   // explaining the real problem. `undefined` while the probe is in flight means we
   // hold off one tick rather than spawn on a guess.
   const { data: agentRows } = useQuery({ queryKey: ["agents"], queryFn: api.agents, enabled: !!boundAgent });
   const agentRow = boundAgent ? agentRows?.find((r) => r.id === boundAgent) : undefined;
   const agentReady = !!agentRow?.installed && agentRow.credState !== "login_required";
 
-  // Pre-call: connect a bound coding agent as soon as it has a project folder, so it
-  // reports its models/modes into the lobby before the call starts (and Start is
-  // instant). No-op for the built-in assistant or once already connected.
+  // Connect a bound coding agent as soon as it has a project folder, so it
+  // reports its models/modes into the call's top bar before the first turn (and
+  // dialing is instant). No-op for the built-in assistant or once already connected.
   useEffect(() => { if (!active && boundAgent && boundCwd && agentReady) prewarm(); }, [active, boundAgent, boundCwd, agentReady, prewarm]);
 
   const end = (by: CallEndedBy = "end_button") => { stop(by); onExit(); };
@@ -94,9 +97,9 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   useEffect(() => {
     if (active) openliveBridge()?.callState?.({ muted, startedAt: startedAt.current });
   }, [active, muted]);
-  // The lobby reads this machine (cameras, WebGPU), which the server cannot, so a
+  // The stage reads this machine (cameras, WebGPU), which the server cannot, so a
   // chat reopened at launch mounts it just after hydration instead of mismatching.
-  // Until then its bare surface (Lobby's root) covers the home, which would flash.
+  // Until then a bare surface covers the home, which would flash.
   const hydrated = useHydrated();
 
   // Hosted: New Call is the click, so the call starts itself. The first time,
@@ -108,28 +111,25 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
     void start();
   }, [hosted, active, start]);
 
-  // Dialed from the phone: start at once when nothing needs the person. If
-  // something does — a key, a download, a sign-in, a refused mic — the lobby
-  // opens instead and says which, which is what its gates are for. The flag is
-  // dropped either way, so a later visit to an open conversation stays quiet.
+  // Dialed (the phone home, History, the tray): start at once, always. Anything
+  // the call still needs — a key, a download, a sign-in, a refused mic — is named
+  // by CallStage's banner with its fix; it never routes through a setup screen.
+  // The flag is dropped either way, so a later visit to an open conversation
+  // waits on the stage instead of silently calling.
   const autoStart = useUi((s) => s.autoStart);
   const readiness = useChatReadiness();
   useEffect(() => {
     if (hosted || !autoStart || active) return;
-    if (readiness.loading) return;
     useUi.setState({ autoStart: false });
-    if (!readiness.gap) void start();
-  }, [hosted, autoStart, active, readiness.loading, readiness.gap, start]);
+    void start();
+  }, [hosted, autoStart, active, start]);
 
   if (!hydrated) return <div data-covering="stage" className="fixed inset-0 z-stage bg-background" />;
 
   return (
     <>
       {!active && !hosted && (
-        <Lobby mics={mics} cams={cams} micId={micId} camId={camId} onMic={(id) => void setMic(id)} onCam={setCam}
-          error={error} modelsDownloaded={modelsDownloaded} downloading={downloading} downloadPct={downloadPct}
-          downloadLoaded={downloadLoaded} downloadTotal={downloadTotal} downloadModels={downloadModels}
-          refreshDevices={refreshDevices} onDownload={() => void download()} onStart={() => void start()}
+        <CallStage readiness={readiness} error={error} onCall={() => void start()}
           onOpenSettings={openSettings} onExit={() => end()} />
       )}
 
@@ -162,5 +162,47 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
       {active && <PermissionPrompt answerPermission={answerPermission} />}
       {active && <ElicitationPrompt />}
     </>
+  );
+}
+
+/** The stage before a call starts: the orb, one Call button, and — instead of a
+ *  setup screen — a banner naming the one thing the call still needs, with its
+ *  fix. Dialing lands here only for the instant start() takes (then InCall); a
+ *  chat opened without dialing (restored at launch, a memory's thread) waits
+ *  here until its Call press. A failed start leaves its error here too, with
+ *  Try again — the call surface is the only surface. */
+function CallStage({ readiness, error, onCall, onOpenSettings, onExit }: {
+  readiness: ChatReadiness; error?: string; onCall: () => void; onOpenSettings: () => void; onExit: () => void;
+}) {
+  const gap = readiness.loading ? null : readiness.gap;
+  return (
+    <div data-covering="stage" className="fixed inset-0 z-stage overflow-hidden bg-background">
+      {/* thin drag strip, clear of the macOS traffic lights (top-left) */}
+      <div aria-hidden className={cn("app-drag absolute right-0 top-0 h-12", isMacDesktop ? "left-traffic-lights" : "left-4")} />
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
+        <Tooltip label="Settings"><Button variant="ghost" size="sm" icon onClick={onOpenSettings} aria-label="Settings"><Settings2 /></Button></Tooltip>
+        <Tooltip label="Back to home"><Button variant="ghost" size="sm" icon onClick={onExit} aria-label="Back to home"><X /></Button></Tooltip>
+      </div>
+      <div className="flex h-full flex-col items-center justify-center gap-6 px-6 pb-16">
+        <OpenLiveOrb size={132} />
+        {error ? (
+          <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+            <p role="alert" className={cn(notice("danger"), "py-1.5")}>{error}</p>
+            <Button variant="call" onClick={onCall}><Phone aria-hidden /> Try again</Button>
+          </div>
+        ) : (
+          <Button variant="call" size="lg" className="min-w-[12.5rem]" onClick={onCall} disabled={readiness.loading}>
+            <Phone aria-hidden /> {readiness.loading ? "Getting ready…" : "Call"}
+          </Button>
+        )}
+        {gap && (
+          <div className="flex max-w-[22rem] flex-col items-center gap-2 text-center">
+            <p className={cn(notice("warning"), "py-1.5 font-medium")}>{readiness.tip}</p>
+            <Button variant="secondary" size="sm" onClick={readiness.fix}>{readiness.label}</Button>
+          </div>
+        )}
+        {!gap && !error && <p className="text-label text-faint">{readiness.loading ? "Getting ready…" : "Ready to call"}</p>}
+      </div>
+    </div>
   );
 }

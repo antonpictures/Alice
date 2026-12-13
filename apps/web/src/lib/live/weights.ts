@@ -126,6 +126,18 @@ export function aboutSize(bytes: number | null): string | null {
   return bytes >= 1e9 ? `about ${(bytes / 1e9).toFixed(1)} GB` : `about ${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
+export type OfferStep = "checking" | "ask" | "offline" | "downloading" | "failed";
+
+/** What a download offer shows: null while it is closed. `plan` is null until the
+ *  cache and the hub's listing have been read. Pure. */
+export function offerStep(o: { open: boolean; plan: DownloadPlan | null; downloading: boolean; failed: boolean; online: boolean }): OfferStep | null {
+  if (o.downloading) return "downloading";
+  if (!o.open) return null;
+  if (!o.online) return "offline";
+  if (o.failed) return "failed";
+  return o.plan ? "ask" : "checking";
+}
+
 /** "a", "a and b", "a, b and c". */
 export const listed = (xs: string[]): string => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0] ?? "";
 

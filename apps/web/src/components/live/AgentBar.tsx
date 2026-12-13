@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, pill, Tooltip } from "@/components/ui";
 import { isHosted } from "@/lib/hosted";
 import { isDesktop, basename, bridge } from "@/lib/platform";
-import { effortName } from "./SetupControls";
+import { effortName } from "@/lib/live/effort";
 import { AntIcon } from "@/components/AntIcon";
 
 const noDrag = isDesktop ? "[-webkit-app-region:no-drag]" : "";

@@ -12,7 +12,7 @@ import { flowBridge } from "@/lib/flow/bridge";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { useUi } from "@/lib/uiStore";
 import { cn } from "@/lib/cn";
-import { effortName, THINK_HINT } from "@/components/live/SetupControls";
+import { effortName, THINK_HINT } from "@/lib/live/effort";
 import { AgentIcon } from "@/components/live/AgentIcon";
 import { Advanced, Radio, Select, linkClass } from "@/components/ui";
 import { StatusDot } from "./common";

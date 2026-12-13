@@ -6,14 +6,14 @@ import { Eye, Brain, Zap, AlertTriangle, KeyRound } from "lucide-react";
 // bundle into this client component.
 import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
 import { allowedEfforts } from "@companion/harness/types";
-import { effortName } from "@/components/live/SetupControls";
+import { effortName } from "@/lib/live/effort";
 import { modelVision } from "@companion/shared";
 import { api, type ModelInfo } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { ProviderKeyField } from "./ProviderKeyField";
 import { EmptyState, LoadingRows, StatusDot } from "./common";
 import { useSettingsNav } from "./nav";
-import { Segmented, Select, Button, Notice, SearchSelect, ListGroup, ListRow, type SearchOption } from "@/components/ui";
+import { Segmented, Button, Notice, SearchSelect, ListGroup, ListRow, type SearchOption } from "@/components/ui";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { Section } from "./Section";
 import { useDefaultBrain, WhoAnswers } from "./WhoAnswers";

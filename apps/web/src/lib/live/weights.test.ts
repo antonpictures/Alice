@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mergePipelineConfig } from "./pipelineConfig";
-import { aboutSize, listed, missingWeights, planModels, voiceModels, weightFiles } from "./weights";
+import { aboutSize, listed, missingWeights, offerStep, planModels, voiceModels, weightFiles } from "./weights";
 
 const cfg = (stt: string, tts: string, whisperSize = "base", language = "en") =>
   mergePipelineConfig({ language, stt: { engine: stt, whisperSize }, tts: { engine: tts } });
@@ -88,5 +88,32 @@ describe("voice models, as the Chat chip reads them", () => {
     expect(voiceModels(true, false, undefined, true)).toBe("missing");
     expect(voiceModels(true, true, undefined, true)).toBe("ready");
     expect(voiceModels(false, false, undefined, true)).toBe("reading");
+  });
+});
+
+describe("download offer", () => {
+  const plan = (bytes: number | null) => ({ missing: [{ key: "stt" as const, repo: "r", path: "p" }], bytes });
+  const step = (over: Partial<Parameters<typeof offerStep>[0]>) =>
+    offerStep({ open: true, plan: plan(1e8), downloading: false, failed: false, online: true, ...over });
+
+  it("shows nothing until the offer opens", () => {
+    expect(step({ open: false })).toBeNull();
+  });
+
+  it("checks, then asks with the size it read", () => {
+    expect(step({ plan: null })).toBe("checking");
+    expect(step({})).toBe("ask");
+  });
+
+  it("still asks online when the size could not be read, and says offline instead of asking", () => {
+    expect(step({ plan: plan(null) })).toBe("ask");
+    expect(step({ online: false })).toBe("offline");
+    expect(step({ plan: null, online: false })).toBe("offline");
+  });
+
+  it("shows progress once agreed to, then a failure that can be tried again", () => {
+    expect(step({ downloading: true })).toBe("downloading");
+    expect(step({ failed: true })).toBe("failed");
+    expect(step({ failed: true, online: false })).toBe("offline");
   });
 });

@@ -17,7 +17,6 @@ import { AskLine } from "./AskLine";
 import { useUi } from "@/lib/uiStore";
 import { usePresence } from "@/lib/usePopIn";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { Picker } from "./SetupControls";
 import { cn } from "@/lib/cn";
 import { Button, groupLabel, menuItem, menuPanel, MenuCheck, useMenu, pill, sidePanel } from "@/components/ui";
 
@@ -42,33 +41,6 @@ function useTalkTo(boundAgent: AgentId | null, enabled = true) {
     ? shown.filter((r) => r.installed || r.id === boundAgent).map((r) => ({ id: r.id, label: r.label, state: agentState(r).text }))
     : boundAgent ? [{ id: boundAgent, label: agentLabel(boundAgent) }] : [];
   return { agents, missing: shown.filter((r) => !r.installed && r.id !== boundAgent), loaded: !!rows };
-}
-
-const apiDetail = (c: ReturnType<typeof useApiModeChoice>) =>
-  c.loading ? "\u2026" : c.usable ? `${c.providerName} \u00b7 ${c.model}` : `${c.providerName}: no key yet`;
-
-export { agentLabel };
-
-/** "Who answers" picker for the pre-call panel: choose the agent BEFORE starting.
- *  Same per-conversation bind as the hero selector, in the same order and words.
- *  A bound agent that is not ready stays listed (the Start CTA explains the gap
- *  and links to Settings) but says so up front, rather than looking ready. */
-export function AgentQuickPick() {
-  const activeChatId = useUi((s) => s.activeChatId);
-  const boundAgent = useLiveStore((s) => s.boundAgent);
-  const { agents } = useTalkTo(boundAgent);
-  const choice = useApiModeChoice();
-  return (
-    <Picker
-      ariaLabel="Who answers"
-      value={boundAgent ?? ""}
-      onChange={(id) => { if (activeChatId) setConversationBind(activeChatId, (id || null) as AgentId | null); }}
-      options={[
-        { id: "", name: API_KEY, detail: apiDetail(choice), icon: <OpenLiveOrb size={16} /> },
-        ...agents.map((a) => ({ id: a.id, name: a.label, detail: a.state, icon: <AgentIcon id={a.id} className="size-4" /> })),
-      ]}
-    />
-  );
 }
 
 /** Top-bar selector: what THIS conversation talks to: your API key or a coding

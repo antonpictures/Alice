@@ -29,7 +29,7 @@ import { recentFor, rememberDictation } from "@/lib/dictate/recent";
 import { flowBridge, valueOr, type Guarded } from "./bridge";
 import { createTalk } from "./talk";
 import { surfaceVoice } from "./voice";
-import { readyAgent } from "@/lib/live/lobbyGap";
+import { readyAgent } from "@/lib/live/agentReady";
 import { deriveFailure, forOrb, modelsDownloading, modelsFailed, modelsOffer, sessionModelsOffer, turnFailure } from "./failure";
 import { decideQuiet, NO_SIGNALS, type QuietRules, type QuietSignals } from "./quiet";
 import { cardWatch, openFact, ownerFactProps, trayAsk, type FailureOrigin, type OpenedBy } from "./ownerFact";

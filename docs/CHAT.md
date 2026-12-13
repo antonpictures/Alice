@@ -44,8 +44,8 @@ It is laid out like a phone: the one act first, then the calls you have already
 made.
 
 - **New Call** dials with the microphone, camera and brain picked on the same
-  screen. It starts the call at once when nothing needs you; when something
-  does, it opens **Set up your call** on that one thing and says which.
+  screen, and starts the call at once. When something is still needed, the
+  stage names it in a banner with its fix — there is no setup screen.
 - **The line beside it** is that one thing, before you press anything: a key, an
   agent to install or sign in to, the voice models and their size, or a
   microphone that was refused. Press it to go to the fix. While nothing is
@@ -78,51 +78,38 @@ up on this screen.
 
 ## Setting up a call
 
-**Set up your call** is what **New Call** opens when a call cannot start by
-itself: no key, an agent not installed or signed in, voice models not downloaded,
-no folder for a coding agent. When nothing is missing it dials straight through
-and you never see it. Resuming a past call from Recents works the same way.
+There is no setup screen. **New Call**, a Recents row, the History drawer and
+the tray dial straight into the call: the stage shows the orb for the instant
+the call starts, and then you are talking. A chat restored at launch waits on
+that same stage — orb up, one **Call** button — until you press it, so opening
+the app never opens the microphone by itself.
 
-It shows the camera and the mic level on the left, and what the call will use on
-the right:
+Anything a call still needs is said where you are, never on a screen of its
+own: on the phone home beside **New Call**, and on the stage before the call as
+a banner with its fix — no key, an agent not installed or signed in, voice
+models not downloaded, a refused microphone. Dialing with a gap still starts
+the call; the banner stays until the gap is fixed, and a failed start leaves
+its error on the stage with **Try again**.
 
-```
- ┌─ main stage ──────────────────┐ ┌─ Set up your call ─────┐
- │  camera preview, mic level    │ │  Who answers           │
- │  mic and camera pickers       │ │  Model · Mode · Effort │
- │  Project folder  [ /path ]    │ │  (what the agent       │
- │         [ Start ]             │ │   reports it has)      │
- └───────────────────────────────┘ └────────────────────────┘
-```
-
-![Pre-call setup](../assets/lobby.png)
-
-- **Project folder**: the one place whoever answers reads and writes files. A
-  coding agent saves its session there too, so you can resume it from its own
-  CLI. A coding agent needs one before **Start**.
-- **Who answers**, and its model, mode (ask, accept edits, bypass) and effort,
-  for this call. A coding agent reports its own options the moment it
+- **Project folder**: whoever answers reads and writes in the working folder
+  (Settings; `~/Documents/Alice` by default) unless the conversation picked
+  another one — pickable mid-call from the folder pill in the top bar, or per
+  conversation in History. A coding agent saves its session there too, so you
+  can resume it from its own CLI. A saved folder that no longer exists heals to
+  the working folder instead of stranding the call.
+- **Who answers**, and its model, mode (ask, accept edits, bypass) and effort:
+  who is picked on the phone home's dial card; model and mode sit in the top
+  bar during the call. A coding agent reports its own options the moment it
   connects.
-- **Start** is off until the gaps are fixed: no key, an agent not installed or
-  signed in, a missing folder. Each gap says what to do above the button,
-  before anything fails.
 
-**Download consent.** The voice models (speech recognition, turn-taking and
-the voice) download from Hugging Face the first time, once. Start asks first:
+**Downloads.** The voice models (speech recognition, turn-taking and the
+voice) download from Hugging Face the first time, once, as part of the dial
+that needs them — dialing is the agreement, and the call's progress bar shows
+it happening rather than a separate offer. Offline, the call says so and can
+be tried again. A voice or language you switch to mid-call, a voice preview,
+and a clip to transcribe for a cloned voice still ask first, in place, before
+anything more downloads.
 
-```
- Start ──▶ models on this machine? ──yes──▶ call starts
-                     │
-                     no
-                     ▼
-     "Download the voice models first?"  names each model and the size
-     [ Download and start ]   [ Cancel ]
-```
-
-Nothing downloads before you press **Download and start**. Offline, it says
-**You're offline**; a stopped download offers **Try again**. A voice or
-language you switch to mid-call, a voice preview, and a clip to transcribe for
-a cloned voice ask the same way, in place, before anything more downloads.
 
 ## In a call
 
@@ -175,7 +162,7 @@ talk**, the tray, and the palette:
  Settings > Models > Who answers you  ──▶  the default
         │
         ├──▶ Chat's home "Who answers"   (the next new chat)
-        ├──▶ Set up your call            (this call; can switch)
+        ├──▶ the call's top bar          (this call; can switch)
         └──▶ Flow and Dictate follow it unless they have their own
 ```
 

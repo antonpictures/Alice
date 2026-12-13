@@ -57,7 +57,6 @@ export default function Home() {
   const activeChatId = useUi((s) => s.activeChatId);
   const newConversation = useUi((s) => s.newConversation);
   const mode = useUi((s) => s.mode);
-  const settingsOpen = useUi((s) => s.settingsOpen);
   const reduce = useReducedMotion();
   const hydrated = useHydrated();
   // The first-run notice goes first: two overlays would contend for the same first look.
@@ -107,14 +106,13 @@ export default function Home() {
     // Carry the home's "Who answers" pick onto the freshly created conversation,
     // the API key too, so a later change of default never moves it.
     setConversationBind(useUi.getState().activeChatId, useLiveStore.getState().boundAgent);
-    // Dialed from the phone: the stage starts the call itself unless something
-    // needs the person first, and then it explains that in the setup.
+    // Dialed from the phone: the stage starts the call at once; anything it
+    // still needs is named on the stage itself, never a setup screen.
     if (opts?.dial) useUi.getState().setAutoStart(true);
     setLiveOpen(true);
   };
 
-  // The tray's New call dials like the home's does, and falls back to the setup
-  // that says what a call still needs. A call already on is left alone.
+  // The tray's New call dials like the home's does; a call already on is left alone.
   const startNewRef = useRef(startNew);
   startNewRef.current = startNew;
   useEffect(() => flowBridge()?.onNewCall?.(() => {

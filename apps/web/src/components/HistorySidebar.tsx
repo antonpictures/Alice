@@ -17,7 +17,6 @@ import { useFocusTrap } from "@/lib/useFocusTrap";
 import { Button, Tooltip, Input, SidePanelHeader, sidePanel, Segmented, type SegOption, menuItem, menuPanel, useMenu, groupLabel, ConfirmButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, isNonMacDesktop, basename } from "@/lib/platform";
-import type { AgentId } from "@/lib/live/liveClient";
 import { agentLabel, isAgentId } from "@companion/shared";
 import type { HistoryChat } from "@companion/shared";
 import { canDelete, flattenHistory, folderSessions, groupHistory, relativeTime, spanLabel } from "@/lib/historyList";
@@ -118,6 +117,8 @@ export function HistorySidebar() {
     setOpen(false);
     useUi.getState().newConversation();
     setConversationBind(useUi.getState().activeChatId, defaultAgent ?? null);
+    // A new conversation dials like a resumed one: straight into the call.
+    useUi.getState().setAutoStart(true);
     useUi.getState().setLiveOpen(true);
   };
 

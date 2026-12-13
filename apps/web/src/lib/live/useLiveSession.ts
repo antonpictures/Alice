@@ -29,7 +29,6 @@ import { MIC_COPY } from "./micCopy";
 import { shareReannounce } from "./shareAnnounce";
 import { agentPrefsOf, chatPrefsOf, setAgentPrefs, setChatPrefs, useSessionPrefs } from "../prefs";
 import { captionWords, heardText, wordsHeard } from "@companion/shared/speech/timing";
-import { isHosted } from "@/lib/hosted";
 
 const NO_BANDS = [0, 0, 0, 0, 0];
 
@@ -145,13 +144,6 @@ export function setConversationMode(modeId: string) {
   activeLiveClient?.setMode(modeId);
   const m = useLiveStore.getState().agentMeta ?? cachedAgentMeta(agent);
   if (m) useLiveStore.getState().set({ agentMeta: { ...m, currentModeId: modeId } });
-}
-export function setConversationOption(optionId: string, valueId: string) {
-  const agent = useLiveStore.getState().boundAgent;
-  if (agent) setAgentPrefs(agent, { opts: { [optionId]: valueId } });
-  activeLiveClient?.setOption(optionId, valueId);
-  const m = useLiveStore.getState().agentMeta ?? cachedAgentMeta(agent);
-  if (m) useLiveStore.getState().set({ agentMeta: { ...m, options: m.options.map((o) => (o.id === optionId ? { ...o, currentId: valueId } : o)) } });
 }
 
 // Orchestrates one live call. THICK CLIENT: the VoiceEngine runs VAD+STT+TTS
@@ -399,7 +391,7 @@ export function useLiveSession(chatId: string) {
       // The server's authoritative bind result. The chips render optimistic client
       // state — this reconciles them against what the session ACTUALLY bound, so a
       // "workspace shown but agent never got it" mismatch can't ride silently.
-      onBoundState: (agentId, cwd, agentActive) => {
+      onBoundState: (agentId, cwd, agentActive, healed) => {
         const st = useLiveStore.getState();
         if (agentId !== st.boundAgent) return; // stale echo from a superseded bind
         // The bound echo proves THIS session is live — re-announce shares
@@ -409,7 +401,17 @@ export function useLiveSession(chatId: string) {
         if (agentId && agentActive) { cwdHealTried.current = false; }
         // Server has a folder the client doesn't (e.g. restored from a prior bind) —
         // adopt it so the chip shows the truth.
-        if (cwd && cwd !== st.boundCwd) { setConversationFolder(chatId, cwd); return; }
+        if (cwd && cwd !== st.boundCwd) {
+          // The server healed a saved folder that no longer exists into the working
+          // folder: say it once, and drop the dead path from the recents so the
+          // folder menu stops offering a place that isn't there.
+          if (healed) {
+            if (st.boundCwd) useSessionPrefs.setState({ recentFolders: recentFolders().filter((f) => f !== st.boundCwd) });
+            toast("That folder no longer exists — using your working folder instead.", "info");
+          }
+          setConversationFolder(chatId, cwd);
+          return;
+        }
         // Client has a folder the server didn't apply (a dropped/raced bind):
         // re-push once, then surface instead of looping.
         if (agentId && st.boundCwd && !cwd) {
@@ -593,9 +595,9 @@ export function useLiveSession(chatId: string) {
       // 1. Models (download-on-demand, cached). Shows a progress bar the first time,
       //    and reloads if the pipeline config changed (e.g. a new Whisper size) so the
       //    warm worker doesn't keep serving the old weights.
-      //    The website has no lobby to ask in: New Call IS the agreement, so it
-      //    downloads itself there. The desktop app still asks first.
-      if (!modelsMatchConfig()) { set({ phase: "loading" }); await loadModels((p) => set({ downloadPct: p.pct, downloadLoaded: p.loaded, downloadTotal: p.total, downloadModels: p.models }), "call_start", isHosted()); }
+      //    Dialing (New Call, a recent, the tray) IS the agreement, so the download
+      //    happens inside the call it belongs to — there is no pre-call screen to ask in.
+      if (!modelsMatchConfig()) { set({ phase: "loading" }); await loadModels((p) => set({ downloadPct: p.pct, downloadLoaded: p.loaded, downloadTotal: p.total, downloadModels: p.models }), "call_start", true); }
       if (tornDown.current) return;
 
       // 2. Mic: the device chosen when the engine opens it (for the call
@@ -885,22 +887,9 @@ export function useLiveSession(chatId: string) {
     return useLiveStore.subscribe(flush);
   }, [set, handleUserText]);
 
-  // Explicit, user-initiated model download (pre-call). Nothing downloads until
-  // the user agrees in the lobby's offer, and because the worker stays warm, this only happens once.
-  const download = useCallback(async () => {
-    if (modelsMatchConfig()) { set({ modelsDownloaded: true }); return; }
-    set({ downloading: true, modelsDownloaded: false, downloadPct: 0, error: undefined });
-    try {
-      await loadModels((p) => set({ downloadPct: p.pct, downloadLoaded: p.loaded, downloadTotal: p.total, downloadModels: p.models }), "lobby_button", true);
-      set({ modelsDownloaded: true, downloading: false });
-    } catch (e: any) {
-      set({ downloading: false, error: `Couldn't download the AI models: ${String(e?.message ?? e)}` });
-    }
-  }, [set]);
-
   const refreshDevices = useCallback(async () => {
     // Cached (from a prior session's Cache-API weights) counts as "downloaded" so
-    // the pre-call screen never re-asks after a refresh. If cached but the worker
+    // a call never re-asks after a refresh. If cached but the worker
     // isn't warm in THIS page, silently pre-load it in the background so hitting
     // start is instant — no visible progress bar (it reads from cache, fast).
     // Never mid-call: a reload replaces the worker and fails the call's STT and TTS.
@@ -1094,5 +1083,5 @@ export function useLiveSession(chatId: string) {
     engine.current?.setGate(s.talk.mode === "ptt");
   }), [pttUp]);
 
-  return { start, startTextOnly, stop, prewarm, download, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel };
+  return { start, startTextOnly, stop, prewarm, toggleMute, toggleCamera, toggleScreen, toggleBlur, getLevels, getBands, refreshDevices, setMic, setCam, answerPermission, sendNow, sendAside, notForYou, pttDown, pttUp, pttCancel };
 }

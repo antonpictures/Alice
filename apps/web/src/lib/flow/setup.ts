@@ -1,4 +1,4 @@
-import { offerStep, type OfferStep } from "../live/lobbyGap";
+import { offerStep, type OfferStep } from "../live/weights";
 import type { DownloadPlan } from "../live/weights";
 
 export type VoiceSetupStep = OfferStep | "reading" | "ready";

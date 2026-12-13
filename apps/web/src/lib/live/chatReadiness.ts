@@ -16,11 +16,11 @@ import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { useApiModeChoice } from "./useApiModeChoice";
 import { useLiveStore } from "./liveStore";
 
-// Whether a new call would start, as Chat's home chip and Settings > Chat say
-// it, and the one fix for what is missing, in the order the lobby asks: who
-// answers first, then the models Start would download, then the microphone.
+// Whether a new call would start, as Chat's home chip, the call stage's banner
+// and Settings > Chat say it, and the one fix for what is missing, in the order
+// they are named: who answers first, then the models, then the microphone.
 
-export type ChatGap = "agent_install" | "agent_signin" | "key" | "models" | "mic";
+type ChatGap = "agent_install" | "agent_signin" | "key" | "models" | "mic";
 
 export interface ChatReadiness {
   /** Null while ready, or while it is still being read. */
