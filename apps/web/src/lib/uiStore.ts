@@ -47,7 +47,7 @@ interface UiState {
   /** Chat's home is a phone: its recents are by date (newest first) or by name. */
   recentsSort: "date" | "name";
   setRecentsSort: (v: "date" | "name") => void;
-  /** Set when the home dials: the stage starts the call at once, unless something needs the person first. */
+  /** Set when a conversation is dialed (the phone home, the History drawer): the stage starts the call at once, unless something needs the person first. */
   autoStart: boolean;
   setAutoStart: (v: boolean) => void;
   /** CLI sessions hidden from OpenLive, reversibly. Nothing on disk was deleted. Keys `<agent>:<id>`. */

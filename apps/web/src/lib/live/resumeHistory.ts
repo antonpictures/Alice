@@ -24,3 +24,15 @@ export function resumeHistoryChat(c: HistoryChat, cwd: string): string {
   if (cwd) setConversationFolder(chatId, cwd);
   return chatId;
 }
+
+/** Resume `c` and dial at once: the stage starts the call itself unless something
+ *  needs the person first (a key, a sign-in, a refused mic) — then the lobby
+ *  opens and says which. The one opener for every surface that resumes a call
+ *  (Chat's home, the History drawer), so none of them can drift into merely
+ *  opening the stage and leaving the person to press Start. */
+export function dialHistoryChat(c: HistoryChat, cwd: string): string {
+  const chatId = resumeHistoryChat(c, cwd);
+  useUi.getState().setAutoStart(true);
+  useUi.getState().setLiveOpen(true);
+  return chatId;
+}

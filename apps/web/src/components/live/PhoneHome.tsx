@@ -13,7 +13,7 @@ import { useDevices } from "@/lib/live/devices";
 import { useChatReadiness } from "@/lib/live/chatReadiness";
 import { flattenHistory, groupHistory, relativeTime, spanLabel } from "@/lib/historyList";
 import { matchesRecents, orderRecents, recentsTitle, recentsWhere, RECENTS_SORT } from "@/lib/live/recents";
-import { resumeHistoryChat } from "@/lib/live/resumeHistory";
+import { dialHistoryChat } from "@/lib/live/resumeHistory";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
 import { usePendingDeletes } from "@/lib/deferredDelete";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
@@ -83,9 +83,7 @@ export function PhoneHome({ assistantName, version, onNewCall, onOpenSettings }:
   useEffect(() => setLimit(PAGE), [query, sort, filter]);
 
   const dial = (c: HistoryChat, cwd: string) => {
-    resumeHistoryChat(c, cwd);
-    useUi.getState().setAutoStart(true);
-    useUi.getState().setLiveOpen(true);
+    dialHistoryChat(c, cwd);
   };
   const newCall = () => onNewCall({ dial: true });
 

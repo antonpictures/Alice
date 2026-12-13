@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { setConversationBind } from "@/lib/live/useLiveSession";
-import { resumeHistoryChat } from "@/lib/live/resumeHistory";
+import { dialHistoryChat } from "@/lib/live/resumeHistory";
 import { AgentIcon } from "./live/AgentIcon";
 import { OpenLiveOrb } from "./OpenLiveOrb";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
@@ -54,8 +54,6 @@ export function HistorySidebar() {
   const defaultAgent = useDefaultAgent();
   const open = useUi((s) => s.historyOpen);
   const setOpen = useUi((s) => s.setHistoryOpen);
-  const resumeChat = useUi((s) => s.resumeChat);
-  const setLiveOpen = useUi((s) => s.setLiveOpen);
   const activeChatId = useUi((s) => s.activeChatId);
   const root = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -109,10 +107,10 @@ export function HistorySidebar() {
 
   const resume: ResumeFn = (c, cwd) => {
     // OpenLive chat → reopen it. External agent session → a fresh OpenLive
-    // conversation that loadSession-s the agent's own prior thread. Either way, set
-    // agent + workspace so the lobby shows the right setup and pre-connects.
-    resumeHistoryChat(c, cwd);
-    setLiveOpen(true);
+    // conversation that loadSession-s the agent's own prior thread. Either way
+    // dial straight in (the lobby only opens to name a real gap), like the
+    // phone home's recents.
+    dialHistoryChat(c, cwd);
     close();
   };
 
