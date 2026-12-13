@@ -80,6 +80,8 @@ describe.skipIf(!nat)("alice-say parity with the TypeScript guards", () => {
       { name: "chars", opts: { userText: "hello" }, chunks: [..."Well hello there friend, around us all around us we go."] },
       { name: "token-leak", opts: { userText: "hi" }, chunks: ["Hello there friend.<|im_end|><|im_start|>user invented turn here"] },
       { name: "token-split", opts: { userText: "hi" }, chunks: ["Hello there friend.<|im_", "end|><|im_start|>user invented"] },
+      { name: "token-emdash", opts: { userText: "hi" }, chunks: ["Hello —<|im_", "end|>junk"] },
+      { name: "runaway", opts: { userText: "hi" }, chunks: Array.from({ length: 12 }, () => "yeah, ") },
     ];
     for (const sc of scenarios) {
       const tsMoods: string[] = [];

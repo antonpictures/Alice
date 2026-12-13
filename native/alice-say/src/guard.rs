@@ -464,7 +464,19 @@ impl PhraseRewriteFilter {
 /// Chat-template tokens a model must never be heard saying. The first one
 /// ends the turn's real speech: everything after it is the model inventing
 /// the next turn (`<|im_end|>` then a fake `<|im_start|>user …`).
-const TEMPLATE_TOKENS: &[&str] = &["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>"];
+const TEMPLATE_TOKENS: &[&str] = &[
+    "<|im_start|>",
+    "<|im_end|>",
+    "<|endoftext|>",
+    "<|eot_id|>",
+    "</s>",
+    "<|user|>",
+    "<|assistant|>",
+    "{{user}}",
+    "{{char}}",
+    "[INST]",
+    "[/INST]",
+];
 
 /// Stateless form: truncate at the first leaked template token.
 pub fn strip_template_tokens(s: &str) -> String {
@@ -504,13 +516,21 @@ impl TemplateTokenFilter {
             return data[..idx].to_string();
         }
         // Hold the longest trailing suffix that could still grow into a token.
+        // Only char boundaries are candidates: slicing mid-char (e.g. inside
+        // an em dash) panics, and a panic here aborts the whole agent.
         let mut hold = 0usize;
         for tok in TEMPLATE_TOKENS {
             let max = tok.len().saturating_sub(1).min(data.len());
             for k in (1..=max).rev() {
-                let tail = &data[data.len() - k..];
-                if tok.starts_with(tail) && k > hold {
-                    hold = k;
+                let start = data.len() - k;
+                if !data.is_char_boundary(start) {
+                    continue;
+                }
+                if tok.starts_with(&data[start..]) {
+                    if k > hold {
+                        hold = k;
+                    }
+                    break;
                 }
             }
         }
@@ -548,6 +568,10 @@ pub struct ReplyGuard {
     mood_sent: bool,
     phrase_filter: PhraseRewriteFilter,
     template_filter: TemplateTokenFilter,
+    /// Repetition runaway state: the last word (lowercased) and how many
+    /// times in a row it has been spoken this step.
+    run_word: String,
+    run_len: usize,
     moods: Vec<String>,
 }
 
@@ -586,6 +610,8 @@ impl ReplyGuard {
             mood_sent: false,
             phrase_filter: PhraseRewriteFilter::default(),
             template_filter: TemplateTokenFilter::default(),
+            run_word: String::new(),
+            run_len: 0,
             moods: Vec::new(),
         }
     }
@@ -650,6 +676,8 @@ impl ReplyGuard {
         self.mood_sent = false;
         self.prefix_done = false;
         self.template_filter.reset();
+        self.run_word.clear();
+        self.run_len = 0;
         out
     }
 
@@ -911,16 +939,66 @@ impl ReplyGuard {
         Some(t[spans[drop].start..].trim_start().to_string())
     }
 
+    /// Repetition runaway: the same word over and over ("yeah, yeah, yeah…"
+    /// ×70) is a loop, not speech. Keep the first three, drop the rest, and
+    /// at eight in a row cut the step. State spans chunks within a step;
+    /// sentence terminators reset the run. Returns (cleaned, hit_limit).
+    fn apply_runaway(&mut self, s: &str) -> (String, bool) {
+        let mut out = String::with_capacity(s.len());
+        let mut sep = String::new();
+        let mut chars = s.char_indices().peekable();
+        while let Some((i, ch)) = chars.next() {
+            if ch.is_alphanumeric() || ch == '\'' {
+                let start = i;
+                let mut end = i + ch.len_utf8();
+                while let Some(&(j, c2)) = chars.peek() {
+                    if c2.is_alphanumeric() || c2 == '\'' {
+                        end = j + c2.len_utf8();
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+                let word = &s[start..end];
+                let lw = word.to_lowercase();
+                if !self.run_word.is_empty() && lw == self.run_word {
+                    self.run_len += 1;
+                } else {
+                    self.run_word = lw;
+                    self.run_len = 1;
+                }
+                if self.run_len <= 3 {
+                    out.push_str(&sep);
+                    out.push_str(word);
+                } else if self.run_len >= 8 {
+                    return (out, true);
+                }
+                sep.clear();
+            } else {
+                sep.push(ch);
+                if matches!(ch, '.' | '!' | '?' | '\n') {
+                    self.run_word.clear();
+                    self.run_len = 0;
+                }
+            }
+        }
+        if self.run_len <= 3 {
+            out.push_str(&sep);
+        }
+        (out, false)
+    }
+
     fn budget(&mut self, s: &str) -> String {
         if s.is_empty() || self.cut {
             return String::new();
         }
+        let (cleaned, hit_limit) = self.apply_runaway(s);
         let max = self
             .opts
             .max_sentences
             .unwrap_or(if asks_for_detail(&self.opts.user_text) { LONG } else { SHORT });
         let mut out = String::new();
-        for ch in s.chars() {
+        for ch in cleaned.chars() {
             if self.cut {
                 break;
             }
@@ -935,6 +1013,9 @@ impl ReplyGuard {
                     self.cut = true;
                 }
             }
+        }
+        if hit_limit {
+            self.cut = true;
         }
         out
     }
@@ -1055,6 +1136,33 @@ mod tests {
         let mut f2 = TemplateTokenFilter::new();
         assert_eq!(f2.push("Hello<|im_"), "Hello");
         assert_eq!(f2.flush(), "");
+    }
+
+    #[test]
+    fn template_holdback_survives_multibyte_tail() {
+        // Regression: slicing the holdback suffix at arbitrary byte offsets
+        // panicked inside an em dash (bytes 1..4) and aborted the agent.
+        let mut f = TemplateTokenFilter::new();
+        assert_eq!(f.push("Hello —<|im_"), "Hello —");
+        assert_eq!(f.push("end|>junk"), "");
+        let mut f2 = TemplateTokenFilter::new();
+        assert_eq!(f2.push("Wait — yes"), "Wait — yes");
+    }
+
+    #[test]
+    fn runaway_repeats_collapse_and_cut() {
+        let mut g = ReplyGuard::new(opts(vec![]));
+        let mut out = String::new();
+        for _ in 0..30 {
+            out.push_str(&g.push("yeah, "));
+        }
+        out.push_str(&g.end_step());
+        let count = out.to_lowercase().matches("yeah").count();
+        assert!(count <= 3, "yeah spoken {count} times: {out:?}");
+        // A normal repeated word across a sentence boundary is untouched.
+        let mut g = ReplyGuard::new(opts(vec![]));
+        let out = g.push("Yes. Yes we can. Yes indeed it works fine today.");
+        assert!(out.contains("Yes"));
     }
 
     #[test]

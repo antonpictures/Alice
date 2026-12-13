@@ -338,7 +338,7 @@ export class PhraseRewriteFilter {
 /** Chat-template tokens a model must never be heard saying. The first one
  *  ends the turn's real speech: everything after it is the model inventing
  *  the next turn (`<|im_end|>` then a fake `<|im_start|>user …`). */
-export const TEMPLATE_TOKENS = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>"] as const;
+export const TEMPLATE_TOKENS = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>", "<|user|>", "<|assistant|>", "{{user}}", "{{char}}", "[INST]", "[/INST]"] as const;
 
 /** Stateless form: truncate at the first leaked template token. */
 export const stripTemplateTokens = (s: string): string => {
@@ -413,6 +413,9 @@ export class ReplyGuard {
   private phraseFilter = new PhraseRewriteFilter();
   /** Truncates at the first leaked chat-template token. */
   private templateFilter = new TemplateTokenFilter();
+  /** Repetition runaway state: last word (lowercased) and its run length. */
+  private runWord = "";
+  private runLen = 0;
 
   constructor(private readonly opts: GuardOpts) {}
 
@@ -457,6 +460,8 @@ export class ReplyGuard {
     this.moodSent = false;
     this.prefixDone = false;
     this.templateFilter.reset();
+    this.runWord = "";
+    this.runLen = 0;
     return out;
   }
 
@@ -645,11 +650,43 @@ export class ReplyGuard {
   // applies ("he looks" -> "you look"), and it keeps every cut at a boundary.
   // A full stop only ends a sentence once a space follows it, so "1.5" and
   // "Mr. Smith" do not split one.
+  /** Repetition runaway: the same word over and over ("yeah, yeah, yeah…"
+   *  ×70) is a loop, not speech. Keep the first three, drop the rest, and
+   *  at eight in a row cut the step. State spans chunks within a step;
+   *  sentence terminators reset the run. Returns [cleaned, hitLimit]. */
+  private applyRunaway(s: string): [string, boolean] {
+    let out = "";
+    let sep = "";
+    const chars = [...s];
+    const isWord = (ch: string): boolean => /[\p{L}\p{N}']/u.test(ch);
+    for (let idx = 0; idx < chars.length;) {
+      const ch = chars[idx]!;
+      if (isWord(ch)) {
+        let word = ch;
+        idx++;
+        while (idx < chars.length && isWord(chars[idx]!)) { word += chars[idx]; idx++; }
+        const lw = word.toLowerCase();
+        if (this.runWord && lw === this.runWord) this.runLen++;
+        else { this.runWord = lw; this.runLen = 1; }
+        if (this.runLen <= 3) out += sep + word;
+        else if (this.runLen >= 8) return [out, true];
+        sep = "";
+      } else {
+        sep += ch;
+        idx++;
+        if (ch === "." || ch === "!" || ch === "?" || ch === "\n") { this.runWord = ""; this.runLen = 0; }
+      }
+    }
+    if (this.runLen <= 3) out += sep;
+    return [out, false];
+  }
+
   private budget(s: string): string {
     if (!s || this.cut) return "";
+    const [cleaned, hitLimit] = this.applyRunaway(s);
     const max = this.opts.maxSentences ?? (asksForDetail(this.opts.userText) ? LONG : SHORT);
     let out = "";
-    for (const ch of s) {
+    for (const ch of cleaned) {
       if (this.cut) break;
       if (this.sentences >= max) { this.cut = true; break; }
       this.pending += ch;
@@ -658,6 +695,7 @@ export class ReplyGuard {
         if (this.sentences >= max) this.cut = true;
       }
     }
+    if (hitLimit) this.cut = true;
     return out;
   }
 

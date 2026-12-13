@@ -335,4 +335,25 @@ test("leaked chat-template tokens truncate speech, even split across chunks", as
   const out3 = g3.push("Hello there friend<|im_") + g3.endStep();
   expect(out3).toContain("Hello there friend");
   expect(out3).not.toContain("<|");
+
+  // Multibyte tail before a split token: no boundary slicing panic (Rust
+  // regression), and the token still truncates.
+  const g4 = new ReplyGuard({ openers: [], userText: "hi" });
+  const out4 = g4.push("Hello —<|im_") + g4.push("end|>junk") + g4.endStep();
+  expect(out4).toContain("Hello —");
+  expect(out4).not.toContain("junk");
+});
+
+test("a repetition runaway collapses to three and cuts at eight", async () => {
+  const { ReplyGuard } = await import("./replyGuards.ts");
+  const g = new ReplyGuard({ openers: [], userText: "hi" });
+  let out = "";
+  for (let i = 0; i < 30; i++) out += g.push("yeah, ");
+  out += g.endStep();
+  expect(out.toLowerCase().match(/yeah/g)?.length ?? 0).toBeLessThanOrEqual(3);
+  // Sentence terminators reset the run: ordinary repeats survive.
+  const g2 = new ReplyGuard({ openers: [], userText: "hi" });
+  const out2 = g2.push("Yes. Yes we can. Yes indeed it works fine today.") + g2.endStep();
+  expect(out2).toContain("Yes");
+  expect(out2).toContain("Yes we can");
 });
