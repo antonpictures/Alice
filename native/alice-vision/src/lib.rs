@@ -32,6 +32,75 @@ pub struct VisionOutput {
     pub height: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Mean luminance 0..=1 (1 = white). None until measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub luminance: Option<f64>,
+    /// Edge energy: mean absolute neighbour difference, 0..=1.
+    /// Near 0 = flat image (blank wall, covered lens, solid colour).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge_energy: Option<f64>,
+    /// One factual quality line, e.g. "very dark, little detail".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<String>,
+}
+
+/// Cheap frame-quality metrics measured on the decoded (pre-resize) pixels:
+/// mean luminance and mean absolute horizontal neighbour difference ("edge
+/// energy"). Turns "I can't see you" from a guess into a verifiable fact.
+pub struct FrameQuality {
+    pub luminance: f64,
+    pub edge_energy: f64,
+    pub label: String,
+}
+
+pub fn measure_frame(img: &image::DynamicImage) -> FrameQuality {
+    let gray = img.to_luma8();
+    let (w, h) = (gray.width() as usize, gray.height() as usize);
+    let px = gray.as_raw();
+    let n = (w * h).max(1);
+    let mean: f64 = px.iter().map(|&p| p as f64).sum::<f64>() / n as f64 / 255.0;
+    let mut diff = 0.0f64;
+    let mut pairs = 0usize;
+    for y in 0..h {
+        let row = y * w;
+        for x in 0..w.saturating_sub(1) {
+            diff += (px[row + x + 1] as f64 - px[row + x] as f64).abs() / 255.0;
+            pairs += 1;
+        }
+    }
+    let edge = if pairs > 0 { diff / pairs as f64 } else { 0.0 };
+    let label = quality_label(mean, edge);
+    FrameQuality { luminance: mean, edge_energy: edge, label }
+}
+
+fn quality_label(lum: f64, edge: f64) -> String {
+    let bright = if lum < 0.03 {
+        "almost black"
+    } else if lum < 0.12 {
+        "very dark"
+    } else if lum < 0.30 {
+        "dim"
+    } else if lum > 0.92 {
+        "almost white (blown out)"
+    } else {
+        "normal brightness"
+    };
+    let detail = if edge < 0.002 {
+        "no detail (flat/blank)"
+    } else if edge < 0.010 {
+        "little detail"
+    } else if edge < 0.040 {
+        "some detail"
+    } else {
+        "good detail"
+    };
+    if lum < 0.12 && edge < 0.010 {
+        "very dark, little detail".to_string()
+    } else if edge < 0.002 {
+        format!("{bright}, {detail}")
+    } else {
+        format!("{bright}, {detail}")
+    }
 }
 
 pub fn blind_note() -> String {
@@ -285,6 +354,29 @@ mod tests {
         assert_eq!(b64_encode(b"fo"), "Zm8=");
         assert_eq!(b64_encode(b"foo"), "Zm9v");
         assert_eq!(b64_encode(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn measure_frame_dark_and_bright() {
+        let black = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(16, 16, image::Rgb([0, 0, 0])));
+        let q = measure_frame(&black);
+        assert!(q.luminance < 0.03, "luminance {}", q.luminance);
+        assert!(q.edge_energy < 0.002, "edge {}", q.edge_energy);
+        assert!(q.label.contains("dark"), "label: {}", q.label);
+
+        let white = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(16, 16, image::Rgb([255, 255, 255])));
+        let q = measure_frame(&white);
+        assert!(q.luminance > 0.95, "luminance {}", q.luminance);
+    }
+
+    #[test]
+    fn measure_frame_checkerboard_has_edge() {
+        let mut img = image::RgbImage::new(16, 16);
+        for (x, y, p) in img.enumerate_pixels_mut() {
+            *p = if (x + y) % 2 == 0 { image::Rgb([0, 0, 0]) } else { image::Rgb([255, 255, 255]) };
+        }
+        let q = measure_frame(&image::DynamicImage::ImageRgb8(img));
+        assert!(q.edge_energy > 0.3, "edge {}", q.edge_energy);
     }
 
     #[test]

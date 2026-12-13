@@ -1,0 +1,11 @@
+{
+  "name": "@companion/alice-mirage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mirage vision organ for Alice (Rust binary; dlopens the Cactus engine)",
+  "scripts": {
+    "build": "cargo build --release",
+    "build:if-stale": "cargo build --release",
+    "test:rust": "cargo test --release"
+  }
+}

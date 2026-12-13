@@ -62,6 +62,7 @@ fn main() -> ExitCode {
                 Ok(b) => b,
                 Err(e) => return fail(e),
             };
+            let frame_quality = image::load_from_memory(&bytes).ok().map(|im| alice_vision::measure_frame(&im));
             let p = match preprocess(&bytes) {
                 Ok(p) => p,
                 Err(e) => return fail(e),
@@ -84,6 +85,10 @@ fn main() -> ExitCode {
                     }
                 }
             }
+            let (lum, edge, quality) = match &frame_quality {
+                Some(q) => (Some(q.luminance), Some(q.edge_energy), Some(q.label.clone())),
+                None => (None, None, None),
+            };
             let out = VisionOutput {
                 ok: used_ocr,
                 fingerprint: Some(p.fingerprint),
@@ -93,6 +98,9 @@ fn main() -> ExitCode {
                 width: Some(p.width),
                 height: Some(p.height),
                 error: None,
+                luminance: lum,
+                edge_energy: edge,
+                quality,
             };
             println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
             ExitCode::SUCCESS

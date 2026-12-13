@@ -3,6 +3,7 @@ import { catalogModels, providerAddress, type ImagePart, type Message, type Prov
 import { modelVision } from "@companion/shared";
 import type { ResolvedLive } from "./providers.js";
 import { aliceVisionRead } from "./aliceVision.js";
+import { mirageRead } from "./mirage.js";
 
 // A tool that shows the model the screen only helps a model that can see. Every
 // model picked in Settings sees images itself, so there is no second brain here:
@@ -42,6 +43,10 @@ async function ollamaSees(p: ProviderInfo, model: string): Promise<boolean | und
  * model picker badges with.
  */
 export async function takesImages(p: ProviderInfo, model: string): Promise<boolean> {
+  // Qwen4's IQ quants crash the Metal backend when images are sent raw
+  // (command buffer error poisons the session). Route images through Mirage
+  // instead by pretending the model is text-only.
+  if (/qwen4/i.test(model)) return false;
   const key = `${p.baseURL} ${model}`;
   const hit = known.get(key);
   if (hit !== undefined) return hit;
@@ -53,15 +58,25 @@ export async function takesImages(p: ProviderInfo, model: string): Promise<boole
   return read ?? modelVision(p.id, model);
 }
 
-/** The words a picture contains, read by the Rust organ (OCR only, no model).
- *  "" when it read nothing, so the caller falls back to the honest note. */
-export async function readPictures(images: ImagePart[]): Promise<string> {
+/** The words a picture contains. Mirage (a 51M vision model) describes the
+ *  scene first; the Rust organ's OCR is the fallback when Mirage is unavailable.
+ *  "" when nothing readable was found, so the caller falls back to the honest
+ *  note. `compact` drops object boxes/masks to save tokens (live-mode frames). */
+export async function readPictures(images: ImagePart[], compact = false): Promise<string> {
   const parts: string[] = [];
   for (const img of images.slice(0, 2)) {
+    const bytes = Buffer.from(img.data, "base64");
+    let quality: string | undefined;
     try {
-      const r = await aliceVisionRead(Buffer.from(img.data, "base64"), { ocr: true, processTimeoutMs: 30_000 });
+      const mirage = await mirageRead(bytes, compact);
+      if (mirage) { parts.push(mirage); continue; }
+    } catch { /* fall through to OCR */ }
+    try {
+      const r = await aliceVisionRead(bytes, { ocr: true, processTimeoutMs: 30_000 });
+      quality = r?.quality;
       if (r?.ok && r.text.trim()) parts.push(r.text.trim());
     } catch { /* the honest note stands */ }
+    if (quality) parts.push(`[Picture measurement: ${quality}]`);
   }
   return parts.join("\n\n");
 }
@@ -99,7 +114,7 @@ export async function prepareToolImages(
     if (text === undefined) {
       // The Rust alice-vision organ reads the words in the picture. There is no
       // second model to load: OCR or nothing, and nothing is an honest note.
-      text = await readPictures(images);
+      text = await readPictures(images, !!(m as { transient?: boolean }).transient);
       if (text) described.set(key, text);
     }
     if (text) {

@@ -17,6 +17,9 @@ export interface VisionOutput {
   width?: number;
   height?: number;
   error?: string;
+  luminance?: number;
+  edge_energy?: number;
+  quality?: string;
 }
 
 export function visionBinPath(): string {
