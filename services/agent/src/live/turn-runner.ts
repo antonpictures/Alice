@@ -53,6 +53,27 @@ const TOOLS_OFF_GUARD =
 export const blindModelError = (e: unknown): boolean =>
   /image input is not supported|images? (?:are|is) not supported|does not support (?:images?|vision)|not a multimodal model/i.test(String((e as Error)?.message ?? e));
 
+/** The GPU backend died mid-turn (Ollama on Metal: "Compute error", command
+ *  buffer failed). The backend stays poisoned until the model reloads, so
+ *  every later turn 500s — unloading and retrying once is the recovery. */
+export const computeError = (e: unknown): boolean =>
+  /compute error|command buffer[^"]*failed|ggml_metal/i.test(String((e as Error)?.message ?? e));
+
+/** Unload a local Ollama model so its next load recreates the Metal backend.
+ *  Best effort: any failure is swallowed, the retry decides. */
+export async function unloadOllamaModel(provider: ProviderInfo, model: string): Promise<void> {
+  if (provider.id !== "ollama" || !provider.baseURL) return;
+  const base = provider.baseURL.replace(/\/v1\/?$/, "");
+  try {
+    await fetch(`${base}/api/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model, prompt: "", keep_alive: 0 }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch { /* the retry below is the real test */ }
+}
+
 /** What the model is told when it may not be sent pictures. */
 const BLIND_NOTE = "[The camera or screen is on, but this model cannot see images. Answer from what the owner said; never claim to see anything.]";
 /** What the owner hears once, when their model turns out to be text-only. */
@@ -1224,10 +1245,23 @@ export class LiveTurnRunner {
             || sentNow.some((m) => !!(m as { images?: unknown[] }).images?.length);
           try { return await once(viewNow); }
           catch (e) {
+            if (signal.aborted) throw e;
+            let failure: unknown = e;
+            // Dead GPU backend (Ollama/Metal compute error): it stays poisoned
+            // until the model reloads, so unload and retry this step once on
+            // a fresh backend before giving up on the turn.
+            if (computeError(failure)) {
+              await unloadOllamaModel(provider, model).catch(() => {});
+              try { return await once(viewNow); }
+              catch (e2) {
+                if (signal.aborted) throw e2;
+                failure = e2;
+              }
+            }
             // A text-only model rejects pictures. Answer from words,
             // pictures converted to any readable description or an honest
             // blind note; stop sending pictures from here on.
-            if (signal.aborted || !picturesSent || !blindModelError(e)) throw e;
+            if (!picturesSent || !blindModelError(failure)) throw failure;
             this.imagesOff = true;
             await emit({ type: "say", text: BLIND_SAY });
             const scrubbedView = viewNow ? { ...viewNow, images: [] as ImagePart[] } : viewNow;

@@ -6,7 +6,7 @@ import type { MessageBlock, SseEvent } from "@companion/shared";
 import { foldBlock } from "../block-emit.ts";
 import { ToolSet } from "../capabilities/dispatch.ts";
 import { allowAll } from "../capabilities/approval.ts";
-import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, directNameQuestion, estimateRequestTokens, focusedSources, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, turnDeadlineMs, turnStepBudget, viewSources, viewKey } from "./turn-runner.ts";
+import { LiveTurnRunner, OUT_OF_STEPS, CAMERA_FRAME_LABEL, SCREEN_FRAME_LABEL, asksAboutView, asksAnything, cameraFaceFact, computeError, directNameQuestion, estimateRequestTokens, focusedSources, hammingHex, ideaTalk, sameView, sceneSentences, stepGap, turnDeadlineMs, turnStepBudget, unloadOllamaModel, viewSources, viewKey } from "./turn-runner.ts";
 
 // These scenarios were written against the old 6-step cap; pin it here so
 // their step-count expectations stay exact. Production defaults to 40
@@ -39,6 +39,8 @@ let longSystem = false;
 let verdictWindow: number | null = null;
 // Whether the stubbed model takes pictures. Reset in the test's finally.
 let mockSeesImages = true;
+// The next collectTurn fails the way a dead Metal backend does, once.
+let computeOnce = false;
 vi.mock("@companion/harness", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@companion/harness")>()),
   streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); return req; },
@@ -53,6 +55,10 @@ vi.mock("../turn.js", async (importOriginal) => ({
     if (blindOnce && req.messages.some((m) => "images" in m && m.images?.length)) {
       blindOnce = false;
       throw new Error('HTTP 500: {"error":{"message":"image input is not supported - this model does not accept images"}}');
+    }
+    if (computeOnce) {
+      computeOnce = false;
+      throw new Error('HTTP 500: {"error":"llama-server chat error: map[code:500 message:Compute error. type:server_error]"}');
     }
     if (fillerOnce) {
       const text = fillerOnce;
@@ -205,6 +211,42 @@ test("a text-only model with the camera on answers without the picture, once", a
   await runner.runTurn("can you see me now?", frame, () => {}, new AbortController().signal);
   expect(asked.slice(mark).length).toBeGreaterThan(0);
   expect(asked.slice(mark).every((r) => !r.messages.some((m) => m.images?.length))).toBe(true);
+});
+
+test("a Metal compute error unloads and retries the step once instead of failing the turn", async () => {
+  expect(computeError(new Error('{"error":"llama-server chat error: map[code:500 message:Compute error."}'))).toBe(true);
+  expect(computeError(new Error("some other failure"))).toBe(false);
+  asked.length = 0;
+  final = "speak";
+  computeOnce = true;
+  const events: SseEvent[] = [];
+  try {
+    await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("hello there", [], (e) => { events.push(e); }, new AbortController().signal);
+  } finally {
+    computeOnce = false;
+  }
+  // First attempt died, the retry (fresh backend) carried the turn to words.
+  expect(asked.length).toBeGreaterThan(1);
+  expect(events.filter((e) => e.type === "error")).toEqual([]);
+  expect(events.filter((e) => e.type === "text_delta").map((e) => e.text)).toContain("Here is what I found.");
+});
+
+test("unloadOllamaModel posts keep_alive 0 to the local generate endpoint only", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push(`${String(url)} ${String(init?.body ?? "")}`);
+    return new Response("{}", { status: 200 });
+  }));
+  try {
+    await unloadOllamaModel({ id: "ollama", baseURL: "http://ollama.test:11434/v1" } as never, "some-model");
+    expect(calls).toEqual([expect.stringContaining("http://ollama.test:11434/api/generate")]);
+    expect(calls[0]).toContain('"keep_alive":0');
+    calls.length = 0;
+    await unloadOllamaModel({ id: "openai", baseURL: "https://api.openai.com/v1" } as never, "some-model");
+    expect(calls).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("the call's prompt gains one language line outside English, and stays byte-identical in it", async () => {

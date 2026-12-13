@@ -69,7 +69,13 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
     let quality: string | undefined;
     try {
       const mirage = await mirageRead(bytes, compact);
-      if (mirage) { parts.push(mirage); continue; }
+      if (mirage) {
+        parts.push(mirage.text);
+        // The measurement rides regardless of which reader won: it is what
+        // makes "I can't see you" verifiable (dark frame vs no frame).
+        if (mirage.quality) parts.push(`[Picture measurement: ${mirage.quality}]`);
+        continue;
+      }
     } catch { /* fall through to OCR */ }
     try {
       const r = await aliceVisionRead(bytes, { ocr: true, processTimeoutMs: 30_000 });

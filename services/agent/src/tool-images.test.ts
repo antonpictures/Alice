@@ -10,6 +10,8 @@ process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-toolimg-"));
 // spawn a binary, and so "read nothing" is testable.
 const read = vi.fn<(bytes: Buffer, opts?: unknown) => Promise<{ ok: boolean; text: string; ocr: boolean; truncated: boolean } | null>>();
 vi.mock("./aliceVision.js", () => ({ aliceVisionRead: (b: Buffer, o?: unknown) => read(b, o) }));
+const mirage = vi.fn<(bytes: Buffer, compact?: boolean) => Promise<{ text: string; quality?: string } | null>>();
+vi.mock("./mirage.js", () => ({ mirageRead: (b: Buffer, c?: boolean) => mirage(b, c) }));
 
 const { prepareToolImages, takesImages, readPictures } = await import("./tool-images");
 
@@ -40,6 +42,7 @@ const reads = (text: string) => {
 afterEach(() => {
   vi.unstubAllGlobals();
   read.mockReset();
+  mirage.mockReset();
 });
 
 describe("takesImages", () => {
@@ -58,6 +61,14 @@ describe("takesImages", () => {
 });
 
 describe("readPictures", () => {
+  it("carries Mirage's measurement line even when Mirage reads the picture", async () => {
+    mirage.mockResolvedValue({ text: "A dark room.", quality: "very dark, little detail" });
+    const out = await readPictures([{ data: "AAA", mime: "image/png" }]);
+    expect(out).toContain("A dark room.");
+    expect(out).toContain("[Picture measurement: very dark, little detail]");
+    expect(read).not.toHaveBeenCalled(); // OCR fallback not needed
+  });
+
   it("returns the words the organ read, and nothing when it read none", async () => {
     reads("Save  Cancel");
     expect(await readPictures([{ data: "AAA", mime: "image/png" }])).toBe("Save  Cancel");

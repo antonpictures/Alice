@@ -42,6 +42,53 @@ fn fail(error: impl Into<String>) -> ExitCode {
     ExitCode::from(1)
 }
 
+/// Frame-quality measurement on the decoded (pre-resize) pixels: mean
+/// luminance + edge energy, classified to one factual line. Mirrors
+/// `alice_vision::measure_frame` — keep thresholds in sync with alice-vision.
+fn measure_quality(img: &image::DynamicImage) -> (f64, f64, String) {
+    let gray = img.to_luma8();
+    let (w, h) = (gray.width() as usize, gray.height() as usize);
+    let px = gray.as_raw();
+    let n = (w * h).max(1);
+    let mean: f64 = px.iter().map(|&p| p as f64).sum::<f64>() / n as f64 / 255.0;
+    let mut diff = 0.0f64;
+    let mut pairs = 0usize;
+    for y in 0..h {
+        let row = y * w;
+        for x in 0..w.saturating_sub(1) {
+            diff += (px[row + x + 1] as f64 - px[row + x] as f64).abs() / 255.0;
+            pairs += 1;
+        }
+    }
+    let edge = if pairs > 0 { diff / pairs as f64 } else { 0.0 };
+    let bright = if mean < 0.03 {
+        "almost black"
+    } else if mean < 0.12 {
+        "very dark"
+    } else if mean < 0.30 {
+        "dim"
+    } else if mean > 0.92 {
+        "almost white (blown out)"
+    } else {
+        "normal brightness"
+    };
+    let detail = if edge < 0.002 {
+        "no detail (flat/blank)"
+    } else if edge < 0.010 {
+        "little detail"
+    } else if edge < 0.040 {
+        "some detail"
+    } else {
+        "good detail"
+    };
+    let label = if mean < 0.12 && edge < 0.010 {
+        "very dark, little detail".to_string()
+    } else {
+        format!("{bright}, {detail}")
+    };
+    (mean, edge, label)
+}
+
 fn read_stdin_bytes() -> Result<Vec<u8>, String> {
     let mut buf = Vec::new();
     std::io::stdin()
@@ -170,6 +217,7 @@ fn main() -> ExitCode {
         Ok(i) => i,
         Err(e) => return fail(format!("cannot decode image: {e}")),
     };
+    let (luminance, edge_energy, quality) = measure_quality(&img);
     let img = if img.width().max(img.height()) > MAX_SIDE {
         img.thumbnail(MAX_SIDE, MAX_SIDE)
     } else {
@@ -222,7 +270,14 @@ fn main() -> ExitCode {
     // The engine writes JSON; surface it verbatim as the text payload.
     println!(
         "{}",
-        serde_json::json!({ "ok": true, "text": text, "mirage": true })
+        serde_json::json!({
+            "ok": true,
+            "text": text,
+            "mirage": true,
+            "luminance": luminance,
+            "edge_energy": edge_energy,
+            "quality": quality,
+        })
     );
     ExitCode::SUCCESS
 }

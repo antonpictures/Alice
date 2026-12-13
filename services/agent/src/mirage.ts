@@ -25,11 +25,18 @@ interface MirageOutput {
   text: string;
   mirage?: boolean;
   error?: string;
+  quality?: string;
+}
+
+export interface MirageResult {
+  text: string;
+  /** Factual frame line from the Rust measurement ("very dark, little detail"). */
+  quality?: string;
 }
 
 /** Describe one image with Mirage (compact = scene/text/reasoning only).
  *  Null when the organ is unavailable or read nothing. */
-export function mirageRead(image: Buffer, compact = false): Promise<string | null> {
+export function mirageRead(image: Buffer, compact = false): Promise<MirageResult | null> {
   if (VITEST || DISABLED) return Promise.resolve(null);
   const bin = mirageBinPath();
   const args = ["read", ...(compact ? ["--compact"] : [])];
@@ -42,7 +49,9 @@ export function mirageRead(image: Buffer, compact = false): Promise<string | nul
       if (!text) { resolve(null); return; }
       try {
         const parsed = JSON.parse(text) as MirageOutput;
-        resolve(parsed.ok && typeof parsed.text === "string" && parsed.text.trim() ? parsed.text : null);
+        resolve(parsed.ok && typeof parsed.text === "string" && parsed.text.trim()
+          ? { text: parsed.text, quality: parsed.quality }
+          : null);
       } catch {
         resolve(null);
       }

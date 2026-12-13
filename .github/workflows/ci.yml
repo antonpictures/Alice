@@ -21,6 +21,17 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Native binaries some tests spawn (alice-evals track analysis,
+      # alice-actions edit path); without them the tests exercise fallbacks.
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Build native test binaries
+        run: |
+          cargo build --release --manifest-path native/alice-evals/Cargo.toml
+          cargo build --release --manifest-path native/alice-actions/Cargo.toml
+
       - name: Test
         run: pnpm test
 
@@ -32,6 +43,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Build native test binaries
+        run: |
+          cargo build --release --manifest-path native/alice-evals/Cargo.toml
+          cargo build --release --manifest-path native/alice-actions/Cargo.toml
 
       - name: Test
         run: pnpm test
@@ -47,6 +67,8 @@ jobs:
           workspaces: |
             native/ol-input
             native/openlive-cu
+            native/alice-evals
+            native/alice-actions
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test computer-use helper
@@ -89,6 +111,15 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Build native test binaries
+        run: |
+          cargo build --release --manifest-path native/alice-evals/Cargo.toml
+          cargo build --release --manifest-path native/alice-actions/Cargo.toml
+
       - name: Test
         run: pnpm test
 
@@ -102,6 +133,8 @@ jobs:
           workspaces: |
             native/ol-input
             native/openlive-cu
+            native/alice-evals
+            native/alice-actions
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The computer-use helper's core and Windows backend, then the built helper
@@ -150,6 +183,15 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Build native test binaries
+        run: |
+          cargo build --release --manifest-path native/alice-evals/Cargo.toml
+          cargo build --release --manifest-path native/alice-actions/Cargo.toml
+
       - name: Test
         run: pnpm test
 
@@ -163,6 +205,8 @@ jobs:
           workspaces: |
             native/ol-input
             native/openlive-cu
+            native/alice-evals
+            native/alice-actions
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # A desktop for the computer-use helper: a virtual X display, a session

@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HOP_S = 0.01;
 const SILENCE = 10 ** (-50 / 20);
 interface Track { rms: number[]; f0: number[]; active: number[] }
-const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL("../../../native/alice-evals/target/release/alice-evals", import.meta.url));
+const EVALS_BIN = process.env.ALICE_EVALS_BIN ?? fileURLToPath(new URL(`../../../native/alice-evals/target/release/alice-evals${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
 function track(x: Float32Array, sr: number): Track {
   const r = spawnSync(EVALS_BIN, ["analyze-track"], {
     input: JSON.stringify({ samples_b64: Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString("base64"), sr }),

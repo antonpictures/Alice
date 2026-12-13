@@ -256,7 +256,9 @@ describe("precheck", () => {
     expect(approve).not.toHaveBeenCalled();
     const readTool = files.resolve("read_file")!;
     await readTool.execute({ path: "a.txt" }, { ...ctx, callId: "r" } as never);
-    expect(textOf((await edit("three")).results[0]!)).toContain("find that text");
+    // The Rust actions binary and the TS fallback word this refusal
+    // slightly differently ("find that text" vs "find that exact text").
+    expect(textOf((await edit("three")).results[0]!)).toMatch(/find that (exact )?text/);
     expect(textOf((await edit("two")).results[0]!)).toContain("appears 2 times");
     expect(approve).not.toHaveBeenCalled();
     const ok = await edit("one");
