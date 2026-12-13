@@ -359,6 +359,21 @@ test("echo gate drops short echoes after playback, never control or content", as
   expect(echoGate("banana", recent, t, t - 300)).toBe(false); // unrelated short word
 });
 
+test("a reasoning scaffold after real speech is cut, never spoken", async () => {
+  const { ReplyGuard } = await import("./replyGuards.ts");
+  const { stripReasoning, REASONING_OPEN } = await import("../memory/recall.ts");
+  expect(REASONING_OPEN.test("Here's a thinking process for responding:")).toBe(true);
+  expect(stripReasoning("Here's a thinking process:\nAnalyze the Request: x\nDetermine Context: y\nFormulate a Strategy: z\nExecute Step 1 now")).toBe("");
+  expect(stripReasoning("Analyze the Request: x\nFinal answer: She is on your screen.")).toBe("She is on your screen.");
+  expect(stripReasoning("Hello there friend.")).toBe("Hello there friend.");
+
+  const g = new ReplyGuard({ openers: [], userText: "who is Alva?" });
+  const out = g.push("Nice to talk to you. Here's a thinking process for responding: Analyze the Request now") + g.endStep();
+  expect(out).toContain("Nice to talk to you.");
+  expect(out).not.toContain("thinking process");
+  expect(out).not.toContain("Analyze");
+});
+
 test("a repetition runaway collapses to three and cuts at eight", async () => {
   const { ReplyGuard } = await import("./replyGuards.ts");
   const g = new ReplyGuard({ openers: [], userText: "hi" });

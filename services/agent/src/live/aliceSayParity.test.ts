@@ -12,6 +12,7 @@ import {
   toSecondPerson, sameSentence, isFabricatedQuote, reactsTo, isNarratorSentence,
   isPurpleSentence, isFillerSentence, isFillerOnly, needsFillerRetry, applyPhraseRewrites, stripTemplateTokens, echoGate,
 } from "./replyGuards.ts";
+import { stripReasoning as tsStripReasoning, REASONING_OPEN } from "../memory/recall.ts";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.ts";
 import { reactionKey, isReaction, isNearReaction } from "./reaction.ts";
 import { createReplyGuard } from "./nativeSay.ts";
@@ -66,6 +67,12 @@ describe.skipIf(!nat)("alice-say parity with the TypeScript guards", () => {
       .toBe(sameSentence("hello there friend now ok", "hello there friend now ok"));
     expect(nat.needsFillerRetry("", true, false, false, false, false))
       .toBe(needsFillerRetry("", { guardSaw: true, stepLeak: false, proactive: false, hasToolCalls: false, alreadyRetried: false }));
+    for (const t of [...TEXTS, "Here's a thinking process for responding:", "Analyze the Request:", "Step 1 (Initial Reaction):", "Let me get that for you."]) {
+      expect(nat.looksLikeReasoning(t), t).toBe(REASONING_OPEN.test(t.trimStart()));
+      expect(nat.stripReasoning(t), t).toBe(tsStripReasoning(t));
+    }
+    expect(nat.stripReasoning("Here's a thinking process:\nAnalyze the Request: x\nDetermine Context: y\nFormulate a Strategy: z\nExecute Step 1 now"))
+      .toBe(tsStripReasoning("Here's a thinking process:\nAnalyze the Request: x\nDetermine Context: y\nFormulate a Strategy: z\nExecute Step 1 now"));
     const T = 100_000;
     for (const [u, ended] of [["yeah", T - 300], ["Bye.", T - 800], ["hello there", T - 300], ["stop", T - 300], ["banana", T - 300], ["what is the capital of France", T - 300], ["yeah", 0]] as const) {
       expect(nat.echoGate(u, "Hello there friend", T, ended), u).toBe(echoGate(u, "Hello there friend", T, ended));
@@ -86,6 +93,7 @@ describe.skipIf(!nat)("alice-say parity with the TypeScript guards", () => {
       { name: "token-split", opts: { userText: "hi" }, chunks: ["Hello there friend.<|im_", "end|><|im_start|>user invented"] },
       { name: "token-emdash", opts: { userText: "hi" }, chunks: ["Hello —<|im_", "end|>junk"] },
       { name: "runaway", opts: { userText: "hi" }, chunks: Array.from({ length: 12 }, () => "yeah, ") },
+      { name: "reasoning-mid", opts: { userText: "who is Alva?" }, chunks: ["Nice to talk to you. Here's a thinking process for responding: Analyze the Request now"] },
     ];
     for (const sc of scenarios) {
       const tsMoods: string[] = [];

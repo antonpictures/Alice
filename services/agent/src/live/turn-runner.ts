@@ -15,11 +15,11 @@ import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
 import { rememberedName, ownerNameFrom, rememberOwnerName } from "../memory/notes.js";
-import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN, stripReasoning } from "../memory/recall.js";
+import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN } from "../memory/recall.js";
 import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@companion/db";
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
-import { classifySpeechAct, isViewCorrection, rhythmCue, isNearReaction, isReaction, nextReactionLine, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor, createReplyGuard } from "./nativeSay.js";
+import { classifySpeechAct, isViewCorrection, rhythmCue, isNearReaction, isReaction, nextReactionLine, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor, createReplyGuard, stripReasoning } from "./nativeSay.js";
 import { applyCompactionNote, harnessContextVerdict, localContextWindow, summarizeHistory, summaryCut } from "./contextBudget.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };

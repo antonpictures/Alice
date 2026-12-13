@@ -235,6 +235,16 @@ pub fn strip_template_tokens(s: String) -> String {
 }
 
 #[napi]
+pub fn looks_like_reasoning(text: String) -> bool {
+    guard::looks_like_reasoning(&text)
+}
+
+#[napi]
+pub fn strip_reasoning(text: String) -> String {
+    guard::strip_reasoning(&text)
+}
+
+#[napi]
 pub fn echo_gate(utterance: String, recent_spoken: String, now_ms: i64, own_audio_ended_at: i64) -> bool {
     guard::echo_gate(
         &utterance,

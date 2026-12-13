@@ -410,6 +410,102 @@ pub fn echo_gate(utterance: &str, recent_spoken: &str, now_ms: u64, own_audio_en
     words.iter().all(|w| recent_set.contains(w))
 }
 
+/// Anchored reasoning openers, widened to the families small models actually
+/// emit ("Here's a thinking process for responding to…", "Analyze the
+/// Request:", "Step 1 (…)", "Formulate a Strategy", "Execute Step 1").
+/// Mirrors `REASONING_OPEN` in services/agent/src/memory/recall.ts.
+rx!(
+    reasoning_open,
+    r"(?i)^(?:(?:here'?s|here is)\s+(?:a\s+|my\s+)?(?:thinking|thought|reasoning|analysis)(?:\s+process)?\b|thinking\s+process|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt|analyze\s+the\s+request|determine\s+(?:context|the\s+information)|formulate\s+(?:a\s+strategy|the|a|my)|execute\s+step|initial\s+draft|self[-\s]correction|final\s+check|construct\s+the\s+output|select\s+the\s+tool)"
+);
+
+pub fn looks_like_reasoning(text: &str) -> bool {
+    is_match(reasoning_open(), text.trim_start())
+}
+
+/// A whole message that is a reasoning plan document: 3+ lines that each
+/// open like reasoning. One stray marker is a sentence; three is a scaffold
+/// the model wrote to itself instead of answering.
+fn is_plan_document(t: &str) -> bool {
+    t.lines().filter(|l| looks_like_reasoning(l)).count() >= 3
+}
+
+rx!(final_mark, r"(?im)^\s*final(?:\s+(?:answer|output|response))*\s*[:.]?\s*");
+rx!(
+    spoken_tail,
+    r"(?s)(?:^|[.!?]\s+)((?:I can|I see|I'm|I'll|You|Okay|Sure|No,|Yes,|From |Looking |Here )[\s\S]*)$"
+);
+
+/// Strip a reasoning preamble from a model reply, keeping only a clearly
+/// marked or clearly spoken remainder. Empty when the whole reply was
+/// reasoning — the caller retries or falls back, never speaks the scaffold.
+pub fn strip_reasoning(text: &str) -> String {
+    let t = text.trim();
+    if !looks_like_reasoning(t) && !is_plan_document(t) {
+        return text.to_string();
+    }
+    // A marked final answer is the only part meant to be spoken.
+    let mut last_mark_end: Option<usize> = None;
+    for m in final_mark().find_iter(t) {
+        if let Ok(m) = m {
+            last_mark_end = Some(m.end());
+        }
+    }
+    if let Some(end) = last_mark_end {
+        let candidate = t[end..].trim_start_matches(|c: char| c == '-' || c == '=' || c.is_whitespace());
+        if !candidate.is_empty() && !looks_like_reasoning(candidate) && !is_plan_document(candidate) {
+            return candidate.to_string();
+        }
+    }
+    // Separator-delimited sections: the last section that is neither a
+    // reasoning opener nor a plan document may be the intended speech.
+    let sections = split_sections(t);
+    if sections.len() > 1 {
+        if let Some(section) = sections.iter().rev().find(|s| !looks_like_reasoning(s) && !is_plan_document(s)) {
+            return section.to_string();
+        }
+    }
+    if let Ok(Some(caps)) = spoken_tail().captures(t) {
+        return caps.get(1).unwrap().as_str().trim().to_string();
+    }
+    String::new()
+}
+
+fn split_sections(t: &str) -> Vec<String> {
+    rx!(section_sep, r"(?m)^\s*(?:-{3,}|={3,})\s*$");
+    let mut out = Vec::new();
+    let mut last = 0usize;
+    for m in section_sep().find_iter(t) {
+        let Ok(m) = m else { continue };
+        let s = t[last..m.start()].trim();
+        if !s.is_empty() {
+            out.push(s.to_string());
+        }
+        last = m.end();
+    }
+    let tail = t[last..].trim();
+    if !tail.is_empty() {
+        out.push(tail.to_string());
+    }
+    out
+}
+
+/// Strong plan markers for the mid-stream cut: a sentence starting with one
+/// of these, after real speech has begun, is the model switching into its
+/// scaffold. Deliberately narrower than `looks_like_reasoning` — "I need
+/// to go" in normal speech must not truncate.
+rx!(
+    reasoning_cut_re,
+    r"(?i)(?:^|[.!?\n]\s+)(here'?s a thinking|here is my thinking|thinking process|thought process|analyze the request|determine context|formulate a strategy|execute step|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|construct the output|the user (?:wants|asks|said|says|is asking))"
+);
+
+fn reasoning_cut_at(text: &str) -> Option<usize> {
+    match reasoning_cut_re().captures(text) {
+        Ok(Some(caps)) => caps.get(1).map(|g| g.start()),
+        _ => None,
+    }
+}
+
 pub fn needs_filler_retry(
     said: &str,
     guard_saw: bool,
@@ -615,6 +711,9 @@ pub struct ReplyGuard {
     /// times in a row it has been spoken this step.
     run_word: String,
     run_len: usize,
+    /// A reasoning scaffold started mid-reply: the rest of this step is
+    /// dropped (reset at endStep), speech before the marker stands.
+    reasoning_cut: bool,
     moods: Vec<String>,
 }
 
@@ -655,6 +754,7 @@ impl ReplyGuard {
             template_filter: TemplateTokenFilter::default(),
             run_word: String::new(),
             run_len: 0,
+            reasoning_cut: false,
             moods: Vec::new(),
         }
     }
@@ -676,6 +776,16 @@ impl ReplyGuard {
         if self.template_filter.is_cut() && text.is_empty() {
             return String::new();
         }
+        if self.reasoning_cut {
+            return String::new();
+        }
+        if let Some(idx) = reasoning_cut_at(&text) {
+            self.reasoning_cut = true;
+            text.truncate(idx);
+            if text.is_empty() {
+                return String::new();
+            }
+        }
         if !self.prefix_done {
             self.prefix_buf.push_str(&text);
             match self.decide_prefix(&self.prefix_buf.clone(), false) {
@@ -695,7 +805,11 @@ impl ReplyGuard {
         let mut out = String::new();
         let held = self.phrase_filter.flush();
         if !held.is_empty() {
-            let cleaned = self.template_filter.push(&held);
+            let mut cleaned = self.template_filter.push(&held);
+            if let Some(idx) = reasoning_cut_at(&cleaned) {
+                self.reasoning_cut = true;
+                cleaned.truncate(idx);
+            }
             if !cleaned.is_empty() {
                 let c = collapse_repeat(&cleaned);
                 out.push_str(&self.budget(&c));
@@ -721,6 +835,7 @@ impl ReplyGuard {
         self.template_filter.reset();
         self.run_word.clear();
         self.run_len = 0;
+        self.reasoning_cut = false;
         out
     }
 
@@ -1206,6 +1321,34 @@ mod tests {
         let mut g = ReplyGuard::new(opts(vec![]));
         let out = g.push("Yes. Yes we can. Yes indeed it works fine today.");
         assert!(out.contains("Yes"));
+    }
+
+    #[test]
+    fn reasoning_leaks_are_stripped_or_cut() {
+        assert!(looks_like_reasoning("Here's a thinking process for responding to \"who is Alva?\":"));
+        assert!(looks_like_reasoning("Analyze the Request:"));
+        assert!(looks_like_reasoning("Step 1 (Initial Reaction):"));
+        assert!(!looks_like_reasoning("Let me get that for you."));
+        assert!(!looks_like_reasoning("Hello there friend."));
+
+        // Whole plan document: nothing to speak.
+        let plan = "Here's a thinking process:\nAnalyze the Request: x\nDetermine Context: y\nFormulate a Strategy: z\nExecute Step 1 now";
+        assert_eq!(strip_reasoning(plan), "");
+        // Marked final answer survives.
+        assert_eq!(
+            strip_reasoning("Analyze the Request: x\nFinal answer: She is on your screen."),
+            "She is on your screen."
+        );
+        // Ordinary speech untouched.
+        assert_eq!(strip_reasoning("Hello there friend."), "Hello there friend.");
+
+        // Mid-reply scaffold after real speech: speech stands, scaffold cut.
+        let mut g = ReplyGuard::new(opts(vec![]));
+        let out = g.push("Nice to talk to you. Here's a thinking process for responding: Analyze the Request now")
+            + &g.end_step();
+        assert!(out.contains("Nice to talk to you."), "out: {out:?}");
+        assert!(!out.contains("thinking process"), "out: {out:?}");
+        assert!(!out.contains("Analyze"), "out: {out:?}");
     }
 
     #[test]

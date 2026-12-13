@@ -424,6 +424,16 @@ export class TemplateTokenFilter {
   }
 }
 
+/** Strong plan markers for the mid-stream cut (mirrors the Rust
+ *  `reasoning_cut_re`): a sentence starting with one, after real speech has
+ *  begun, is the model switching into its scaffold. */
+const REASONING_CUT = /(?:^|[.!?\n]\s+)(here'?s a thinking|here is my thinking|thinking process|thought process|analyze the request|determine context|formulate a strategy|execute step|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|construct the output|the user (?:wants|asks|said|says|is asking))/i;
+
+function reasoningCutAt(text: string): number {
+  const m = REASONING_CUT.exec(text);
+  return m ? m.index + (m[0].length - m[1]!.length) : -1;
+}
+
 export class ReplyGuard {
   private prefixDone = false;
   private prefixBuf = "";
@@ -441,6 +451,8 @@ export class ReplyGuard {
   /** Repetition runaway state: last word (lowercased) and its run length. */
   private runWord = "";
   private runLen = 0;
+  /** A reasoning scaffold started mid-reply: rest of this step is dropped. */
+  private reasoningCut = false;
 
   constructor(private readonly opts: GuardOpts) {}
 
@@ -449,6 +461,13 @@ export class ReplyGuard {
     let text = this.phraseFilter.push(chunk);
     text = this.templateFilter.push(text);
     if (this.templateFilter.cut && !text) return "";
+    if (this.reasoningCut) return "";
+    const cutAt = reasoningCutAt(text);
+    if (cutAt >= 0) {
+      this.reasoningCut = true;
+      text = text.slice(0, cutAt);
+      if (!text) return "";
+    }
     if (!this.prefixDone) {
       this.prefixBuf += text;
       const decided = this.decidePrefix(this.prefixBuf);
@@ -466,7 +485,9 @@ export class ReplyGuard {
     // Release anything the phrase rewriter was holding back.
     const heldPhrase = this.phraseFilter.flush();
     if (heldPhrase) {
-      const cleaned = this.templateFilter.push(heldPhrase);
+      let cleaned = this.templateFilter.push(heldPhrase);
+      const cutAt = reasoningCutAt(cleaned);
+      if (cutAt >= 0) { this.reasoningCut = true; cleaned = cleaned.slice(0, cutAt); }
       if (cleaned) out += this.budget(collapseRepeat(cleaned));
     }
     this.templateFilter.flush();
@@ -487,6 +508,7 @@ export class ReplyGuard {
     this.templateFilter.reset();
     this.runWord = "";
     this.runLen = 0;
+    this.reasoningCut = false;
     return out;
   }
 

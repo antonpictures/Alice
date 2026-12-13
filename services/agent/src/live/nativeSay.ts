@@ -23,6 +23,7 @@ import {
   type GuardOpts,
 } from "./replyGuards.js";
 import { classifySpeechAct as tsClassifySpeechAct, isViewCorrection as tsIsViewCorrection, rhythmCue as tsRhythmCue } from "./speechAct.js";
+import { REASONING_OPEN, stripReasoning as tsStripReasoning } from "../memory/recall.js";
 import { isNearReaction as tsIsNearReaction, isReaction as tsIsReaction, nextReactionLine as tsNextReactionLine } from "./reaction.js";
 
 interface NativeSay {
@@ -37,6 +38,8 @@ interface NativeSay {
   retryNoteFor(userText: string): string;
   needsFillerRetry(said: string, guardSaw: boolean, stepLeak: boolean, proactive: boolean, hasToolCalls: boolean, alreadyRetried: boolean): boolean;
   stripTemplateTokens(s: string): string;
+  looksLikeReasoning(text: string): boolean;
+  stripReasoning(text: string): string;
   echoGate(utterance: string, recentSpoken: string, nowMs: number, ownAudioEndedAt: number): boolean;
   ReplyGuard: new (opts: Record<string, unknown>) => NativeGuardInstance;
 }
@@ -96,6 +99,12 @@ export const retryNoteFor = (userText: string): string =>
 
 export const stripTemplateTokens = (s: string): string =>
   loadNative()?.stripTemplateTokens(s) ?? tsStripTemplateTokens(s);
+
+export const looksLikeReasoning = (text: string): boolean =>
+  loadNative()?.looksLikeReasoning(text) ?? REASONING_OPEN.test(text.trimStart());
+
+export const stripReasoning = (text: string): string =>
+  loadNative()?.stripReasoning(text) ?? tsStripReasoning(text);
 
 export const echoGate = (utterance: string, recentSpoken: string, nowMs: number, ownAudioEndedAt: number): boolean =>
   loadNative()?.echoGate(utterance, recentSpoken, nowMs, ownAudioEndedAt) ?? tsEchoGate(utterance, recentSpoken, nowMs, ownAudioEndedAt);
