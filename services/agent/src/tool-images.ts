@@ -58,8 +58,36 @@ export async function takesImages(p: ProviderInfo, model: string): Promise<boole
   return read ?? modelVision(p.id, model);
 }
 
+/** Brand-like tokens in a text: ALL-CAPS runs (CK, RUIHAO) and long
+ *  Capitalized words. These are the tokens a weak reader confidently
+ *  invents (a monogram over knit texture misread as a surname), so they
+ *  are the ones worth a second opinion. */
+function brandTokens(text: string): string[] {
+  const out: string[] = [];
+  for (const tok of text.match(/[A-Za-z0-9]{2,}/g) ?? []) {
+    if (/^[A-Z0-9]{2,}$/.test(tok) && /[A-Z]/.test(tok)) out.push(tok);
+    else if (/^[A-Z][a-z]{3,}$/.test(tok)) out.push(tok);
+  }
+  return out;
+}
+
+/** The readable strings inside a Mirage JSON result (scene text entries),
+ *  or the raw text when it does not parse as Mirage JSON. */
+function mirageStrings(mirageText: string): string[] {
+  try {
+    const parsed = JSON.parse(mirageText) as { text?: { string?: string }[] };
+    const entries = (parsed.text ?? []).map((e) => e.string).filter((s): s is string => !!s);
+    return entries.length ? entries : [mirageText];
+  } catch {
+    return [mirageText];
+  }
+}
+
 /** The words a picture contains. Mirage (a 51M vision model) describes the
  *  scene first; the Rust organ's OCR is the fallback when Mirage is unavailable.
+ *  When Mirage names a brand-like token, OCR gets a second opinion: if the
+ *  two readers share no such token, the disagreement rides along as a hedge
+ *  note so the brain says "unclear" instead of asserting an invented brand.
  *  "" when nothing readable was found, so the caller falls back to the honest
  *  note. `compact` drops object boxes/masks to save tokens (live-mode frames). */
 export async function readPictures(images: ImagePart[], compact = false): Promise<string> {
@@ -67,21 +95,45 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
   for (const img of images.slice(0, 2)) {
     const bytes = Buffer.from(img.data, "base64");
     let quality: string | undefined;
+    let mirageText: string | undefined;
     try {
       const mirage = await mirageRead(bytes, compact);
       if (mirage) {
+        mirageText = mirage.text;
         parts.push(mirage.text);
-        // The measurement rides regardless of which reader won: it is what
-        // makes "I can't see you" verifiable (dark frame vs no frame).
-        if (mirage.quality) parts.push(`[Picture measurement: ${mirage.quality}]`);
-        continue;
+        // The measurement rides regardless of which reader won (one push at
+        // the end, below): it is what makes "I can't see you" verifiable.
+        quality = mirage.quality;
       }
     } catch { /* fall through to OCR */ }
-    try {
-      const r = await aliceVisionRead(bytes, { ocr: true, processTimeoutMs: 30_000 });
-      quality = r?.quality;
-      if (r?.ok && r.text.trim()) parts.push(r.text.trim());
-    } catch { /* the honest note stands */ }
+
+    // Second opinion only when there is something worth disputing: a
+    // brand-like token in Mirage's reading. No candidates → no OCR cost.
+    const candidates = mirageText ? brandTokens(mirageStrings(mirageText).join(" ")) : [];
+    let ocrText = "";
+    if (!mirageText || candidates.length) {
+      try {
+        const r = await aliceVisionRead(bytes, { ocr: true, processTimeoutMs: 30_000 });
+        quality ??= r?.quality;
+        if (r?.ok && r.text.trim()) ocrText = r.text.trim();
+      } catch { /* the honest note stands */ }
+    }
+
+    if (mirageText) {
+      if (candidates.length && ocrText) {
+        const ocrTokens = new Set((ocrText.match(/[A-Za-z0-9]{2,}/g) ?? []).map((t) => t.toUpperCase()));
+        const shared = candidates.some((c) => ocrTokens.has(c.toUpperCase()));
+        if (!shared) {
+          parts.push(
+            `[Text reading uncertain: vision read "${mirageStrings(mirageText).join(" ").slice(0, 160)}", ` +
+            `OCR read "${ocrText.slice(0, 160).replace(/\s+/g, " ")}". If asked for a brand or exact wording, ` +
+            `say it is unclear rather than naming one.]`,
+          );
+        }
+      }
+    } else if (ocrText) {
+      parts.push(ocrText);
+    }
     if (quality) parts.push(`[Picture measurement: ${quality}]`);
   }
   return parts.join("\n\n");

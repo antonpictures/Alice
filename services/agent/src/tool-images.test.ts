@@ -69,6 +69,29 @@ describe("readPictures", () => {
     expect(read).not.toHaveBeenCalled(); // OCR fallback not needed
   });
 
+  it("hedges when Mirage's brand reading and OCR share no brand token", async () => {
+    mirage.mockResolvedValue({
+      text: JSON.stringify({ text: [{ string: "RUIHAO" }, { string: "knit hat" }] }),
+      quality: "normal brightness, good detail",
+    });
+    (read as any).mockResolvedValue({ ok: true, text: "CK KLEIN", ocr: true, truncated: false });
+    const out = await readPictures([{ data: "AAA", mime: "image/png" }]);
+    expect(out).toContain("RUIHAO");
+    expect(out).toContain("Text reading uncertain");
+    expect(out).toContain("CK KLEIN");
+    expect(out).toContain("say it is unclear rather than naming one");
+  });
+
+  it("does not hedge when both readers agree on the brand token", async () => {
+    mirage.mockResolvedValue({
+      text: JSON.stringify({ text: [{ string: "CK KLEIN" }] }),
+      quality: "normal brightness, good detail",
+    });
+    (read as any).mockResolvedValue({ ok: true, text: "CK KLEIN JEANS", ocr: true, truncated: false });
+    const out = await readPictures([{ data: "AAA", mime: "image/png" }]);
+    expect(out).not.toContain("Text reading uncertain");
+  });
+
   it("returns the words the organ read, and nothing when it read none", async () => {
     reads("Save  Cancel");
     expect(await readPictures([{ data: "AAA", mime: "image/png" }])).toBe("Save  Cancel");
