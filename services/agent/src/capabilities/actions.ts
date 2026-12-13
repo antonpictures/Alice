@@ -20,9 +20,9 @@ const fail = (why: string): never => { throw new Error(why); };
 export function actionsBinPath(): string {
   const fromEnv = process.env.ALICE_ACTIONS_BIN?.trim();
   if (fromEnv) return fromEnv;
-  const release = fileURLToPath(new URL("../../../../native/alice-actions/target/release/alice-actions", import.meta.url));
+  const release = fileURLToPath(new URL(`../../../../native/alice-actions/target/release/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
   if (existsSync(release)) return release;
-  return fileURLToPath(new URL("../../../../native/alice-actions/target/debug/alice-actions", import.meta.url));
+  return fileURLToPath(new URL(`../../../../native/alice-actions/target/debug/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
 }
 
 interface ActionReply {

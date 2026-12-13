@@ -132,9 +132,9 @@ async function assertFresh(abs: string): Promise<void> {
 export function actionsBinPath(): string {
   const fromEnv = process.env.ALICE_ACTIONS_BIN?.trim();
   if (fromEnv) return fromEnv;
-  const release = new URL("../../../../native/alice-actions/target/release/alice-actions", import.meta.url).pathname;
+  const release = new URL(`../../../../native/alice-actions/target/release/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname;
   if (existsSync(release)) return release;
-  return new URL("../../../../native/alice-actions/target/debug/alice-actions", import.meta.url).pathname;
+  return new URL(`../../../../native/alice-actions/target/debug/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname;
 }
 
 interface FuzzyEditReply { ok: boolean; error?: string; content?: string; strategy?: string; matches?: number; added?: number; removed?: number }

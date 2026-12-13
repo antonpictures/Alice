@@ -15,9 +15,9 @@ const DISABLED = process.env.MIRAGE === "0" || process.env.ALICE_MIRAGE === "0";
 export function mirageBinPath(): string {
   const fromEnv = process.env.ALICE_MIRAGE_BIN?.trim();
   if (fromEnv) return fromEnv;
-  const release = fileURLToPath(new URL("../../../native/alice-mirage/target/release/alice-mirage", import.meta.url));
+  const release = fileURLToPath(new URL(`../../../native/alice-mirage/target/release/alice-mirage${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
   if (existsSync(release)) return release;
-  return fileURLToPath(new URL("../../../native/alice-mirage/target/debug/alice-mirage", import.meta.url));
+  return fileURLToPath(new URL(`../../../native/alice-mirage/target/debug/alice-mirage${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
 }
 
 interface MirageOutput {

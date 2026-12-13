@@ -25,9 +25,9 @@ export interface VisionOutput {
 export function visionBinPath(): string {
   const fromEnv = process.env.ALICE_VISION_BIN?.trim();
   if (fromEnv) return fromEnv;
-  const release = fileURLToPath(new URL("../../../native/alice-vision/target/release/alice-vision", import.meta.url));
+  const release = fileURLToPath(new URL(`../../../native/alice-vision/target/release/alice-vision${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
   if (existsSync(release)) return release;
-  return fileURLToPath(new URL("../../../native/alice-vision/target/debug/alice-vision", import.meta.url));
+  return fileURLToPath(new URL(`../../../native/alice-vision/target/debug/alice-vision${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
 }
 
 export interface VisionReadOpts {

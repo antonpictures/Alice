@@ -27,7 +27,11 @@ const server = createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
-    const input = JSON.parse(body).input ?? [];
+    // Probes (GET /api/ps for the loaded context) carry no JSON body: answer
+    // plainly instead of throwing past the response handler.
+    if (req.method !== "POST") { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); return; }
+    let input: (typeof inputs)[number] = [];
+    try { input = JSON.parse(body).input ?? []; } catch { input = []; }
     inputs.push(input);
     res.writeHead(200, { "content-type": "text/event-stream" });
     const deltas = ["One. ", "Two. ", "Three."].map((delta) => `data: ${JSON.stringify({ type: "response.output_text.delta", delta })}\n\n`);

@@ -39,9 +39,9 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 export function harnessBinPath(): string {
   const fromEnv = process.env.ALICE_HARNESS_BIN?.trim();
   if (fromEnv) return fromEnv;
-  const release = fileURLToPath(new URL("../../../native/alice-harness/target/release/alice-harness", import.meta.url));
+  const release = fileURLToPath(new URL(`../../../native/alice-harness/target/release/alice-harness${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
   if (existsSync(release)) return release;
-  return fileURLToPath(new URL("../../../native/alice-harness/target/debug/alice-harness", import.meta.url));
+  return fileURLToPath(new URL(`../../../native/alice-harness/target/debug/alice-harness${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
 }
 
 export function harnessGateEnabled(): boolean {
