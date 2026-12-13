@@ -1,0 +1,998 @@
+//! Ported from `services/agent/src/live/replyGuards.ts`. Every pattern and
+//! branch mirrors the TypeScript original; parity is asserted by the TS
+//! side's corpus test against both implementations.
+
+use std::collections::HashSet;
+
+use crate::regexes::{first_word, is_match, normalize, rx};
+
+const OPENERS_KEPT: usize = 5;
+const SHORT: usize = 3;
+const LONG: usize = 5;
+
+/// JS string length (UTF-16 code units), for the thresholds that use it.
+fn js_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+fn js_slice(s: &str, from_byte: usize) -> &str {
+    &s[from_byte.min(s.len())..]
+}
+
+rx!(sight_opener, r"(?i)^(?:i can see|i see|i'?m seeing)\b");
+pub fn opener_key(s: &str) -> String {
+    let n = normalize(s);
+    if is_match(sight_opener(), &n) {
+        return "i see".to_string();
+    }
+    n.split(' ').take(3).collect::<Vec<_>>().join(" ")
+}
+
+rx!(detail_re, r"(?i)\b(explain|in detail|more about|elaborate|walk me through|step by step|why (?:does|do|did|is)|how (?:does|do|did) .{5,})\b");
+pub fn asks_for_detail(text: &str) -> bool {
+    js_len(text) > 240 || is_match(detail_re(), text)
+}
+
+rx!(time_re, r"(?i)\b(?:what|which)\s+(?:time|date|day)\b|\btime is it\b|\btoday'?s date\b|\bwhat day\b");
+pub fn asks_for_time(text: &str) -> bool {
+    is_match(time_re(), text)
+}
+
+fn replace_groups(re: &fancy_regex::Regex, text: &str, group1_only: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0usize;
+    for caps in re.captures_iter(text) {
+        let Ok(caps) = caps else { continue };
+        let m = caps.get(1).unwrap();
+        let whole = caps.get(0).unwrap();
+        out.push_str(&text[last..m.start()]);
+        out.push_str(m.as_str());
+        if !group1_only {
+            // Both TS patterns are `(group)\s+...` with the repeat as the
+            // whole match's tail: keeping group 1 IS the replacement.
+            let _ = whole;
+        }
+        last = m.end();
+        // Skip any trailing part of the whole match (the repeated segment):
+        // the next search resumes after the whole match in JS; emulate by
+        // jumping `last` to the whole match end when group1_only is false.
+        if !group1_only {
+            last = whole.end();
+        }
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// "around us all around us" → "around us". Two or more words, never "very very".
+pub fn collapse_repeat(s: &str) -> String {
+    rx!(repeat1, r"(?i)\b((?:\w+\s+){1,2}\w+)\s+\1\b");
+    rx!(repeat2, r"(?i)\b((?:\w+\s+)\w+)\s+\w{1,5}\s+\1\b");
+    let mut prev = String::new();
+    let mut out = s.to_string();
+    for _ in 0..3 {
+        if out == prev {
+            break;
+        }
+        prev = out.clone();
+        out = replace_groups(repeat1(), &out, false);
+        out = replace_groups(repeat2(), &out, false);
+    }
+    out
+}
+
+rx!(mood_tag, r"(?i)^\s*\[(warm|playful|serious|curious|tired|excited)\]\s*");
+rx!(mood_maybe, r"(?i)^\s*\[[a-z]{0,9}$");
+
+const META_SENTENCE_PATS: &[&str] = &[
+    r"(?i)\bwon'?t (?:mention|read|say|bring up)\b[^.]{0,60}\b(?:time|clock|date|that|it)\b",
+    r"(?i)\b(?:will not|never) (?:mention|read out|say|repeat)\b[^.]{0,60}\b(?:time|clock|date|that|it)\b",
+    r"(?i)\bread it out unless\b",
+    r"(?i)\buse (?:that|the) time only\b",
+    r"(?i)\buse (?:it|that) (?:for|to) (?:work out|calculate|figure out)\b",
+    r"(?i)\bwork out (?:the )?times?\b[^.]{0,40}\bmention",
+    r"(?i)\bkeep (?:that|it) in (?:mind|the background)\b",
+    r"(?i)\bi'?ll keep (?:that|it) in mind\b",
+    r"(?i)\bremember that time is\b",
+    r"(?i)\bfor (?:calculations?|scheduling) only\b",
+    r"(?i)\bi'?ll follow (?:that|the|your) (?:instruction|rule|guideline|lead)\b",
+    r"(?i)\bwon'?t bring (?:that|it) up again\b",
+    r"(?i)\bnot going to (?:mention|read|say)\b[^.]{0,50}\b(?:time|clock|date|that|it)\b",
+];
+
+fn meta_sentence_res() -> &'static Vec<fancy_regex::Regex> {
+    use std::sync::OnceLock;
+    static R: OnceLock<Vec<fancy_regex::Regex>> = OnceLock::new();
+    R.get_or_init(|| META_SENTENCE_PATS.iter().map(|p| fancy_regex::Regex::new(p).expect("meta pattern")).collect())
+}
+
+rx!(bare_ack, r"(?i)^(understood|got it|okay|ok|noted|right|sure|fine|alright|yeah|yep|yup|yes|aha|oh|oops|hmm|mm)[.!]?$");
+
+fn same_short_sentence(a: &str, b: &str) -> bool {
+    let na = normalize(a);
+    let nb = normalize(b);
+    let wa: Vec<&str> = na.split(' ').filter(|w| !w.is_empty()).collect();
+    let wb: Vec<&str> = nb.split(' ').filter(|w| !w.is_empty()).collect();
+    !wa.is_empty() && wa.len() <= 5 && wa.len() == wb.len() && wa == wb
+}
+
+rx!(meta_maybe, r"(?i)\b(won'?t|will not|never|read it out|use that time|keep (?:that|it) in mind|follow that|work out times?|as you asked|instructed)\b");
+
+pub fn is_meta_sentence(sentence: &str) -> bool {
+    let s = sentence.trim();
+    meta_sentence_res().iter().any(|re| is_match(re, s))
+}
+
+rx!(action_claim, r"(?i)\b(?:i(?:'m| am|'ll| will|'ve| have)?|let me)\s+(?:now\s+)?(?:delet(?:e|ed|ing)|mov(?:e|ed|ing)|creat(?:e|ed|ing)|writ(?:e|ten|ing)|open(?:ed|ing)?|sav(?:e|ed|ing)|send(?:ing|t)?|schedul(?:e|ed|ing)|updat(?:e|ed|ing)|renam(?:e|ed|ing)|remov(?:e|ed|ing)|run(?:ning)?)\b");
+rx!(done_shape, r"(?i)(?:^|[.!?]\s+)done\b|\b(?:is|are|was|were|has been|have been) (?:now )?(?:deleted|moved|saved|created|sent|updated|removed|in the trash)\b|,\s*(?:deleted|moved|saved|created|sent|updated|removed)\b");
+rx!(action_offer, r"(?i)\bi can (?:certainly |definitely )?(?:build|create|write|make|delete|remove|open|save|send|schedule|move|rename|update)\b|\bi(?:'m| am) going to (?:build|create|write|make|put|place|name|delete|move|open|save)\b");
+pub fn claims_unbacked_action(said: &str) -> bool {
+    is_match(action_claim(), said) || is_match(done_shape(), said) || is_match(action_offer(), said)
+}
+
+rx!(request_intent, r"(?i)\b(?:delete|remove|create|make|write|open|save|send|schedule|update|rename|move|run|build|fix|install|download)\b");
+pub fn looks_like_request(user_text: &str) -> bool {
+    is_match(request_intent(), user_text)
+}
+
+rx!(file_intent, r"(?i)\b(?:html|file|game|script|code|page|document|markdown|json|css|js|ts|rust|python)\b");
+rx!(file_verb, r"(?i)\b(?:create|build|write|make|generate|save|put)\b");
+pub fn retry_note_for(user_text: &str) -> String {
+    if is_match(file_intent(), user_text) && is_match(file_verb(), user_text) {
+        return "[You have NOT done that yet: no tool ran this turn. Call write_file NOW with the path (use Desktop/<name> when they said desktop) and the complete file content. If you cannot write files, say so plainly in one sentence.]".to_string();
+    }
+    "[You have NOT done that yet: no tool ran this turn. Do it now by calling the tool, or say plainly that you can't do it.]".to_string()
+}
+
+rx!(stage_re, r"^\s*(?:\([^)]*\)[\s,]*)+");
+rx!(clock_prefix1, r"(?i)^(?:the\s+)?time is\s+\d{1,2}:\d{2}[^.!?\n]*[.!?]\s*");
+rx!(clock_prefix2, r"(?i)^(?:it'?s|it is)\s+(?:now\s+)?\d{1,2}:\d{2}\s*(?:[ap]m)?[^.!?\n]*[.!?]\s*");
+rx!(clock_maybe, r"(?i)^(?:\d{1,2}:?\d{0,2}|the time|time is|it'?s|it is)");
+rx!(clock_meta, r"(?:[A-Z][a-z]+,\s*)?I remember that time is [^.]*\.\s*(?:I won'?t mention the time[^.]*\.\s*)?|I won'?t mention the time[^.]*\.\s*|Scheduling reference only[,:]?[^.]*\.\s*");
+rx!(disclaimer_re, r"(?i)^I'?m a language model,?\s*(?:so\s*)?I don'?t (?:experience|have) feelings[^.!?\n]*[.!?]\s*");
+rx!(disclaimer_maybe, r"(?i)^I'?m a(?: language model)?$");
+rx!(ai_maybe, r"(?i)^As an A(?:I)?$");
+
+pub struct GuardOpts {
+    pub openers: Vec<String>,
+    pub user_text: String,
+    pub recent_sentences: Vec<String>,
+    pub recent_texts: Option<Vec<String>>,
+    pub repair: bool,
+    pub max_sentences: Option<usize>,
+    pub live_sources: Option<Vec<String>>,
+    pub scene: bool,
+    pub owner_name: Option<String>,
+    pub owner_name_recently: bool,
+}
+
+rx!(unseen_screen, r"(?i)\b(i can see|i'm seeing|i see|looking at)\b[^.]{0,60}\b(screen|instagram|post|page|browser|safari)\b");
+rx!(unseen_camera, r"(?i)\b(i can see|i'm seeing|i see) you\b");
+pub fn unseen_claim(sentence: &str, live_sources: &[String]) -> bool {
+    if !live_sources.iter().any(|s| s == "screen") && is_match(unseen_screen(), sentence) {
+        return true;
+    }
+    if !live_sources.iter().any(|s| s == "camera") && is_match(unseen_camera(), sentence) {
+        return true;
+    }
+    false
+}
+
+rx!(owner_third, r"(?i)\b(?:he|him|his|the (?:person|man|guy)|this guy|that guy)\b");
+rx!(screen_mention, r"(?i)\b(?:on (?:the|your) (?:screen|picture|photo|image)|in (?:the|that) (?:picture|photo|image|screen)|shared screen|instagram|safari|browser|photo|picture|screenshot|post|page|profile|caption|likes)\b");
+pub fn owner_in_third_person(sentence: &str) -> bool {
+    is_match(owner_third(), sentence) && !is_match(screen_mention(), sentence)
+}
+
+const THIRD_TO_SECOND_PATS: &[(&str, &str)] = &[
+    (r"(?i)\bhe's got\b", "you've got"),
+    (r"(?i)\bhe's\b", "you're"),
+    (r"(?i)\bhe is\b", "you are"),
+    (r"(?i)\bhe was\b", "you were"),
+    (r"(?i)\bhe has\b", "you have"),
+    (r"(?i)\bhe looks\b", "you look"),
+    (r"(?i)\bhe seems\b", "you seem"),
+    (r"(?i)\bhe appears\b", "you appear"),
+    (r"(?i)\bhe wears\b", "you wear"),
+    (r"(?i)\bhe sounds\b", "you sound"),
+    (r"(?i)\bhe likes\b", "you like"),
+    (r"(?i)\bhe loves\b", "you love"),
+    (r"(?i)\bhe wants\b", "you want"),
+    (r"(?i)\bhe knows\b", "you know"),
+    (r"(?i)\bhe smiles\b", "you smile"),
+    (r"(?i)\bhe sits\b", "you sit"),
+    (r"(?i)\bhe stands\b", "you stand"),
+    (r"(?i)\bhis\b", "your"),
+    (r"(?i)\bhim\b", "you"),
+    (r"(?i)\bhe\b", "you"),
+];
+
+fn third_to_second_res() -> &'static Vec<(fancy_regex::Regex, &'static str)> {
+    use std::sync::OnceLock;
+    static R: OnceLock<Vec<(fancy_regex::Regex, &'static str)>> = OnceLock::new();
+    R.get_or_init(|| {
+        THIRD_TO_SECOND_PATS
+            .iter()
+            .map(|(p, r)| (fancy_regex::Regex::new(p).expect("third-to-second pattern"), *r))
+            .collect()
+    })
+}
+
+rx!(lead_noun, r#"(?i)^(\s*["“]?)(?:the person|the man|this guy|that guy)\b(?:'s)?(?=\s+(?:is|was|has|had|looks?|seems?|appears?|wears?|sounds?|smiles?|sits?|stands?)\b)"#);
+
+fn replace_all_literal(re: &fancy_regex::Regex, text: &str, replacement: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0usize;
+    for m in re.find_iter(text) {
+        let Ok(m) = m else { continue };
+        out.push_str(&text[last..m.start()]);
+        out.push_str(replacement);
+        last = m.end();
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+pub fn to_second_person(sentence: &str) -> String {
+    if !owner_in_third_person(sentence) {
+        return sentence.to_string();
+    }
+    let mut out = sentence.to_string();
+    if let Ok(Some(caps)) = lead_noun().captures(sentence) {
+        let whole = caps.get(0).unwrap();
+        let g1 = caps.get(1).unwrap().as_str().to_string();
+        out = format!("{}{}He{}", &sentence[..whole.start()], g1, &sentence[whole.end()..]);
+    }
+    for (re, replacement) in third_to_second_res() {
+        out = replace_all_literal(re, &out, replacement);
+    }
+    capitalize_first_letter(&out)
+}
+
+fn capitalize_first_letter(s: &str) -> String {
+    // /^(\s*["“]?)(\p{L})/u → uppercase that letter.
+    let mut chars = s.char_indices();
+    let mut idx = 0usize;
+    for (i, ch) in &mut chars {
+        idx = i;
+        if ch.is_whitespace() || ch == '"' || ch == '“' {
+            continue;
+        }
+        if ch.is_alphabetic() {
+            let mut out = String::with_capacity(s.len());
+            out.push_str(&s[..i]);
+            out.extend(ch.to_uppercase());
+            out.push_str(&s[i + ch.len_utf8()..]);
+            return out;
+        }
+        break;
+    }
+    let _ = idx;
+    s.to_string()
+}
+
+pub fn same_sentence(a: &str, b: &str) -> bool {
+    let words = |s: &str| -> HashSet<String> {
+        normalize(s).split(' ').filter(|w| !w.is_empty()).map(|w| w.to_string()).collect()
+    };
+    let wa = words(a);
+    let wb = words(b);
+    if wa.len() < 4 || wb.len() < 4 {
+        return false;
+    }
+    let inter = wa.intersection(&wb).count() as f64;
+    let union = (wa.len() + wb.len()) as f64 - inter;
+    union > 0.0 && inter / union >= 0.7
+}
+
+rx!(quote_attribution, r"(?i)\b(?:the words are|the phrase is|you said|you told me|i said|you called|words were)\b");
+rx!(quoted_re, r#"["“]([^"”]{4,})["”]"#);
+pub fn is_fabricated_quote(sentence: &str, recent_texts: &[String], user_text: &str) -> bool {
+    if !is_match(quote_attribution(), sentence) {
+        return false;
+    }
+    let mut quotes: Vec<String> = Vec::new();
+    for caps in quoted_re().captures_iter(sentence) {
+        let Ok(caps) = caps else { continue };
+        let q = normalize(caps.get(1).unwrap().as_str());
+        if !q.is_empty() {
+            quotes.push(q);
+        }
+    }
+    if quotes.is_empty() {
+        return false;
+    }
+    let mut hay_src = recent_texts.to_vec();
+    hay_src.push(user_text.to_string());
+    let hay = normalize(&hay_src.join("\n"));
+    quotes.iter().any(|q| !hay.contains(q.as_str()))
+}
+
+rx!(reactive_user, r"(?i)\b(i am|i'm|i was|i would|i want|i like|i love|i feel|i think|my|me|do you|did you|are you|can you|what|why|how|really)\b");
+pub fn reacts_to(text: &str, repair: bool) -> bool {
+    repair || is_match(reactive_user(), text)
+}
+
+rx!(description_opener, r"(?i)^(i can see|i see|she'?s|he'?s|she is|he is|the (picture|post|screen|image|photo) (?:is )?(?:shows|showing)|lying|wearing)\b");
+rx!(seeing_lead, r"(?i)^(?:i can see|i see|i'?m seeing|i can make out|i'?m looking at)\b\s*");
+rx!(screen_content, r"(?i)\b(?:post|page|likes?|comments?|caption|feed|profile|photo|picture|instagram|safari|browser|@\w+)\b");
+rx!(narrator_re, r"(?i)^(?:well,?\s*)?(?:you sound like|it sounds like|that sounds like|based on (?:the sound|what you (?:said|say|just said))|from (?:the sound|what you said))\b");
+pub fn is_narrator_sentence(sentence: &str) -> bool {
+    is_match(narrator_re(), sentence.trim())
+}
+
+rx!(purple_re, r"(?i)\b(?:glorious thing|you glorious|baptize my (?:audio|ears)|definitely going places|(?:fantastic|emotional|feeling) roller ?coaster)\b");
+pub fn is_purple_sentence(sentence: &str) -> bool {
+    is_match(purple_re(), sentence)
+}
+
+rx!(filler_sentence_re, r"(?i)^(?:i'?m so (?:glad|happy|pleased)|that'?s (?:great|wonderful|amazing|lovely|nice)|how (?:wonderful|lovely|nice)|what'?s on your mind|what are you thinking|tell me more(?: about (?:that|it))?|go on(?: then)?)[.!?]?$");
+pub fn is_filler_sentence(sentence: &str) -> bool {
+    is_match(filler_sentence_re(), sentence.trim())
+}
+
+pub fn is_filler_only(text: &str) -> bool {
+    let spans: Vec<&str> = split_sentences(text);
+    !spans.is_empty()
+        && spans.iter().all(|s| {
+            let s = s.trim();
+            is_filler_sentence(s) || is_match(bare_ack(), s)
+        })
+}
+
+/// JS `text.split(/(?<=[.!?])\s+/)` — pieces keep their terminator.
+fn split_sentences(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let bytes = text.as_bytes();
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if (bytes[i] == b'.' || bytes[i] == b'!' || bytes[i] == b'?') && i + 1 < bytes.len() {
+            let mut j = i + 1;
+            if text[j..].starts_with(|c: char| c.is_whitespace()) {
+                while j < bytes.len() && (bytes[j] as char).is_whitespace() && bytes[j] < 0x80 {
+                    j += 1;
+                }
+                out.push(&text[start..=i]);
+                start = j;
+                i = j;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    if start < text.len() {
+        out.push(&text[start..]);
+    }
+    out.into_iter().filter(|s| !s.trim().is_empty()).collect()
+}
+
+pub fn needs_filler_retry(
+    said: &str,
+    guard_saw: bool,
+    step_leak: bool,
+    proactive: bool,
+    has_tool_calls: bool,
+    already_retried: bool,
+) -> bool {
+    said.trim().is_empty() && guard_saw && !step_leak && !proactive && !has_tool_calls && !already_retried
+}
+
+rx!(name_ok_turn, r"(?i)\b(?:what(?:'s| is) my name|who am i|my name|do you know my name|how do i look|am i on camera|look at me|watch me)\b");
+
+const PHRASE_REWRITES: &[(&str, &str)] = &[(
+    "Got it, I'll keep that time in mind for any scheduling questions.",
+    "Got it, I'll keep that time in mind.",
+)];
+
+fn escape_regex_literal(s: &str) -> String {
+    let mut out = String::new();
+    for ch in s.chars() {
+        if ".*+?^${}()|[]\\".contains(ch) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn replace_ci(haystack: &str, needle: &str, replacement: &str) -> String {
+    if needle.is_empty() {
+        return haystack.to_string();
+    }
+    let pat = format!("(?i){}", escape_regex_literal(needle));
+    match fancy_regex::Regex::new(&pat) {
+        Ok(re) => replace_all_literal(&re, haystack, replacement),
+        Err(_) => haystack.to_string(),
+    }
+}
+
+pub fn apply_phrase_rewrites(s: &str) -> String {
+    PHRASE_REWRITES.iter().fold(s.to_string(), |acc, (from, to)| replace_ci(&acc, from, to))
+}
+
+pub struct PhraseRewriteFilter {
+    carry: String,
+}
+
+impl Default for PhraseRewriteFilter {
+    fn default() -> Self {
+        Self { carry: String::new() }
+    }
+}
+
+impl PhraseRewriteFilter {
+    pub fn push(&mut self, chunk: &str) -> String {
+        let mut data = std::mem::take(&mut self.carry);
+        data.push_str(chunk);
+        data = apply_phrase_rewrites(&data);
+        let source_len = PHRASE_REWRITES.first().map(|(f, _)| js_len(f)).unwrap_or(0);
+        let data_chars: Vec<char> = data.chars().collect();
+        let max_check = js_len(&data).min(source_len.saturating_sub(1));
+        let mut hold_len = 0usize;
+        for k in (1..=max_check).rev() {
+            if k > data_chars.len() {
+                continue;
+            }
+            let tail: String = data_chars[data_chars.len() - k..].iter().collect::<String>().to_lowercase();
+            let fits = PHRASE_REWRITES.iter().any(|(from, _)| {
+                let from_chars: Vec<char> = from.chars().collect();
+                if k > from_chars.len() {
+                    return false;
+                }
+                let head: String = from_chars[..k].iter().collect::<String>().to_lowercase();
+                head == tail
+            });
+            if fits {
+                hold_len = k;
+                break;
+            }
+        }
+        if hold_len > 0 {
+            let split = data_chars.len() - hold_len;
+            self.carry = data_chars[split..].iter().collect();
+            data = data_chars[..split].iter().collect();
+        }
+        data
+    }
+
+    pub fn flush(&mut self) -> String {
+        std::mem::take(&mut self.carry)
+    }
+}
+
+pub struct ReplyGuard {
+    opts: GuardOpts,
+    prefix_done: bool,
+    prefix_buf: String,
+    spoken: String,
+    sentences: usize,
+    cut: bool,
+    pending: String,
+    mood_sent: bool,
+    phrase_filter: PhraseRewriteFilter,
+    moods: Vec<String>,
+}
+
+struct Span {
+    text: String,
+    start: usize,
+}
+
+rx!(span_re, r"[^.!?\n]+(?:[.!?]+)?");
+rx!(span_q_re, r#"[^.!?\n]+(?:[.!?]+["”']?)?"#);
+
+fn spans_of(t: &str, with_quote: bool) -> Vec<Span> {
+    let re = if with_quote { span_q_re() } else { span_re() };
+    let mut out = Vec::new();
+    for m in re.find_iter(t) {
+        let Ok(m) = m else { continue };
+        if m.end() == m.start() {
+            continue;
+        }
+        out.push(Span { text: m.as_str().to_string(), start: m.start() });
+    }
+    let _ = js_slice;
+    out
+}
+
+impl ReplyGuard {
+    pub fn new(opts: GuardOpts) -> Self {
+        Self {
+            opts,
+            prefix_done: false,
+            prefix_buf: String::new(),
+            spoken: String::new(),
+            sentences: 0,
+            cut: false,
+            pending: String::new(),
+            mood_sent: false,
+            phrase_filter: PhraseRewriteFilter::default(),
+            moods: Vec::new(),
+        }
+    }
+
+    pub fn said(&self) -> String {
+        self.spoken.clone()
+    }
+
+    pub fn drain_moods(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.moods)
+    }
+
+    pub fn push(&mut self, chunk: &str) -> String {
+        if self.cut {
+            return String::new();
+        }
+        let mut text = self.phrase_filter.push(chunk);
+        if !self.prefix_done {
+            self.prefix_buf.push_str(&text);
+            match self.decide_prefix(&self.prefix_buf.clone(), false) {
+                None => return String::new(),
+                Some(decided) => {
+                    self.prefix_done = true;
+                    self.prefix_buf.clear();
+                    text = decided;
+                }
+            }
+        }
+        let collapsed = collapse_repeat(&text);
+        self.budget(&collapsed)
+    }
+
+    pub fn end_step(&mut self) -> String {
+        let mut out = String::new();
+        let held = self.phrase_filter.flush();
+        if !held.is_empty() {
+            let c = collapse_repeat(&held);
+            out.push_str(&self.budget(&c));
+        }
+        if !self.prefix_done && !self.prefix_buf.is_empty() {
+            if let Some(decided) = self.decide_prefix(&self.prefix_buf.clone(), true) {
+                self.prefix_done = true;
+                self.prefix_buf.clear();
+                let c = collapse_repeat(&decided);
+                out.push_str(&self.budget(&c));
+            }
+        }
+        if !self.pending.trim().is_empty() {
+            out.push_str(&self.flush_sentence());
+        }
+        self.pending.clear();
+        self.sentences = 0;
+        self.cut = false;
+        self.mood_sent = false;
+        self.prefix_done = false;
+        out
+    }
+
+    pub fn end_turn(&mut self) -> Vec<String> {
+        let key = opener_key(&self.spoken);
+        if !key.is_empty() {
+            self.opts.openers.push(key);
+            if self.opts.openers.len() > OPENERS_KEPT {
+                let excess = self.opts.openers.len() - OPENERS_KEPT;
+                self.opts.openers.drain(..excess);
+            }
+        }
+        self.opts.openers.clone()
+    }
+
+    fn decide_prefix(&mut self, buf: &str, force: bool) -> Option<String> {
+        let mut t = buf.to_string();
+        if let Ok(Some(caps)) = mood_tag().captures(&t) {
+            if !self.mood_sent {
+                self.mood_sent = true;
+                self.moods.push(caps.get(1).unwrap().as_str().to_lowercase());
+            }
+            t = t[caps.get(0).unwrap().end()..].to_string();
+        } else if !force && is_match(mood_maybe(), &t) && js_len(&t) < 16 {
+            return None;
+        }
+        if let Ok(Some(m)) = stage_re().find(&t) {
+            t = t[m.end()..].to_string();
+        } else if !force && t.trim_start().starts_with('(') && js_len(&t) < 200 {
+            return None;
+        }
+
+        let asked_time = asks_for_time(&self.opts.user_text);
+        if !asked_time {
+            let mut stripped = false;
+            for re in [clock_prefix1(), clock_prefix2()] {
+                if let Ok(Some(m)) = re.find(&t) {
+                    t = t[m.end()..].to_string();
+                    stripped = true;
+                    break;
+                }
+            }
+            if !stripped && !force && !t.contains(['.', '!', '?', '\n']) {
+                let trimmed = t.trim();
+                if is_match(clock_maybe(), trimmed) && js_len(&t) < 90 {
+                    return None;
+                }
+            }
+        }
+        let meta = self.strip_meta_lead(&t, force)?;
+        t = replace_all_literal(clock_meta(), &meta, "");
+
+        let repeated = self.drop_repeated_lead(&t, force)?;
+        t = repeated;
+
+        if is_match(disclaimer_re(), &t) {
+            // JS: replace first match only.
+            let (head, tail) = match disclaimer_re().find(&t) {
+                Ok(Some(m)) => (t[..m.start()].to_string(), t[m.end()..].to_string()),
+                _ => (t.clone(), String::new()),
+            };
+            t = format!("I don't have feelings like you do. {head}{tail}");
+        } else if !force
+            && !t.contains(['.', '!', '?', '\n'])
+            && (is_match(disclaimer_maybe(), t.trim()) || is_match(ai_maybe(), t.trim()))
+        {
+            return None;
+        }
+
+        let words: Vec<&str> = t.trim_start().split_whitespace().collect();
+        if words.len() < 4 && !force && !t.contains(['.', '!', '?']) {
+            return None;
+        }
+        let key = opener_key(&t);
+        if !key.is_empty() && key != "i see" && self.opts.openers.iter().any(|o| o == &key) {
+            let rest = strip_lead_punct(&words.get(3..).unwrap_or(&[]).join(" "));
+            t = if js_len(&rest) >= 3 {
+                capitalize_first(&rest)
+            } else {
+                "Right. ".to_string()
+            };
+        } else {
+            let first = words.first().copied().unwrap_or("");
+            let first_norm = normalize(first);
+            let recent_firsts: Vec<String> = self
+                .opts
+                .openers
+                .iter()
+                .rev()
+                .take(3)
+                .map(|k| k.split(' ').next().unwrap_or("").to_string())
+                .collect();
+            if ["well", "so", "right", "yeah", "yes", "oh", "and", "honestly"].contains(&first_norm.as_str())
+                && recent_firsts.iter().any(|f| f == &first_norm)
+            {
+                let rest = strip_lead_punct(&words.get(1..).unwrap_or(&[]).join(" "));
+                if js_len(&rest) >= 3 {
+                    t = capitalize_first(&rest);
+                }
+            }
+        }
+        t = self.cap_owner_name(&t);
+        Some(t)
+    }
+
+    fn cap_owner_name(&self, t: &str) -> String {
+        let name = match self.opts.owner_name.as_deref().map(str::trim) {
+            Some(n) if !n.is_empty() => n.to_string(),
+            _ => return t.to_string(),
+        };
+        let drop_all = self.opts.owner_name_recently && !is_match(name_ok_turn(), &self.opts.user_text);
+        let pat = format!(r"(?i)(?:,\s*)?\b{}\b(?:\s*,)?\s*", escape_regex_literal(&name));
+        let re = match fancy_regex::Regex::new(&pat) {
+            Ok(r) => r,
+            Err(_) => return t.to_string(),
+        };
+        let mut seen = 0usize;
+        let mut removed_at_start = false;
+        let mut out = String::with_capacity(t.len());
+        let mut last = 0usize;
+        for m in re.find_iter(t) {
+            let Ok(m) = m else { continue };
+            seen += 1;
+            if drop_all || seen > 1 {
+                if t[..m.start()].trim().is_empty() {
+                    removed_at_start = true;
+                }
+                let before = t[..m.start()].chars().last().unwrap_or(' ');
+                let after = t[m.end()..].chars().next().unwrap_or(' ');
+                out.push_str(&t[last..m.start()]);
+                if is_word_char(before) && is_word_char(after) {
+                    out.push(' ');
+                }
+                last = m.end();
+            } else {
+                out.push_str(&t[last..m.end()]);
+                last = m.end();
+            }
+        }
+        out.push_str(&t[last..]);
+        // JS: .replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "")
+        let cleaned = collapse_spaces(&out);
+        let cleaned = {
+            let s = cleaned.trim_start();
+            match s.strip_prefix(',') {
+                Some(rest) => rest.trim_start().to_string(),
+                None => cleaned.trim_start().to_string(),
+            }
+        };
+        if removed_at_start {
+            capitalize_first(&cleaned)
+        } else {
+            cleaned
+        }
+    }
+
+    fn strip_meta_lead(&self, t: &str, force: bool) -> Option<String> {
+        let spans = spans_of(t, false);
+        if spans.is_empty() {
+            return Some(t.to_string());
+        }
+        if !force {
+            let last = spans.last().unwrap();
+            if !last.text.contains(['.', '!', '?'])
+                && (is_match(meta_maybe(), &last.text) || is_match(bare_ack(), last.text.trim()))
+            {
+                return None;
+            }
+        }
+        let mut drop = 0usize;
+        while drop < spans.len() {
+            let s = spans[drop].text.trim();
+            if is_meta_sentence(s) {
+                drop += 1;
+                continue;
+            }
+            if is_match(bare_ack(), s)
+                && spans.get(drop + 1).map_or(false, |n| is_meta_sentence(n.text.trim()))
+            {
+                drop += 1;
+                continue;
+            }
+            break;
+        }
+        if drop == 0 {
+            return Some(t.to_string());
+        }
+        if drop >= spans.len() {
+            return if force { Some(String::new()) } else { None };
+        }
+        let rest = t[spans[drop].start..].trim_start().to_string();
+        if rest.trim().is_empty() && !force {
+            return None;
+        }
+        Some(rest)
+    }
+
+    fn drop_repeated_lead(&self, t: &str, force: bool) -> Option<String> {
+        let spans = spans_of(t, true);
+        if spans.is_empty() {
+            return Some(t.to_string());
+        }
+        let reactive = self.opts.repair || is_match(reactive_user(), &self.opts.user_text);
+        let mut drop = 0usize;
+        let mut cascade = 0i32;
+        while drop < spans.len() {
+            let s = spans[drop].text.trim().to_string();
+            if let Some(sources) = &self.opts.live_sources {
+                if unseen_claim(&s, sources) {
+                    drop += 1;
+                    cascade = 2;
+                    continue;
+                }
+            }
+            if cascade > 0 && is_match(screen_content(), &s) {
+                drop += 1;
+                cascade -= 1;
+                continue;
+            }
+            cascade = 0;
+            if is_narrator_sentence(&s) || is_purple_sentence(&s) {
+                drop += 1;
+                continue;
+            }
+            if let Some(recent_texts) = &self.opts.recent_texts {
+                if is_fabricated_quote(&s, recent_texts, &self.opts.user_text) {
+                    drop += 1;
+                    continue;
+                }
+            }
+            if self.opts.scene && is_filler_sentence(&s) {
+                if drop < spans.len() - 1 {
+                    drop += 1;
+                    continue;
+                }
+                return if force { Some(String::new()) } else { None };
+            }
+            let dup = self.opts.recent_sentences.iter().any(|r| same_sentence(&s, r));
+            let seeing_repeat = is_match(seeing_lead(), &s)
+                && self.opts.openers.iter().rev().take(3).any(|o| o == "i see");
+            let narrate_first = (reactive || seeing_repeat)
+                && is_match(description_opener(), &s)
+                && drop < spans.len() - 1;
+            let next = spans.get(drop + 1).map(|n| n.text.trim().to_string()).unwrap_or_default();
+            let ack_dup = !next.is_empty() && is_match(bare_ack(), &s) && first_word(&next) == first_word(&s);
+            let stutter = !next.is_empty() && same_short_sentence(&s, &next);
+            if dup || narrate_first || ack_dup || stutter {
+                drop += 1;
+                continue;
+            }
+            break;
+        }
+        if drop == 0 {
+            return Some(t.to_string());
+        }
+        if drop >= spans.len() {
+            return if force { Some(String::new()) } else { None };
+        }
+        Some(t[spans[drop].start..].trim_start().to_string())
+    }
+
+    fn budget(&mut self, s: &str) -> String {
+        if s.is_empty() || self.cut {
+            return String::new();
+        }
+        let max = self
+            .opts
+            .max_sentences
+            .unwrap_or(if asks_for_detail(&self.opts.user_text) { LONG } else { SHORT });
+        let mut out = String::new();
+        for ch in s.chars() {
+            if self.cut {
+                break;
+            }
+            if self.sentences >= max {
+                self.cut = true;
+                break;
+            }
+            self.pending.push(ch);
+            if is_sentence_end(&self.pending) {
+                out.push_str(&self.flush_sentence());
+                if self.sentences >= max {
+                    self.cut = true;
+                }
+            }
+        }
+        out
+    }
+
+    fn flush_sentence(&mut self) -> String {
+        let full = std::mem::take(&mut self.pending);
+        let trail_len = full.len() - full.trim_end().len();
+        let trail = full[full.len() - trail_len..].to_string();
+        let core = &full[..full.len() - trail_len];
+        let sentence = self.second_person(core);
+        self.pending = trail;
+        self.sentences += 1;
+        self.spoken.push_str(&sentence);
+        sentence
+    }
+
+    fn second_person(&self, sentence: &str) -> String {
+        let has_camera = self
+            .opts
+            .live_sources
+            .as_ref()
+            .map_or(false, |v| v.iter().any(|s| s == "camera"));
+        if !has_camera || is_match(name_ok_turn(), &self.opts.user_text) {
+            return sentence.to_string();
+        }
+        to_second_person(sentence)
+    }
+}
+
+fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+fn collapse_spaces(s: &str) -> String {
+    // JS /\s{2,}/g → " ": only runs of 2+ whitespace collapse; a single
+    // whitespace char (even a newline) survives untouched.
+    let mut out = String::with_capacity(s.len());
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i].is_whitespace() {
+            let mut j = i;
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            if j - i >= 2 {
+                out.push(' ');
+            } else {
+                out.push(chars[i]);
+            }
+            i = j;
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn strip_lead_punct(s: &str) -> String {
+    let trimmed = s.trim_start();
+    let stripped = trimmed.trim_start_matches(|c: char| "-–—,:;.!?".contains(c));
+    stripped.trim_start().to_string()
+}
+
+fn capitalize_first(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn opts(openers: Vec<String>) -> GuardOpts {
+        GuardOpts {
+            openers,
+            user_text: "hi".to_string(),
+            recent_sentences: vec![],
+            recent_texts: None,
+            repair: false,
+            max_sentences: None,
+            live_sources: None,
+            scene: false,
+            owner_name: None,
+            owner_name_recently: false,
+        }
+    }
+
+    #[test]
+    fn short_repeated_opener_does_not_panic() {
+        // A one-word opener recorded from a short reply, then repeated:
+        // decide_prefix slices past the opener words — JS slice() tolerates
+        // short arrays, Rust indexing must use get().
+        let mut g = ReplyGuard::new(opts(vec!["yeah".to_string()]));
+        let _ = g.push("Yeah.");
+        let _ = g.end_step();
+        let mut g = ReplyGuard::new(opts(vec!["right".to_string()]));
+        let _ = g.push("Right.");
+        let _ = g.end_step();
+    }
+
+    #[test]
+    fn sentence_end_abbrev_guard_handles_leading_dot() {
+        assert!(is_sentence_end("Hello. "));
+        assert!(!is_sentence_end("Mr. "));
+        assert!(is_sentence_end(". "));
+        assert!(!is_sentence_end("Hello "));
+        assert!(is_sentence_end("Wait... "));
+    }
+}
+
+fn is_sentence_end(pending: &str) -> bool {
+    let mut chars: Vec<char> = pending.chars().collect();
+    if chars.last().map_or(true, |c| !c.is_whitespace()) {
+        return false;
+    }
+    chars.pop(); // the trailing whitespace
+    let mut idx = chars.len();
+    if idx > 0 && matches!(chars[idx - 1], '"' | '”' | '\'') {
+        idx -= 1;
+    }
+    if idx == 0 || !matches!(chars[idx - 1], '.' | '!' | '?') {
+        return false;
+    }
+    if chars[idx - 1] == '.' {
+        // Abbreviation guard: /\b(?:mr|mrs|ms|dr|st|vs|etc)\.\s$/i
+        let word_rev: Vec<char> = chars[..idx - 1]
+            .iter()
+            .rev()
+            .take_while(|c| c.is_alphabetic())
+            .copied()
+            .collect();
+        let word: String = word_rev.iter().rev().collect::<String>().to_lowercase();
+        let word_len = word_rev.len();
+        let before_ok = {
+            let dot = idx - 1;
+            dot >= word_len && (dot == word_len || !is_word_char(chars[dot - word_len - 1]))
+        };
+        if ["mr", "mrs", "ms", "dr", "st", "vs", "etc"].contains(&word.as_str()) && before_ok {
+            return false;
+        }
+    }
+    true
+}

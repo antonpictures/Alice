@@ -1,0 +1,23 @@
+[package]
+name = "alice-say"
+version = "0.1.0"
+edition = "2021"
+description = "Reply-path guards for Alice (speech act classification, reactions, ReplyGuard) as a napi addon"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "alice_say"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi4"] }
+napi-derive = "3"
+fancy-regex = "0.17"
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+strip = "symbols"
