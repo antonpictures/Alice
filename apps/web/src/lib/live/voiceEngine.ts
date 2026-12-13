@@ -1533,6 +1533,9 @@ export class VoiceEngine {
   /** Where the turn loop is now. onPhase reports only changes, so a surface that
    *  set its own phase meanwhile reads this to get back in step. */
   currentPhase() { return this.phase; }
+  /** Epoch ms our own playback last ended — sent with the next user turn so
+   *  the server can drop speaker echo ("yeah" heard back as "bye"). */
+  ownAudioEndedAt() { return this.player.endedAt(); }
   private setPhase(p: EnginePhase) {
     // A line that began over the user's sentence takes over when the sentence ends;
     // its reply's end, or its own, found the phase on listening and idled nothing.

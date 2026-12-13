@@ -10,7 +10,7 @@ import {
   ReplyGuard, openerKey, asksForDetail, asksForTime, collapseRepeat, isMetaSentence,
   claimsUnbackedAction, looksLikeRequest, retryNoteFor, unseenClaim, ownerInThirdPerson,
   toSecondPerson, sameSentence, isFabricatedQuote, reactsTo, isNarratorSentence,
-  isPurpleSentence, isFillerSentence, isFillerOnly, needsFillerRetry, applyPhraseRewrites, stripTemplateTokens,
+  isPurpleSentence, isFillerSentence, isFillerOnly, needsFillerRetry, applyPhraseRewrites, stripTemplateTokens, echoGate,
 } from "./replyGuards.ts";
 import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.ts";
 import { reactionKey, isReaction, isNearReaction } from "./reaction.ts";
@@ -66,6 +66,10 @@ describe.skipIf(!nat)("alice-say parity with the TypeScript guards", () => {
       .toBe(sameSentence("hello there friend now ok", "hello there friend now ok"));
     expect(nat.needsFillerRetry("", true, false, false, false, false))
       .toBe(needsFillerRetry("", { guardSaw: true, stepLeak: false, proactive: false, hasToolCalls: false, alreadyRetried: false }));
+    const T = 100_000;
+    for (const [u, ended] of [["yeah", T - 300], ["Bye.", T - 800], ["hello there", T - 300], ["stop", T - 300], ["banana", T - 300], ["what is the capital of France", T - 300], ["yeah", 0]] as const) {
+      expect(nat.echoGate(u, "Hello there friend", T, ended), u).toBe(echoGate(u, "Hello there friend", T, ended));
+    }
   });
 
   it("streams identical guard output, moods, said and openers", () => {

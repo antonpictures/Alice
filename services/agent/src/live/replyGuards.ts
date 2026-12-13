@@ -279,6 +279,31 @@ export const needsFillerRetry = (
   o: { guardSaw: boolean; stepLeak: boolean; proactive: boolean; hasToolCalls: boolean; alreadyRetried: boolean },
 ): boolean => !said.trim() && o.guardSaw && !o.stepLeak && !o.proactive && !o.hasToolCalls && !o.alreadyRetried;
 
+/** Speaker echo gate: should this transcript be dropped as the agent's own
+ *  voice leaking back through the mic? The client reports when its playback
+ *  last ended (`ownAudioEndedAt`, epoch ms); a short utterance landing right
+ *  after, that is a bare interjection or a fragment of what she just said,
+ *  is her echo ("yeah" heard as "bye"). Control words and anything with
+ *  real content always pass — barge-in must keep working. Mirrors the Rust
+ *  `echo_gate` in native/alice-say. */
+export function echoGate(utterance: string, recentSpoken: string, nowMs: number, ownAudioEndedAt: number): boolean {
+  if (!ownAudioEndedAt || nowMs < ownAudioEndedAt) return false;
+  if (nowMs - ownAudioEndedAt > 1200) return false;
+  const norm = normalize(utterance);
+  if (!norm) return false;
+  const words = norm.split(" ").filter(Boolean);
+  const first = words[0] ?? "";
+  if (first === "stop" || first === "wait" || first === "no" || first === "cancel" || first === "never" || norm.startsWith("hold on")) return false;
+  if (words.length >= 4) return false;
+  const BARE = ["yeah", "yes", "bye", "goodbye", "hi", "hello", "hey", "ok", "okay", "mm", "mhm", "hmm", "uh", "uh huh", "thanks", "thank you"];
+  if (BARE.includes(norm)) return true;
+  const recent = normalize(recentSpoken);
+  if (!recent) return false;
+  if (recent.includes(norm)) return true;
+  const recentSet = new Set(recent.split(" ").filter(Boolean));
+  return words.every((w) => recentSet.has(w));
+}
+
 /** Openers that wear out by repetition alone — "Well, …" three turns running
  *  with different words after it still sounds like the same answer. */
 const FILLER_STARTER = new Set(["well", "so", "right", "yeah", "yes", "oh", "and", "honestly"]);

@@ -18,6 +18,7 @@ import { MCP_SERVER_NAME, serveMcp } from "../capabilities/mcp.js";
 import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
+import { echoGate } from "./nativeSay.js";
 import { resolveWorkspaceRoot } from "./workspace.js";
 import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
@@ -132,7 +133,10 @@ export class LiveSession {
   // An utterance (with its frames) that arrived mid-turn (barge-in), drained when the
   // current turn settles. Frames are queued too so a barge-in with the camera on
   // doesn't lose what the user was showing.
-  private queued: { text: string; frames: TurnFrame[]; lang?: LanguageCode; turn?: number; wordsAt?: number[]; speaker?: string; aside?: boolean; typed?: boolean } | null = null;
+  private queued: { text: string; frames: TurnFrame[]; lang?: LanguageCode; turn?: number; wordsAt?: number[]; speaker?: string; aside?: boolean; typed?: boolean; ownAudioEndedAt?: number } | null = null;
+  /** What she last actually said (spoken text of the previous turn) —
+   *  the echo gate compares short transcripts against it. */
+  private lastSpoken = "";
   private bargeSpoken: string | null = null; // on barge-in, the text the client actually SPOKE
   private cutSaved: Promise<unknown> = Promise.resolve(); // the last cut written for a coding agent
   // The client's number for the utterance the running turn answers, echoed on its
@@ -311,7 +315,7 @@ export class LiveSession {
         // is refused, and the sentence is a turn like any other.
         this.cancelPendingPermissions();
         this.cancelPendingElicitations();
-        return void this.runTurn(msg.text, msg.frames ?? [], msg.lang, msg.turn, msg.wordsAt, msg.speaker, msg.aside, msg.typed);
+        return void this.runTurn(msg.text, msg.frames ?? [], msg.lang, msg.turn, msg.wordsAt, msg.speaker, msg.aside, msg.typed, false, msg.ownAudioEndedAt);
       case "user_preview":
         if (!this.turnActive) this.runner.prefetch(msg.text);
         return;
@@ -369,8 +373,15 @@ export class LiveSession {
   }
 
   // ── turn ────────────────────────────────────────────────────────────────
-  private async runTurn(text: string, frames: TurnFrame[] = [], lang?: LanguageCode, turn?: number, wordsAt?: number[], speaker?: string, aside?: boolean, typed?: boolean, proactive = false) {
+  private async runTurn(text: string, frames: TurnFrame[] = [], lang?: LanguageCode, turn?: number, wordsAt?: number[], speaker?: string, aside?: boolean, typed?: boolean, proactive = false, ownAudioEndedAt?: number) {
     if (!text.trim() || this.closed) return;
+    // Speaker echo: her own voice off the speakers, heard back by the mic as
+    // a short transcript ("yeah" → "bye") right after playback ended. The
+    // Rust gate decides; control words and real content always pass.
+    if (!typed && !proactive && echoGate(text, this.lastSpoken, Date.now(), ownAudioEndedAt ?? 0)) {
+      log.warn("live", `dropped echo: ${JSON.stringify(text)}`);
+      return;
+    }
     // A new utterance during an in-flight turn (barge-in) must NOT be dropped:
     // queue it (append text, keep the freshest frames) and the finally below drains
     // it as one turn.
@@ -390,6 +401,7 @@ export class LiveSession {
         // A joined turn is mostly not what was sent on, so it is not flagged.
         aside: !this.queued && aside,
         typed: !this.queued && typed,
+        ownAudioEndedAt: ownAudioEndedAt ?? this.queued?.ownAudioEndedAt,
       };
       return;
     }
@@ -495,6 +507,7 @@ export class LiveSession {
       }
       this.bargeSpoken = null;
       scrubControlTokens(blocks);
+      this.lastSpoken = blocks.filter((b) => b.type === "text").map((b) => b.text).join(" ");
       // Snapshot live terminal output into its tool calls + settle unfinished
       // statuses (pending/in_progress → canceled) before the turn is persisted.
       finalizeToolBlocks(blocks, foldCtx);
@@ -514,7 +527,7 @@ export class LiveSession {
       this.send({ t: "sse", event: { type: "done" }, turn: this.replyTurn });
       if (this.ac === ac) { this.ac = null; this.turnActive = false; }
       const q = this.queued; this.queued = null;
-      if (q && !this.closed) void this.runTurn(q.text, q.frames, q.lang, q.turn, q.wordsAt, q.speaker, q.aside, q.typed); // drain a barge-in utterance (with its frames)
+      if (q && !this.closed) void this.runTurn(q.text, q.frames, q.lang, q.turn, q.wordsAt, q.speaker, q.aside, q.typed, false, q.ownAudioEndedAt); // drain a barge-in utterance (with its frames)
       else this.armIdle();
     }
   }

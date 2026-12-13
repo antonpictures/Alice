@@ -218,6 +218,10 @@ export const liveClientMsgSchema = z.discriminatedUnion("t", [
     aside: z.boolean().optional(),
     // Typed in the call's composer rather than spoken.
     typed: z.boolean().optional(),
+    // Epoch ms when the client's own playback last ended (0/absent = unknown).
+    // The server drops short transcripts landing right after it that match
+    // recent speech — speaker echo ("yeah" heard back as "bye").
+    ownAudioEndedAt: z.number().optional(),
   }),
   // Barge-in: the user started talking over the agent — abort the in-flight LLM
   // stream. Audio is stopped locally; this only stops the server generating.

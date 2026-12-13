@@ -233,3 +233,13 @@ pub fn apply_phrase_rewrites(s: String) -> String {
 pub fn strip_template_tokens(s: String) -> String {
     guard::strip_template_tokens(&s)
 }
+
+#[napi]
+pub fn echo_gate(utterance: String, recent_spoken: String, now_ms: i64, own_audio_ended_at: i64) -> bool {
+    guard::echo_gate(
+        &utterance,
+        &recent_spoken,
+        now_ms.max(0) as u64,
+        own_audio_ended_at.max(0) as u64,
+    )
+}

@@ -28,6 +28,8 @@ export class AudioPlayer {
   private cues = new Map<() => void, number>(); // each onStart not yet fired → the context time its chunk starts
   private held = false; // hold(): the clock stops, and every chunk and cue waits for release()
   private rms = 0;
+  /** Epoch ms when playback last drained to silence (0 = never played). */
+  private lastEndedAt = 0;
   private sinkId = "";
 
   private ensure(): AudioContext {
@@ -99,7 +101,7 @@ export class AudioPlayer {
     src.stop(startAt + buf.duration);
     this.nextAt = startAt + buf.duration;
     this.sources.add(src);
-    src.onended = () => { this.sources.delete(src); if (this.sources.size === 0) this.rms = 0; };
+    src.onended = () => { this.sources.delete(src); if (this.sources.size === 0) { this.rms = 0; this.lastEndedAt = Date.now(); } };
     if (onStart) { this.cues.set(onStart, startAt); if (!this.held) this.arm(onStart, startAt); }
     return { startAt, now: ctx.currentTime, prevEnd, held: this.held, rate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency };
   }
@@ -159,6 +161,9 @@ export class AudioPlayer {
     return octaveBands(this.freq, n);
   }
   playing() { return this.sources.size > 0; }
+  /** Epoch ms the last chunk finished playing (0 if never) — the server's
+   *  echo gate compares the next transcript against this instant. */
+  endedAt() { return this.lastEndedAt; }
   /** Seconds of audio scheduled and not yet played (0 when nothing is). */
   ahead() { return this.ctx ? Math.max(0, this.nextAt - this.ctx.currentTime) : 0; }
   resume() { this.ensure(); }

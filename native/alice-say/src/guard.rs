@@ -367,6 +367,49 @@ fn split_sentences(text: &str) -> Vec<&str> {
     out.into_iter().filter(|s| !s.trim().is_empty()).collect()
 }
 
+/// Speaker echo gate: should this transcript be dropped as the agent's own
+/// voice leaking back through the mic? The client reports when its playback
+/// last ended; a short utterance landing right after, that is a bare
+/// interjection or a fragment of what she just said, is her echo ("yeah"
+/// heard as "bye"). Control words and anything with real content always
+/// pass — barge-in must keep working.
+pub fn echo_gate(utterance: &str, recent_spoken: &str, now_ms: u64, own_audio_ended_at: u64) -> bool {
+    if own_audio_ended_at == 0 || now_ms < own_audio_ended_at {
+        return false;
+    }
+    if now_ms - own_audio_ended_at > 1200 {
+        return false;
+    }
+    let norm = normalize(utterance);
+    if norm.is_empty() {
+        return false;
+    }
+    let words: Vec<&str> = norm.split(' ').filter(|w| !w.is_empty()).collect();
+    let first = words.first().copied().unwrap_or("");
+    if matches!(first, "stop" | "wait" | "no" | "cancel" | "never") || norm.starts_with("hold on") {
+        return false;
+    }
+    if words.len() >= 4 {
+        return false;
+    }
+    const BARE: &[&str] = &[
+        "yeah", "yes", "bye", "goodbye", "hi", "hello", "hey", "ok", "okay", "mm", "mhm", "hmm", "uh",
+        "uh huh", "thanks", "thank you",
+    ];
+    if BARE.contains(&norm.as_str()) {
+        return true;
+    }
+    let recent = normalize(recent_spoken);
+    if recent.is_empty() {
+        return false;
+    }
+    if recent.contains(&norm) {
+        return true;
+    }
+    let recent_set: std::collections::HashSet<&str> = recent.split(' ').filter(|w| !w.is_empty()).collect();
+    words.iter().all(|w| recent_set.contains(w))
+}
+
 pub fn needs_filler_retry(
     said: &str,
     guard_saw: bool,
@@ -1163,6 +1206,28 @@ mod tests {
         let mut g = ReplyGuard::new(opts(vec![]));
         let out = g.push("Yes. Yes we can. Yes indeed it works fine today.");
         assert!(out.contains("Yes"));
+    }
+
+    #[test]
+    fn echo_gate_drops_short_echoes_only() {
+        let recent = "Hello there friend";
+        let t = 100_000u64;
+        // No playback timestamp / stale playback: never drop.
+        assert!(!echo_gate("yeah", recent, t, 0));
+        assert!(!echo_gate("yeah", recent, t, t - 5_000));
+        // Bare interjection right after her voice ended: echo.
+        assert!(echo_gate("yeah", recent, t, t - 300));
+        assert!(echo_gate("Bye.", recent, t, t - 800));
+        // A fragment of what she just said.
+        assert!(echo_gate("hello there", recent, t, t - 300));
+        assert!(echo_gate("there friend", recent, t, t - 300));
+        // Control words and real content always pass.
+        assert!(!echo_gate("stop", recent, t, t - 300));
+        assert!(!echo_gate("wait a moment please", recent, t, t - 300));
+        assert!(!echo_gate("no that is wrong because reasons", recent, t, t - 300));
+        assert!(!echo_gate("what is the capital of France", recent, t, t - 300));
+        // Unrelated short words pass.
+        assert!(!echo_gate("banana", recent, t, t - 300));
     }
 
     #[test]

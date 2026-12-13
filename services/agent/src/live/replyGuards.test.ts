@@ -344,6 +344,21 @@ test("leaked chat-template tokens truncate speech, even split across chunks", as
   expect(out4).not.toContain("junk");
 });
 
+test("echo gate drops short echoes after playback, never control or content", async () => {
+  const { echoGate } = await import("./replyGuards.ts");
+  const recent = "Hello there friend";
+  const t = 100_000;
+  expect(echoGate("yeah", recent, t, 0)).toBe(false); // no playback reported
+  expect(echoGate("yeah", recent, t, t - 5_000)).toBe(false); // stale
+  expect(echoGate("yeah", recent, t, t - 300)).toBe(true); // bare echo
+  expect(echoGate("Bye.", recent, t, t - 800)).toBe(true);
+  expect(echoGate("hello there", recent, t, t - 300)).toBe(true); // fragment of her speech
+  expect(echoGate("stop", recent, t, t - 300)).toBe(false); // control always passes
+  expect(echoGate("wait a moment please", recent, t, t - 300)).toBe(false);
+  expect(echoGate("what is the capital of France", recent, t, t - 300)).toBe(false); // real content
+  expect(echoGate("banana", recent, t, t - 300)).toBe(false); // unrelated short word
+});
+
 test("a repetition runaway collapses to three and cuts at eight", async () => {
   const { ReplyGuard } = await import("./replyGuards.ts");
   const g = new ReplyGuard({ openers: [], userText: "hi" });

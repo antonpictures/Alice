@@ -180,8 +180,8 @@ export class LiveClient {
     this.queue.push(s);
     if (this.queue.length > LiveClient.MAX_QUEUE) this.queue.shift();
   }
-  userText(text: string, frames?: { data: string; mime: string; source: "camera" | "screen" | "attachment"; phash?: string }[], wordsAt?: number[], speaker?: string, aside?: boolean, typed?: boolean) {
-    this.sendUserTurn({ t: "user_text", text, ...(frames && frames.length ? { frames } : {}), ...langField(), turn: ++this.turn, wordsAt, speaker, ...(aside ? { aside } : {}), ...(typed ? { typed } : {}) });
+  userText(text: string, frames?: { data: string; mime: string; source: "camera" | "screen" | "attachment"; phash?: string }[], wordsAt?: number[], speaker?: string, aside?: boolean, typed?: boolean, ownAudioEndedAt?: number) {
+    this.sendUserTurn({ t: "user_text", text, ...(frames && frames.length ? { frames } : {}), ...langField(), turn: ++this.turn, wordsAt, speaker, ...(aside ? { aside } : {}), ...(typed ? { typed } : {}), ...(ownAudioEndedAt ? { ownAudioEndedAt } : {}) });
   }
   cancel(spoken?: string) { this.sendJson({ t: "cancel", ...(spoken !== undefined ? { spoken } : {}) }); }
   /** Interim words while the owner still speaks: warms server recall caches. */

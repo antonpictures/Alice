@@ -19,6 +19,7 @@ import {
   needsFillerRetry as tsNeedsFillerRetry,
   retryNoteFor as tsRetryNoteFor,
   stripTemplateTokens as tsStripTemplateTokens,
+  echoGate as tsEchoGate,
   type GuardOpts,
 } from "./replyGuards.js";
 import { classifySpeechAct as tsClassifySpeechAct, isViewCorrection as tsIsViewCorrection, rhythmCue as tsRhythmCue } from "./speechAct.js";
@@ -36,6 +37,7 @@ interface NativeSay {
   retryNoteFor(userText: string): string;
   needsFillerRetry(said: string, guardSaw: boolean, stepLeak: boolean, proactive: boolean, hasToolCalls: boolean, alreadyRetried: boolean): boolean;
   stripTemplateTokens(s: string): string;
+  echoGate(utterance: string, recentSpoken: string, nowMs: number, ownAudioEndedAt: number): boolean;
   ReplyGuard: new (opts: Record<string, unknown>) => NativeGuardInstance;
 }
 
@@ -94,6 +96,9 @@ export const retryNoteFor = (userText: string): string =>
 
 export const stripTemplateTokens = (s: string): string =>
   loadNative()?.stripTemplateTokens(s) ?? tsStripTemplateTokens(s);
+
+export const echoGate = (utterance: string, recentSpoken: string, nowMs: number, ownAudioEndedAt: number): boolean =>
+  loadNative()?.echoGate(utterance, recentSpoken, nowMs, ownAudioEndedAt) ?? tsEchoGate(utterance, recentSpoken, nowMs, ownAudioEndedAt);
 
 export const needsFillerRetry = (
   said: string,

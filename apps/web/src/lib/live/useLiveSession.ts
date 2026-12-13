@@ -837,7 +837,7 @@ export function useLiveSession(chatId: string) {
     if (tornDown.current) return;
     if (typed) fact.current.typedTurns++;
     telemetry.track("onboarding_step", { step: "first_call_turn" });
-    client.current?.userText(text, frames, wordsAt, speaker, aside, !!typed);
+    client.current?.userText(text, frames, wordsAt, speaker, aside, !!typed, typed ? undefined : engine.current?.ownAudioEndedAt());
     turnStartedAt.current = Date.now();
     turnOpen.current = true;
     textBuf.current = "";
