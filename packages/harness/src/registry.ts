@@ -250,6 +250,8 @@ export interface ApiMode {
   model: string
   /** undefined is auto: the lowest the model takes. */
   effort?: Effort
+  /** The picker said "none": spoken turns send no thinking at all. */
+  reasoningOff?: boolean
   /** The chosen provider can run a turn: it is local, or it has a key. */
   ready: boolean
 }
@@ -277,6 +279,7 @@ export function resolveApiMode(s: ApiModeSettings, stored: StoredProvider[], env
   const rec = recs.find((r) => r.default) ?? recs[0]
   const model = (owner && s.liveModel) || rec?.model || defaultModel(provider.id)
   const effort = EFFORTS.find((e) => e === s.liveEffort)
+  const reasoningOff = s.liveEffort === "none"
   const ready = !!known && (!!provider.keyless || stored.some((r) => r.kind === provider.id && r.hasKey) || envKey(provider))
-  return { provider, model, effort, ready }
+  return { provider, model, effort, reasoningOff, ready }
 }

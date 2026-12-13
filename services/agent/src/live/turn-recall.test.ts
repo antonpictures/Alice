@@ -22,7 +22,7 @@ vi.mock("../turn.js", async (importOriginal) => ({
     return { text: h.next, reasoning: "", toolCalls: [], usage: { input: 1, output: 1 } };
   },
 }));
-vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m }));
+vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m, takesImages: async () => true, readPictures: async () => "" }));
 vi.mock("@companion/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@companion/db")>()),
   listChats: () => [{ id: "c1", title: "Old chat" }],

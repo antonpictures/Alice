@@ -10,12 +10,15 @@ export const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "ma
  * The effort levels a model meaningfully supports, given its provider protocol. OpenAI's
  * `reasoning_effort` only accepts low/medium/high (xhigh/max collapse to high), while Anthropic and
  * Google take a thinking-token budget and honor all five. A non-reasoning model supports none.
+ * "none" (thinking off) is offered only on the OpenAI wire, where the reasoning-effort
+ * passthrough accepts it — Ollama's /v1/responses included. It is a picker/setting
+ * value, not an `Effort`: adapters that take an `Effort` never see it.
  */
-export function allowedEfforts(protocol?: Protocol, reasoning = true): readonly Effort[] {
+export function allowedEfforts(protocol?: Protocol, reasoning = true): readonly string[] {
   if (!reasoning) return []
   // Chat Completions providers are always-on-reasoning (no per-request effort knob).
   if (protocol === "openai-chat") return []
-  if (protocol === "openai") return ["low", "medium", "high"]
+  if (protocol === "openai") return ["none", "low", "medium", "high"]
   return EFFORTS
 }
 

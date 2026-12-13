@@ -49,6 +49,8 @@ export interface ResolvedLive {
   apiKey: string | null;
   /** User's effort override, or undefined = auto (lowest, for smoothest voice). */
   effort?: Effort;
+  /** The effort picker said "none": this spoken turn sends no thinking. */
+  reasoningOff?: boolean;
 }
 
 /**
@@ -58,25 +60,29 @@ export interface ResolvedLive {
  * all, so a thinking model thinks. A model with no reasoning channel gets
  * nothing, because OpenAI and Ollama both reject a reasoning setting on one.
  */
-export function liveReasoning({ provider, model, effort }: ResolvedLive): Pick<ChatRequest, "effort" | "reasoningEffort"> {
+export function liveReasoning({ provider, model, effort, reasoningOff }: ResolvedLive): Pick<ChatRequest, "effort" | "reasoningEffort"> {
   // Ollama thinking models default ON in their Modelfile (Bonsai, Qwen3.5,
-  // Gemma4, AliceG4U all ship thinking=true). Auto used to force "none" for
-  // latency, which also silenced their reasoning; the owner wants Alice to
-  // think, so auto now sends nothing and the model's default stands. A chosen
-  // effort still needs a reasoning model to land on.
+  // Qwen4, Gemma4, AliceG4U all ship thinking=true). Auto sends nothing and
+  // the model's own thinking stands — the owner chooses, up top, when a
+  // spoken turn should think less or not at all ("none" in the effort picker
+  // arrives as reasoningOff). A chosen effort still needs a reasoning model
+  // to land on; a model with no thinking channel gets nothing. Verified
+  // against Ollama 0.40.22: reasoning effort "none" yields message-only
+  // output, reasoning_tokens 0.
   if (provider.id === "ollama" || provider.id === "ollama-cloud") {
+    if (reasoningOff) return isReasoningModel(model) ? { reasoningEffort: "none" } : {};
     if (effort) return isReasoningModel(model) ? { reasoningEffort: effort } : {};
     return {};
   }
   if (!isReasoningModel(model)) return {};
-  if (provider.protocol === "openai") return { reasoningEffort: effort ?? "minimal" };
-  return effort ? { effort } : {};
+  if (provider.protocol === "openai") return { reasoningEffort: reasoningOff ? "none" : effort ?? "minimal" };
+  return reasoningOff ? {} : effort ? { effort } : {};
 }
 
 /** API mode as the whole app resolves it: the provider the person chose, even
  *  one that cannot run yet, so the turn fails naming the fix instead of quietly
  *  answering from a provider they never picked. */
 export function resolveLive(): ResolvedLive {
-  const { provider, model, effort } = resolveApiMode(getAllSettings(), listProviders(), (p) => !!envKeyFor(p));
-  return { provider, model, apiKey: getProviderKey(provider.id), effort };
+  const { provider, model, effort, reasoningOff } = resolveApiMode(getAllSettings(), listProviders(), (p) => !!envKeyFor(p));
+  return { provider, model, apiKey: getProviderKey(provider.id), effort, reasoningOff };
 }

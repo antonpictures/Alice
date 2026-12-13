@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { streamProvider, unreachableMessage, type ImagePart, type Message, type ProviderInfo } from "@companion/harness";
 import { brainErrorReason, classifyError, type LanguageCode } from "@companion/shared";
 import type { Approve, Emit, Session } from "../capabilities/types.js";
-import { asMessage, asStateTail, dispatchAll, newestState, toolSpecs, type ToolSet, type ToolTally } from "../capabilities/dispatch.js";
-import { CHAT } from "../capabilities/profiles.js";
+import { asMessage, asStateTail, dispatchAll, newestState, toolGuidelines, toolSpecs, type ToolSet, type ToolTally } from "../capabilities/dispatch.js";
+import { CHAT, CORE_LIVE_TOOL_NAMES } from "../capabilities/profiles.js";
 import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js";
 import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
 import { liveReasoning, resolveLive, type ResolvedLive } from "../providers.js";
-import { prepareToolImages } from "../tool-images.js";
+import { prepareToolImages, readPictures, takesImages } from "../tool-images.js";
 import { busLatest, busPublish, senseBlock } from "../bus.js";
 import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
@@ -19,9 +19,7 @@ import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestSta
 import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rememberPerson, upsertPerson } from "@companion/db";
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
-import { classifySpeechAct, isViewCorrection, rhythmCue } from "./speechAct.js";
-import { ReplyGuard, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor } from "./replyGuards.js";
-import { isNearReaction, isReaction, nextReactionLine } from "./reaction.js";
+import { classifySpeechAct, isViewCorrection, rhythmCue, isNearReaction, isReaction, nextReactionLine, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor, createReplyGuard } from "./nativeSay.js";
 import { applyCompactionNote, harnessContextVerdict, localContextWindow, summarizeHistory, summaryCut } from "./contextBudget.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };
@@ -38,8 +36,17 @@ const CTX_BUDGETS = [Infinity, 9000, 5200, 2800];
  *  little history, while over-sending loses the FRONT of the prompt (the system
  *  rules included) to Ollama's silent truncation. */
 export const IMAGE_TOKEN_COST = 1200;
+/** What a picture costs a blind model: no pixels are sent, only the ~1.2 KB
+ *  of text Mirage/OCR reads out of it (~350 tokens). Charging the encoder
+ *  cost for pictures that never ride as pictures starves a small window. */
+export const BLIND_IMAGE_TOKEN_COST = 350;
 export const estimateRequestTokens = (textChars: number, images = 0): number =>
   Math.ceil(textChars / 3.5) + images * IMAGE_TOKEN_COST;
+
+/** Said on the request itself when even the core tool set was dropped for
+ *  window room: tools are gone this turn, not gone in general. */
+const TOOLS_OFF_GUARD =
+  "[No tools are available on this turn. If he asks you to search, check, or do something, say plainly you can't check or do it this moment — never say you have no web/search ability in general, and never invent a result.]";
 
 /** The provider refused the frames: the model is text-only. Ollama says
  *  "image input is not supported"; others word it their own way. */
@@ -255,6 +262,10 @@ export class LiveTurnRunner {
   private messages: Message[];
   /** Words read out of each tool's picture, by call id. */
   private described = new Map<string, string>();
+  /** Mirage text for live view frames sent to a blind model, by frame bytes:
+   *  a step loop resends the same view several times a turn, and describing
+   *  it once is enough. */
+  private viewDescCache = new Map<string, string>();
   /** The last live camera/screen view, so an unchanged view is marked as the
    *  same one on the next, unrelated turn. */
   private viewMemo: { key: string; seen: readonly Frame[] } | null = null;
@@ -474,7 +485,7 @@ export class LiveTurnRunner {
 
   async runTurn(userText: string, frames: Frame[], emit: Emit, signal: AbortSignal, lang?: LanguageCode, proactive = false, typed = false): Promise<void> {
     const live = this.modelOverride ?? resolveLive();
-    const { provider, model, apiKey, effort } = live;
+    const { provider, model, apiKey, effort, reasoningOff } = live;
     if (!model) { await emit({ type: "error", message: "No model selected. Open Settings and pick a provider + model.", code: "no_model" }); return; }
     if (!apiKey && !provider.keyless) { await emit({ type: "error", message: `No API key for ${provider.name}. Add one in Settings.`, code: "no_key" }); return; }
     turnStarted();
@@ -777,6 +788,15 @@ export class LiveTurnRunner {
             : "[No frame is attached this turn — do not describe any view. Answer from the words alone; never claim to see something you were not sent.]";
       view = { text: note, images: [] };
     }
+    // Does this model take pictures at all? (Ollama says so; Qwen4 is forced
+    // blind in takesImages because its vision graph crashes Metal.) A blind
+    // model never receives pixels — its pictures ride as Mirage/OCR text — so
+    // the budget below charges that text, not the encoder cost. Asked only
+    // when this turn actually carries a picture: the answer is cached, and a
+    // picture-free turn pays no lookup at all.
+    const picturedNow = (view?.images.length ?? 0) + (imgs?.length ?? 0)
+      + this.messages.reduce((n, m) => n + ((m as { images?: unknown[] }).images?.length ?? 0), 0);
+    const seesImages = picturedNow === 0 ? true : this.imagesOff ? false : await takesImages(provider, model).catch(() => true);
     // The receipt: one line naming what the brain actually got. A "can't see
     // you" is then answerable from the log (no frame arrived vs a frame arrived
     // and the model refused it), instead of by guessing. Kept quiet unless the
@@ -791,8 +811,9 @@ export class LiveTurnRunner {
       const historyChars = this.messages.reduce((n, m) => n + (("text" in m && typeof m.text === "string" ? m.text.length : 0) + (m.role === "tool" ? (m.result?.length ?? 0) : 0)), 0);
       const toolChars = JSON.stringify(toolSpecs(this.tools.list)).length;
       const imageCount = (view?.images.length ?? 0) + (imgs?.length ?? 0);
-      const estTok = estimateRequestTokens(historyChars + toolChars + text.length + (view?.text.length ?? 0), imageCount);
-      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${imageCount} prompt≈${estTok} tok / window ${Math.round(win)}${estTok > win ? " (over window: shrunk to fit before sending)" : ""}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
+      const estTok = estimateRequestTokens(historyChars + toolChars + text.length + (view?.text.length ?? 0), seesImages ? imageCount : 0)
+        + (seesImages ? 0 : imageCount * BLIND_IMAGE_TOKEN_COST);
+      const receipt = `view: ${provider.id}/${model} frames=${frames.length} sources=${activeSources.join("+") || "none"} images=${imageCount} prompt≈${estTok} tok / window ${Math.round(win)}${estTok > win ? " (over window: shrunk to fit before sending)" : ""}${seesImages ? "" : " (blind model: pictures described as text)"}${this.imagesOff ? " (images off: the model refused pictures)" : ""}`;
       if (asksToSee(userText)) log.warn("live", receipt);
       else log.debug("live", receipt);
     }
@@ -892,6 +913,11 @@ export class LiveTurnRunner {
     this.messages.push(asked);
 
     const toolDefs = toolSpecs(this.tools.list);
+    // The core set kept when the loaded window cannot carry every schema:
+    // delegate (web search via the worker) survives even at 8192 ctx.
+    const coreToolObjs = this.tools.list.filter((t) => (CORE_LIVE_TOOL_NAMES as readonly string[]).includes(t.name));
+    const coreToolDefs = toolSpecs(coreToolObjs);
+    const coreGuidelines = toolGuidelines(coreToolObjs);
 
     // Live wants the SNAPPIEST conversation. Auto = thinking OFF for an instant
     // reply — OpenAI can't fully disable it so we ask for "minimal"; Anthropic just
@@ -900,7 +926,7 @@ export class LiveTurnRunner {
     // A near-reaction, a scene declaration, or an idea about seeing is pinned
     // to the low tier: there is nothing to deliberate over, and given a view
     // it never asked for the model spends its whole budget reconciling the two.
-    const reasoning = liveReasoning({ provider, model, apiKey, effort: lean || idea ? "low" : effort });
+    const reasoning = liveReasoning({ provider, model, apiKey, effort: lean || idea ? "low" : effort, reasoningOff });
 
     // Track assistant text AS it streams, so a barge-in that aborts mid-sentence
     // doesn't lose what we'd started saying. The guard is the last word before
@@ -930,7 +956,7 @@ export class LiveTurnRunner {
     const ownerFirst = rememberedName()?.trim().split(/\s+/)[0];
     const lastAssistantText = [...this.messages].reverse().find((m) => m.role === "assistant" && "text" in m && typeof m.text === "string" && m.text.trim());
     const ownerNameRecently = !!ownerFirst && !!lastAssistantText && new RegExp(`\\b${ownerFirst.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test((lastAssistantText as { text: string }).text);
-    const guard = new ReplyGuard({
+    const guard = createReplyGuard({
       openers: this.openers, userText, recentSentences, recentTexts,
       liveSources: activeSources,
       repair: act === "repair",
@@ -970,13 +996,28 @@ export class LiveTurnRunner {
       // Whether this step's request had to drop the tool schemas to keep a
       // picture (set by buildSent, read by ask).
       let tightTools = false;
+      // The schemas this step actually sends: full set normally, the core set
+      // when the floor overflows, none only when even the core cannot fit.
+      // Set by buildSent, read by ask and the action retry.
+      let stepTools = toolDefs;
       let budgetLogged = false;
       // The compressed system prompt, substituted per request (never stored)
       // when even the floor — rules, schemas, pictures, newest exchange — does
       // not fit the window this model really loaded. Built once per turn.
+      // The core variant keeps the core tools' own guidelines (above all
+      // delegate's), which the plain compact prompt deliberately drops.
       const compactSystem = (() => {
         try { return CHAT.compactPrompt?.(this.tools.list, lang, this.session.workspace?.()) ?? this.system.text; }
         catch { return this.system.text; }
+      })();
+      // Guidelines land before the language suffix, so a non-English prompt
+      // stays exactly the English one plus its reply-language line.
+      const compactCoreSystem = (() => {
+        if (!coreGuidelines) return compactSystem;
+        const m = compactSystem.match(/\n\n---\nAlways reply in [^\n]*$/);
+        return m && m.index !== undefined
+          ? `${compactSystem.slice(0, m.index)}\n\n${coreGuidelines}${m[0]}`
+          : `${compactSystem}\n\n${coreGuidelines}`;
       })();
       let tightSystem = false;
       // Pictures kept this step when the window cannot carry them all: the
@@ -1041,11 +1082,22 @@ export class LiveTurnRunner {
           const imagesIn = (arr: readonly Message[]): number =>
             arr.reduce((n, m) => n + ((m as { images?: unknown[] }).images?.length ?? 0), 0);
           const toolChars = toolDefs.length ? JSON.stringify(toolDefs).length : 0;
+          const coreToolChars = coreToolDefs.length ? JSON.stringify(coreToolDefs).length : 0;
           // The system message is msgs[0] and already counted by size(); the
           // overhead beside the messages is only the tool schemas and the tail.
           const overhead = toolChars + (tail?.text.length ?? 0);
           const viewChars = view?.text.length ?? 0;
           const viewImgs = view?.images.length ?? 0;
+          // A blind model (or one that already refused pictures) never receives
+          // pixels: its pictures ride as Mirage/OCR text, charged at that cost.
+          const blindNow = this.imagesOff || !seesImages;
+          const rawImgs = viewImgs + imagesIn(msgs);
+          const imageTokens = rawImgs * (blindNow ? BLIND_IMAGE_TOKEN_COST : IMAGE_TOKEN_COST);
+          const estTok = (chars: number): number => Math.ceil(chars / 3.5) + imageTokens;
+          // Swapped to the core overhead when the floor drops to the core set.
+          let activeOverhead = overhead;
+          let activeToolChars = toolChars;
+          let tightCore = false;
           // Proactive fit: Ollama does not refuse an over-long request, it drops
           // the FRONT of it (the system rules and the owner's instructions) and
           // answers from what is left. So a request that would not fit is
@@ -1053,23 +1105,23 @@ export class LiveTurnRunner {
           // never comes. Pictures and the newest exchange stay; old turns go.
           tightTools = false;
           tightSystem = false;
+          stepTools = toolDefs;
           viewImageCap = Infinity;
           if (ctxLevel === 0 && turnWindow > 0) {
-            const imgs = viewImgs + imagesIn(msgs);
             const floorMsgs = () => [msgs[0]!, ...(msgs.length > 1 ? [msgs.at(-1)!] : [])];
-            const est = estimateRequestTokens(overhead + viewChars + size(msgs), imgs);
+            const est = estTok(overhead + viewChars + size(msgs));
             if (est > 0.85 * turnWindow) {
               // The floor: the rules, the tools, the pictures and the newest
               // exchange, with no history at all. If even that does not fit, a
               // history trim cannot make the request fit, so it only costs her
               // memory for nothing.
-              const floor = estimateRequestTokens(overhead + viewChars + size(floorMsgs()), imgs);
+              const floor = estTok(overhead + viewChars + size(floorMsgs()));
               const trimStart = (room: number): number => {
                 let start = 1;
                 while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > room)) start++;
                 return start;
               };
-              const roomFor = (): number => Math.max(1200, Math.floor(0.85 * turnWindow * 3.5) - overhead - viewChars - imgs * IMAGE_TOKEN_COST * 3.5);
+              const roomFor = (): number => Math.max(1200, Math.floor(0.85 * turnWindow * 3.5) - activeOverhead - viewChars - imageTokens * 3.5);
               if (floor <= 0.85 * turnWindow) {
                 const start = trimStart(roomFor());
                 if (start > 1) {
@@ -1083,26 +1135,39 @@ export class LiveTurnRunner {
                 // The floor itself overflows a small loaded window (Ollama's
                 // 4096: full prompt + schemas + a picture already bust it). Give
                 // up bulk in order — history is already gone at the floor, so:
-                // the full rules for the compact ones, then the tool schemas,
-                // then a surplus picture. The stored system message and the
-                // stored view are untouched; this is one request only.
+                // the full rules for the compact ones, then the full tool set
+                // for the core set, then (only when even the core cannot fit)
+                // the schemas, then a surplus picture. The stored system
+                // message and the stored view are untouched; one request only.
                 tightSystem = true;
-                msgs = [{ role: "system" as const, text: compactSystem }, ...msgs.slice(1)];
-                const floorCompact = estimateRequestTokens(overhead + viewChars + size(floorMsgs()), imgs);
+                msgs = [{ role: "system" as const, text: compactCoreSystem }, ...msgs.slice(1)];
+                const floorCompact = estTok(overhead + viewChars + size(floorMsgs()));
                 if (floorCompact > 0.85 * turnWindow) {
+                  if (coreToolDefs.length && coreToolDefs.length < toolDefs.length) {
+                    stepTools = coreToolDefs;
+                    activeOverhead = coreToolChars + (tail?.text.length ?? 0);
+                    activeToolChars = coreToolChars;
+                    tightCore = true;
+                  }
                   const start = trimStart(roomFor());
                   if (start > 1) msgs = [msgs[0]!, ...msgs.slice(start)];
                 }
-                const floorNow = estimateRequestTokens(overhead + viewChars + size(floorMsgs()), imgs);
+                const floorNow = estTok(activeOverhead + viewChars + size(floorMsgs()));
                 // Sight outranks tools on a view turn, and tools outrank
                 // nothing on a plain conversation turn; an explicit action
                 // request keeps its schemas while they can possibly fit.
-                if (toolChars > 0 && floorNow > 0.95 * turnWindow && (!looksLikeRequest(userText) || !!viewImgs)) tightTools = true;
-                const floorFinal = estimateRequestTokens((tightTools ? overhead - toolChars : overhead) + viewChars + size(floorMsgs()), imgs);
+                // A blind model's "sight" is text, so it never outranks tools.
+                if (activeToolChars > 0 && floorNow > 0.95 * turnWindow && (!looksLikeRequest(userText) || (!!viewImgs && !blindNow))) tightTools = true;
+                if (tightTools) {
+                  stepTools = [];
+                  msgs = [{ role: "system" as const, text: `${(msgs[0] as { text: string }).text}\n\n${TOOLS_OFF_GUARD}` }, ...msgs.slice(1)];
+                }
+                const floorFinal = estTok((tightTools ? activeOverhead - activeToolChars : activeOverhead) + viewChars + size(floorMsgs()))
+                  + (tightTools ? Math.ceil(TOOLS_OFF_GUARD.length / 3.5) : 0);
                 if (floorFinal > 0.95 * turnWindow && viewImgs > 1) viewImageCap = 1;
                 if (!tightLogged) {
                   tightLogged = true;
-                  log.warn("live", `context: window ${Math.round(turnWindow)} too small for the full prompt — sent compact rules${tightTools ? ", no tool schemas" : ""}${viewImageCap === 1 ? ", one picture" : ""} (floor ~${floorFinal} tok, full request est. ~${est} tok)`);
+                  log.warn("live", `context: window ${Math.round(turnWindow)} too small for the full prompt — sent compact rules${tightTools ? ", no tool schemas" : tightCore ? `, core tools (${coreToolObjs.map((t) => t.name).join(", ")})` : ""}${viewImageCap === 1 ? ", one picture" : ""} (floor ~${floorFinal} tok, full request est. ~${est} tok)`);
                 }
               }
             }
@@ -1112,6 +1177,9 @@ export class LiveTurnRunner {
             let start = 1;
             while (start < msgs.length - 1 && (msgs[start]!.role !== "user" || size([msgs[0]!, ...msgs.slice(start)]) > budget)) start++;
             msgs = [msgs[0]!, ...msgs.slice(start).map((m) => ({ ...m, images: undefined }))];
+            // A refusal already shrank the history: the first retry keeps the
+            // core schemas (delegate above all), deeper levels drop them in ask.
+            stepTools = coreToolDefs.length ? coreToolDefs : [];
           }
           const viewNowIn = ctxLevel > 0 && view ? { text: view.text, images: [] as ImagePart[] }
             : view && viewImageCap < view.images.length
@@ -1128,9 +1196,26 @@ export class LiveTurnRunner {
         // The view joins after the tool pictures are prepared: frames go to whatever model is picked, as above.
         // At the deepest shrink the tool schemas themselves go: they are bulk
         // the reply does not need, and the turn must end in words.
+        // A blind model's live frames become Mirage/OCR text here (cached per
+        // frame): withView runs after prepareToolImages, so nothing else would
+        // have kept raw pixels out of a text-only request.
+        const prepareView = async (v: typeof viewNow): Promise<typeof viewNow> => {
+          if (!v?.images?.length) return v;
+          if (this.imagesOff) return { text: BLIND_NOTE, images: [] as ImagePart[] };
+          if (seesImages) return v;
+          const key = createHash("sha1").update(v.images.map((i) => i.data).join("\n")).digest("hex");
+          let desc = this.viewDescCache.get(key);
+          if (desc === undefined) {
+            desc = await readPictures(v.images, true).catch(() => "");
+            this.viewDescCache.set(key, desc);
+          }
+          return desc
+            ? { text: [v.text, desc].filter(Boolean).join("\n\n"), images: [] as ImagePart[] }
+            : { text: BLIND_NOTE, images: [] as ImagePart[] };
+        };
         const ask = async (bare: boolean): Promise<Turn> => {
           const once = async (v: typeof viewNow, forceBlind = false) => collectTurn(
-            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), v), tools: bare || ctxLevel >= 2 || tightTools ? [] : toolDefs, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
+            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), forceBlind ? v : await prepareView(v)), tools: bare || ctxLevel >= 2 || tightTools ? [] : stepTools, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
             track,
           );
           // Were pictures actually sent? Attached images ride on sentNow;
@@ -1202,7 +1287,7 @@ export class LiveTurnRunner {
           guardSaw = false;
           try {
             turn = await collectTurn(
-              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), retryView), tools: ctxLevel >= 2 ? [] : toolDefs, ...reasoning, maxTokens: 1024 }, signal),
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), await prepareView(retryView)), tools: ctxLevel >= 2 ? [] : stepTools, ...reasoning, maxTokens: 1024 }, signal),
               track,
             );
           } catch { turn = null; }
@@ -1231,7 +1316,7 @@ export class LiveTurnRunner {
           guardSaw = false;
           try {
             turn = await collectTurn(
-              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), retryView), tools: [], ...reasoning, maxTokens: 1024 }, signal),
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), await prepareView(retryView)), tools: [], ...reasoning, maxTokens: 1024 }, signal),
               track,
             );
           } catch { turn = null; }

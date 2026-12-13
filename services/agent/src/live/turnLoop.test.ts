@@ -40,7 +40,7 @@ vi.mock("../providers.js", () => ({
   liveReasoning: () => ({}),
 }));
 vi.mock("../prompt.js", async (importOriginal) => ({ ...(await importOriginal<typeof import("../prompt.ts")>()), buildLivePrompt: () => "SYSTEM" }));
-vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m }));
+vi.mock("../tool-images.js", () => ({ prepareToolImages: async (m: Message[]) => m, takesImages: async () => true, readPictures: async () => "" }));
 vi.mock("../memory/notes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../memory/notes.js")>()),
   rememberedName: () => "George",

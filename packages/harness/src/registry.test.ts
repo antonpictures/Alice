@@ -98,6 +98,14 @@ describe("resolveApiMode", () => {
     expect(resolveApiMode({ liveEffort: "ludicrous" }, []).effort).toBeUndefined()
   })
 
+  it("reads the picker's None as reasoning off, not as an effort level", () => {
+    const none = resolveApiMode({ liveEffort: "none" }, [])
+    expect(none.reasoningOff).toBe(true)
+    expect(none.effort).toBeUndefined()
+    expect(resolveApiMode({ liveEffort: "high" }, []).reasoningOff).toBe(false)
+    expect(resolveApiMode({ liveEffort: "auto" }, []).reasoningOff).toBe(false)
+  })
+
   it("carries the configured Ollama address", () => {
     expect(resolveApiMode({ liveProviderId: "ollama", ollamaBaseUrl: "http://nas:11434" }, []).provider.baseURL).toBe("http://nas:11434/v1")
   })

@@ -59,6 +59,21 @@ describe("liveReasoning", () => {
     expect(liveReasoning(live("ollama", "frob/ternary-bonsai-2.5:27b", "high"))).toEqual({ reasoningEffort: "high" });
   });
 
+  it("leaves Qwen4 reasoning to the picker: auto thinks, a chosen effort lands, only None forces none", () => {
+    const qwen4 = "Qwen4-35B-A3B-GGUF:UD-IQ3_XXS";
+    // Auto: nothing sent, the model's own thinking stands.
+    expect(liveReasoning(live("ollama", qwen4))).toEqual({});
+    // A chosen effort (incl. the "low" a lean turn passes) lands as-is.
+    expect(liveReasoning(live("ollama", qwen4, "low"))).toEqual({ reasoningEffort: "low" });
+    expect(liveReasoning(live("ollama", qwen4, "high"))).toEqual({ reasoningEffort: "high" });
+    // Picker = None: off, whatever else was passed.
+    expect(liveReasoning({ ...live("ollama", qwen4), reasoningOff: true })).toEqual({ reasoningEffort: "none" });
+    expect(liveReasoning({ ...live("ollama", qwen4, "low"), reasoningOff: true })).toEqual({ reasoningEffort: "none" });
+    expect(liveReasoning({ ...live("ollama-cloud", qwen4), reasoningOff: true })).toEqual({ reasoningEffort: "none" });
+    // No thinking channel: nothing to send, None included.
+    expect(liveReasoning({ ...live("ollama", "llama3.2"), reasoningOff: true })).toEqual({});
+  });
+
   it("keeps auto minimal for OpenAI and thinking-free for Anthropic", () => {
     expect(liveReasoning(live("openai", "gpt-5"))).toEqual({ reasoningEffort: "minimal" });
     expect(liveReasoning(live("anthropic", "claude-sonnet-4-6"))).toEqual({});

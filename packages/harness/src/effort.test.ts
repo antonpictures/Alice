@@ -18,7 +18,7 @@ describe("anthropicThinkingForm", () => {
 
 describe("isReasoningModel", () => {
   it("recognises the local thinking families by id", () => {
-    for (const id of ["frob/ternary-bonsai-2.5:27b", "qwen3.5:0.8b", "Gemma4-E2B-Uncensored-A8F4-128K:latest", "deepseek-r1:8b"]) expect(isReasoningModel(id)).toBe(true)
+    for (const id of ["frob/ternary-bonsai-2.5:27b", "qwen3.5:0.8b", "Qwen4-35B-A3B-GGUF:UD-IQ3_XXS", "Gemma4-E2B-Uncensored-A8F4-128K:latest", "deepseek-r1:8b"]) expect(isReasoningModel(id)).toBe(true)
   })
 
   it("leaves plain instruction models alone", () => {

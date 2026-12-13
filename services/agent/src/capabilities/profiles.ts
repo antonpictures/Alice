@@ -30,6 +30,11 @@ export interface Profile<Host> extends Ordering {
 /** Asks the user a yes or no question; resolves true for a yes. */
 export type Ask = (question: string, signal: AbortSignal) => Promise<boolean>;
 
+/** The live voice turn's core tool set: kept when the loaded window cannot
+ *  carry every schema (a local model at 8192 ctx). `delegate` first — it is
+ *  how a blind-to-the-web brain searches without owning the web tools. */
+export const CORE_LIVE_TOOL_NAMES = ["delegate", "look", "open_url", "remember", "update_todos", "screenshot"] as const;
+
 export const CHAT: Profile<Ask> = {
   name: "chat",
   order: ["delegate", "update_todos", "remember", "look", "clipboard_read", "clipboard_write", "open_url", "list_dir", "read_file", "write_file", "edit_file", "delete_path", "move_path", "make_dir", "run_command", "run_shell", "skill_list", "skill_read", "skill_match", "skill_resource"],
