@@ -1,0 +1,35 @@
+{
+  "title": "The day in brief",
+  "date": "Sunday, 13 December 2026",
+  "date_short": "13 Dec 2026",
+  "summary": "Two sections, a handful of items: the smallest report that still exercises every part of the page.",
+  "sections": [
+    {
+      "heading": "World",
+      "items": [
+        {
+          "title": "A first story with a source",
+          "meta": "09:40 · Example Wire",
+          "body": "The body of an item is plain prose. It can be as long as it needs to be; the page flows around it, and a heading is never left alone at the bottom of a page.",
+          "url": "https://example.com/first-story"
+        },
+        {
+          "title": "A second story, no link",
+          "meta": "11:05 · Example Wire",
+          "body": "An item without a URL simply ends after its body."
+        }
+      ]
+    },
+    {
+      "heading": "Science",
+      "items": [
+        {
+          "title": "A story in another section",
+          "meta": "14:20 · Example Journal",
+          "body": "Sections group the items; each one gets its heading and hairline, kept with the first item under it.",
+          "url": "https://example.org/science"
+        }
+      ]
+    }
+  ]
+}
