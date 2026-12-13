@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { realpathSync, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { checkpointed, lineDelta } from "./checkpoints.js";
 import type { Tool, ToolCtx, ToolResult } from "./types.js";
 
@@ -132,9 +133,9 @@ async function assertFresh(abs: string): Promise<void> {
 export function actionsBinPath(): string {
   const fromEnv = process.env.ALICE_ACTIONS_BIN?.trim();
   if (fromEnv) return fromEnv;
-  const release = new URL(`../../../../native/alice-actions/target/release/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname;
+  const release = fileURLToPath(new URL(`../../../../native/alice-actions/target/release/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
   if (existsSync(release)) return release;
-  return new URL(`../../../../native/alice-actions/target/debug/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname;
+  return fileURLToPath(new URL(`../../../../native/alice-actions/target/debug/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));
 }
 
 interface FuzzyEditReply { ok: boolean; error?: string; content?: string; strategy?: string; matches?: number; added?: number; removed?: number }

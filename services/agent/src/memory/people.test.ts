@@ -9,7 +9,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-people-")); process.env.OPENLIVE_HOME = dir; vi.resetModules(); });
-afterEach(() => { delete process.env.OPENLIVE_HOME; rmSync(dir, { recursive: true, force: true }); });
+afterEach(async () => {
+  // Windows cannot unlink a database another handle holds open.
+  try { const { closeDbForTests } = await import("@companion/db"); closeDbForTests(); } catch { /* never opened */ }
+  delete process.env.OPENLIVE_HOME;
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const face = (feature: number[]) => ({ x: 0, y: 0, width: 10, height: 10, confidence: 0.9, feature });
 

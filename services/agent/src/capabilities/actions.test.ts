@@ -78,7 +78,9 @@ describe("coding hands (actions)", () => {
     await expect(tool("delete_path").execute({ path: "../evil" }, ctx)).rejects.toThrow(/outside/);
   });
 
-  it("run_shell talks to the persistent-shell daemon and reports cwd", async () => {
+  // The shell daemon speaks over a unix socket; Windows has no such listener
+  // for a temp-dir path (EACCES), and run_shell falls back to run_command there.
+  it.skipIf(process.platform === "win32")("run_shell talks to the persistent-shell daemon and reports cwd", async () => {
     // In-process stand-in for alice-shell: NDJSON in, NDJSON out, one
     // request per connection (the real daemon is covered by Rust tests).
     const sockPath = join(workspace, "shell.sock");

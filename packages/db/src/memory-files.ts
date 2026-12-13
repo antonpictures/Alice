@@ -547,5 +547,7 @@ export function resetLearnedMemory(): void {
   for (const traces of [resolve(DATA_DIR, "..", "alice-traces.jsonl"), resolve(DATA_DIR, "alice-traces.jsonl")]) {
     try { rmSync(traces, { force: true }); } catch { /* */ }
   }
-  try { rmSync(join(homedir(), ".ollama", "history"), { force: true }); } catch { /* legacy store absent */ }
+  // $HOME wins when set: os.homedir() ignores it on Windows (USERPROFILE),
+  // which would sweep the real profile instead of the configured home.
+  try { rmSync(join(process.env.HOME?.trim() ? process.env.HOME : homedir(), ".ollama", "history"), { force: true }); } catch { /* legacy store absent */ }
 }

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { busLatest, busPublish, busSocketPath, busSubscribe, senseBlock, type BusEvent } from "./bus.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "openlive-bus-"));
-const sockPath = join(dir, "bus.sock");
+// Windows unix-socket paths in a temp dir never complete listen(); named
+// pipes are the native form there.
+const sockPath = process.platform === "win32" ? `\\\\.\\pipe\\openlive-bus-${process.pid}` : join(dir, "bus.sock");
 const events: BusEvent[] = [];
 const subs = new Map<Socket, string[]>();
 let seq = 0;

@@ -8,7 +8,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 let dir: string;
 const realHome = process.env.HOME;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "ol-merge-")); process.env.OPENLIVE_HOME = dir; process.env.HOME = dir; vi.resetModules(); });
-afterEach(() => { delete process.env.OPENLIVE_HOME; if (realHome === undefined) delete process.env.HOME; else process.env.HOME = realHome; rmSync(dir, { recursive: true, force: true }); });
+afterEach(async () => {
+  // Windows cannot unlink a database another handle holds open.
+  try { const { closeDbForTests } = await import("./sqlite"); closeDbForTests(); } catch { /* never opened */ }
+  delete process.env.OPENLIVE_HOME;
+  if (realHome === undefined) delete process.env.HOME; else process.env.HOME = realHome;
+  rmSync(dir, { recursive: true, force: true });
+});
 
 test("samePersonName: equal, fuller, or one first name a prefix of the other — never a 2-letter match", async () => {
   const { samePersonName } = await import("./memory-files");

@@ -42,11 +42,11 @@ interface ActionReply {
 function runAction<T = ActionReply>(rootDir: string, op: string, payload: unknown, timeoutMs = 15_000): Promise<T> {
   const bin = actionsBinPath();
   return new Promise((resolve, reject) => {
-    const child = execFile(bin, ["--root", rootDir, op], { timeout: timeoutMs, maxBuffer: 4 * 1_048_576 }, (err, stdout) => {
-      void err;
+    const child = execFile(bin, ["--root", rootDir, op], { timeout: timeoutMs, maxBuffer: 4 * 1_048_576 }, (err, stdout, stderr) => {
       const text = String(stdout ?? "").trim();
       if (!text) {
-        reject(new Error("The coding hands binary (native/alice-actions) is not built or did not answer. Build it with: cargo build --release --manifest-path native/alice-actions/Cargo.toml"));
+        const detail = String(stderr ?? "").trim().slice(0, 300) || err?.message || "no output";
+        reject(new Error(`The coding hands binary (native/alice-actions) is not built or did not answer (${detail}). Build it with: cargo build --release --manifest-path native/alice-actions/Cargo.toml`));
         return;
       }
       try {
