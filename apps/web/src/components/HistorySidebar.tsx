@@ -7,7 +7,8 @@ import { X, MessagesSquare, Plus, MoreHorizontal, Search, Trash2, EyeOff } from 
 import { api } from "@/lib/api";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
-import { setConversationBind, setConversationFolder, setConversationResume } from "@/lib/live/useLiveSession";
+import { setConversationBind } from "@/lib/live/useLiveSession";
+import { resumeHistoryChat } from "@/lib/live/resumeHistory";
 import { AgentIcon } from "./live/AgentIcon";
 import { OpenLiveOrb } from "./OpenLiveOrb";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
@@ -110,17 +111,7 @@ export function HistorySidebar() {
     // OpenLive chat → reopen it. External agent session → a fresh OpenLive
     // conversation that loadSession-s the agent's own prior thread. Either way, set
     // agent + workspace so the lobby shows the right setup and pre-connects.
-    let chatId = c.id;
-    featureUsed(c.source === "external" ? "n_history_resume_cli_session" : "n_history_resume");
-    if (c.source === "external") {
-      useUi.getState().newConversation();
-      chatId = useUi.getState().activeChatId;
-      setConversationResume(chatId, c.resumeSessionId ?? c.id);
-    } else {
-      resumeChat(chatId);
-    }
-    setConversationBind(chatId, (c.agentId ?? null) as AgentId | null);
-    if (cwd) setConversationFolder(chatId, cwd);
+    resumeHistoryChat(c, cwd);
     setLiveOpen(true);
     close();
   };

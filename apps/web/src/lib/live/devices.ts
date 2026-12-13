@@ -15,9 +15,10 @@ export function deviceOptions(devs: Pick<MediaDeviceInfo, "kind" | "deviceId" | 
   return devs.filter((d) => d.kind === kind).map((d, i) => ({ id: d.deviceId, label: d.label || `${NOUN[kind]} ${i + 1}` }));
 }
 
-/** The picker's choices: the system default, then every real device. */
-export function withDefault(opts: DeviceOpt[]): DeviceOpt[] {
-  return [{ id: "", label: "System default" }, ...opts.filter((o) => o.id && !ALIASES.has(o.id))];
+/** The picker's choices: the system default, then every real device. The default
+ *  is named for its kind, so two pickers side by side are not both "System default". */
+export function withDefault(opts: DeviceOpt[], label = "System default"): DeviceOpt[] {
+  return [{ id: "", label }, ...opts.filter((o) => o.id && !ALIASES.has(o.id))];
 }
 
 /** A saved pick that is no longer plugged in is the system default. */
@@ -36,8 +37,9 @@ export function useDevices() {
     return () => { live = false; md.removeEventListener("devicechange", read); };
   }, []);
   return useMemo(() => ({
-    mics: withDefault(deviceOptions(devs, "audioinput")),
-    speakers: withDefault(deviceOptions(devs, "audiooutput")),
+    mics: withDefault(deviceOptions(devs, "audioinput"), "Microphone"),
+    speakers: withDefault(deviceOptions(devs, "audiooutput"), "Speaker"),
+    cams: withDefault(deviceOptions(devs, "videoinput"), "Camera"),
     named: devs.some((d) => d.label),
   }), [devs]);
 }

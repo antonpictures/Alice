@@ -25,6 +25,13 @@ Releases before 0.1.9 predate this file — see the
   instead of shrinking the picture to 768px and reading light-on-dark as noise.
 
 ### Changed
+- **Chat's home is a phone.** New Call is the first row, with the microphone, camera
+  and who answers on the same screen; the one thing a call still needs (a key, a
+  sign-in, a voice-model download, a refused mic) is stated beside it instead of on
+  a screen of its own, and pressing it goes to the fix. Past calls sit below it,
+  newest first or by name, searchable, each one a press to call back, and ↑/↓ walk
+  the list. Hanging up returns here. The hero reveal is gone: this home is a list,
+  not a greeting.
 - **One picture when the question names one source.** "Can you see the screen I'm
   sharing?" now sends the screen frame only, "what am I wearing?" the camera only;
   a question naming neither (or both) still gets everything shared. A small model

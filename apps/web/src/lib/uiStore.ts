@@ -44,6 +44,12 @@ interface UiState {
   setShortcutsOpen: (v: boolean) => void;
   /** History's filter: every session, or only those started in OpenLive. */
   sessionsFilter: "all" | "openlive";
+  /** Chat's home is a phone: its recents are by date (newest first) or by name. */
+  recentsSort: "date" | "name";
+  setRecentsSort: (v: "date" | "name") => void;
+  /** Set when the home dials: the stage starts the call at once, unless something needs the person first. */
+  autoStart: boolean;
+  setAutoStart: (v: boolean) => void;
   /** CLI sessions hidden from OpenLive, reversibly. Nothing on disk was deleted. Keys `<agent>:<id>`. */
   hiddenExternal: readonly string[];
   hideExternal: (key: string) => void;   // hide one agent's session from this list
@@ -84,6 +90,7 @@ function restore(f: Fields): Partial<UiState> {
   if (f.sessionsFilter === "all" && filterMigrated) out.sessionsFilter = "all";
   else if (f.sessionsFilter === "openlive") out.sessionsFilter = "openlive";
   if (Array.isArray(f.hiddenExternal)) out.hiddenExternal = f.hiddenExternal.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= 400);
+  if (f.recentsSort === "name" || f.recentsSort === "date") out.recentsSort = f.recentsSort;
   if (typeof f.transcriptOpen === "boolean") out.transcriptOpen = f.transcriptOpen;
   const w = f.transcriptWidth;
   if (typeof w === "number" && w >= TRANSCRIPT_WIDTH.min && w <= TRANSCRIPT_WIDTH.max) out.transcriptWidth = w;
@@ -121,7 +128,9 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
   liveOpen: false,
   setLiveOpen: (v) => {
     if (v && !get().liveOpen) featureUsed("n_lobby_open");
-    set({ liveOpen: v });
+    // Leaving the stage drops a dial that never got to start, so the next visit
+    // to an open conversation is not silently a call.
+    set(v ? { liveOpen: v } : { liveOpen: v, autoStart: false });
   },
   historyOpen: false,
   toggleHistory: () => {
@@ -150,6 +159,10 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
     set(v ? { shortcutsOpen: true, paletteOpen: false } : { shortcutsOpen: false });
   },
   sessionsFilter: "openlive",
+  recentsSort: "date",
+  setRecentsSort: (recentsSort) => set({ recentsSort }),
+  autoStart: false,
+  setAutoStart: (autoStart) => set({ autoStart }),
   hiddenExternal: [],
   hideExternal: (key) => set((s) => s.hiddenExternal.includes(key) ? s : { hiddenExternal: [...s.hiddenExternal, key] }),
   unhideExternal: (key) => set((s) => ({ hiddenExternal: s.hiddenExternal.filter((k) => k !== key) })),
@@ -164,6 +177,7 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
     settings: s.settingsOpen ? s.settingsShown : null,
     sessionsFilter: s.sessionsFilter,
     sessionsFilterV1: true, // filter was chosen under the OpenLive-default rule
+    recentsSort: s.recentsSort,
     hiddenExternal: s.hiddenExternal,
     transcriptOpen: s.transcriptOpen,
     transcriptWidth: s.transcriptWidth,

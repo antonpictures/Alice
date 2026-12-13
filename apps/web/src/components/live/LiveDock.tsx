@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useLiveSession } from "@/lib/live/useLiveSession";
+import { useChatReadiness } from "@/lib/live/chatReadiness";
 import type { CallEndedBy } from "@/lib/live/callFact";
 import { usePtt } from "@/lib/live/usePtt";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
@@ -106,6 +107,19 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
     autoStarted.current = true;
     void start();
   }, [hosted, active, start]);
+
+  // Dialed from the phone: start at once when nothing needs the person. If
+  // something does — a key, a download, a sign-in, a refused mic — the lobby
+  // opens instead and says which, which is what its gates are for. The flag is
+  // dropped either way, so a later visit to an open conversation stays quiet.
+  const autoStart = useUi((s) => s.autoStart);
+  const readiness = useChatReadiness();
+  useEffect(() => {
+    if (hosted || !autoStart || active) return;
+    if (readiness.loading) return;
+    useUi.setState({ autoStart: false });
+    if (!readiness.gap) void start();
+  }, [hosted, autoStart, active, readiness.loading, readiness.gap, start]);
 
   if (!hydrated) return <div data-covering="stage" className="fixed inset-0 z-stage bg-background" />;
 

@@ -24,40 +24,67 @@ front of you.
 Pick **Chat** at the top of the window.
 
 ```
-           OpenLive
-   Ears, eyes, and a voice for your AI.
-   tagline · how to start
+        Alice                                       ⚙
+   The superintelligence you can call.
 
-   [ + New ]  [ History ]  [ ⚙ ]
-   Who answers [Claude Code ▾]  [ Ready ]   ◀── readiness chip
+ ┌────────────────────────────────────────────────────────┐
+ │  ( New Call )      ● Download voice models, about 625 MB │
+ │  🎙 Microphone ▾   📷 Camera ▾   ◉ Your API key ▾   Test │
+ └────────────────────────────────────────────────────────┘
+
+ RECENTS  1                          [ Date | Name ]  [ Search ]
+ TODAY
+ ◉ Oh.                                                    10m ago
+   No folder · Your API key                              2 h 9 min
 ```
 
 ![Chat's home](../assets/home.png)
 
-- **New** opens the call setup for a fresh conversation.
-- **History** opens every conversation, by project folder. See [History](#history).
-- **⚙** opens Settings.
-- **Who answers**: who the next new chat talks to, your API key or a coding
-  agent. It starts on the default from Settings > Models.
-- **The readiness chip** says whether a call would start: **Ready**, or the one
-  thing missing, as a button that goes to the fix. It checks in the order the
-  call setup asks:
+It is laid out like a phone: the one act first, then the calls you have already
+made.
 
-| Chip | Goes to |
+- **New Call** dials with the microphone, camera and brain picked on the same
+  screen. It starts the call at once when nothing needs you; when something
+  does, it opens **Set up your call** on that one thing and says which.
+- **The line beside it** is that one thing, before you press anything: a key, an
+  agent to install or sign in to, the voice models and their size, or a
+  microphone that was refused. Press it to go to the fix. While nothing is
+  missing it reads **Ready to call**. It checks in the order the call setup
+  asks:
+
+| The line says | Goes to |
 |---|---|
 | **Install** *agent* | Settings > Agents |
 | **Sign in to** *agent* | Settings > Agents |
 | **Add an API key** | Settings > Models |
-| **Download voice models, about** *size* | Settings > Speech engine. The chip only reads the size; nothing downloads until you agree. |
+| **Download voice models, about** *size* | Settings > Speech engine. It only reads the size; nothing downloads until you agree. |
 | **Allow microphone** | The system's microphone settings (the browser's site settings on the web) |
+
+- **Microphone and Camera** pick what the call uses. **Test** opens the camera
+  and a live level on the mic without calling anyone.
+- **Who answers**: who the next new call talks to, your API key or a coding
+  agent. It starts on the default from Settings > Models.
+- **Recents**: every call, newest first, or **Name** for A to Z. **Search**
+  matches a title or a folder. Press a row to call it back; **↓** and **↑** walk
+  the list and **Enter** dials, so none of it needs the mouse.
+- **⚙** opens Settings. **History** (in the palette, and **H** in a call) is
+  still there for renaming, deleting and the agents' own CLI sessions.
+
+Hanging up returns here: a call has no home of its own to get lost in.
 
 The tray (menu bar) has **New call**, and the command palette (`⌘K`, `Ctrl+K`
 elsewhere) has **New call** and **Open Chat history**. Both bring the window
-up on the same call setup.
+up on this screen.
 
 ## Setting up a call
 
-**New** (or **Resume** on a past one) opens **Set up your call**:
+**Set up your call** is what **New Call** opens when a call cannot start by
+itself: no key, an agent not installed or signed in, voice models not downloaded,
+no folder for a coding agent. When nothing is missing it dials straight through
+and you never see it. Resuming a past call from Recents works the same way.
+
+It shows the camera and the mic level on the left, and what the call will use on
+the right:
 
 ```
  ┌─ main stage ──────────────────┐ ┌─ Set up your call ─────┐
@@ -189,7 +216,7 @@ Settings > Chat has the same shape as Flow's and Dictate's tabs:
 
 | Section | What it has |
 |---|---|
-| Status | **Ready for a call.**, or what's missing with its fix, the same as the home chip |
+| Status | **Ready for a call.**, or what's missing with its fix, the same as the line under **New Call** |
 | Trigger | How you talk, linking to Settings > General |
 | Who answers | The default, linking to Settings > Models. A chat can switch in its setup. |
 | Shared settings | Language, Voice, Narrate agent progress, Speech engine, each linking to where it's set |
@@ -210,8 +237,8 @@ call setup, per call, so they have no setting here.
   **Skip** asks first.
 - **Tours**: each screen shows a short tour the first time, at most four
   steps: the home (the modes and who answers, unless Welcome just showed them,
-  then **New** and **History**), the call setup, the call controls, the History
-  drawer, and Settings. A tour never runs over Welcome, a first run or
+  then **New Call** and **Recents**), the call setup, the call controls, the
+  History drawer, and Settings. A tour never runs over Welcome, a first run or
   Settings. **Skip**, the close button and Esc ask before ending it for good;
   a click outside ends it until next time.
 - Settings > About > Getting started > **Show me around again** (also in the
@@ -222,9 +249,9 @@ call setup, per call, so they have no setting here.
 
 | What you see | Try |
 |---|---|
-| The chip says **Add an API key** | Add one in Settings > Models, or pick a coding agent in **Who answers**. |
+| The line under **New Call** says **Add an API key** | Add one in Settings > Models, or pick a coding agent in **Who answers**. |
 | **Install** or **Sign in to** an agent | Settings > Agents installs it and opens its sign-in. If the terminal can't open, it shows the exact command. |
-| **Download voice models** | Press **Start**, or **Download models now** in Settings > Speech engine. Both name the size and ask first. |
+| **Download voice models** | Press the line, or **Download models now** in Settings > Speech engine. Both name the size and ask first. |
 | **Allow microphone** | Turn the microphone on for OpenLive in the system's privacy settings, then come back. On the web, allow it in the browser's site settings. |
 | **The microphone went away. Switched to the default mic.** | The mic was unplugged or lost its access mid-call. Pick another in the call setup next time. |
 | **Couldn't open the microphone** | Another app may hold it, or access is off. Check the system's privacy settings. |

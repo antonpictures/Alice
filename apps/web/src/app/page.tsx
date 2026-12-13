@@ -1,25 +1,21 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, stagger, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessagesSquare, Phone, Settings2 } from "lucide-react";
-import { animateAll, EXIT, FADE, GENTLE, SHEET, SMOOTH } from "@/lib/motion";
+import { EXIT, SHEET } from "@/lib/motion";
 import { APP_MODES, useUi } from "@/lib/uiStore";
 import { LiveDock } from "@/components/live/LiveDock";
+import { PhoneHome } from "@/components/live/PhoneHome";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 import { HistorySidebar } from "@/components/HistorySidebar";
 import { SpotlightTour, useTourGate } from "@/components/SpotlightTour";
-import { AgentSelect } from "@/components/live/AgentControls";
-import { OpenLiveMark } from "@/components/OpenLiveMark";
-import { Button, Tooltip } from "@/components/ui";
 import { useAppVersion } from "@/lib/useAppVersion";
 import { useAssistantName } from "@/lib/assistantName";
 import { useHydrated } from "@/lib/useHydrated";
-import { SETTINGS_KEYS } from "@/lib/platform";
 import { setConversationBind } from "@/lib/live/useLiveSession";
 import { useLiveStore } from "@/lib/live/liveStore";
-import { useDefaultAgent, useDefaultAgentPending } from "@/components/settings/WhoAnswers";
+import { useDefaultAgent } from "@/components/settings/WhoAnswers";
 import { loadModels, modelsCached, modelsReady } from "@/lib/live/models";
 import { wirePanelCmdRouter } from "@/lib/live/panelBridge";
 import { ModeSwitch, SwitchHole, useSwitchModes } from "@/components/flow/ModeSwitch";
@@ -32,7 +28,6 @@ import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 import { DictateHome } from "@/components/dictate/DictateHome";
 import { Welcome } from "@/components/Welcome";
-import { ChatStatusChip } from "@/components/live/ChatStatus";
 import { isHosted } from "@/lib/hosted";
 
 // One home for the mode switch: top centre of the window, clear of the traffic
@@ -59,7 +54,6 @@ export default function Home() {
   const liveOpen = useUi((s) => s.liveOpen);
   const setLiveOpen = useUi((s) => s.setLiveOpen);
   const openSettings = useUi((s) => s.openSettings);
-  const setHistoryOpen = useUi((s) => s.setHistoryOpen);
   const activeChatId = useUi((s) => s.activeChatId);
   const newConversation = useUi((s) => s.newConversation);
   const mode = useUi((s) => s.mode);
@@ -71,10 +65,9 @@ export default function Home() {
   const [welcomePending, setWelcomePending] = useState(false);
   // Every tour, in any mode, waits for both.
   useEffect(() => useTourGate.setState({ firstRun: noticePending || welcomePending }), [noticePending, welcomePending]);
-  // The hero's "Who answers" is what the next new chat talks to: the default each
-  // time the hero comes back, and whenever the default changes.
+  // The home's "Who answers" is what the next new chat talks to: the default each
+  // time the home comes back, and whenever the default changes.
   const defaultAgent = useDefaultAgent();
-  const defaultPending = useDefaultAgentPending();
   // What the switch offers, Chat alone at first: the home tour's mode step
   // appears only when there is a choice to explain.
   const switchModes = useSwitchModes();
@@ -105,42 +98,30 @@ export default function Home() {
   const qc = useQueryClient();
   useEffect(() => flowBridge()?.onSettingsChanged?.(() => void qc.invalidateQueries({ queryKey: ["flow-config"] })), [qc]);
 
-  const heroRef = useRef<HTMLDivElement>(null);
+  // There is no hero reveal: the home is a list, and a list that animates itself
+  // into place every time you hang up is a list that gets in the way. The mark
+  // inside PhoneHome keeps its own idle motion.
 
-  // Launch reveal, the one orchestrated hero moment: the mark settles in, headline
-  // and tagline rise, the CTAs stagger up, the talk-to line fades last. Runs once
-  // per mount of the hero (not during calls; LiveDock covers it).
-  useLayoutEffect(() => {
-    const el = heroRef.current;
-    if (!el || reduce) return;
-    const runs = [
-      animateAll(el, ".ol-hero-mark", { opacity: [0, 1], scale: [0.86, 1], y: [6, 0] }, GENTLE),
-      animateAll(el, ".ol-hero-title", { opacity: [0, 1], y: [14, 0] }, { ...GENTLE, delay: 0.2 }),
-      animateAll(el, ".ol-hero-tag", { opacity: [0, 1], y: [10, 0] }, { ...GENTLE, delay: 0.34 }),
-      animateAll(el, ".ol-hero-cta > *", { opacity: [0, 1], y: [12, 0] }, { ...SMOOTH, delay: stagger(0.06, { startDelay: 0.5 }) }),
-      animateAll(el, ".ol-hero-sub", { opacity: [0, 1] }, { ...FADE, delay: 0.78 }),
-    ];
-    return () => runs.forEach((r) => r?.stop());
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the reveal plays on mount only
-  }, []);
-
-  const startNew = () => {
+  const startNew = (opts?: { dial?: boolean }) => {
     newConversation();
-    // Carry the hero's "Who answers" pick onto the freshly created conversation,
+    // Carry the home's "Who answers" pick onto the freshly created conversation,
     // the API key too, so a later change of default never moves it.
     setConversationBind(useUi.getState().activeChatId, useLiveStore.getState().boundAgent);
+    // Dialed from the phone: the stage starts the call itself unless something
+    // needs the person first, and then it explains that in the setup.
+    if (opts?.dial) useUi.getState().setAutoStart(true);
     setLiveOpen(true);
   };
 
-  // The tray's New call opens the call setup, which asks about any gap or
-  // download before a call can start. A call already on is left alone.
+  // The tray's New call dials like the home's does, and falls back to the setup
+  // that says what a call still needs. A call already on is left alone.
   const startNewRef = useRef(startNew);
   startNewRef.current = startNew;
   useEffect(() => flowBridge()?.onNewCall?.(() => {
     useUi.getState().closeSettings();
     if (useLiveStore.getState().active) return;
     useUi.getState().setMode("chat");
-    startNewRef.current();
+    startNewRef.current({ dial: true });
   }), []);
 
   // Flow and Dictate swap the whole window rather than sharing the lobby's
@@ -174,54 +155,23 @@ export default function Home() {
           </motion.main>
         ) : (
           <motion.main key="chat" custom={dir} {...VIEW} className="openlive-scroll fade-top fade-under-switch relative h-dvh overflow-y-auto">
-            <div className="relative flex min-h-full flex-col items-center px-6 pb-4 pt-20 text-center">
+            <div className="relative flex min-h-full flex-col">
               {/* Frameless-window drag handle: a title-bar-high strip clear of the macOS
                   traffic lights and the Windows/Linux caption buttons, both (the
-                  server cannot tell which this window has). Desktop only (.desktop). Settings lives in the hero CTA row
-                  below — no duplicate corner gear. The hole is the mode switch's; see
-                  SwitchHole for why the strip has to cut it rather than the switch. */}
+                  server cannot tell which this window has). Desktop only (.desktop). The
+                  hole is the mode switch's; see SwitchHole for why the strip has to cut
+                  it rather than the switch. */}
               <div className="app-drag fixed left-traffic-lights right-window-controls top-0 z-0 h-14"><SwitchHole /></div>
 
-
-              <div ref={heroRef} className="my-auto flex max-w-full flex-col items-center gap-7">
-                <div className="ol-hero-mark"><OpenLiveMark paused={liveOpen || settingsOpen} /></div>
-                <div className="space-y-2">
-                  <h1 className="ol-hero-title text-display font-semibold tracking-tight">{assistantName}</h1>
-                  <p className="ol-hero-tag max-w-sm text-callout leading-relaxed text-muted-foreground">
-                    The superintelligence you can call.
-                  </p>
-                </div>
-                <div className="ol-hero-cta flex flex-wrap items-center justify-center gap-3">
-                  <Button variant="call" size="lg" onClick={startNew} data-tour="new"><Phone /> New Call</Button>
-                  <Tooltip label="Browse and resume past conversations">
-                    <Button size="lg" onClick={() => setHistoryOpen(true)} data-tour="resume">
-                      <MessagesSquare /> Conversations
-                    </Button>
-                  </Tooltip>
-                  <Tooltip label="Settings" keys={SETTINGS_KEYS}>
-                    <Button size="lg" icon onClick={openSettings} aria-label="Settings" data-tour="settings"><Settings2 /></Button>
-                  </Tooltip>
-                </div>
-                {/* Who a new conversation talks to: your API key or a coding agent. Carried
-                    into Call. Beside it, whether a call would start, as Flow's and Dictate's homes say.
-                    The website always answers with the free local brain, so the row is the app's alone. */}
-                {!isHosted() && (
-                  <div className="ol-hero-sub flex max-w-full flex-wrap items-center justify-center gap-2 text-label text-faint">
-                    <span data-tour="talk-to" className="flex min-w-0 max-w-full items-center gap-2">Who answers <AgentSelect up pending={defaultPending} /></span>
-                    <ChatStatusChip />
-                  </div>
-                )}
+              <div data-tour-root className="min-h-full">
+                <PhoneHome assistantName={assistantName} version={appVersion} onNewCall={startNew} onOpenSettings={openSettings} />
               </div>
-
-              <footer className="mt-6 flex shrink-0 items-center justify-center text-caption text-faint">
-                <span>built by #SIFTA{appVersion ? ` · v${appVersion}` : ""}</span>
-              </footer>
 
               <SpotlightTour id="home" active={!liveOpen && !isHosted()} steps={[
                 ...(switchModes.length > 1 ? [{ target: "mode" as const, concept: "modes" as const, title: "Two ways to talk", body: `${switchModes.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` }] : []),
                 { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
-                { target: "new", title: "Start a conversation", body: "New Call opens the call setup: pick a project folder, check your mic, then talk. Interrupt any time." },
-                { target: "resume", title: "Everything is saved", body: "Conversations lists every conversation by project folder, including sessions from the agent's own CLI." },
+                { target: "new", title: "One press to talk", body: "New Call dials with the mic and camera picked here, and the setup only opens when something needs you: a key, a download, a sign-in." },
+                { target: "resume", title: "Every call stays here", body: "Your calls, newest first, by date or by name. Press one to call it back; hanging up brings you back to this list." },
               ]} />
             </div>
           </motion.main>
@@ -231,7 +181,7 @@ export default function Home() {
       {liveOpen && <div data-layer="stage"><LiveDock key={activeChatId} chatId={activeChatId} onExit={() => setLiveOpen(false)} /></div>}
       {view === "chat" && <div data-layer="drawer"><HistorySidebar /></div>}
       <SettingsPage />
-      <CommandPalette onNewChat={startNew} />
+      <CommandPalette onNewChat={() => startNew({ dial: true })} />
       <ShortcutsSheet />
       <ConnectionBanner />
       {!isHosted() && <Welcome onPending={setWelcomePending} />}
