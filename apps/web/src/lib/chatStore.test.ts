@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { chatStore, useChatState } from "./chatStore";
+import { chatStore, isRepeatTurn, turnKey, useChatState } from "./chatStore";
 
 const msgs = (chatId: string) => useChatState.getState().byChat[chatId] ?? [];
 let n = 0;
@@ -47,4 +47,21 @@ it("marks a spoken turn not for you, saying whether the reply under way answers 
   const aside = msgs(c).find((x) => x.aside)!;
   expect(chatStore.notForYou(c, aside.id)).toBeUndefined();
   expect(chatStore.notForYou(c, msgs(c)[1]!.id)).toBeUndefined(); // an assistant turn
+});
+
+it("keys a turn by kind and its normalised words", () => {
+  expect(turnKey("  Hello   Alice ", false)).toBe("s:hello alice");
+  expect(turnKey("hello alice", 0)).toBe("t0:hello alice");
+  expect(turnKey("hello alice", 2)).toBe("t2:hello alice");
+  expect(turnKey("Hello Alice", false)).not.toBe(turnKey("hello alice", 0)); // spoken ≠ typed
+});
+
+it("calls the same words inside the window a repeat, and a later repeat a new turn", () => {
+  const key = turnKey("Anything?", false);
+  const prev = { key, at: 10_000 };
+  expect(isRepeatTurn(prev, key, 10_001)).toBe(true);
+  expect(isRepeatTurn(prev, key, 11_999)).toBe(true);
+  expect(isRepeatTurn(prev, key, 12_000)).toBe(false); // the window has passed: a person repeating themselves
+  expect(isRepeatTurn(prev, turnKey("something else", false), 10_500)).toBe(false);
+  expect(isRepeatTurn(null, key, 10_500)).toBe(false);
 });

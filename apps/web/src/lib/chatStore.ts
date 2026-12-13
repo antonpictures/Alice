@@ -210,6 +210,24 @@ function upsertAcpTool(m: ChatMsg, id: string, next: (prev?: ToolCallState) => T
   return { ...m, parts };
 }
 
+/** Identity of a turn for repeat detection: spoken vs typed (and how many images a
+ *  typed turn carries), words normalised — so "Hello   Alice" is "hello alice". */
+export function turnKey(text: string, typed: number | false): string {
+  return `${typed === false ? "s" : `t${typed}`}:${text.trim().toLowerCase().replace(/\s+/g, " ")}`;
+}
+
+/** How long after a turn the same words again count as the same speech reported
+ *  twice, not a person repeating themselves (a genuine repeat lands after the
+ *  reply, seconds later). */
+export const REPEAT_TURN_MS = 2000;
+
+/** True when `key` was already committed within the window: the engine (or a
+ *  second one) delivered one utterance twice, so the copy must neither print
+ *  nor send again. */
+export function isRepeatTurn(prev: { key: string; at: number } | null, key: string, now: number): boolean {
+  return !!prev && prev.key === key && now - prev.at < REPEAT_TURN_MS;
+}
+
 const EMPTY: ChatMsg[] = [];
 /** Subscribe a component to a chat's transcript. */
 export function useChat(chatId: string): ChatMsg[] {

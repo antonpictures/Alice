@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { chatStore } from "@/lib/chatStore";
+import { chatStore, isRepeatTurn, turnKey } from "@/lib/chatStore";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { isAgentId, agentLabel, initialAgentModel } from "@companion/shared";
@@ -180,6 +180,7 @@ export function useLiveSession(chatId: string) {
   const turnOpen = useRef(false);
   const permReminder = useRef<ReturnType<typeof setTimeout> | null>(null); // spoken "30s left" nudge
   const turnStartedAt = useRef(0); // notify "finished" only for turns that took real time
+  const lastTurn = useRef<{ key: string; at: number } | null>(null); // one utterance reported twice must print/send once (chatStore.isRepeatTurn)
   const lastPreview = useRef({ text: "", at: 0 }); // predictive warm-up throttle
   const cwdHealTried = useRef(false); // one self-heal re-bind per session when the server lost the folder
   const tornDown = useRef(false);
@@ -281,7 +282,7 @@ export function useLiveSession(chatId: string) {
     // The on-device voice worker is left running on purpose — kept warm for the
     // tab's lifetime so reopening Live is instant (no re-download / shader recompile).
     client.current = null; engine.current = null; camRef.current = null; screenRef.current = null;
-    textBuf.current = ""; turnOpen.current = false;
+    textBuf.current = ""; turnOpen.current = false; lastTurn.current = null;
     // Keep `error` so the user sees why it ended; start() clears it next time.
     set({ active: false, phase: "off", textOnly: false, downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [] });
   }, [chatId, set]);
@@ -562,6 +563,12 @@ export function useLiveSession(chatId: string) {
   }, [set, ensureClient]);
 
   const start = useCallback(async () => {
+    // One call at a time: a second start (a double-tap, a dial racing the
+    // lobby's Start) would open a second engine on the same mic and every
+    // word would arrive twice. `active` flips synchronously below, before
+    // the first await, and a failed start tears down (active false), so a
+    // retry still gets through.
+    if (useLiveStore.getState().active) return;
     tornDown.current = false;
     // Counts already made in the lobby (a camera left on) stay: they are part of this call.
     fact.current.startedAt = performance.now();
@@ -817,6 +824,15 @@ export function useLiveSession(chatId: string) {
   // reflect the exchange in the chat store (so it renders + persists like typing).
   // `typed`: the images a typed turn carries (a typed turn never waits on a modal).
   const handleUserText = useCallback(async (text: string, wordsAt: number[], speaker?: string, judged?: string, aside?: boolean, typed?: TypedDraft["images"]) => {
+    // One utterance, one turn: the same words arriving again within a breath is
+    // the same speech delivered twice (the agent already has it, and the
+    // Activity would print it twice) — drop the copy before it sends or shows.
+    // Recorded synchronously, before the frame awaits below, so a concurrent
+    // second delivery is caught too. A genuine repeat comes after the reply.
+    const key = turnKey(text, typed ? typed.length : false);
+    const now = Date.now();
+    if (isRepeatTurn(lastTurn.current, key, now)) return;
+    lastTurn.current = { key, at: now };
     // While a permission ask or an elicitation is pending, EVERY utterance is the
     // answer to that modal — NOTHING falls through to the agent as a prompt (a stray
     // "mmm" mid-approval must never become a coding turn).
