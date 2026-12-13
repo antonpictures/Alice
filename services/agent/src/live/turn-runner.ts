@@ -478,28 +478,44 @@ export class LiveTurnRunner {
     this.modelOverride = o;
   }
 
-  /** The context window shown next to the tokens used. Ollama's runtime value
-   *  for a local model (4096 unless its Modelfile says otherwise), the Rust
-   *  policy's window for the rest. One lookup per call; a failure falls back. */
+  /** The context window shown next to the tokens used. For a local Ollama
+   *  model the loaded context (/api/ps) and the Modelfile num_ctx (/api/show
+   *  parameters) are fetched raw and handed to the Rust policy, which ranks
+   *  them above its static native-maximum table — budgeting against that
+   *  table sent 14k requests into an 8192 backend, which silently dropped
+   *  the front of the prompt. One lookup per call; cached per model. */
   private async contextWindow(provider: ProviderInfo, model: string): Promise<number> {
     if (this.windowCache?.model === model) return this.windowCache.size;
     const local = !!provider.keyless || provider.id.startsWith("ollama");
-    let size: number | null = null;
-    if (local) {
+    let loadedContext: number | null = null;
+    let showParameters: string | null = null;
+    if (local && provider.baseURL && provider.id === "ollama") {
+      const base = provider.baseURL.replace(/\/v1\/?$/, "");
       try {
-        const base = provider.baseURL.replace(/\/v1\/?$/, "");
         const r = await fetch(`${base}/api/ps`, { signal: AbortSignal.timeout(1500) });
         if (r.ok) {
           const d = await r.json() as { models?: { name?: string; model?: string; context_length?: number }[] };
           const hit = d.models?.find((m) => m.name === model || m.model === model);
-          if (hit?.context_length) size = hit.context_length;
+          if (hit?.context_length) loadedContext = hit.context_length;
         }
-      } catch { /* not Ollama, or not up: the policy below answers */ }
+      } catch { /* not loaded yet: /api/show below answers */ }
+      if (loadedContext == null) {
+        try {
+          const r = await fetch(`${base}/api/show`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ model }),
+            signal: AbortSignal.timeout(1500),
+          });
+          if (r.ok) {
+            const d = await r.json() as { parameters?: string };
+            if (d.parameters) showParameters = d.parameters;
+          }
+        } catch { /* the policy table answers */ }
+      }
     }
-    if (size == null) {
-      const v = await harnessContextVerdict(model, 0, local).catch(() => null);
-      size = v?.window ?? localContextWindow(local);
-    }
+    const v = await harnessContextVerdict(model, 0, local, { loadedContext, showParameters }).catch(() => null);
+    const size = v?.window ?? localContextWindow(local);
     this.windowCache = { model, size };
     return size;
   }

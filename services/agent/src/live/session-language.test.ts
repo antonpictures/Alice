@@ -23,8 +23,8 @@ const server = createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
-    // Probes (GET /api/ps) carry no JSON body: answer plainly.
-    if (req.method !== "POST") { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); return; }
+    // Probes (GET /api/ps, POST /api/show) are not turns: answer plainly.
+    if (req.method !== "POST" || req.url?.includes("/api/")) { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); return; }
     let b: any = {};
     try { b = JSON.parse(body); } catch { b = {}; }
     instructions.push(b.instructions ?? JSON.stringify(b.input?.filter((m: { role?: string }) => m.role === "system")));

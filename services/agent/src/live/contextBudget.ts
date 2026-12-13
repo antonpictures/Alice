@@ -24,8 +24,16 @@ export interface ContextVerdict {
 }
 
 /** Ask the Rust policy: window for this model, and whether `usedTokens`
- *  (last request's prompt+completion) crosses the compaction line. */
-export function harnessContextVerdict(model: string, usedTokens: number, local: boolean): Promise<ContextVerdict | null> {
+ *  (last request's prompt+completion) crosses the compaction line.
+ *  `hints` carries the local server's own answers (/api/ps loaded context,
+ *  /api/show parameters block) — the Rust side parses and ranks them above
+ *  its static table, whose native maximum is NOT what Ollama loaded. */
+export function harnessContextVerdict(
+  model: string,
+  usedTokens: number,
+  local: boolean,
+  hints?: { loadedContext?: number | null; showParameters?: string | null },
+): Promise<ContextVerdict | null> {
   return new Promise((resolve) => {
     const child = execFile(harnessBinPath(), ["context"], { timeout: 800, maxBuffer: 1_048_576 }, (_err, stdout) => {
       if (!stdout) return resolve(null);
@@ -36,7 +44,13 @@ export function harnessContextVerdict(model: string, usedTokens: number, local: 
         resolve(null);
       }
     });
-    child.stdin?.end(JSON.stringify({ model, used_tokens: usedTokens, local }));
+    child.stdin?.end(JSON.stringify({
+      model,
+      used_tokens: usedTokens,
+      local,
+      ...(hints?.loadedContext ? { loaded_context: hints.loadedContext } : {}),
+      ...(hints?.showParameters ? { show_parameters: hints.showParameters } : {}),
+    }));
   });
 }
 

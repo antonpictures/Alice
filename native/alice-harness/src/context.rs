@@ -41,6 +41,15 @@ pub struct ContextRequest {
     /// the small one, because the server may only be loading that much.
     #[serde(default)]
     pub local: bool,
+    /// Window the local server actually loaded this model with (/api/ps
+    /// context_length), when known. Top runtime precedence: the static
+    /// table's native maximum is what makes Ollama truncate from the front.
+    #[serde(default)]
+    pub loaded_context: Option<u64>,
+    /// Raw `/api/show` parameters block from Ollama, parsed here for its
+    /// `num_ctx` line — the Modelfile window the next load will use.
+    #[serde(default)]
+    pub show_parameters: Option<String>,
     /// Optional message texts to estimate usage from, when `used_tokens`
     /// is unknown: `[{"role":"user","text":"…"}]` shaped loosely.
     #[serde(default)]
@@ -104,17 +113,58 @@ fn static_window(model_lower: &str) -> Option<u64> {
         .map(|(_, w)| *w)
 }
 
+/// The `num_ctx` line of an Ollama `/api/show` parameters block:
+/// "num_ctx                8192" → Some(8192). Below 1024 is treated as
+/// absent, matching every other window source in this module.
+pub fn parse_num_ctx(parameters: &str) -> Option<u64> {
+    for line in parameters.lines() {
+        let mut parts = line.split_whitespace();
+        if parts.next() == Some("num_ctx") {
+            if let Some(n) = parts.next().and_then(|v| v.parse::<u64>().ok()) {
+                if n >= 1024 {
+                    return Some(n);
+                }
+            }
+        }
+    }
+    None
+}
+
 /// Resolve the effective context window for a model.
 /// Precedence: explicit env override (set by the caller in `window_hint`
 /// computation is NOT done here — see `verdict_for`) > provider hint >
 /// static family table > unknown default (small for local, larger remote).
 pub fn window_for(model: &str, window_hint: Option<u64>, local: bool) -> (u64, &'static str) {
+    window_for_ex(model, None, None, window_hint, local)
+}
+
+/// Full precedence for a local server's model: env > the context it actually
+/// loaded (`loaded_context`) > its Modelfile `num_ctx` (`show_parameters`) >
+/// provider hint > static family table > unknown default. The loaded/show
+/// rungs exist because the static table's native maximum (131k, 1M) is NOT
+/// what Ollama loaded (8192 by default): budgeting against the table makes
+/// the server silently drop the front of the prompt — system rules first.
+pub fn window_for_ex(
+    model: &str,
+    loaded_context: Option<u64>,
+    show_parameters: Option<&str>,
+    window_hint: Option<u64>,
+    local: bool,
+) -> (u64, &'static str) {
     if let Ok(raw) = std::env::var("ALICE_CONTEXT_WINDOW") {
         if let Ok(n) = raw.trim().parse::<u64>() {
             if n >= 1024 {
                 return (n, "env ALICE_CONTEXT_WINDOW");
             }
         }
+    }
+    if let Some(w) = loaded_context {
+        if w >= 1024 {
+            return (w, "ollama loaded context");
+        }
+    }
+    if let Some(w) = show_parameters.and_then(parse_num_ctx) {
+        return (w, "ollama num_ctx");
     }
     if let Some(w) = window_hint {
         if w >= 1024 {
@@ -141,7 +191,13 @@ pub fn estimate_tokens(messages: &[ContextMessage]) -> u64 {
 
 /// The compaction verdict for one request: used vs window, soft/hard split.
 pub fn verdict_for(req: &ContextRequest) -> ContextVerdict {
-    let (window, via) = window_for(&req.model, req.window_hint, req.local);
+    let (window, via) = window_for_ex(
+        &req.model,
+        req.loaded_context,
+        req.show_parameters.as_deref(),
+        req.window_hint,
+        req.local,
+    );
     let used = if req.used_tokens > 0 {
         req.used_tokens
     } else {
@@ -195,6 +251,8 @@ mod tests {
             used_tokens: used,
             window_hint: None,
             local: false,
+            loaded_context: None,
+            show_parameters: None,
             messages: vec![],
         }
     }
@@ -234,6 +292,29 @@ mod tests {
         assert_eq!(window_for("gpt-4o", Some(999_000), false).0, 999_000);
         // A nonsense hint is ignored, not trusted.
         assert_eq!(window_for("gpt-4o", Some(12), false).0, 128_000);
+    }
+
+    #[test]
+    fn loaded_and_show_num_ctx_beat_the_static_table() {
+        let _g = env_lock();
+        std::env::remove_var("ALICE_CONTEXT_WINDOW");
+        // Qwen4's static row is 131072; what Ollama loaded is 8192.
+        let (w, via) = window_for_ex("Qwen4-35B-A3B-GGUF:UD-IQ3_XXS", Some(8192), None, None, true);
+        assert_eq!((w, via), (8192, "ollama loaded context"));
+        let (w, via) = window_for_ex(
+            "Qwen4-35B-A3B-GGUF:UD-IQ3_XXS",
+            None,
+            Some("num_ctx                16384\ntemperature           0.6"),
+            None,
+            true,
+        );
+        assert_eq!((w, via), (16384, "ollama num_ctx"));
+        // Loaded beats show; show beats hint and table.
+        let (w, _) = window_for_ex("qwen3.5-32k:latest", Some(32768), Some("num_ctx 8192"), Some(999_000), true);
+        assert_eq!(w, 32768);
+        assert_eq!(parse_num_ctx("temperature 0.6\nnum_ctx 4096"), Some(4096));
+        assert_eq!(parse_num_ctx("num_ctx 12"), None);
+        assert_eq!(parse_num_ctx(""), None);
     }
 
     #[test]

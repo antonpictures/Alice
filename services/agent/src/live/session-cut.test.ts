@@ -27,9 +27,9 @@ const server = createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
-    // Probes (GET /api/ps for the loaded context) carry no JSON body: answer
-    // plainly instead of throwing past the response handler.
-    if (req.method !== "POST") { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); return; }
+    // Probes (GET /api/ps, POST /api/show) are not turns: answer plainly and
+    // do not record them as inputs.
+    if (req.method !== "POST" || req.url?.includes("/api/")) { res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); return; }
     let input: (typeof inputs)[number] = [];
     try { input = JSON.parse(body).input ?? []; } catch { input = []; }
     inputs.push(input);
