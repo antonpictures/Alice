@@ -98,6 +98,15 @@ describe("the default", () => {
   });
 });
 
+describe("displayName", () => {
+  it("saves your name and reads it back, so the transcript and the boot screen agree", async () => {
+    expect((await put({ displayName: "Ada" })).status).toBe(200);
+    expect(getSetting("displayName")).toBe("Ada");
+    expect(((await GET().json()) as Record<string, string>).displayName).toBe("Ada");
+    await put({ displayName: "" });
+  });
+});
+
 describe("workspaceRoot", () => {
   const defaultRoot = join(homedir(), "Documents", "Alice");
 

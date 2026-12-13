@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare, Mic, PanelLeft, Phone, Search, Settings2, Video } from "lucide-react";
-import { agentLabel, isAgentId, type HistoryChat } from "@companion/shared";
+import type { HistoryChat } from "@companion/shared";
 import { api } from "@/lib/api";
 import { SETTINGS_KEYS } from "@/lib/platform";
 import { isHosted } from "@/lib/hosted";
@@ -11,16 +11,15 @@ import { useUi } from "@/lib/uiStore";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useDevices } from "@/lib/live/devices";
 import { useChatReadiness } from "@/lib/live/chatReadiness";
-import { flattenHistory, groupHistory, relativeTime, spanLabel } from "@/lib/historyList";
-import { matchesRecents, orderRecents, recentsTitle, recentsWhere, RECENTS_SORT } from "@/lib/live/recents";
+import { flattenHistory, groupHistory } from "@/lib/historyList";
+import { matchesRecents, orderRecents, recentsTitle, RECENTS_SORT } from "@/lib/live/recents";
 import { dialHistoryChat } from "@/lib/live/resumeHistory";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
 import { usePendingDeletes } from "@/lib/deferredDelete";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
-import { OpenLiveOrb } from "@/components/OpenLiveOrb";
-import { AgentIcon } from "./AgentIcon";
 import { AgentSelect } from "./AgentControls";
+import { CallRow } from "./CallRow";
 import { CameraPreview, DeviceSelect, MicMeter } from "./LiveStage";
 import { Button, Input, Segmented, Tooltip, groupLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -41,8 +40,7 @@ const PAGE = 60;
  *  browser's devicechange, so the previews have nothing to do here. */
 const granted = () => {};
 
-export function PhoneHome({ assistantName, version, onNewCall, onOpenSettings }: {
-  assistantName: string;
+export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   version: string | null;
   /** Dial: start the call at once when nothing needs the person, else open the setup that says what does. */
   onNewCall: (opts?: { dial?: boolean }) => void;
@@ -109,7 +107,7 @@ export function PhoneHome({ assistantName, version, onNewCall, onOpenSettings }:
       <header className="flex items-center gap-3 pb-6">
         <OpenLiveMark size={36} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="truncate text-title-lg font-semibold tracking-tight text-foreground">{assistantName}</h1>
+          <h1 className="truncate text-title-lg font-semibold tracking-tight text-foreground">Imperial Daily</h1>
           <p className="truncate text-caption text-muted-foreground">The superintelligence you can call.</p>
         </div>
         <div className="flex items-center gap-1">
@@ -222,40 +220,6 @@ export function PhoneHome({ assistantName, version, onNewCall, onOpenSettings }:
       <footer className="mt-auto flex shrink-0 items-center justify-center pt-10 text-caption text-faint">
         <span>built by #SIFTA{version ? ` · v${version}` : ""}</span>
       </footer>
-    </div>
-  );
-}
-
-/** One call: who answered, what it was about, when, and how long. The whole row
- *  dials, and the handset appears on hover or focus so a press is never a guess. */
-function CallRow({ chat, cwd, now, title, onDial }: {
-  chat: HistoryChat; cwd: string; now: Date; title: string; onDial: () => void;
-}) {
-  const span = spanLabel(chat.createdAt, chat.updatedAt);
-  const external = chat.source === "external";
-  return (
-    <div className="group/row relative flex items-center rounded-lg transition-colors after:absolute after:bottom-0 after:left-[3.125rem] after:right-2 after:h-px after:bg-hairline last:after:hidden hover:bg-foreground/[0.05] focus-within:bg-foreground/[0.05] active:bg-foreground/[0.08]">
-      <button type="button" data-dial onClick={onDial} aria-label={`Call back ${title} — ${recentsWhere(cwd, agentLabel(chat.agentId), external)}, ${relativeTime(chat.updatedAt, now)}`}
-        className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-2 pr-1 text-left">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.06]">
-          {chat.agentId && isAgentId(chat.agentId) ? <AgentIcon id={chat.agentId} className="size-3.5" /> : <OpenLiveOrb size={18} />}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <Tooltip label={title} truncated>
-            <span data-truncates className="truncate text-body font-medium text-foreground">{title}</span>
-          </Tooltip>
-          <Tooltip label={cwd || "No folder"}>
-            <span className="truncate text-caption text-muted-foreground">{recentsWhere(cwd, agentLabel(chat.agentId), external)}</span>
-          </Tooltip>
-        </span>
-        <span className="flex shrink-0 flex-col items-end pl-2 text-caption tabular-nums text-muted-foreground">
-          <span>{relativeTime(chat.updatedAt, now)}</span>
-          {span && <span className="text-faint">{span}</span>}
-        </span>
-      </button>
-      <span aria-hidden className="grid w-7 shrink-0 place-items-center pr-1.5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
-        <Phone className="size-3.5" />
-      </span>
     </div>
   );
 }

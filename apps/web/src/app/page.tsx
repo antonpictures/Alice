@@ -162,7 +162,7 @@ export default function Home() {
               <div className="app-drag fixed left-traffic-lights right-window-controls top-0 z-0 h-14"><SwitchHole /></div>
 
               <div data-tour-root className="min-h-full">
-                <PhoneHome assistantName={assistantName} version={appVersion} onNewCall={startNew} onOpenSettings={openSettings} />
+                <PhoneHome version={appVersion} onNewCall={startNew} onOpenSettings={openSettings} />
               </div>
 
               <SpotlightTour id="home" active={!liveOpen && !isHosted()} steps={[

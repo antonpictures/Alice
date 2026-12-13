@@ -81,8 +81,9 @@ up on this screen.
 There is no setup screen. **New Call**, a Recents row, the History drawer and
 the tray dial straight into the call: the stage shows the orb for the instant
 the call starts, and then you are talking. A chat restored at launch waits on
-that same stage — orb up, one **Call** button — until you press it, so opening
-the app never opens the microphone by itself.
+that same stage — orb up, one **Call** button, and the latest calls beneath
+it, **Reveal more** for older ones, any of them a press to dial — until you
+press Call, so opening the app never opens the microphone by itself.
 
 Anything a call still needs is said where you are, never on a screen of its
 own: on the phone home beside **New Call**, and on the stage before the call as

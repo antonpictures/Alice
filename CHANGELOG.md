@@ -30,12 +30,21 @@ Releases before 0.1.9 predate this file — see the
   instead of shrinking the picture to 768px and reading light-on-dark as noise.
 
 ### Changed
+- **The home wears the paper's name.** Chat's home is titled Imperial Daily now,
+  the publication, with Alice still the character you call and everything else
+  (the window title, the tray, her prompts) still in her name.
+- **Your name is asked at first boot.** Welcome's first step has a Your name field,
+  what the transcript puts over your lines; blank keeps you a numbered guest. The
+  settings route now exposes that key, so the same field in Settings finally saves
+  too (it silently never did), and the name survives restarts.
 - **Dialing goes straight into the call.** The pre-call setup screen is gone:
   New Call, a Recents row, History and the tray land in the call itself, and
   anything still missing (a key, a sign-in, the voice models, a refused mic)
   is named on the stage in a banner with its fix. A chat restored at launch
   waits on that stage with one Call button instead of opening the mic by
   itself, and the first dial downloads the voice models as part of the call.
+  The stage also lists the latest calls (Reveal more for older ones), each one
+  a press to dial.
 - **Dead code can't accumulate.** Unused variables, parameters and imports now
   fail every TypeScript typecheck, dead files and dependencies fail CI, and
   every Rust crate builds with warnings denied — with the leftovers this

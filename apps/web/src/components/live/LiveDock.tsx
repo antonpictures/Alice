@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { useLiveStore } from "@/lib/live/liveStore";
@@ -26,6 +26,12 @@ import { PermissionPrompt } from "./AgentControls";
 import { ElicitationPrompt } from "./ElicitationPrompt";
 import { openliveBridge, setPanelCmdHandler } from "@/lib/live/panelBridge";
 import { useHydrated } from "@/lib/useHydrated";
+import { flattenHistory } from "@/lib/historyList";
+import { recentsTitle } from "@/lib/live/recents";
+import { dialHistoryChat } from "@/lib/live/resumeHistory";
+import { useHistoryOverrides } from "@/lib/historyOverrides";
+import { usePendingDeletes } from "@/lib/deferredDelete";
+import { CallRow } from "./CallRow";
 
 // Hosts one live call: dialing lands straight in the full-screen in-call view.
 // Before it starts, CallStage waits with the orb and names anything the call
@@ -167,10 +173,11 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
 
 /** The stage before a call starts: the orb, one Call button, and — instead of a
  *  setup screen — a banner naming the one thing the call still needs, with its
- *  fix. Dialing lands here only for the instant start() takes (then InCall); a
- *  chat opened without dialing (restored at launch, a memory's thread) waits
- *  here until its Call press. A failed start leaves its error here too, with
- *  Try again — the call surface is the only surface. */
+ *  fix, then the latest calls (a press dials one). Dialing lands here only for
+ *  the instant start() takes (then InCall); a chat opened without dialing
+ *  (restored at launch, a memory's thread) waits here until its Call press. A
+ *  failed start leaves its error here too, with Try again — the call surface is
+ *  the only surface. */
 function CallStage({ readiness, error, onCall, onOpenSettings, onExit }: {
   readiness: ChatReadiness; error?: string; onCall: () => void; onOpenSettings: () => void; onExit: () => void;
 }) {
@@ -202,7 +209,43 @@ function CallStage({ readiness, error, onCall, onOpenSettings, onExit }: {
           </div>
         )}
         {!gap && !error && <p className="text-label text-faint">{readiness.loading ? "Getting ready…" : "Ready to call"}</p>}
+        <StageRecents />
       </div>
     </div>
+  );
+}
+
+/** The latest calls under the stage's Ready line, the way a phone lists them:
+ *  the newest three, then more on request (the list scrolls). A press dials that
+ *  conversation. Same rows, filter and hidden-session rules as Chat's home, so
+ *  the two lists never disagree. */
+function StageRecents() {
+  const filter = useUi((s) => s.sessionsFilter);
+  const hiddenExternal = useUi((s) => s.hiddenExternal);
+  const titles = useHistoryOverrides((st) => st.titles);
+  const pendingDeletes = usePendingDeletes((st) => st.keys);
+  // Already cached by Chat's home: the stage opens with its calls at once.
+  const { data: workspaces = [] } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history() });
+  const [limit, setLimit] = useState(3);
+  const hidden = useMemo(() => new Set(hiddenExternal), [hiddenExternal]);
+  // flattenHistory is newest first, so the first rows are the latest calls.
+  const rows = useMemo(() => flattenHistory(workspaces).filter(({ chat }) =>
+    !pendingDeletes.has(`chat:${chat.id}`)
+    && (filter === "all" || chat.source !== "external")
+    && !(chat.source === "external" && hidden.has(`${chat.agentId ?? ""}:${chat.resumeSessionId ?? chat.id}`)),
+  ), [workspaces, pendingDeletes, filter, hidden]);
+  if (!rows.length) return null;
+  const now = new Date();
+  return (
+    <section aria-label="Recent calls" className="flex w-full max-w-[22rem] min-h-0 flex-col">
+      <div className="openlive-scroll flex max-h-[min(40vh,17rem)] min-h-0 flex-col overflow-y-auto">
+        {rows.slice(0, limit).map(({ chat, cwd }) => (
+          <CallRow key={chat.id} chat={chat} cwd={cwd} now={now} title={recentsTitle(chat, titles)} onDial={() => dialHistoryChat(chat, cwd)} />
+        ))}
+      </div>
+      {rows.length > limit && (
+        <Button variant="ghost" size="sm" className="mt-1 self-center" onClick={() => setLimit((n) => n + 10)}>Reveal more</Button>
+      )}
+    </section>
   );
 }

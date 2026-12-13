@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { TalkMode } from "@companion/flow-store";
-import { Button, ListGroup, Radio } from "@/components/ui";
+import { api } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { Button, Input, ListGroup, Radio } from "@/components/ui";
 import { SkipSetup } from "@/components/SkipSetup";
 import { telemetry } from "@/lib/telemetry";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
@@ -53,6 +56,22 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
   const reached = useRef(1);
   const setMode = useUi((s) => s.setMode);
   const assistantName = useAssistantName();
+  // Your name, asked once here and editable later in Settings: what the
+  // transcript puts over your lines.
+  const qc = useQueryClient();
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const savedName = (settings as Record<string, string> | undefined)?.displayName ?? "";
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const saveName = () => {
+    if (typedName === null) return;
+    const v = typedName.trim();
+    if (v === savedName.trim()) { setTypedName(null); return; }
+    // The field keeps what was typed until the save lands, and the settings
+    // cache takes the server's answer, so it never flashes the old name back.
+    void api.updateSettings({ displayName: v })
+      .then((s) => { qc.setQueryData(["settings"], s); setTypedName(null); })
+      .catch(() => toast("Couldn’t save your name. Try again."));
+  };
   // The modes that are on: Chat, plus Flow while its hotkey is armed. Dictate
   // is a separate app and is never listed here.
   const modes = useSwitchModes();
@@ -117,6 +136,12 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
               <h1 className="text-title-lg font-semibold tracking-tight">Welcome to {assistantName}</h1>
               <p className="text-body leading-relaxed text-muted-strong">The superintelligence you can call. Hears you, remembers you, answers out loud.{modes.length > 1 ? " Two ways to use it, switched at the top of the window:" : ""}</p>
             </div>
+            <label className="flex max-w-sm flex-col gap-1.5">
+              <span className="text-label font-medium text-muted-strong">Your name</span>
+              <Input value={typedName ?? savedName} spellCheck={false} placeholder="Your name"
+                onChange={(e) => setTypedName(e.target.value)} onBlur={saveName} aria-label="Your name" />
+              <span className="text-caption leading-relaxed text-faint">Shown over your lines in the transcript, next to hers. Leave it blank and you&rsquo;re a numbered Imperial Daily guest.</span>
+            </label>
             <ul className="flex flex-col gap-3">
               {modes.map((m) => (
                 <li key={m.id} className="flex items-start gap-3">
