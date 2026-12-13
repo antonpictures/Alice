@@ -203,7 +203,7 @@ export function memoryHeader(maxFacts = 10): string {
     .sort((a, b) => salienceOf(b, now) - salienceOf(a, now) || (b.at ?? "").localeCompare(a.at ?? ""))
     .slice(0, maxFacts);
   const lines = recent.map((f) => `- [${f.kind}] ${f.text.slice(0, 160)}`);
-  return `\n\n--- WHAT YOU'VE KEPT ABOUT THEM (from any conversation; don't volunteer it, but it's true and you remember it) ---\n${lines.join("\n").slice(0, 1400)}`;
+  return `\n\n--- WHAT YOU'VE KEPT ABOUT THEM (background context from earlier conversations; use it to understand him, not as a topic to raise unless he brings it up) ---\n${lines.join("\n").slice(0, 1400)}`;
 }
 
 /** Disk evidence, formatted for a turn: date, chat, verbatim words. Nothing invented. */
