@@ -21,12 +21,12 @@ import { log } from "../log.js";
 // Copyright (c) 2026 Lovecast Inc.; see THIRD_PARTY_NOTICES).
 
 /** Must equal the helper's PROTOCOL_VERSION. */
-export const PROTOCOL = 1;
+const PROTOCOL = 1;
 /** Platforms whose helper backend is real. */
 const SUPPORTED = new Set<NodeJS.Platform>(["darwin", "win32", "linux"]);
 const CONNECT_TIMEOUT_MS = 10_000;
 /** A tree walk of a busy window plus a capture fits well inside this; a hung helper does not. */
-export const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 /** A helper that exits on terminate gets this long before it is killed. */
 const KILL_GRACE_MS = 2_000;
 /** This many crashes inside the window and the helper is left alone for a while. */
@@ -67,7 +67,7 @@ export interface Snapshot {
   screenshot?: { data: string; mime: string; width: number; height: number };
   screenshotError?: string;
 }
-export interface ActionReport { path: "accessibility" | "synthetic" | "clipboard"; actionName: string; verified: boolean; detail?: string }
+interface ActionReport { path: "accessibility" | "synthetic" | "clipboard"; actionName: string; verified: boolean; detail?: string }
 export interface ActionResult { action: ActionReport; state?: Snapshot; stateError?: string }
 
 /**

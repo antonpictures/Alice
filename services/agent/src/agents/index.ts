@@ -7,7 +7,7 @@ import type { McpServerWire } from "./mcp-config.js";
 import { AgentSupervisor } from "./supervisor.js";
 import type { Agent, AgentId, AgentMeta, AskPermission, ReplayMessage } from "./types.js";
 
-export type { Agent, AgentCommand, AgentId, AgentMeta, AgentSession, AskPermission, PermissionAskOption, ReplayMessage } from "./types.js";
+export type { Agent, AgentId, AgentMeta, AskPermission, PermissionAskOption, ReplayMessage } from "./types.js";
 export { PERMISSION_CANCELLED } from "./types.js";
 
 /** Callbacks a live session wires into a bound agent (streamed meta, recovered

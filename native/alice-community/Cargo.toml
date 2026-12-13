@@ -1,0 +1,27 @@
+[package]
+name = "alice-community"
+version = "0.1.0"
+edition = "2021"
+description = "Alice community skills: catalog search, publish validation/packing, and pinned-commit install (all Rust)"
+license = "Apache-2.0"
+
+[lib]
+name = "alice_community"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alice-community"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "2", features = ["json"] }
+
+[profile.release]
+lto = true
+strip = "symbols"
+
+[lints.rust]
+warnings = "deny"

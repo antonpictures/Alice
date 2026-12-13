@@ -65,7 +65,7 @@ export function localContextWindow(local: boolean): number {
 /** The steering note a summary rides in on: hers, not opencode's generic
  *  "provide a detailed summary" — what she was asked, what she did, what
  *  remains, so the next request continues the work instead of restarting. */
-export const SUMMARY_PROMPT =
+const SUMMARY_PROMPT =
   "Write a concise continuation note for yourself, in plain sentences, covering only: what you were asked to do, what you already did (files you wrote or edited, commands you ran and their outcomes), what is still left to do, and any names or facts the owner gave you that still matter. No preamble, no headings.";
 
 /** Flatten messages to a transcript for the summarizer: role + text (tool

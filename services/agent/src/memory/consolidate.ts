@@ -2,7 +2,7 @@
 // been spoken, this queue drains only while the app is idle: it reads the turns
 // that just landed and writes durable facts to plain files. A failed or slow
 // completion costs the conversation nothing.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DATA_DIR, appendFacts, chatExists, compactFacts, durableFact, latestSeqs, listChats, recentTurns, type Fact } from "@companion/db";
 import { streamProvider } from "@companion/harness";
@@ -127,4 +127,3 @@ export function sealConsolidation(): void {
   writeFileSync(FILE, JSON.stringify(latestSeqs()), "utf8");
 }
 
-export const memoryFilesReady = () => existsSync(FILE);

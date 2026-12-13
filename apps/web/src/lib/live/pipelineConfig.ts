@@ -11,13 +11,13 @@ import type { LexiconEntry } from "@companion/shared/speech/lexicon";
 import { useVoicePrefs } from "../prefs";
 
 export type WhisperSize = "tiny" | "base" | "small" | "large-v3-turbo";
-export const WHISPER_SIZE_IDS: readonly WhisperSize[] = ["tiny", "base", "small", "large-v3-turbo"];
+const WHISPER_SIZE_IDS: readonly WhisperSize[] = ["tiny", "base", "small", "large-v3-turbo"];
 export type VadModel = "v6" | "v5";
-export const VAD_MODEL_IDS: readonly VadModel[] = ["v6", "v5"];
+const VAD_MODEL_IDS: readonly VadModel[] = ["v6", "v5"];
 /** The voiceprint (voiceprint.ts): "label" tags each turn you or another
  *  voice; "gate" also lets only the enrolled user start turns and barge in. */
 export type VoiceprintMode = "off" | "label" | "gate";
-export const VOICEPRINT_MODES: readonly VoiceprintMode[] = ["off", "label", "gate"];
+const VOICEPRINT_MODES: readonly VoiceprintMode[] = ["off", "label", "gate"];
 /** The agent's speaker embedding model behind it (services/agent/src/voice/native-models.ts). */
 export const VOICEPRINT_ENGINE = "speaker-campplus-zh-en";
 /** Side talk (addressee.ts): "ignore" drops a sentence the agent judges was
@@ -31,7 +31,7 @@ export type Stage = "stt" | "tts";
 
 /** An engine and the variant of it in use. `variants` remembers the last
  *  variant picked per family, so switching back to a family restores it. */
-export interface StageChoice { family: string; variant: string; variants: Record<string, string> }
+interface StageChoice { family: string; variant: string; variants: Record<string, string> }
 
 export interface PipelineConfig {
   language: LanguageCode;                                        // what the user speaks, and what every stage (and the reply) follows
@@ -147,12 +147,12 @@ export const SUPERTONIC_VOICES: VoiceOption[] = (["M1", "M2", "M3", "M4", "M5", 
 
 // Pocket TTS clones one of the reference clips its archive ships. Its French
 // clip (hibiki) is left out: the assistant speaks English only.
-export const POCKET_VOICES: VoiceOption[] = [
+const POCKET_VOICES: VoiceOption[] = [
   { id: "bria", name: "Bria", accent: "American", gender: "Female" },
   { id: "loona", name: "Loona", accent: "American", gender: "Female" },
 ];
 // Kitten TTS Nano's eight voices, in the agent's speaker-id order.
-export const KITTEN_VOICES: VoiceOption[] = ([
+const KITTEN_VOICES: VoiceOption[] = ([
   ["jasper", "Male"], ["bella", "Female"], ["bruno", "Male"], ["luna", "Female"],
   ["hugo", "Male"], ["rosie", "Female"], ["leo", "Male"], ["kiki", "Female"],
 ] as const).map(([id, gender]) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), accent: "American", gender }));
@@ -167,7 +167,7 @@ export const KITTEN_VOICES: VoiceOption[] = ([
 
 /** `restricted`: its license is outside MIT, Apache, BSD and CC BY (engineMenu.ts
  *  licenseTag), so it is picked only once the user allows it. */
-export interface EngineVariantInfo { id: string; languages: readonly LanguageCode[]; streaming?: boolean; legacy?: string; restricted?: true }
+interface EngineVariantInfo { id: string; languages: readonly LanguageCode[]; streaming?: boolean; legacy?: string; restricted?: true }
 export interface EngineFamilyInfo {
   id: string;
   stage: Stage;

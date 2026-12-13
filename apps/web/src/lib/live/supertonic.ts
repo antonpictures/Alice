@@ -6,7 +6,6 @@ import * as ort from "onnxruntime-web";
 import { Supertonic } from "@companion/shared/speech/supertonic";
 import { hubUrl, SUPERTONIC_REPO } from "./weights";
 
-export const SUPERTONIC_SAMPLE_HINT = 44100; // real rate comes from tts.json
 
 type Progress = (p: { file: string; loaded: number; total: number }) => void;
 
@@ -59,5 +58,3 @@ export function loadSupertonic(device: "webgpu" | "wasm", onProgress?: Progress)
   }, { executionProviders: device === "webgpu" ? ["webgpu", "wasm"] : ["wasm"] });
 }
 
-/** The ten preset voices shipped with supertonic-3. */
-export const SUPERTONIC_VOICE_IDS = ["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"] as const;

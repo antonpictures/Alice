@@ -35,7 +35,7 @@ export async function ensureSeedProviders(): Promise<void> {
 }
 
 // Decrypted key for a provider id: DB row first, then the provider's env vars.
-export function getProviderKey(providerId: string): string | null {
+function getProviderKey(providerId: string): string | null {
   const row = listProviders().find((p) => p.kind === providerId);
   const dbKey = row ? getProviderApiKey(row.id) : null;
   if (dbKey) return dbKey;

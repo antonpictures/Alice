@@ -34,7 +34,7 @@ const configOf = (row: ConnectorRow) => JSON.stringify([row.enabled, row.spawnCo
 export class ConsentRequired extends Error {
   constructor(name: string) { super(`${name} has not been allowed to run yet. Allow it in Settings, Connectors.`); }
 }
-export class SignInRequired extends Error {
+class SignInRequired extends Error {
   constructor(name: string) { super(`${name} needs you to sign in. Sign in from Settings, Connectors.`); }
 }
 

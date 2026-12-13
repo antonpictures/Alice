@@ -11,7 +11,7 @@ import { appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { log } from "./log.js";
 
-export interface HarnessViolation {
+interface HarnessViolation {
   code: string;
   severity: string;
   detail: string;

@@ -61,8 +61,6 @@ impl Rect {
 
 #[derive(Debug, Clone, Default)]
 pub struct GameState {
-    pub w: u32,
-    pub h: u32,
     /// The canvas the game actually draws into. Everything outside it —
     /// mast, HUD, overlay — is not board state and must never be detected.
     pub canvas: Option<Rect>,
@@ -362,7 +360,7 @@ fn scan(bitmap: &Bitmap, canvas: Option<Rect>) -> GameState {
         .filter(|b| b.height() >= 10.0 * scale && b.width() <= 13.0 * scale && b.area as f32 >= 14.0 * s2)
         .collect();
 
-    GameState { w: w as u32, h: h as u32, canvas, scale, ship, aliens, barriers, enemy_shots, player_shots }
+    GameState { canvas, scale, ship, aliens, barriers, enemy_shots, player_shots }
 }
 
 /// Whole-window detection, used only to score candidate windows in `--auto`:
@@ -382,8 +380,6 @@ pub fn detect_game(bitmap: &Bitmap) -> GameState {
         // ship: the old phantom made her "play" a GAME OVER screen instead
         // of pressing Enter to restart it.
         return GameState {
-            w: w as u32,
-            h: h as u32,
             canvas: None,
             scale: (w as f32 / 960.0).max(0.05),
             ship: None,

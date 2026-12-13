@@ -42,7 +42,7 @@ export interface FlowHealth {
 /** What main read from /dev/input on Linux (apps/desktop/linux-input.cjs). */
 export type InputAccess = "ok" | "not_in_group" | "needs_relogin" | "no_devices" | "sandboxed" | "other";
 
-export const INPUT_GROUP_COMMAND = "sudo usermod -aG input $USER";
+const INPUT_GROUP_COMMAND = "sudo usermod -aG input $USER";
 
 const shellQuoted = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 

@@ -10,7 +10,7 @@ import type { ConnectorImportCandidate, ConnectorImportSource, ConnectorTranspor
 // sign-in ever does. Paths and formats as each tool documents them, checked
 // 2026-10-01.
 
-export type ImportSourceId = ConnectorImportSource["source"];
+type ImportSourceId = ConnectorImportSource["source"];
 
 /** A server definition read from somewhere, before it is a connector. */
 export interface Found {
@@ -169,7 +169,7 @@ export function sameness(t: ConnectorTransportInput | ConnectorRow["transport"])
 }
 
 /** The transport as the preview shows it: secret values reduced to their names. */
-export function maskTransport(t: ConnectorTransportInput): ConnectorTransportWire {
+function maskTransport(t: ConnectorTransportInput): ConnectorTransportWire {
   if (t.type === "http") return { type: "http", url: t.url, headers: Object.keys(t.headers ?? {}) };
   return { type: "stdio", command: t.command, args: t.args ?? [], ...(t.cwd && { cwd: t.cwd }), env: t.env ?? {}, secretEnv: Object.keys(t.secretEnv ?? {}) };
 }

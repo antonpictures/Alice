@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { stripMarkdown, toSpeech, SentenceChunker } from "../../../apps/web/src/lib/live/voiceText";
 
 /** One join between chunks, as the Rust analyzer (alice-evals) reports it. */
-export interface Join { f0Step: number; refF0Step: number; pause: number; refPause: number; loudStep: number; refLoudStep: number }
+interface Join { f0Step: number; refF0Step: number; pause: number; refPause: number; loudStep: number; refLoudStep: number }
 export interface ReplyMetrics {
   joins: Join[];
   /** Per chunk: |semitones| between its first 0.6 s of speech and the same words in the one-go render. */
@@ -27,7 +27,7 @@ export function rust<T>(op: string, job: unknown): T {
   return walk(JSON.parse(r.stdout)) as T;
 }
 /** f32 samples as base64 little-endian, the evals binary's sample encoding. */
-export const f32b64 = (x: Float32Array) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString("base64");
+const f32b64 = (x: Float32Array) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString("base64");
 
 /** Chunked-vs-one-go comparison of one reply, computed by alice-evals. */
 export const compareReply = (chunks: Float32Array[], ref: Float32Array, sr: number): ReplyMetrics =>

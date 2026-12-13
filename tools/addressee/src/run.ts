@@ -123,7 +123,7 @@ for (const id of ids) {
   }
   worker.postMessage({ op: "unload", engine: ref.engine } satisfies WorkerRequest);
 
-  const train = all.map((r, i) => i).filter((i) => all[i]!.split === "train");
+  const train = all.map((_r, i) => i).filter((i) => all[i]!.split === "train");
   const x = train.map((i) => e[i]!), y = train.map((i) => Number(all[i]!.side));
   const head: Head = fit(x, y);
   const oof = outOfFold(x, y);
@@ -138,7 +138,7 @@ for (const id of ids) {
   // voiceprint labelling voices. Its gate mode drops other voices before this
   // check, so there only the user's own side talk is left to catch.
   const modes = {
-    "score only": (r: Row, s: number) => s > t,
+    "score only": (_r: Row, s: number) => s > t,
     "rules, voiceprint off": (r: Row, s: number) => isSideTalk(r.said, s, scene(r, false), t),
     "rules, voiceprint labels": (r: Row, s: number) => isSideTalk(r.said, s, scene(r), t),
   };

@@ -72,7 +72,7 @@ export type LiveSource = "camera" | "screen";
  * The camera and/or screen a call is sharing live. `showing()` stays for a
  * single-source view; `sources()` is the full set a turn must see.
  */
-export interface LiveShare {
+interface LiveShare {
   showing(): LiveSource | null;
   /** Every source currently shared — camera and screen can both be on. Optional
    *  so a minimal test share (or Flow) stays a valid Session. */

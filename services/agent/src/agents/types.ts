@@ -11,7 +11,7 @@ import type { Emit } from "../capabilities/types.js";
 import type { AgentId } from "@companion/shared";
 export type { AgentId };
 
-export type TurnFrame = { data: string; mime: string; source?: "camera" | "screen" | "attachment" };
+type TurnFrame = { data: string; mime: string; source?: "camera" | "screen" | "attachment" };
 /** `command`: the user's raw "/name args" when the turn is a typed slash
  *  command, sent as-is if the agent advertised it, else `text` is used. */
 export type TurnInput = { text: string; frames: TurnFrame[]; command?: string };

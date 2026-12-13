@@ -26,7 +26,7 @@ let ex: DspExports | null = null;
 let starting = false;
 
 /** Kick off the WASM load without blocking; later calls use it. */
-export function warmDsp(): void {
+function warmDsp(): void {
   if (!DSP_ON || ex || starting) return;
   starting = true;
   fetch("/dsp/ol_dsp.wasm")

@@ -21,3 +21,6 @@ napi-build = "2"
 [profile.release]
 lto = true
 strip = "symbols"
+
+[lints.rust]
+warnings = "deny"

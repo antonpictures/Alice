@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const VITEST = !!process.env.VITEST;
 const DISABLED = process.env.MIRAGE === "0" || process.env.ALICE_MIRAGE === "0";
 
-export function mirageBinPath(): string {
+function mirageBinPath(): string {
   const fromEnv = process.env.ALICE_MIRAGE_BIN?.trim();
   if (fromEnv) return fromEnv;
   const release = fileURLToPath(new URL(`../../../native/alice-mirage/target/release/alice-mirage${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));

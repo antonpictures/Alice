@@ -18,7 +18,7 @@ export interface SkillEntry extends Skill {
   warnings: string[];
 }
 
-export interface SkillProblem { dir: string; source: SkillSource; error: string }
+interface SkillProblem { dir: string; source: SkillSource; error: string }
 
 export interface Catalog {
   skills: SkillEntry[];
@@ -83,7 +83,7 @@ export const shippedSkillsDir = (moduleUrl: string = import.meta.url): string =>
 export const bundledSkillsDir = (): string => process.env.OPENLIVE_BUNDLED_SKILLS_DIR || shippedSkillsDir();
 
 /** Where skills are read from, lowest precedence first. */
-export function skillRoots(workspace = ""): [string, SkillSource][] {
+function skillRoots(workspace = ""): [string, SkillSource][] {
   const roots: [string, SkillSource][] = [[bundledSkillsDir(), "bundled"], [skillsDir(), "user"]];
   // .agents/skills is the cross-client folder, so it wins over .claude/skills in the same workspace.
   if (workspace.trim()) roots.push([join(workspace, ".claude", "skills"), "workspace"], [join(workspace, ".agents", "skills"), "workspace"]);
@@ -116,7 +116,7 @@ export function catalog(workspace = ""): Catalog {
 }
 
 const RESOURCE_DEPTH = 4;
-export const RESOURCE_MAX = 200;
+const RESOURCE_MAX = 200;
 
 /**
  * The files beside SKILL.md, as relative paths with forward slashes on every

@@ -23,7 +23,7 @@ type Ort = {
   Tensor: new (type: string, data: Float32Array | BigInt64Array, dims: number[]) => Tensor;
   InferenceSession: { create(path: string, opts: object): Promise<Session> };
 };
-export interface Voice { cond: Tensor; prompt: BigInt64Array; emb: Tensor; feat: Tensor }
+interface Voice { cond: Tensor; prompt: BigInt64Array; emb: Tensor; feat: Tensor }
 /** `last`: the latest synth's LM and decoder wall times and its speech token count. */
 export interface Chatterbox { voice(wav: Float32Array): Promise<Voice>; synth(text: string, v: Voice): Promise<Float32Array>; close(): Promise<void>; last: { lmMs: number; decMs: number; tokens: number } }
 
@@ -75,7 +75,7 @@ export async function loadChatterbox(dir: string, { lm: lmType, decoder: decType
         if (best === STOP) break;
         out.push(best); seen.add(best);
         feeds = { inputs_embeds: (await embed.run({ input_ids: i64([best]) })).inputs_embeds };
-        kvNames.forEach((n, j) => { feeds[n] = r[`present.${n.split(".").slice(1).join(".")}`]; });
+        kvNames.forEach((n) => { feeds[n] = r[`present.${n.split(".").slice(1).join(".")}`]; });
         len++;
       }
       const t1 = performance.now();

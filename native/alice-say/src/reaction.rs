@@ -36,7 +36,7 @@ pub fn is_reaction(text: &str) -> bool {
     REACTIONS.contains(&key.as_str())
 }
 
-/// Words that make a short turn a request rather than a reaction.
+// Words that make a short turn a request rather than a reaction.
 rx!(not_a_reaction, r"(?i)\b(?:what|when|why|how|who|where|which|remember|save|forget|delete|stop|look|describe|tell|explain|again|more|please|mean)\b");
 
 /// Short and contentless enough that the model does not need the memory header,

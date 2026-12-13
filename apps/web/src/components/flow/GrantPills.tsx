@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 // same pill in Chat, Flow and Dictate.
 
 /** A pill that fixes something, marked with the needs-you dot. */
-export function FixPill({ tip, onClick, tour, children }: { tip: string; onClick: () => void; tour?: string; children: ReactNode }) {
+function FixPill({ tip, onClick, tour, children }: { tip: string; onClick: () => void; tour?: string; children: ReactNode }) {
   return (
     <Tooltip label={tip} className="min-w-0 max-w-full">
       <button type="button" data-tour={tour} onClick={onClick} className={cn(pill, "min-w-0 max-w-full")}>

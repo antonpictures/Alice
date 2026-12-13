@@ -3,7 +3,7 @@ import type { ErrorClass, FlowEventWire } from "@companion/shared";
 // The Flow harness speaks the canonical harness message shape so a transcript
 // goes to a provider, to disk and over ACP unchanged.
 export type Msg = Message;
-export type ToolSpec = ToolDef;
+type ToolSpec = ToolDef;
 
 export interface Usage { input: number; output: number }
 

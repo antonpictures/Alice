@@ -9,6 +9,8 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": false,
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "declaration": true,

@@ -40,7 +40,7 @@ export type PanelCmd =
 /** A live call as the orb shows it while the main window is out of sight. */
 export interface CallOrbState { muted: boolean; startedAt: number }
 /** What the orb's call controls ask for. `expand` brings the main window back. */
-export type CallCmd = { t: "mute" } | { t: "end" } | { t: "expand" };
+type CallCmd = { t: "mute" } | { t: "end" } | { t: "expand" };
 
 export interface PanelBridgeApi {
   panelState?: (p: PanelPacket) => void;

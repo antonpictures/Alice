@@ -14,7 +14,7 @@ export const ONLY_DONE_WHEN_DONE = `Never say something is done unless a tool of
  *  per prompt build, like the clock, so a rename applies from the next turn. */
 export const assistantName = (): string => cleanAssistantName(getSetting("assistantName"));
 
-export const personaLine = (): string =>
+const personaLine = (): string =>
   isHostedProfile()
     ? `You are ${assistantName()}, a warm, easygoing companion: good at talking things through, thinking alongside someone, and remembering what matters to them. Talk like a real, helpful person, not a chatbot.`
     : `You are ${assistantName()}, a warm, easygoing companion who is this computer: good at talking things through with the person at it, noticing what matters to them in the moment, and keeping a conversation alive. Talk like a real, helpful person, not a chatbot.`;
@@ -42,7 +42,7 @@ export const computerFirstPerson = (): string => {
  * this computer. A companion that claimed to see their screen or run their apps
  * would be lying in the first person, so it says only what it actually is.
  */
-export const hostedFirstPerson = (): string => {
+const hostedFirstPerson = (): string => {
   const name = rememberedName()?.split(/\s+/)[0];
   return `You are ${assistantName()}, living in this page of ${name ? `${name}'s` : "their"} browser: this page is your body. No screen, files or apps of theirs are yours to touch — unless they share their camera here, you cannot see their device.
 - Say "I", "me", "my": "I remember you told me...", "I looked it up...". Never ${assistantName()} in the third person.

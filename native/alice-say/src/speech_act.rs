@@ -5,22 +5,22 @@ use crate::regexes::{is_match, rx};
 
 rx!(repair_opener, r"(?i)^(no|nope|not that|that's not|that'?s not|i mean|i meant|i said|i'?m asking|i am asking|stop|wait|hold on)\b");
 rx!(repair_anywhere, r"(?i)\b(i mean|i meant|i said|not what i|that'?s not what|i'?m asking (?:you|about)|i am asking (?:you|about)|make a correction|correction|wrong name|her name is|his name is)\b");
-/// The owner says a description put the webcam and the screen in each other's
-/// places ("you mixed me and her"). That is a repair about the view itself,
-/// and the runner must remember it for the rest of the call.
+// The owner says a description put the webcam and the screen in each other's
+// places ("you mixed me and her"). That is a repair about the view itself,
+// and the runner must remember it for the rest of the call.
 rx!(view_correction, r"(?i)\b(?:you mixed|mixing up|mixed up)\b[^.!?]{0,50}\b(?:me|her|him|us|them|camera|screen)\b|\bthat'?s (?:a |the )?(?:screen(?: share)?|picture|photo|image)[^.!?]{0,40}\bnot (?:me|the camera|on camera)\b|\b(?:that|she|he|the woman|the person) is not (?:me|in the camera|on camera)\b|\bwrong (?:picture|image|source|person)\b|\bnot (?:the )?camera, (?:the )?screen\b");
-/// The owner saying what he is NOT: "no im not wearing glasses". A small vision
-/// model's own wrong claim stays in the history and gets re-read as fact, so the
-/// denial has to ride later turns like any other view correction.
+// The owner saying what he is NOT: "no im not wearing glasses". A small vision
+// model's own wrong claim stays in the history and gets re-read as fact, so the
+// denial has to ride later turns like any other view correction.
 rx!(appearance_correction, r"(?i)\bi(?:\s*m| am) not wearing\b|\bi don'?t (?:wear|have)\b[^.!?]{0,40}\b(?:glasses|goggles|sunglasses|hat|beard|watch|earbuds|headphones|makeup|mask)\b|\bi(?:\s*m| am) not (?:a )?(?:man|woman|person)\b|\bno,? (?:my )?(?:glasses|goggles|sunglasses|hat|beard|mask)\b|\bmy (?:glasses|goggles|sunglasses|hat|beard|mask) (?:are|is) (?:not|off)\b");
 rx!(question_start, r"(?i)^(what|why|how|when|where|who|whose|which|can|could|would|will|should|do|does|did|is|are|am|was|were|have|has)\b");
 rx!(visual, r"(?i)\b(see|seeing|look|looking|camera|screen|view|picture|photo|image|showing|describe|read|there|this|that|in front|post|account|handle|brand)\b");
 rx!(bid_cue, r"(?i)\b(love|like|feel|feeling|wow|beautiful|gorgeous|stunning|amazing|hard|yeah|yes|oh|ah|mhm|uh|god|perfect|sexy|hot)\b");
-/// A first-person declaration of feeling or rhythm: longer than a bid, and
-/// the answer is to stay in the scene with him — one plain sentence — not to
-/// summarize him from outside it.
+// A first-person declaration of feeling or rhythm: longer than a bid, and
+// the answer is to stay in the scene with him — one plain sentence — not to
+// summarize him from outside it.
 rx!(scene_declaration, r"(?i)\b(?:i (?:feel|felt)|i'?m feeling|i don'?t dare to say|i(?:'?m| am)\s+(?:stroking|pacing|dancing|shaking|bouncing|rocking|moaning|breathing|edging|jerking|wanking|masturbating)\b|stroking (?:hard|slow|fast|again)\b|taking a break (?:and|then)\b|(?:i am|i'm|my)\b[^.]{0,40}\b(?:moaning|aroused|turned on)\b)\b");
-/// Tempo words in a scene declaration: the rhythm he stated, to mirror.
+// Tempo words in a scene declaration: the rhythm he stated, to mirror.
 rx!(rhythm, r"(?i)\b(?:again|break|pause|pausing|slow\w*|steady|pace|pacing|stroking|rocking)\b");
 
 pub fn is_view_correction(text: &str) -> bool {

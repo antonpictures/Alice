@@ -48,7 +48,7 @@ export function useFlowSessionPages(query: string, first: number, page: number) 
     queryFn: ({ pageParam }) => json<{ sessions: FlowSessionSummary[] }>(
       `/api/flow/sessions?limit=${pageParam ? page : first}&offset=${pageParam}&q=${encodeURIComponent(query)}`,
     ).then((r) => r.sessions),
-    getNextPageParam: (last, pages, offset) => (last.length < (offset ? page : first) ? undefined : offset + last.length),
+    getNextPageParam: (last, _pages, offset) => (last.length < (offset ? page : first) ? undefined : offset + last.length),
     placeholderData: (prev) => prev,
   });
 }
@@ -81,7 +81,7 @@ export const assetUrl = (sessionId: string, name: string) =>
 
 // keepalive, so a delete committed as the window closes still reaches the server.
 // Offline is a failed delete, reported by the caller, not a rejection nobody catches.
-export const deleteFlowSession = (id: string) =>
+const deleteFlowSession = (id: string) =>
   fetch(`/api/flow/sessions/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).then((r) => r.ok, () => false);
 
 /** Session keys in the shared pending-delete store; lists filter on it. */

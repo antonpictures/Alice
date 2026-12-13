@@ -30,9 +30,9 @@ export interface ShotGeometry {
 }
 
 /** `png` is base64: the bridge carries strings. */
-export interface CaptureResult { png: string; shot: ShotGeometry }
+interface CaptureResult { png: string; shot: ShotGeometry }
 
-export interface DisplayInfo {
+interface DisplayInfo {
   id: number; name: string; x: number; y: number;
   width: number; height: number; scale: number; primary: boolean;
 }
@@ -48,7 +48,7 @@ export interface WindowSummary {
 }
 
 /** Positioned in the image it was read from, exactly like a point the model picks out of a screenshot. */
-export interface TextBoxInfo { text: string; confidence: number; x: number; y: number; width: number; height: number }
+interface TextBoxInfo { text: string; confidence: number; x: number; y: number; width: number; height: number }
 
 /** One detected face, in the image's own pixels like a text box. `feature` is
  *  the platform's local feature print of the face region, when it printed one:

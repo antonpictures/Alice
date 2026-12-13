@@ -48,7 +48,7 @@ export interface Budget {
   tail: number;
 }
 
-export const DEFAULT_BUDGET: Budget = { limit: 128_000, reserve: 16_000, tail: 12 };
+const DEFAULT_BUDGET: Budget = { limit: 128_000, reserve: 16_000, tail: 12 };
 
 // ── context budget ──────────────────────────────────────────────────────────
 

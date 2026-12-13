@@ -182,7 +182,7 @@ const runCommand: Tool<{ argv: string[]; cwd?: string; timeout_s?: number }, nul
  *  survive between calls, pipes/&&/redirects work, binaries stay
  *  allowlisted in Rust. Fail-open like alice-bus: no daemon → a readable
  *  refusal telling the model to use run_command, never a wedged turn. */
-export function shellSocketCandidates(): string[] {
+function shellSocketCandidates(): string[] {
   const env = process.env.ALICE_SHELL_SOCK?.trim();
   if (env) return [env];
   const out: string[] = [];

@@ -219,7 +219,7 @@ export function turnKey(text: string, typed: number | false): string {
 /** How long after a turn the same words again count as the same speech reported
  *  twice, not a person repeating themselves (a genuine repeat lands after the
  *  reply, seconds later). */
-export const REPEAT_TURN_MS = 2000;
+const REPEAT_TURN_MS = 2000;
 
 /** True when `key` was already committed within the window: the engine (or a
  *  second one) delivered one utterance twice, so the copy must neither print

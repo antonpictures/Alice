@@ -39,7 +39,7 @@ export type SessionPrefs = { recentFolders: string[] } & { [k: `chat:${string}`]
 
 /** Chats remembered at most; past it the oldest pick goes. A forgotten chat
  *  only loses its agent and folder, which History still knows. */
-export const CHAT_PREFS_MAX = 500;
+const CHAT_PREFS_MAX = 500;
 
 function chatPrefs(v: unknown): ChatPrefs | undefined {
   if (!isObj(v)) return undefined;

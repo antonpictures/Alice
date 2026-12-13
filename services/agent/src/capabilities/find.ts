@@ -140,7 +140,7 @@ type Outcome = "done" | "failed" | "timeout";
  * Failed is a command that is missing, or that exited badly and said why on
  * stderr: locate exits 1 for no match, silently, and that is an answer.
  */
-export function runPlan(plan: Plan, deadline: number, take: (p: string) => boolean): Promise<Outcome> {
+function runPlan(plan: Plan, deadline: number, take: (p: string) => boolean): Promise<Outcome> {
   return new Promise((resolve) => {
     let out: Outcome | null = null, full = false, timedOut = false, buf = "", err = "";
     const child = spawn(plan.cmd, plan.args, { env: plan.env ? { ...process.env, ...plan.env } : process.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
@@ -169,7 +169,7 @@ const SKIP = new Set(["node_modules", "__pycache__", "Library", "AppData", "cach
  * Breadth first from the home, names only, skipping hidden folders, caches and
  * denied ones. O(entries visited), bounded by depth, entry count and the deadline.
  */
-export async function walk(q: FindQuery, deadline: number, take: (p: string) => boolean, platform: NodeJS.Platform = process.platform): Promise<Outcome> {
+async function walk(q: FindQuery, deadline: number, take: (p: string) => boolean, platform: NodeJS.Platform = process.platform): Promise<Outcome> {
   const needle = q.text.toLowerCase();
   let level = [q.home], seen = 0;
   for (let depth = 0; depth < WALK_DEPTH && level.length; depth++) {
@@ -191,7 +191,7 @@ export async function walk(q: FindQuery, deadline: number, take: (p: string) => 
 
 // ── the tool ────────────────────────────────────────────────────────────────
 
-export interface Hit { path: string; kind: Kind; size: number; modified: string }
+interface Hit { path: string; kind: Kind; size: number; modified: string }
 export interface Found { items: Hit[]; partial: boolean; backend: string }
 
 export interface FindArgs { query: string; kind?: Kind | "any"; modified_within?: string; limit?: number }
@@ -226,7 +226,7 @@ export async function findFiles(args: FindArgs, o: { platform?: NodeJS.Platform;
     try { return [{ p, s: await stat(p) }]; } catch { return []; }
   }));
   const items = stats.flat()
-    .filter(({ p, s }) => (!q.since || s.mtimeMs >= q.since) && (want !== "folder" || s.isDirectory()) && (want !== "file" || !s.isDirectory()))
+    .filter(({ s }) => (!q.since || s.mtimeMs >= q.since) && (want !== "folder" || s.isDirectory()) && (want !== "file" || !s.isDirectory()))
     .sort((a, b) => b.s.mtimeMs - a.s.mtimeMs)
     .slice(0, limit)
     .map(({ p, s }): Hit => ({ path: p, kind: s.isDirectory() ? "folder" : extKind(p), size: s.isDirectory() ? 0 : s.size, modified: new Date(s.mtimeMs).toISOString() }));

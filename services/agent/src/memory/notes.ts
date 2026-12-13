@@ -44,11 +44,11 @@ export function budgeted(notes: readonly Note[]): { inUse: Note[]; used: number 
  * out of the prompt budget. Keep them in Settings where they can be deleted, but
  * never spend the prompt budget on them.
  */
-export const isClockNote = (text: string): boolean =>
+const isClockNote = (text: string): boolean =>
   /^\s*(?:at\s+)?\d{1,2}:\d{2}/.test(text) && !/\b(?:my|our|user|name|prefer|like|remember|is|was)\b/i.test(text);
 
 /** Notes that are actually fed to a brain: no clock readings. */
-export const promptNotes = (): Note[] => readNotes().filter((n) => !isClockNote(n.text));
+const promptNotes = (): Note[] => readNotes().filter((n) => !isClockNote(n.text));
 
 export const notesInUse = (): Note[] => budgeted(promptNotes()).inUse;
 

@@ -78,7 +78,7 @@ interface LiveState {
   interruptReply?: () => void;
 }
 
-export interface TermBuf { output: string; truncated: boolean; exitCode?: number | null }
+interface TermBuf { output: string; truncated: boolean; exitCode?: number | null }
 const TERM_CLIENT_CAP = 128 * 1024; // per-terminal tail cap — matches the persisted snapshot
 
 // One live session at a time (single-user target). ponytail: global store, not

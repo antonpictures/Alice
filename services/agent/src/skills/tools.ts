@@ -16,7 +16,7 @@ import { builtIn, createSkill, newSkillProblem } from "./routes.js";
 // skills: with none enabled, neither tool is offered. save_skill is a built-in
 // (capabilities/registry.ts), offered whatever skills there are.
 
-export const ACTIVATE = "activate_skill";
+const ACTIVATE = "activate_skill";
 /** About 10k tokens. Past it, the rest is one read_skill_file away. */
 const BODY_MAX = 40_000;
 /** As read_file's caps: text returned, and the largest file read at all. */

@@ -35,7 +35,7 @@ export function busSocketPath(): string {
 /** Every path worth trying, in order: the env override wins alone; otherwise
  *  the OpenLive home, then ~/.openlive, then the dev checkout's data/ — so a
  *  daemon started with defaults meets the agent in both layouts. */
-export function busSocketCandidates(): string[] {
+function busSocketCandidates(): string[] {
   const env = process.env.ALICE_BUS_SOCK?.trim();
   if (env) return [env];
   const out: string[] = [];

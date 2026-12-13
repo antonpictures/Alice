@@ -24,13 +24,13 @@ let stats: PerfStats | null = null;
 const listeners = new Set<() => void>();
 
 /** Nearest-rank percentile. O(n log n). */
-export function pct(values: number[], p: number): number {
+function pct(values: number[], p: number): number {
   const a = values.slice().sort((x, y) => x - y);
   return a[Math.min(a.length - 1, Math.floor((p / 100) * a.length))] ?? 0;
 }
 
 /** Medians and p95 per stage; null before the first turn. O(n log n). */
-export function perfStats(list: Turn[]): PerfStats | null {
+function perfStats(list: Turn[]): PerfStats | null {
   if (!list.length) return null;
   const col = (k: keyof Turn) => { const v = list.map((t) => t[k]); return { p50: pct(v, 50), p95: pct(v, 95) }; };
   return { turns: list.length, sttEndpoint: col("sttEndpoint"), model: col("model"), tts: col("tts"), voiceToVoice: col("total") };

@@ -22,7 +22,7 @@ export interface VisionOutput {
   quality?: string;
 }
 
-export function visionBinPath(): string {
+function visionBinPath(): string {
   const fromEnv = process.env.ALICE_VISION_BIN?.trim();
   if (fromEnv) return fromEnv;
   const release = fileURLToPath(new URL(`../../../native/alice-vision/target/release/alice-vision${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));

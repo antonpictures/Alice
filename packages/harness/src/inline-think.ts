@@ -7,8 +7,6 @@
 // unclosed open tag (or a trailing fragment that could become one).
 // Pure and stateful: `push(chunk)` returns speakable text, `flush()` the tail.
 
-const OPEN_RE = /<think>/gi;
-const CLOSE_RE = /<\/think>/gi;
 /** A trailing fragment that could still grow into " think>" or "</think>". */
 const PARTIAL_TAIL_RE = /<(?:\/?(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?)?$/i;
 

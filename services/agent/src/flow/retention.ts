@@ -7,7 +7,7 @@ import type { Msg } from "./types.js";
 // strict provider rejects either half of a pair on its own).
 
 /** How many image-bearing tool results stay in context. The newest are the true ones. */
-export const KEEP_IMAGES = 3;
+const KEEP_IMAGES = 3;
 
 const REMOVED = "[screenshot removed]";
 

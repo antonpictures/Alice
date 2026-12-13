@@ -49,7 +49,3 @@ export function alwaysAllowDefault(): boolean {
   return parseDefaultAllow(getSetting(DEFAULT_KEY));
 }
 
-/** Set the standing default, remembered in settings like everything else. */
-export async function setAlwaysAllowDefault(on: boolean): Promise<void> {
-  await updateSetting(DEFAULT_KEY, () => (on ? "1" : "0"));
-}

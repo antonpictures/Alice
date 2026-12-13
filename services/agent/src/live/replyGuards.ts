@@ -363,7 +363,7 @@ export class PhraseRewriteFilter {
 /** Chat-template tokens a model must never be heard saying. The first one
  *  ends the turn's real speech: everything after it is the model inventing
  *  the next turn (`<|im_end|>` then a fake `<|im_start|>user …`). */
-export const TEMPLATE_TOKENS = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>", "<|user|>", "<|assistant|>", "{{user}}", "{{char}}", "[INST]", "[/INST]"] as const;
+const TEMPLATE_TOKENS = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|eot_id|>", "</s>", "<|user|>", "<|assistant|>", "{{user}}", "{{char}}", "[INST]", "[/INST]"] as const;
 
 /** Stateless form: truncate at the first leaked template token. */
 export const stripTemplateTokens = (s: string): string => {
@@ -378,7 +378,7 @@ export const stripTemplateTokens = (s: string): string => {
 /** Streaming form: a token can split across chunks (`<|im_` then `end|>`),
  *  so a trailing partial token is held back instead of spoken, and once a
  *  complete token lands the rest of the step is dropped until reset. */
-export class TemplateTokenFilter {
+class TemplateTokenFilter {
   private carry = "";
   private cutNow = false;
 

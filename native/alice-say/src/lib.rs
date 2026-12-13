@@ -8,7 +8,6 @@ pub mod reaction;
 pub mod regexes;
 pub mod speech_act;
 
-use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
 #[napi(object)]

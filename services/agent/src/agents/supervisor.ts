@@ -19,7 +19,7 @@ const DEFAULTS: SupervisorTimeouts = { startMs: 15_000, firstOutputMs: 30_000, s
 // rehydrate window; 4KB per entry keeps a pasted wall of text from pinning memory.
 const MAX_HISTORY = 40;
 const MAX_ENTRY_CHARS = 4096;
-export const clipHistoryText = (t: string): string => (t.length > MAX_ENTRY_CHARS ? `${t.slice(0, MAX_ENTRY_CHARS)}…` : t);
+const clipHistoryText = (t: string): string => (t.length > MAX_ENTRY_CHARS ? `${t.slice(0, MAX_ENTRY_CHARS)}…` : t);
 
 export class AgentSupervisor implements Agent {
   readonly id: AgentId;

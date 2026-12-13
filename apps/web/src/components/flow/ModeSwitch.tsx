@@ -36,7 +36,7 @@ const COPY = {
   },
 } as const satisfies Record<AppMode, { tagline: string; body: string }>;
 
-export const MODES = ([
+const MODES = ([
   { id: "chat" as const, label: MODE_LABEL.chat, icon: MessageSquare },
   { id: "flow" as const, label: MODE_LABEL.flow, icon: Waves },
   { id: "dictate" as const, label: MODE_LABEL.dictate, icon: Mic },
@@ -118,7 +118,7 @@ export function ModeSteps({ mode, on = false }: { mode: "flow" | "dictate"; on?:
   );
 }
 /** The counter a switch to each mode counts, shared with the command palette. */
-export const MODE_COUNTER = { chat: "n_mode_to_chat", flow: "n_mode_to_flow", dictate: "n_mode_to_dictate" } as const satisfies Record<AppMode, string>;
+const MODE_COUNTER = { chat: "n_mode_to_chat", flow: "n_mode_to_flow", dictate: "n_mode_to_dictate" } as const satisfies Record<AppMode, string>;
 // A narrow window keeps the icons and drops the words; the tooltips and the
 // accessible names still say them.
 const ICONS_WHEN_NARROW = "max-sm:[&_[role=radio]>span]:sr-only max-sm:[&_[role=radio]]:px-2";

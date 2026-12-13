@@ -9,7 +9,7 @@ import type { FlowSettingsPage } from "./types";
 
 export type Guarded<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export interface FlowPermissions {
+interface FlowPermissions {
   accessibility: boolean;
   microphone: string;
   screenRecording: boolean;
@@ -19,11 +19,11 @@ export interface FlowPermissions {
   postEvents?: boolean;
 }
 /** Settings > General > Typing at cursor's Advanced timing and clipboard switch. A field left out keeps the addon's default. */
-export interface InsertionTiming { modifierHoldMs?: number; clipboardQuietMs?: number; clipboardTimeoutMs?: number; restoreClipboard?: boolean }
-export interface SecureInputStatus { active: boolean; culprit?: string; changed: boolean }
+interface InsertionTiming { modifierHoldMs?: number; clipboardQuietMs?: number; clipboardTimeoutMs?: number; restoreClipboard?: boolean }
+interface SecureInputStatus { active: boolean; culprit?: string; changed: boolean }
 /** The addon's own report, as `native/ol-input/index.d.ts` defines it. Absent
  *  when the addon could not be loaded. */
-export interface CapabilityReport {
+interface CapabilityReport {
   hook: boolean;
   injection: string;
   capture: boolean;

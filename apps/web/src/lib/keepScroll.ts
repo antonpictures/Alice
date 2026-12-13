@@ -9,7 +9,7 @@ export const canRelease = (scrollTop: number, scrollHeight: number, clientHeight
   scrollTop <= Math.max(0, scrollHeight - clientHeight - extra);
 
 /** The nearest ancestor that scrolls vertically, or null. */
-export function scrollParent(el: HTMLElement | null): HTMLElement | null {
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
     if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p;
   }

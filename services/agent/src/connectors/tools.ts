@@ -15,7 +15,7 @@ const NAME_MAX = 64;
 export const RESULT_TEXT_MAX = 20_000;
 /** Pictures per result, and the largest one (base64), under what providers take per image. */
 export const RESULT_IMAGES_MAX = 4;
-export const RESULT_IMAGE_MAX = 5_000_000;
+const RESULT_IMAGE_MAX = 5_000_000;
 
 const sanitize = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "_");
 const hash6 = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 6);

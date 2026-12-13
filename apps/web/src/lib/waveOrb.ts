@@ -276,7 +276,7 @@ export type WaveOrbState = keyof typeof WAVE_ORB_STATES;
 /** A mood the brain showed this turn: a tint over the phase palette and a
  *  pace change, never a different shape. Colours are linear-light triples. */
 export type WaveOrbMood = "warm" | "playful" | "serious" | "curious" | "tired" | "excited";
-export const MOOD_TINTS: Record<WaveOrbMood, { speed: number; colors: string[] }> = {
+const MOOD_TINTS: Record<WaveOrbMood, { speed: number; colors: string[] }> = {
   warm: { speed: 0.9, colors: ["#FFD9A8", "#FFB27A", "#FF9E7A", "#F28B6B", "#FFF3E2", "#FFB27A"] },
   playful: { speed: 1.3, colors: ["#B8FFD9", "#6BF2C2", "#7AD9FF", "#C27AFF", "#F2FFF8", "#6BF2C2"] },
   serious: { speed: 0.75, colors: ["#D8E2FF", "#8FA3D9", "#6E7FB8", "#55639E", "#EEF2FF", "#8FA3D9"] },
@@ -285,7 +285,7 @@ export const MOOD_TINTS: Record<WaveOrbMood, { speed: number; colors: string[] }
   excited: { speed: 1.45, colors: ["#FFE8A8", "#FF9E6B", "#FF6BC2", "#B45BFF", "#FFF8E8", "#FF9E6B"] },
 };
 /** How far the phase palette leans toward the mood's. */
-export const MOOD_BLEND = 0.4;
+const MOOD_BLEND = 0.4;
 
 /** The share of its canvas the ball's radius takes: the rest is room for the
  *  brightest glow, off the widest bulge of the contour, to fade below one step

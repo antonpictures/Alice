@@ -1138,7 +1138,7 @@ function extractAcpError(e: unknown): string {
 
 /** A clean, actionable error when an agent process dies before the ACP handshake:
  *  the reason picks the words (see startMessage), the agent's last lines ride along. */
-export function exitFailure(id: AgentId, code: number | null, stderr: string, command: string) {
+function exitFailure(id: AgentId, code: number | null, stderr: string, command: string) {
   const reason = startReason(stderr, code);
   const tail = stderr.trim().split("\n").filter(Boolean).slice(-2).join(" ").slice(-240);
   return startFailure(id, reason, { command, code, tail: tail && reason !== "personal_account" ? `— ${tail}` : undefined });

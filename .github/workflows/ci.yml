@@ -21,6 +21,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Unused files/exports/dependencies fail CI, so dead code can't accumulate.
+      - name: Dead code
+        run: pnpm deadcode
+
       # Native binaries some tests spawn (alice-evals track analysis,
       # alice-actions edit path); without them the tests exercise fallbacks.
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable

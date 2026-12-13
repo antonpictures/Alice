@@ -19,3 +19,6 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-application-services = { version = "0.3.2", default-features = false, features = ["std", "libc", "HIServices", "AXUIElement", "AXValue", "AXError", "AXActionConstants", "AXAttributeConstants", "AXRoleConstants", "AXValueConstants"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFBase", "CFDictionary", "CFNumber", "CFString", "CFCGTypes", "CFRunLoop", "CFURL"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGEvent", "CGEventTypes", "CGEventSource", "CGWindow", "CGDirectDisplay", "CGGeometry", "CGRemoteOperation", "CGImage", "CGContext", "CGBitmapContext", "CGColorSpace"] }
+
+[lints]
+workspace = true

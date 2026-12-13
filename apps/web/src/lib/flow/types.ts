@@ -73,7 +73,7 @@ export interface FlowSnapshot {
 }
 
 /** How you talk, as the orb shows it. */
-export interface TalkSnapshot {
+interface TalkSnapshot {
   mode: TalkMode;
   /** The push-to-talk key as the person reads it, for "Hold Fn to talk". */
   keys: string[];

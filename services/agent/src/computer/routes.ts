@@ -5,7 +5,7 @@ import { computer, type ComputerHelper, type Grant } from "./helper.js";
 // The helper's own grants, for the Access settings. Reading them never prompts;
 // asking for one is the only call that may, and only because the user pressed Allow.
 
-export interface ComputerStatus {
+interface ComputerStatus {
   /** False where there is no helper to grant anything to: ol-input's tools serve instead. */
   available: boolean;
   grants: Grant[];

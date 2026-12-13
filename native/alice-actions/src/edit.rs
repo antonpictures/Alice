@@ -50,7 +50,7 @@ pub fn line_delta(a: &str, b: &str) -> (usize, usize) {
     fn lines<'a>(s: &'a str) -> Vec<&'a str> {
         let t = s.strip_suffix('\n').unwrap_or(s);
         if t.is_empty() && s.is_empty() { vec![] } else { t.split('\n').collect() }
-    };
+    }
     let mut left: std::collections::HashMap<&str, usize> = Default::default();
     for l in lines(a) { *left.entry(l).or_default() += 1; }
     let mut added = 0;

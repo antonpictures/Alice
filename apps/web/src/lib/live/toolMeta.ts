@@ -5,7 +5,7 @@ import type { ToolKind } from "@companion/shared";
 // status line and Flow, so "Searching the web" reads the same everywhere.
 // `label` is said once it is done, `active` while it runs.
 export interface ToolMeta { label: string; active: string; icon: typeof Wrench; connector?: string }
-export const TOOL_META: Record<string, ToolMeta> = {
+const TOOL_META: Record<string, ToolMeta> = {
   web_search: { label: "Searched the web", active: "Searching the web", icon: Search },
   fetch_url: { label: "Read a page", active: "Reading a page", icon: Globe },
   remember: { label: "Saved a note", active: "Saving a note", icon: Bookmark },
@@ -99,7 +99,7 @@ export const toolActive = (tool: string, summary?: string) => (summary ? `${tool
 
 // ACP tool-call kinds (coding agents) → icon + spoken-status verb. Zed's
 // kind→icon mapping, translated to lucide.
-export const KIND_META: Record<ToolKind, { icon: typeof Wrench; active: string }> = {
+const KIND_META: Record<ToolKind, { icon: typeof Wrench; active: string }> = {
   read: { icon: FileSearch, active: "Reading" },
   edit: { icon: Pencil, active: "Editing" },
   delete: { icon: Trash2, active: "Deleting" },

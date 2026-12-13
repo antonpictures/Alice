@@ -130,7 +130,7 @@ async function assertFresh(abs: string): Promise<void> {
  *  The ladder (exact → punctuation-folded → per-line, CRLF-preserving)
  *  lives in native/alice-actions/src/edit.rs. Fail-open: binary missing or
  *  unreadable → the exact-match `matchOnce` behaviour this file had. */
-export function actionsBinPath(): string {
+function actionsBinPath(): string {
   const fromEnv = process.env.ALICE_ACTIONS_BIN?.trim();
   if (fromEnv) return fromEnv;
   const release = fileURLToPath(new URL(`../../../../native/alice-actions/target/release/alice-actions${process.platform === "win32" ? ".exe" : ""}`, import.meta.url));

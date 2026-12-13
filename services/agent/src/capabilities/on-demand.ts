@@ -43,7 +43,7 @@ export const setOnDemandMode = (mode: OnDemandMode): Promise<void> => setSetting
 export const AUTO_THRESHOLD = { tools: 40, tokens: 8_000 } as const;
 
 /** About four characters a token, over what a provider is sent. O(schema size). */
-export const schemaTokens = (tools: readonly Tool[]): number =>
+const schemaTokens = (tools: readonly Tool[]): number =>
   Math.ceil(JSON.stringify(tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }))).length / 4);
 
 /** Whether these connector tools load on demand. Decided once, when a session's tool set is built. */

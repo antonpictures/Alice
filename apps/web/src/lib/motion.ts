@@ -22,7 +22,7 @@ import { animate, useReducedMotion, type AnimationOptions, type DOMKeyframesDefi
 // CSS twins in globals.css: --ease-spring and --dur-spring (SNAPPY),
 // --ease-standard and --dur-fast (FADE), --dur-press.
 
-export const SNAPPY = { type: "spring", visualDuration: 0.2, bounce: 0.15 } as const;
+const SNAPPY = { type: "spring", visualDuration: 0.2, bounce: 0.15 } as const;
 export const SMOOTH = { type: "spring", visualDuration: 0.3, bounce: 0 } as const;
 export const GENTLE = { type: "spring", visualDuration: 0.42, bounce: 0.1 } as const;
 export const FADE = { duration: 0.18, ease: [0.23, 1, 0.32, 1] } as const;

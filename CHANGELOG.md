@@ -7,6 +7,11 @@ Releases before 0.1.9 predate this file — see the
 ## [Unreleased]
 
 ### Fixed
+- **A gone folder heals to the working folder.** Opening an old conversation whose
+  project folder was deleted, renamed, or saved on another machine used to strand
+  the call on "that folder doesn't exist". The conversation now quietly lands in
+  the working folder instead — saved back on the chat, said once on screen, and
+  the dead path leaves the folder recents — on every OS the same way.
 - **Mute now silences everything.** A muted mic sends no audio to speech recognition,
   opens no segment and commits no turn, even if the VAD had already started when mute
   was pressed (push-to-talk remains the one deliberate lift). A call torn down while
@@ -25,6 +30,18 @@ Releases before 0.1.9 predate this file — see the
   instead of shrinking the picture to 768px and reading light-on-dark as noise.
 
 ### Changed
+- **Dialing goes straight into the call.** The pre-call setup screen is gone:
+  New Call, a Recents row, History and the tray land in the call itself, and
+  anything still missing (a key, a sign-in, the voice models, a refused mic)
+  is named on the stage in a banner with its fix. A chat restored at launch
+  waits on that stage with one Call button instead of opening the mic by
+  itself, and the first dial downloads the voice models as part of the call.
+- **Dead code can't accumulate.** Unused variables, parameters and imports now
+  fail every TypeScript typecheck, dead files and dependencies fail CI, and
+  every Rust crate builds with warnings denied — with the leftovers this
+  immediately surfaced deleted or unexported (the lobby-era pickers, a dead
+  session-option setter, unused speech helpers, and a hundred-odd needlessly
+  exported internals).
 - **Chat's home is a phone.** New Call is the first row, with the microphone, camera
   and who answers on the same screen; the one thing a call still needs (a key, a
   sign-in, a voice-model download, a refused mic) is stated beside it instead of on

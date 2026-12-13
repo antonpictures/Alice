@@ -22,7 +22,6 @@
     "build:linux": "pnpm run pack && electron-builder --linux"
   },
   "dependencies": {
-    "@companion/flow-store": "workspace:*",
     "electron-updater": "^6.8.9"
   },
   "devDependencies": {

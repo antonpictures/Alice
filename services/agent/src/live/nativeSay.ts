@@ -18,7 +18,6 @@ import {
   looksLikeRequest as tsLooksLikeRequest,
   needsFillerRetry as tsNeedsFillerRetry,
   retryNoteFor as tsRetryNoteFor,
-  stripTemplateTokens as tsStripTemplateTokens,
   echoGate as tsEchoGate,
   type GuardOpts,
 } from "./replyGuards.js";
@@ -96,9 +95,6 @@ export const looksLikeRequest = (userText: string): boolean =>
 
 export const retryNoteFor = (userText: string): string =>
   loadNative()?.retryNoteFor(userText) ?? tsRetryNoteFor(userText);
-
-export const stripTemplateTokens = (s: string): string =>
-  loadNative()?.stripTemplateTokens(s) ?? tsStripTemplateTokens(s);
 
 export const looksLikeReasoning = (text: string): boolean =>
   loadNative()?.looksLikeReasoning(text) ?? REASONING_OPEN.test(text.trimStart());

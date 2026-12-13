@@ -25,7 +25,7 @@ export interface ConsentOpts {
   timeoutMs?: number;
 }
 
-export const CONSENT_QUESTION =
+const CONSENT_QUESTION =
   "Before I do that: is it alright for me to act on your computer, to type, click, and run things you ask for?";
 
 // The model reads these as the tool's result, and a result that points at the

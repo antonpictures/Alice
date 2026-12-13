@@ -75,7 +75,7 @@ export function lineDelta(a: string, b: string): { added: number; removed: numbe
   return { added, removed };
 }
 
-export function summary(e: Edit): string {
+function summary(e: Edit): string {
   const d = `+${e.added} -${e.removed} lines`;
   return e.before === null ? `created, ${d}` : e.after === null ? `deleted, ${d}` : d;
 }
@@ -149,7 +149,7 @@ export const checkpointed = (base: string, abs: string, next: string, tool: "wri
   serial(wsKey(base), () => save(base, abs, Buffer.from(next, "utf8"), tool));
 
 /** A workspace's edits, oldest first, as retention leaves them. */
-export const editsIn = (base: string): Edit[] => prune(load(path.join(store(), wsKey(base))).edits, Date.now());
+const editsIn = (base: string): Edit[] => prune(load(path.join(store(), wsKey(base))).edits, Date.now());
 
 /** By id, else the newest to `rel`, else the newest of all. */
 export function pick(edits: Edit[], sel: { id?: string; rel?: string }, platform: NodeJS.Platform = process.platform): Edit {
@@ -171,7 +171,7 @@ async function undoable(base: string, e: Edit, force: boolean): Promise<string> 
 }
 
 /** Restores `e`'s pre-image. Itself an edit, so undoing the undo redoes it. */
-export const undo = (base: string, e: Edit, force = false) => serial(wsKey(base), async () => {
+const undo = (base: string, e: Edit, force = false) => serial(wsKey(base), async () => {
   const abs = await undoable(base, e, force);
   const dir = path.join(store(), wsKey(base));
   const prev = e.before === null ? null

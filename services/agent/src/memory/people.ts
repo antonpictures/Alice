@@ -156,7 +156,7 @@ export function identify(input: IdentifyInput): Identification[] {
 export const verdictOf = (id: Identification): "named" | "likely" => (id.score >= 3 ? "named" : "likely");
 
 /** The owner's own words of admiration, in the same breath as a sighting. */
-export const ADMIRES = /\b(love|adore|admire|gorgeous|beautiful|stunning|obsessed|crush|my favourite|my favorite)\b/i;
+const ADMIRES = /\b(love|adore|admire|gorgeous|beautiful|stunning|obsessed|crush|my favourite|my favorite)\b/i;
 export const admirationCue = (text: string): boolean => ADMIRES.test(text);
 
 /** "That's Taylor Swift" / "this is Maisie Williams" — the owner's own

@@ -1,0 +1,41 @@
+{
+  // Dead files and dependencies gate (`pnpm deadcode`, CI). Leftover variables
+  // are the compiler's job (noUnusedLocals/Parameters in tsconfig.base.json);
+  // a full knip run also reports unused exports, swept periodically by hand —
+  // a few are test-only or name collisions knip cannot tell apart, so exports
+  // are not part of the gate.
+  "ignore": [
+    // Deliberate prototypes, not product code.
+    "scratch/**",
+    // Manifest-driven browser extension in no workspace; knip cannot see its entries.
+    "extensions/**"
+  ],
+  "workspaces": {
+    "services/agent": {
+      // Spawned by path (voice/native.ts) and run by hand. The native addons are
+      // loaded by string in native-worker.ts, invisible to static analysis.
+      "entry": [
+        "src/voice/native-worker.ts",
+        "scripts/persist.selfcheck.mjs",
+        "src/live/replay.selfcheck.ts"
+      ],
+      "ignoreDependencies": ["onnxruntime-node", "sherpa-onnx-node"]
+    },
+    "apps/desktop": {
+      "entry": [
+        "flow-cursor-preload.cjs",
+        "scripts/gen-telemetry-schema.cjs",
+        "flow-cursor.cjs",
+        "flow-runtime.cjs",
+        "look.cjs",
+        "orb-pointer.cjs",
+        "telemetry/validate.cjs",
+        "tray-menu.cjs"
+      ]
+    },
+    "tools/converse": {
+      // Mocked in run.eval.ts, which knip does not treat as an entry.
+      "ignoreDependencies": ["@ricky0123/vad-web"]
+    }
+  }
+}

@@ -7,7 +7,7 @@ import { BackgroundMatte, compositeSharp } from "./backgroundMatte";
 
 /** 8×8 average hash of a canvas, as 16 hex chars: identical scenes hash
  *  near-identically despite cursor/compression noise, new scenes don't. */
-export function avgHash(src: CanvasImageSource): string {
+function avgHash(src: CanvasImageSource): string {
   const c = document.createElement("canvas");
   c.width = c.height = 8;
   const x = c.getContext("2d", { willReadFrequently: true })!;

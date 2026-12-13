@@ -53,7 +53,7 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
  * the turn produced no assistant message at all, and the answer waiting above it
  * belongs to a turn the user heard in full.
  */
-export function truncateToSpoken(messages: Msg[], spoken: string, from: number): void {
+function truncateToSpoken(messages: Msg[], spoken: string, from: number): void {
   for (let i = messages.length - 1; i >= from; i--) {
     const m = messages[i]!;
     if (m.role !== "assistant") continue;
@@ -66,7 +66,7 @@ export function truncateToSpoken(messages: Msg[], spoken: string, from: number):
 /** Every request of a stopped run, from the utterances that started it to the
  *  ones it drained, so neither brain carries one out on a later turn. Returns
  *  how many it marked. */
-export function markCancelled(messages: Msg[], from: number): number {
+function markCancelled(messages: Msg[], from: number): number {
   let i = from, n = 0;
   while (i > 0 && messages[i - 1]!.role === "user") i--;
   for (; i < messages.length; i++) {
@@ -165,7 +165,7 @@ const ARG_CAP = 200;
  * forward slashes on every OS. The title is left out, since for a command it
  * is the command line itself.
  */
-export function agentToolEntry(call: ToolCallState, cwd: string) {
+function agentToolEntry(call: ToolCallState, cwd: string) {
   const file = call.locations[0]?.path;
   const rel = file && path.relative(cwd, path.resolve(cwd, file));
   const target = !file ? "" : rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel.split(path.sep).join("/") : path.basename(file);

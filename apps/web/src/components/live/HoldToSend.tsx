@@ -12,7 +12,7 @@ const C = 2 * Math.PI * R;
 
 /** Presentational "Waiting for you… tap to send" pill: a ring fills toward the
  *  auto-send moment; tapping commits the turn right away. */
-export function HoldPill({ until, holdMs, onSend, compact }: { until: number; holdMs: number; onSend: () => void; compact?: boolean }) {
+function HoldPill({ until, holdMs, onSend, compact }: { until: number; holdMs: number; onSend: () => void; compact?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const ring = useRef<SVGCircleElement>(null);
   usePopIn(ref, true); // pops on mount (the pill appears the moment a hold starts)

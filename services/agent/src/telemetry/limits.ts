@@ -1,5 +1,5 @@
 /** Per-key rate rules for what the agent sends. Keys come from closed sets, so both maps stay small. */
-export class Limits {
+class Limits {
   private counts = new Map<string, number>();
   private last = new Map<string, number>();
 

@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 // asks for one. In a plain browser there is no bridge, and the browser's own
 // zoom does the job.
 
-export interface Zoom {
+interface Zoom {
   /** 1 is 100%. Always one of `steps`. */
   factor: number;
   steps: readonly number[];

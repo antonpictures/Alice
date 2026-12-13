@@ -141,7 +141,7 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
 
 /** OCR-only reading of a picture (the letter-by-letter witness): the Rust
  *  organ's tesseract over the original bytes, no model involved. */
-export async function readOcrText(images: ImagePart[]): Promise<string> {
+async function readOcrText(images: ImagePart[]): Promise<string> {
   const parts: string[] = [];
   for (const img of images.slice(0, 2)) {
     try {

@@ -410,10 +410,10 @@ pub fn echo_gate(utterance: &str, recent_spoken: &str, now_ms: u64, own_audio_en
     words.iter().all(|w| recent_set.contains(w))
 }
 
-/// Anchored reasoning openers, widened to the families small models actually
-/// emit ("Here's a thinking process for responding to…", "Analyze the
-/// Request:", "Step 1 (…)", "Formulate a Strategy", "Execute Step 1").
-/// Mirrors `REASONING_OPEN` in services/agent/src/memory/recall.ts.
+// Anchored reasoning openers, widened to the families small models actually
+// emit ("Here's a thinking process for responding to…", "Analyze the
+// Request:", "Step 1 (…)", "Formulate a Strategy", "Execute Step 1").
+// Mirrors `REASONING_OPEN` in services/agent/src/memory/recall.ts.
 rx!(
     reasoning_open,
     r"(?i)^(?:(?:here'?s|here is)\s+(?:a\s+|my\s+)?(?:thinking|thought|reasoning|analysis)(?:\s+process)?\b|thinking\s+process|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt|analyze\s+the\s+request|determine\s+(?:context|the\s+information)|formulate\s+(?:a\s+strategy|the|a|my)|execute\s+step|initial\s+draft|self[-\s]correction|final\s+check|construct\s+the\s+output|select\s+the\s+tool)"
@@ -490,10 +490,10 @@ fn split_sections(t: &str) -> Vec<String> {
     out
 }
 
-/// Strong plan markers for the mid-stream cut: a sentence starting with one
-/// of these, after real speech has begun, is the model switching into its
-/// scaffold. Deliberately narrower than `looks_like_reasoning` — "I need
-/// to go" in normal speech must not truncate.
+// Strong plan markers for the mid-stream cut: a sentence starting with one
+// of these, after real speech has begun, is the model switching into its
+// scaffold. Deliberately narrower than `looks_like_reasoning` — "I need
+// to go" in normal speech must not truncate.
 rx!(
     reasoning_cut_re,
     r"(?i)(?:^|[.!?\n]\s+)(here'?s a thinking|here is my thinking|thinking process|thought process|analyze the request|determine context|formulate a strategy|execute step|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|construct the output|the user (?:wants|asks|said|says|is asking))"

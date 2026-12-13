@@ -90,7 +90,7 @@ FEATURES.forEach((_, j) => {
 });
 const std = vecs.map((x) => x.map((v, j) => (v == null ? 0 : (v - mean[j]!) / sd[j]!)));
 
-const trained = items.map((it, i) => i).filter((i) => items[i]!.log || items[i]!.split === "train");
+const trained = items.map((_it, i) => i).filter((i) => items[i]!.log || items[i]!.split === "train");
 const X = { text: trained.map((i) => cache.get(items[i]!.text)!), full: trained.map((i) => [...cache.get(items[i]!.text)!, ...std[i]!]) };
 const y = trained.map((i) => Number(items[i]!.side)), wt = trained.map((i) => items[i]!.weight), fold = trained.map((i) => items[i]!.fold);
 const logAt = trained.filter((i) => items[i]!.log);
@@ -144,7 +144,7 @@ const head: PersonalHead = {
 console.log(`\nSynthetic held-out splits, words only (${chosen === "full" ? "words + sound" : "words only"} head, threshold ${head.threshold}):`);
 const synthetics: Record<string, { auc: number; falseIgnore: number; shippedFalseIgnore: number }> = {};
 for (const split of ["en", "multi"]) {
-  const at = items.map((it, i) => i).filter((i) => items[i]!.split === split);
+  const at = items.map((_it, i) => i).filter((i) => items[i]!.split === split);
   const judged = (hd: typeof HEAD | PersonalHead) => {
     const s = at.map((i) => sideScore(cache.get(items[i]!.text)!, hd));
     const r = rates(at.map((i) => items[i]!.side), at.map((i, k) => isSideTalk(items[i]!.text, s[k]!, items[i]!.scene, hd.threshold)));

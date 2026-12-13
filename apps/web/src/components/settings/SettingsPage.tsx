@@ -32,7 +32,7 @@ import { capabilityTab, resolveSettingsTab, searchSettings, type SettingsEntry, 
 
 // `group` names the run of the nav a section belongs to; a heading opens each
 // run. `desc` is the page's own line when it says more than `sub`.
-export const SECTIONS = [
+const SECTIONS = [
   { id: "general", label: "General", sub: "Look, how you talk, keys", desc: "Look, startup, how you talk and typing.", icon: Settings2, Comp: GeneralSettings },
   { id: "chat", label: "Chat", sub: "Who answers, history", desc: modeCopy("chat").tagline, icon: MessageSquare, Comp: ChatSettings, group: "Modes" },
   { id: "flow", label: "Flow", sub: "Trigger, who answers", desc: modeCopy("flow").tagline, icon: Waves, Comp: FlowSettings, group: "Modes" },

@@ -35,11 +35,11 @@ const CTX_BUDGETS = [Infinity, 9000, 5200, 2800];
  *  conservative encoder cost. Deliberately pessimistic — over-shrinking costs a
  *  little history, while over-sending loses the FRONT of the prompt (the system
  *  rules included) to Ollama's silent truncation. */
-export const IMAGE_TOKEN_COST = 1200;
+const IMAGE_TOKEN_COST = 1200;
 /** What a picture costs a blind model: no pixels are sent, only the ~1.2 KB
  *  of text Mirage/OCR reads out of it (~350 tokens). Charging the encoder
  *  cost for pictures that never ride as pictures starves a small window. */
-export const BLIND_IMAGE_TOKEN_COST = 350;
+const BLIND_IMAGE_TOKEN_COST = 350;
 export const estimateRequestTokens = (textChars: number, images = 0): number =>
   Math.ceil(textChars / 3.5) + images * IMAGE_TOKEN_COST;
 
@@ -50,7 +50,7 @@ const TOOLS_OFF_GUARD =
 
 /** The provider refused the frames: the model is text-only. Ollama says
  *  "image input is not supported"; others word it their own way. */
-export const blindModelError = (e: unknown): boolean =>
+const blindModelError = (e: unknown): boolean =>
   /image input is not supported|images? (?:are|is) not supported|does not support (?:images?|vision)|not a multimodal model/i.test(String((e as Error)?.message ?? e));
 
 /** The GPU backend died mid-turn (Ollama on Metal: "Compute error", command
@@ -102,7 +102,7 @@ export const hammingHex = (a: string, b: string): number | null => {
 /** Same scene, perceptually: frames carrying hashes compare by distance
  *  (≤6 of 64 bits — a cursor move or recompression), never by exact bytes.
  *  Hashless frames fall back to the byte-exact key. */
-export const PHASH_MAX_DISTANCE = 6;
+const PHASH_MAX_DISTANCE = 6;
 export const sameView = (a: readonly Frame[], b: readonly Frame[]): boolean => {
   const bySource = (fs: readonly Frame[]) => new Map(fs.filter((f) => f.phash).map((f) => [f.source ?? "camera", f.phash!]));
   const ma = bySource(a), mb = bySource(b);
@@ -123,7 +123,7 @@ export const asksAboutView = (text: string): boolean =>
 /** A turn about the shared screen specifically: with no screen frame, the
  *  camera is the wrong answer — describing the owner as "your screen" is how
  *  the two sources got confused in the first place. */
-export const asksAboutScreen = (text: string): boolean =>
+const asksAboutScreen = (text: string): boolean =>
   /\b(?:screen|shares?|shared|safari|browser|instagram|desktop|window|feed|post|page)\b/i.test(text);
 
 /** A turn about the owner's own image: he is checking himself, not the share. */
@@ -134,7 +134,7 @@ export type ViewSource = "screen" | "camera";
 /** Words that ask to SEE something, as opposed to ordinary sentences that
  *  merely contain "this" or "there". Used to decide when the model must be
  *  told that no view is being sent. */
-export const asksToSee = (text: string): boolean =>
+const asksToSee = (text: string): boolean =>
   /\b(see|seeing|look|looking|camera|screen|view|picture|photo|image|showing|describe|in front)\b/i.test(text);
 
 /** Talk about what could be seen someday ("she could pace to your heartbeat")
@@ -190,12 +190,12 @@ export const focusedSources = (text: string, shared: readonly ViewSource[]): Vie
  *  which of two JPEGs is the webcam from array order alone. */
 export const CAMERA_FRAME_LABEL = "This picture is the live webcam: the owner, in person, right now.";
 export const SCREEN_FRAME_LABEL = "This picture is the shared screen: what you and the owner are watching together.";
-export const ATTACHMENT_FRAME_LABEL = "This picture is an image attached to this message.";
+const ATTACHMENT_FRAME_LABEL = "This picture is an image attached to this message.";
 
 export const frameLabel = (frame: Frame): string =>
   frame.source === "screen" ? SCREEN_FRAME_LABEL : frame.source === "attachment" ? ATTACHMENT_FRAME_LABEL : CAMERA_FRAME_LABEL;
 
-export const labeledImages = (frames: readonly Frame[]): ImagePart[] =>
+const labeledImages = (frames: readonly Frame[]): ImagePart[] =>
   frames.map((f) => ({ data: f.data, mime: f.mime, label: frameLabel(f) }));
 
 /** Live pictures in wire order: webcam first, then the shared screen. Input
@@ -258,8 +258,6 @@ export const turnDeadlineMs = (): number => {
   const n = Number(process.env.ALICE_TURN_DEADLINE_MS?.trim());
   return Number.isFinite(n) && n >= 1000 ? n : 900_000;
 };
-const MAX_STEPS = 40;
-
 /** Said when the last, tool-free step still comes back without words. */
 export const OUT_OF_STEPS = "I couldn't quite finish that one. Want me to keep going?";
 
@@ -1056,7 +1054,6 @@ export class LiveTurnRunner {
           ? `${compactSystem.slice(0, m.index)}\n\n${coreGuidelines}${m[0]}`
           : `${compactSystem}\n\n${coreGuidelines}`;
       })();
-      let tightSystem = false;
       // Pictures kept this step when the window cannot carry them all: the
       // asked source wins, else the webcam (canonical order) stays.
       let viewImageCap = Infinity;
@@ -1141,7 +1138,6 @@ export class LiveTurnRunner {
           // shrunk here, before it is sent, instead of after a refusal that
           // never comes. Pictures and the newest exchange stay; old turns go.
           tightTools = false;
-          tightSystem = false;
           stepTools = toolDefs;
           viewImageCap = Infinity;
           if (ctxLevel === 0 && turnWindow > 0) {
@@ -1176,7 +1172,6 @@ export class LiveTurnRunner {
                 // for the core set, then (only when even the core cannot fit)
                 // the schemas, then a surplus picture. The stored system
                 // message and the stored view are untouched; one request only.
-                tightSystem = true;
                 msgs = [{ role: "system" as const, text: compactCoreSystem }, ...msgs.slice(1)];
                 const floorCompact = estTok(overhead + viewChars + size(floorMsgs()));
                 if (floorCompact > 0.85 * turnWindow) {

@@ -89,7 +89,7 @@ export function deleteLog() {
 let personal: { mtime: number; head: PersonalHead | null } = { mtime: -1, head: null };
 /** The user's head when it is for this model, passed its eval and has the
  *  right shape; else null, and the shipped head judges. */
-export function personalHead(): PersonalHead | null {
+function personalHead(): PersonalHead | null {
   let mtime = 0;
   try { mtime = statSync(HEAD_FILE).mtimeMs; } catch { return null; }
   if (mtime === personal.mtime) return personal.head;

@@ -12,3 +12,6 @@ typst = "0.15.1"
 typst-kit = { version = "0.15.1", features = ["embedded-fonts", "scan-fonts"] }
 typst-layout = "0.15.1"
 typst-pdf = "0.15.1"
+
+[lints.rust]
+warnings = "deny"

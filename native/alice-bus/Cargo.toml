@@ -22,3 +22,6 @@ alice-vision = { path = "../alice-vision" }
 [profile.release]
 lto = true
 strip = "symbols"
+
+[lints.rust]
+warnings = "deny"

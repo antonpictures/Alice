@@ -247,7 +247,7 @@ const useEngineJobs = create<Record<string, { pct?: number; error?: string } | u
 const setJob = (id: string, job?: { pct?: number; error?: string }) => useEngineJobs.setState({ [id]: job });
 const downloadAborts = new Map<string, AbortController>();
 
-export async function downloadEngine(e: NativeEngineStatus, qc: QueryClient) {
+async function downloadEngine(e: NativeEngineStatus, qc: QueryClient) {
   const abort = new AbortController();
   downloadAborts.set(e.id, abort);
   setJob(e.id, { pct: 0 });
@@ -853,7 +853,7 @@ export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
 }
 
 /** The download a switch notice or the call lobby asks for, sharing the stage rows' job store. */
-export function NoticeDownload({ id }: { id: string }) {
+function NoticeDownload({ id }: { id: string }) {
   const qc = useQueryClient();
   const { data } = useNativeEngines();
   const job = useEngineJobs((s) => s[id]);

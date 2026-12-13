@@ -16,7 +16,7 @@ import { log } from "../log.js";
 // nothing said is lost to a slow or failing brain.
 
 /** Where the words land: what the field already holds before the cursor, and the last dictations typed there. */
-export interface RewriteContext { before?: string; recent?: string[] }
+interface RewriteContext { before?: string; recent?: string[] }
 
 export type RewriteAsk =
   | { kind: "polish"; text: string; tone: DictateTone; context?: RewriteContext }

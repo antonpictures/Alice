@@ -2,7 +2,6 @@
 //! tests them per streamed chunk. `fancy-regex` because the TS originals use
 //! backreferences JS allows and the `regex` crate does not (collapseRepeat).
 
-use std::sync::OnceLock;
 
 pub type Rx = fancy_regex::Regex;
 
