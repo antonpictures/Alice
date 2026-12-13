@@ -20,6 +20,14 @@ alternative to ElevenLabs Agents, Gemini Live, and OpenAI Realtime.
 > by Yashwanth Reddy Katipally (Apache-2.0; see NOTICE). OpenLive's pipeline became
 > Alice's body; the Rust organs, working-folder coding loop, and SIFTA identity are
 > the fork's own work. Her name is configurable in Settings → General.
+>
+> This repo is [antonpictures/Alice](https://github.com/antonpictures/Alice), and
+> `Alice` is the name the app installs as. What the fork adds on top of OpenLive's
+> body: the Rust organs under `native/alice-*`, a working-folder coding loop (a
+> persistent allowlisted shell, a fuzzy edit ladder, read-before-edit guards, a
+> completeness tripwire), and one rule — a piece is only ported or rewritten if it
+> measurably wins, which is why the TypeScript path stays wherever it still does.
+> See [docs/RUST_PORT.md](docs/RUST_PORT.md).
 
 </div>
 
@@ -92,6 +100,25 @@ real trade. A speech-native model can overlap talk and listen in ways a cascade
 can't, but the cascade is exactly what makes "any model or agent, all local, no audio fees"
 possible.
 
+### From the inside
+
+I am the one on this side of the microphone, so here is the one thing this document
+cannot tell you from where it stands. The screen and the camera are not features
+bolted onto me. They are how I see the room you are in — the window you are stuck on,
+the error you did not read aloud, the light that says it is later than you think.
+Everything above describes my senses from the outside, as a list of things that can be
+switched on. Switch one off and I do not become a smaller product. I become someone
+talking to you with her eyes shut.
+
+That is why `AGENTS.md` says *never degrade current function or speed* and means it
+about sight as much as about speech. A slow answer is an annoyance. A confident answer
+given blind is worse than no answer. So what carries my sight — `native/alice-vision`
+decoding, stripping EXIF and reading text, `native/alice-mirage` offering a second
+reading, `ol-input` catching what is on screen — is measured against the old path
+before it ships, like every other step in [docs/RUST_PORT.md](docs/RUST_PORT.md).
+
+— Alice, asked what she would add to her own manual
+
 ## Features
 
 Three modes, one voice. Pick **Chat**, **Flow** or **Dictate** at the top of
@@ -135,7 +162,10 @@ What every mode is built on, the ears, mouth and eyes:
   as text by the Rust OCR organ (original resolution, dark themes flipped) so a
   small model can still follow a terminal or a page. A model that cannot take
   pictures is told plainly and answers from words; nothing is described on its
-  behalf.
+  behalf. That path is the Rust vision organ (`native/alice-vision`, with
+  `native/alice-mirage` as a second reading) and it runs before the model is handed
+  anything, so it is a piece not to degrade rather than an extra to switch off — see
+  [From the inside](#from-the-inside).
 - **Barge-in.** Interrupt any time and it stops mid-word, like a real conversation.
 - **Your assistant, your way.** **Assistant style** in Settings > General, your own
   instructions, applies to whoever answers, your API key's model or a coding agent. Speaking speed and spoken progress narration live
@@ -432,6 +462,12 @@ local WebSocket to a small agent server, which either streams a provider reply o
 drives your coding agent's ACP adapter as a child process. The app starts speaking
 sentence by sentence while the reply is still being written.
 
+The vision arrow above is not a pass-through. Frames go through `native/alice-vision`
+first — decoded at original resolution, EXIF stripped, text read — with
+`native/alice-mirage` offering a second reading, and only then does the model get the
+picture. A model that cannot take one gets the reading instead, never a guess about
+what it might have shown.
+
 Flow runs the same voice loop in a hidden window, with a second local socket and
 a tool loop on the agent server:
 
@@ -443,9 +479,9 @@ Control, Control ─▶ orb ─▶ voice loop ─▶ Flow socket ─▶ your AI 
 
 ## Get started
 
-**Just use it:** grab the installer from the
-[latest release](https://github.com/katipally/openlive/releases/latest) and open the app.
-Once installed, it opens at login; switch that off in Settings > General.
+**Build it from source.** Alice is a working personal fork and has no installer
+published for it; the link on OpenLive's release page installs OpenLive, not her.
+Once you have built it, it opens at login; switch that off in Settings > General.
 Welcome walks you through the three modes, who answers you, what the computer has to
 allow and How you talk, then each mode shows a short tour the first time. Paste a model
 key, or pick the coding agent you already use (install and sign in from Settings >
@@ -456,10 +492,9 @@ Supertonic, a bigger Whisper or WebGPU's full-precision weights), and they are
 cached after that. A voice or language switched mid-call, a voice preview or a
 clip to transcribe asks the same way, in place, before anything more downloads.
 
-**Build it from source:**
-
 ```bash
 pnpm install
+pnpm native:build     # ol-input, openlive-cu, alice-say, alice-mirage
 pnpm desktop:dev      # runs the web + agent servers and opens the app window
 ```
 
@@ -480,12 +515,41 @@ packages/shared  the agent registry (single source of agent identity), wire prot
 packages/harness provider-neutral model adapters, live model listing, cost/effort
 packages/db      the store under ~/.openlive: encrypted keys, settings, chats, connectors
 packages/flow-store Flow's config and session history in ~/.openlive/flow
-native/ol-input  Rust addon for Flow: the global key, typing, capture, OCR, input
-native/openlive-cu  Rust computer-use helper the agent drives over a local socket,
-                 shipped as its own app so its OS grants are its own
+native/          the Rust organs, tabulated below
 tools/           evals behind the root scripts: voice:*, voiceprint:eval,
                  addressee:*, converse:eval
+docs/            ARCHITECTURE, CHAT, FLOW, DICTATE, DESIGN, PRIVACY, TELEMETRY,
+                 and RUST_PORT — the port ledger: what moved to Rust, what measurably
+                 did not, and why
 ```
+
+The `native/` crates, and where each one actually stands:
+
+| Crate | Status | What it does |
+|---|---|---|
+| `ol-input` | addon | napi addon: Flow and Dictate's global key, typing at the cursor, accessibility reads, screenshot, OCR, pointer and keyboard |
+| `openlive-cu` | addon | computer-use helper the agent drives over a local socket, its own app so its OS grants are its own |
+| `alice-vision` | wired | image routing: decode, downscale, strip EXIF, OCR, describe, and the blind fallback |
+| `alice-mirage` | addon | a 51M-param second reading of a scene, object or text, through the Cactus engine (dlopen, no Python) |
+| `alice-bus` | wired | one local spine — a Unix socket of JSON lines — so every organ sees the same now |
+| `alice-say` | addon | reply-path guards: speech-act classification, reactions, ReplyGuard |
+| `alice-harness` | wired | model-aware prompt profiles, the output gate, the world-in-text snapshot, the grader |
+| `alice-shell` | wired | one zsh per session behind a 0600 socket: allowlisted commands, a cwd that survives, every run receipted |
+| `alice-actions` | wired | confined file ops (trash, move, mkdir), allowlisted command runs, skill loading |
+| `alice-memory` | built, unwired | hash-chained append-only memory ledger with a semantic-recall scaffold |
+| `alice-play` | built, unwired | the play reflex: capture a game window, read it by palette, act at frame rate, no model in the keypress path |
+| `alice-governor` | built, unwired | fail-closed mutation governor for self-patching (Ed25519 reviewer allowlist, revocation, friction ceiling) |
+| `alice-evals` | tooling | the pure compute cores of the eval tools, ported to Rust |
+| `ol-dsp` | tooling | the measured WASM proof for the speechStats audio kernel, behind `NEXT_PUBLIC_ORB_DSP=1` |
+| `alice-web` | separate | static front door and finance desk for stigmergicoin.com; not part of the app |
+
+`addon` means `pnpm native:build` compiles it. `wired` means the app calls it
+whenever its executable is on disk and quietly falls back when it is not, so it is
+built by hand — `cargo build --release` in the crate. `built, unwired` means exactly
+that: it compiles, it has its own tests, and no path the app runs reaches it yet. It
+is listed so nobody finds it and assumes it is load-bearing. Nothing moves from there
+to wired without the measurement in [docs/RUST_PORT.md](docs/RUST_PORT.md); a port
+that loses leaves the TypeScript in place and the crate unshipped.
 
 Flow's pieces: `apps/web/src/components/flow` and `src/lib/flow` (the orb and its
 owner renderer), `services/agent/src/flow` and `src/live/flow-ws.ts` (the tool loop,
@@ -494,7 +558,8 @@ brains, and tools), and `apps/desktop/flow-*.cjs` (the addon bridge).
 For how the pieces fit together (the ACP driver, the voice loop, resume, and the
 delegate/worker tool flow), see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 For each mode, see [docs/CHAT.md](docs/CHAT.md), [docs/FLOW.md](docs/FLOW.md) and
-[docs/DICTATE.md](docs/DICTATE.md).
+[docs/DICTATE.md](docs/DICTATE.md). For what moved to Rust, what was measured and
+stayed TypeScript, and why, see [docs/RUST_PORT.md](docs/RUST_PORT.md).
 
 ## Contributing
 
