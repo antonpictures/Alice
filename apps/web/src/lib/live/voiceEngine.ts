@@ -1376,7 +1376,7 @@ export class VoiceEngine {
       // A streaming engine hands over the sentence in pieces; the chain still waits
       // for all of them, so sentences play in order while the next one synthesizes
       // under the current one's playback.
-      let samples = 0, rate = 24000, first = true, end = 0, pieces = 0;
+      let samples = 0, rate = 24000, first = true, end = 0, pieces = 0, wrote = false;
       try {
         for (const piece of speechPieces(said, v.lang)) {
           if (this.epoch !== epoch || abort.signal.aborted) break;
@@ -1418,7 +1418,19 @@ export class VoiceEngine {
             capturePart({ reply, chunk, piece: pieceNo, epoch, outOfBand, said: piece, spoken, askedAt, sampleRate, source,
               voice: { engine: v.engine, family: v.family, voice: v.voice, speed: v.speed, lang: v.lang } }, audio, played);
           }, abort.signal);
-          if (this.epoch !== epoch || !heard.length) continue;
+          if (this.epoch !== epoch || abort.signal.aborted) continue;
+          if (!heard.length) {
+            // Nothing was voiced for this piece (the synth failed or the engine
+            // hung). The words must not vanish with the audio: the transcript is
+            // filled FROM the voice, so without this the reply is generated,
+            // saved, and never seen or heard. One sentence, no audio.
+            if (!outOfBand) {
+              wrote = true;
+              this.spokenText += (this.spokenText ? " " : "") + piece;
+              this.h.onAgentText(piece, captionOnsets(piece, words, at));
+            }
+            continue;
+          }
           const key = voiceKey(v), old = this.paces.get(key), synth = (Date.now() - askedAt) / 1000 / piece.length, audio = (samples - before) / rate / piece.length;
           if (old) this.paces.set(key, { synth: old.synth + PACE_WEIGHT * (synth - old.synth), audio: old.audio + PACE_WEIGHT * (audio - old.audio) });
           else if (this.warmed.has(key)) this.paces.set(key, { synth, audio });
@@ -1437,7 +1449,7 @@ export class VoiceEngine {
           }
         }
         // No voice speaks the language: the words still reach the caption and transcript.
-        if (first && !outOfBand && this.epoch === epoch && !abort.signal.aborted) {
+        if (first && !wrote && !outOfBand && this.epoch === epoch && !abort.signal.aborted) {
           this.voicing = null;
           this.spokenText += (this.spokenText ? " " : "") + spoken;
           this.h.onAgentText(spoken, captionOnsets(spoken, words, at));
