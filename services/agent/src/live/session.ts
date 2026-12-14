@@ -222,6 +222,9 @@ export class LiveSession {
     this.toolSession = {
       owner: this.identity.id,
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
+      // The desktop app's overlay draws a marker where she points; a browser
+      // page has no screen of its own, so the tool says so instead.
+      ...(device && { annotate: (mark: { x: number; y: number; label?: string; ms?: number }) => this.bridge("annotate", JSON.stringify(mark)) }),
       openUrl: (url) => this.bridge("open_url", url),
       share: {
         showing: () => globalShareSources()[0] ?? null,
@@ -444,7 +447,7 @@ export class LiveSession {
 
   /** Ask the client to run an OS action (clipboard / open_url / the device) and
    *  await its result. On non-desktop clients the reply is instant ("not available"). */
-  private bridge(op: "clipboard_read" | "clipboard_write" | "open_url" | "flow_device", arg?: string, timeoutMs = BRIDGE_TIMEOUT_MS): Promise<string> {
+  private bridge(op: "clipboard_read" | "clipboard_write" | "open_url" | "flow_device" | "annotate", arg?: string, timeoutMs = BRIDGE_TIMEOUT_MS): Promise<string> {
     return new Promise((resolve) => {
       const reqId = randomUUID();
       const timer = setTimeout(() => {

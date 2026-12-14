@@ -125,6 +125,9 @@ export interface Session {
   emit?: Emit;
   /** Ask the person something a tool's server needs mid-call: a page to visit or a form. */
   elicit?: (req: ElicitationAsk) => Promise<ElicitationAnswer>;
+  /** Draw a marker on the person's screen (the desktop app's overlay). Omitted
+   *  where nothing can show it: a browser page has no screen of its own. */
+  annotate?: (mark: { x: number; y: number; label?: string; ms?: number }) => Promise<string>;
   /** The call's roster, where a tool may invite the cast. Present on calls only. */
   callRoster?: CallRoster;
   /** Whose data a tool reads and writes (chats, memory). Omitted: the machine owner. */

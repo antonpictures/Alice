@@ -275,6 +275,29 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
     },
   }, settleFor(spec)));
 
+  const pointAt: Tool<{ x: number; y: number; label?: string; seconds?: number }, null> = {
+    name: "point_at",
+    group: "computer",
+    readOnly: true,
+    description: "Draw a marker on the user's screen at a spot, with an optional short label, for a few seconds. Use it when showing is clearer than telling: circle the button to press, the field, the error. It changes nothing on the machine. Coordinates are in the same space as the last screenshot, like click.",
+    parameters: obj({
+      x: { type: "integer" }, y: { type: "integer" },
+      label: { type: "string", description: "A few words beside the marker (optional)" },
+      seconds: { type: "number", description: "How long to leave it up, 1-15 (optional, 4 by default)" },
+    }, ["x", "y"]),
+    promptGuidelines: ["`point_at` shows, it does not act: nothing is clicked. Take a screenshot first, then point at what you mean in that picture's coordinates."],
+    async execute(args, ctx) {
+      if (!ctx.annotate) return { content: [text("Showing a marker needs the desktop app, and this session has no screen of its own.")], details: null };
+      const p = await toScreen(args.x, args.y);
+      const out = await ctx.annotate({
+        x: p.x, y: p.y,
+        ...(args.label && { label: String(args.label).slice(0, 60) }),
+        ...(args.seconds && { ms: Math.round(Math.min(15, Math.max(1, args.seconds)) * 1000) }),
+      });
+      return { content: [text(out)], details: null };
+    },
+  };
+
   const shell: Tool<{ command: string }, { code: number; stdout: string; stderr: string }> = {
     name: "shell",
     group: "shell",
@@ -289,7 +312,7 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
     },
   };
 
-  return [...perception, ...control, shell].filter((t) => !opts.omit?.has(t.name));
+  return [...perception, ...control, pointAt, shell].filter((t) => !opts.omit?.has(t.name));
 }
 
 // ── the control table ───────────────────────────────────────────────────────

@@ -858,6 +858,34 @@ function createMainWindow() {
   for (const ev of ["show", "hide", "minimize", "restore"]) mainWin.on(ev, tellShown);
 }
 
+// ── the annotate overlay ─────────────────────────────────────────────────────
+// A marker over whatever is on screen (the agent's `point_at`): a transparent,
+// click-through window on the display holding the point, never taking focus or
+// a click. One window, reused; the page draws each mark and clears it itself.
+let annotateWin = null;
+function annotateWindow(bounds) {
+  if (annotateWin && !annotateWin.isDestroyed()) {
+    annotateWin.setBounds(bounds);
+    return annotateWin;
+  }
+  const win = new BrowserWindow({
+    ...bounds, show: false, frame: false, resizable: false, skipTaskbar: true,
+    transparent: true, backgroundColor: "#00000000", hasShadow: false,
+    focusable: false, enableLargerThanScreen: true,
+    ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+  });
+  win.setAlwaysOnTop(true, "screen-saver", 1);
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  // Clicks and typing go straight through to the app underneath.
+  win.setIgnoreMouseEvents(true, { forward: true });
+  win.loadURL(`${WEB_URL}/annotate`);
+  win.once("ready-to-show", () => win.showInactive());
+  win.on("closed", () => { annotateWin = null; });
+  annotateWin = win;
+  return win;
+}
+
 /** The floating orb window: chromeless, transparent, always on top, on every
  *  Space, and never taking focus from the app underneath. Nothing in it takes
  *  typing, so no platform needs it focusable. */
@@ -1697,6 +1725,24 @@ function wireBridgeIpc() {
         try { new URL(u); } catch { return `"${arg}" isn't a valid URL.`; }
         await shell.openExternal(u);
         return `Opened ${u} in the browser.`;
+      }
+      // A marker on screen (point_at): a click-through overlay on the display
+      // that holds the point, drawn by /annotate and cleared on its own.
+      if (op === "annotate") {
+        let mark;
+        try { mark = JSON.parse(String(arg ?? "{}")); } catch { return "That marker made no sense."; }
+        const x = Number(mark?.x), y = Number(mark?.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return "That marker made no sense.";
+        const d = screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) });
+        const win = annotateWindow(d.bounds);
+        const local = {
+          x: x - d.bounds.x, y: y - d.bounds.y,
+          ...(typeof mark.label === "string" && mark.label && { label: String(mark.label).slice(0, 60) }),
+          ...(Number.isFinite(mark.ms) && { ms: Math.min(15000, Math.max(1000, Number(mark.ms))) }),
+        };
+        const send = () => { if (annotateWin && !annotateWin.isDestroyed()) annotateWin.webContents.send("openlive:annotate-mark", local); };
+        if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send); else send();
+        return "Marked it on your screen.";
       }
       // Tool-card file locations: reveal in Finder/Explorer, or open with the
       // OS default app. Paths come from the agent's (model-driven) tool calls —

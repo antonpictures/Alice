@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld("openlive", {
   // OS bridge for agent tools. op: "clipboard_read" | "clipboard_write" | "open_url" | "open_home".
   // Resolves to a short result string the agent speaks back.
   bridge: (op, arg) => ipcRenderer.invoke("openlive:bridge", { op, arg }),
+  // The annotate overlay (the agent's point_at): each mark arrives here, and
+  // the page draws it over whatever is on screen, then clears it itself.
+  annotate: { onMark: (cb) => listen("openlive:annotate-mark", cb) },
   // Screen Recording (macOS TCC): read why getDisplayMedia failed and, on
   // request, open the exact System Settings pane. All calls are optional so the
   // browser dev build keeps working without the desktop shell.

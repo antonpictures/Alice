@@ -117,7 +117,7 @@ export const liveServerMsgSchema = z.discriminatedUnion("t", [
   // reply says how it went. Chat never sends the first three or `flow_dictate`; it sends `flow_device` too when the client
   // connected with `device=1`, the desktop app. `turn`, like on permission and elicitation, is the
   // reply's number, so a cancelled turn's late ask never reaches the next turn.
-  z.object({ t: z.literal("tool_bridge"), reqId: z.string(), op: z.enum(["clipboard_read", "clipboard_write", "open_url", "flow_insert", "flow_insert_end", "flow_context", "flow_device", "flow_dictate"]), arg: z.string().optional(), turn: turnIdSchema.optional() }),
+  z.object({ t: z.literal("tool_bridge"), reqId: z.string(), op: z.enum(["clipboard_read", "clipboard_write", "open_url", "flow_insert", "flow_insert_end", "flow_context", "flow_device", "flow_dictate", "annotate"]), arg: z.string().optional(), turn: turnIdSchema.optional() }),
   // A bound coding agent (Claude Code / Codex / Cursor) wants permission to do
   // something (run a command, edit files). The client speaks the question and shows
   // approve/deny chips; the answer comes back as permission_response.
