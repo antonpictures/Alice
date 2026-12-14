@@ -9,6 +9,11 @@ import { useEffect, useRef } from "react";
 
 type Mark = { x: number; y: number; label?: string; ms?: number; at?: number };
 
+// The overlay draws on a canvas, where a token is read from the page's own
+// custom properties rather than a class: same colours, one source.
+const cssToken = (name: string, fallback: string): string =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
 export default function AnnotatePage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const marks = useRef<Mark[]>([]);
@@ -23,6 +28,9 @@ export default function AnnotatePage() {
     const paint = (now: number) => {
       const ctx = cv.getContext("2d")!;
       const dpr = devicePixelRatio || 1;
+      const ring = cssToken("--success", "green");
+      const ink = cssToken("--background", "black");
+      const words = cssToken("--foreground", "white");
       ctx.clearRect(0, 0, cv.width, cv.height);
       marks.current = marks.current.filter((m) => now < (m.at ?? now) + (m.ms ?? 4000));
       let busy = false;
@@ -36,20 +44,24 @@ export default function AnnotatePage() {
         ctx.globalAlpha = Math.max(0, alpha);
         // A soft halo so the ring reads on any background, then the ring.
         const glow = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
-        glow.addColorStop(0, "rgba(74,222,128,0.18)");
-        glow.addColorStop(1, "rgba(74,222,128,0)");
+        glow.addColorStop(0, ring);
+        glow.addColorStop(1, "transparent");
+        ctx.globalAlpha = Math.max(0, alpha) * 0.18;
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#4ade80";
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.strokeStyle = ring;
         ctx.lineWidth = 2.5 * dpr;
         ctx.beginPath(); ctx.arc(x, y, r * 0.75, 0, Math.PI * 2); ctx.stroke();
         if (m.label) {
           ctx.font = `${13 * dpr}px system-ui, -apple-system, sans-serif`;
           const w = ctx.measureText(m.label).width;
           const bx = x + r * 0.55, by = y - r * 0.55;
-          ctx.fillStyle = "rgba(9,12,10,0.88)";
+          ctx.globalAlpha = Math.max(0, alpha) * 0.9;
+          ctx.fillStyle = ink;
           ctx.beginPath(); ctx.roundRect(bx, by - 9 * dpr, w + 14 * dpr, 20 * dpr, 5 * dpr); ctx.fill();
-          ctx.fillStyle = "#e8f5ec";
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = words;
           ctx.fillText(m.label, bx + 7 * dpr, by + 5 * dpr);
         }
       }

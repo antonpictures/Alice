@@ -227,7 +227,7 @@ export function InCall(props: InCallProps) {
               (and Add) above, the controls below. */}
           <div data-tour="controls" role="toolbar" aria-label="Call controls"
             className="flex max-w-full flex-col items-center gap-1.5 rounded-xl border border-hairline p-1.5 shadow-pop surface-float">
-            <ParticipantsBar variant="dock" />
+            <ParticipantsBar />
             <div className="flex max-w-full items-center gap-1.5">
             {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
             {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}

@@ -18,7 +18,7 @@ import { Button, Tooltip, menuItem, menuLabel, menuPanel, useMenu } from "@/comp
  *  has loaded (a slow or failed fetch must never make the row vanish). */
 type BarPerson = { id: string; name: string; desk: string; portrait?: string };
 
-export function ParticipantsBar({ variant = "hero" }: { variant?: "hero" | "dock" }) {
+export function ParticipantsBar() {
   const { cast, castEnabled, participants, activeSpeaker, boundAgent, assistantName } = useLiveStore(useShallow((s) => ({
     cast: s.cast, castEnabled: s.castEnabled, participants: s.participants, activeSpeaker: s.activeSpeaker, boundAgent: s.boundAgent, assistantName: s.assistantName,
   })));
@@ -46,16 +46,14 @@ export function ParticipantsBar({ variant = "hero" }: { variant?: "hero" | "dock
   };
   const remove = (id: string) => apply(removeParticipant(participants, id));
   const add = (id: string) => { apply(addParticipant(participants, id)); requestClose(); };
-  const dock = variant === "dock";
 
   return (
-    <div className={dock ? "relative flex items-center gap-1.5" : "relative mt-3 flex shrink-0 items-center justify-center gap-2"} ref={ref}>
+    <div className="relative flex items-center gap-1.5" ref={ref}>
       {onCall.map((c) => {
         const speaking = activeSpeaker === c.id;
         const chip = (
           <span className={cn(
             "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-label",
-            dock ? "" : "shadow-pop surface-float",
             speaking ? "border-foreground/40 font-medium text-foreground" : "border-hairline text-muted-foreground",
           )}>
             {c.portrait && <img src={c.portrait} alt="" aria-hidden className="size-4 shrink-0 rounded-full object-cover" draggable={false} />}
@@ -87,7 +85,7 @@ export function ParticipantsBar({ variant = "hero" }: { variant?: "hero" | "dock
             </Button>
           </Tooltip>
           {mounted && (
-            <div ref={menuRef} role="menu" aria-label="Characters" className={cn("absolute bottom-full z-overlay mb-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden", dock ? "left-0" : "left-1/2 -translate-x-1/2", menuPanel)}>
+            <div ref={menuRef} role="menu" aria-label="Characters" className={cn("absolute bottom-full left-0 z-overlay mb-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden", menuPanel)}>
               <div aria-hidden className={menuLabel}>Bring onto the call</div>
               {waiting.map((c) => (
                 <button key={c.id} type="button" role="menuitem" onClick={() => add(c.id)}
