@@ -26,10 +26,12 @@ export interface ChatMsg {
   text: string;   // user turns only
   wordsAt?: number[]; // a spoken user turn: each captionWords(text) word's onset, ms into its audio
   speaker?: string; // a spoken user turn with the voiceprint on: "you" or "other N"
+  speakerName?: string; // display name stamped at persist/speak time ("Ledger", your own Imperial Daily name)
   aside?: boolean; // heard, judged side talk and not sent (voiceEngine onSideTalk); never saved
   judged?: string; // a spoken user turn's side talk judgment id in the agent's log, when that is on
   notForYou?: boolean; // the user marked this spoken turn "Not for you" (side talk); not saved
   typed?: boolean; // sent from the composer rather than spoken
+  pasted?: boolean; // pasted into the composer, not written: content to work on, never their own words
   images?: string[]; // a typed turn's attached images, as data URLs; not saved
   parts: Part[];  // assistant turns only
   done: boolean;
@@ -95,15 +97,31 @@ export const chatStore = {
     return { judged: msgs[i]!.judged, last: !msgs.slice(i + 1).some((x) => x.role === "user" && !x.aside) };
   },
   // Commit a completed user turn and open a fresh assistant turn; returns its id.
-  liveUserTurn(chatId: string, text: string, wordsAt?: number[], speaker?: string, judged?: string, typed?: { images: string[] }): string {
+  liveUserTurn(chatId: string, text: string, wordsAt?: number[], speaker?: string, judged?: string, typed?: { images: string[] }, speakerName?: string, pasted?: boolean): string {
     const userId = nextId();
     const asstId = nextId();
     useChatState.getState()._set(chatId, (msgs) => [
       ...msgs,
-      { id: userId, role: "user", text, wordsAt, speaker, judged, ...(typed && { typed: true, images: typed.images }), parts: [], done: true },
+      { id: userId, role: "user", text, wordsAt, speaker, judged, ...(typed && { typed: true, images: typed.images }), ...(pasted && { pasted: true }), ...(speakerName && { speakerName }), parts: [], done: true },
       { id: asstId, role: "assistant", text: "", parts: [], done: false },
     ]);
     return asstId;
+  },
+  // Open an assistant turn with no user turn before it: server-initiated speech
+  // (a proactive remark) voices through the normal events but nothing ever
+  // committed a user turn, so without this the words have no message to print
+  // into — heard but never shown. Returns the new turn's id.
+  liveServerTurn(chatId: string): string {
+    const asstId = nextId();
+    useChatState.getState()._set(chatId, (msgs) => [
+      ...msgs,
+      { id: asstId, role: "assistant", text: "", parts: [], done: false },
+    ]);
+    return asstId;
+  },
+  /** Stamp who is answering the live assistant turn (speaker_changed). */
+  setSpeakerName(chatId: string, id: string, speakerName: string) {
+    patch(chatId, id, (m) => (m.speakerName === speakerName ? m : { ...m, speakerName }));
   },
   // Set the text of the CURRENT (trailing) spoken segment. A tool/reasoning part
   // "closes" the segment, so the next liveText starts a fresh text part after it —
@@ -160,14 +178,14 @@ export const chatStore = {
   },
   // Seed the transcript from saved messages (resuming a conversation), preserving
   // the order text and tools appeared in.
-  preload(chatId: string, messages: Array<{ id: string; role: string; content: Array<{ type: string; text?: string; wordsAt?: number[]; speaker?: string; typed?: boolean; tool?: string; call?: ToolCallState }> }>) {
+  preload(chatId: string, messages: Array<{ id: string; role: string; content: Array<{ type: string; text?: string; wordsAt?: number[]; speaker?: string; typed?: boolean; speakerName?: string; tool?: string; call?: ToolCallState }> }>) {
     const msgs: ChatMsg[] = [];
     for (const m of messages) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (m.role === "user") {
         const blocks = m.content.filter((b) => b.type === "text");
         const text = blocks.map((b) => b.text ?? "").join("").trim();
-        if (text) msgs.push({ id: m.id, role: "user", text, wordsAt: blocks.length === 1 ? blocks[0]!.wordsAt : undefined, speaker: blocks.length === 1 ? blocks[0]!.speaker : undefined, typed: blocks.some((b) => b.typed) || undefined, parts: [], done: true });
+        if (text) msgs.push({ id: m.id, role: "user", text, wordsAt: blocks.length === 1 ? blocks[0]!.wordsAt : undefined, speaker: blocks.length === 1 ? blocks[0]!.speaker : undefined, speakerName: blocks.find((b) => b.speakerName)?.speakerName, typed: blocks.some((b) => b.typed) || undefined, parts: [], done: true });
         continue;
       }
       const parts: Part[] = [];
@@ -182,7 +200,8 @@ export const chatStore = {
           parts.push({ kind: "acp_tool", call: b.call });
         }
       }
-      if (parts.length) msgs.push({ id: m.id, role: "assistant", text: "", parts, done: true });
+      const speakerName = m.content.find((b) => b.type === "text" && b.speakerName)?.speakerName;
+      if (parts.length) msgs.push({ id: m.id, role: "assistant", text: "", ...(speakerName && { speakerName }), parts, done: true });
     }
     useChatState.getState()._set(chatId, () => msgs);
   },
@@ -221,11 +240,33 @@ export function turnKey(text: string, typed: number | false): string {
  *  reply, seconds later). */
 const REPEAT_TURN_MS = 2000;
 
+/** Words of a turn key, punctuation stripped: STT interim and final transcripts
+ *  of one utterance differ by a word or a comma ("so time now they offer seat"
+ *  vs "it's so time now. they offer seat."), never by much. */
+const keyWords = (key: string): string[] =>
+  key.slice(key.indexOf(":") + 1).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean);
+
 /** True when `key` was already committed within the window: the engine (or a
  *  second one) delivered one utterance twice, so the copy must neither print
- *  nor send again. */
+ *  nor send again. Exact matches always count; near-matches count when one
+ *  transcript covers the other (interim vs final) or they share nearly all
+ *  their words — a real repeat minutes later, or a new sentence, still goes. */
 export function isRepeatTurn(prev: { key: string; at: number } | null, key: string, now: number): boolean {
-  return !!prev && prev.key === key && now - prev.at < REPEAT_TURN_MS;
+  if (!prev || now - prev.at >= REPEAT_TURN_MS) return false;
+  if (prev.key === key) return true;
+  const a = keyWords(prev.key), b = keyWords(key);
+  if (!a.length || !b.length) return false;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  // Interim vs final: the shorter is contained in the longer ("so time now
+  // they offer seat" inside "its so time now they offer seat").
+  if (short.length / long.length >= 0.6) {
+    const joined = ` ${long.join(" ")} `;
+    if (joined.includes(` ${short.join(" ")} `)) return true;
+  }
+  // One-word corrections ("all news" vs "old news"): nearly all words shared.
+  const inLong = new Set(long);
+  const shared = short.filter((w) => inLong.has(w)).length;
+  return shared / long.length >= 0.8 && short.length / long.length >= 0.6;
 }
 
 const EMPTY: ChatMsg[] = [];

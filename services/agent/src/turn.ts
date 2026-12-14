@@ -15,7 +15,7 @@ export const isCancelled = (text: string): boolean => text.endsWith(CANCELLED_NO
 
 /** A sentence the side talk check dropped and the user sent on by hand. */
 export const sentAside = (text: string): string =>
-  `[This was first taken for the user talking to someone else nearby, and they sent it on to you anyway. It may still be meant for another person: if it is nothing you can do, say so briefly, and never claim to have done it.]\n\n${text}`;
+  `[This was first taken for the user talking to someone else nearby, and they sent it on to you anyway. It may still be meant for another person: if it is nothing you can do, say so briefly, never claim to have done it, and never save it with \`remember\` unless they explicitly ask.]\n\n${text}`;
 
 /** Parse streamed tool-arg JSON; tolerate an empty/blank string. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

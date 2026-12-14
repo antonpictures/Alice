@@ -41,3 +41,14 @@ test("the reaction line rotates per chat and never repeats the one before it", (
   const other = nextReactionLine("chat-b", REACTION_LINES[1]!);
   expect(other).not.toBe(REACTION_LINES[1]);
 });
+
+test("a short tail only makes sense after its line", async () => {
+  const { isContinuation } = await import("./reaction.ts");
+  expect(isContinuation("today.")).toBe(true);
+  expect(isContinuation("in the morning")).toBe(true);
+  expect(isContinuation("right now")).toBe(true);
+  expect(isContinuation("what is the price of the Bitcoin?")).toBe(false);
+  expect(isContinuation("Hey Carlton, what is the price of the Bitcoin?")).toBe(false);
+  expect(isContinuation("today?")).toBe(false);      // a question stands alone
+  expect(isContinuation("today I want to talk")).toBe(false);
+});

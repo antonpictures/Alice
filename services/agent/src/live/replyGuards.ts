@@ -98,12 +98,28 @@ const DONE_SHAPE =
  *  of work instead of the work: with no tool behind it, it is a claim. */
 const ACTION_OFFER =
   /\bi can (?:certainly |definitely )?(?:build|create|write|make|delete|remove|open|save|send|schedule|move|rename|update)\b|\bi(?:'m| am) going to (?:build|create|write|make|put|place|name|delete|move|open|save)\b/i;
-export const claimsUnbackedAction = (said: string): boolean => ACTION_CLAIM.test(said) || DONE_SHAPE.test(said) || ACTION_OFFER.test(said);
+/** Roster claims only count as claims in a roster sentence — "I added him to
+ *  the call", "he's on the roster" — so "I'll add that to my notes" or "let me
+ *  put it another way" stays ordinary speech and never buys a second model
+ *  call for a retry. */
+const ROSTER_CONTEXT = /\b(?:call|roster|three-way|on the line|in the call)\b/i;
+const NOT_A_NAME = /^(?:I|Ill|Im|Id|Ive|A|An|The|Well|So|Okay|And|But|Yes|No|Sure|Alright|Got|Done|Right|Now|Hey|Oh|Ah|Hmm|Let|That|This|It|He|She|They|We|You|If|When|Then|Also|Maybe|Sorry|Thanks|Thank)$/;
+/** A roster sentence: about the call/roster, or naming someone (a capitalised
+ *  name). "I added him to the call" yes; "I'll add that to my notes" no. */
+const rosterScope = (s: string): boolean =>
+  ROSTER_CONTEXT.test(s) || s.split(/\s+/).some((w) => /^[A-Z][a-z]{2,}/.test(w.replace(/^[^A-Za-z]+/, "")) && !NOT_A_NAME.test(w.replace(/[^A-Za-z]/g, "")));
+const ROSTER_CLAIM =
+  /\b(?:i(?:'m| am|'ll| will|'ve| have)?|let me|he's|she's|they're|already|officially|is|are|was|were|has been|have been)\b[^.!?]{0,40}\b(?:add(?:ed|ing)?|brought|bring(?:ing)?|put(?:ting)?|invit(?:e|ed|ing)|joined|on the (?:call|roster)|in the (?:call|roster))\b|\b(?:joined|is on|is in) the (?:call|roster)\b/i;
+export const claimsUnbackedAction = (said: string): boolean =>
+  ACTION_CLAIM.test(said) || DONE_SHAPE.test(said) || ACTION_OFFER.test(said) || (rosterScope(said) && ROSTER_CLAIM.test(said));
 
 /** The user's turn reads as a request to do something (so a claim is expected to be backed). */
 const REQUEST_INTENT =
   /\b(?:delete|remove|create|make|write|open|save|send|schedule|update|rename|move|run|build|fix|install|download)\b/i;
-export const looksLikeRequest = (userText: string): boolean => REQUEST_INTENT.test(userText);
+/** A roster request: "bring Carlton on", "add him to the call", "kick Carlton off". */
+const ROSTER_REQUEST =
+  /\b(?:bring|add|put|invite|kick|summon)\s+(?:[A-Z][a-z]+|him|her|them)\b|\b(?:bring|add|put|invite|kick|summon)\b[^.!?]{0,30}\b(?:on|off|to|in)\s+(?:the\s+)?(?:call|roster|line)\b/i;
+export const looksLikeRequest = (userText: string): boolean => REQUEST_INTENT.test(userText) || ROSTER_REQUEST.test(userText);
 
 /** A concrete file-producing request: the retry note can name the tool and its shape. */
 const FILE_INTENT =
@@ -426,12 +442,20 @@ class TemplateTokenFilter {
 
 /** Strong plan markers for the mid-stream cut (mirrors the Rust
  *  `reasoning_cut_re`): a sentence starting with one, after real speech has
- *  begun, is the model switching into its scaffold. */
-const REASONING_CUT = /(?:^|[.!?\n]\s+)(here'?s a thinking|here is my thinking|thinking process|thought process|analyze the request|determine context|formulate a strategy|execute step|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|construct the output|the user (?:wants|asks|said|says|is asking))/i;
+ *  begun, is the model switching into its scaffold. Markdown dressing
+ *  ("**Thinking Process:**", "## Thinking") counts, and a bare "Thinking:"
+ *  only when it is a label — never the plain verb ("Thinking about it, I'd…"). */
+const REASONING_CUT = /(?:^|[.!?\n]\s+)[*_#>\s]{0,6}(here'?s a thinking|here is my thinking|thinking(?:\s+process\b|\s*[:：](?:\s|$|\*)|(?=\s*(?:\n|$)))|thought process|analyze the request|determine (?:context|the (?:output|response|action)|the information)|formulate|execute step|execution plan|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|final (?:output|response)(?:\s+generation)?\b|final polish|construct the output|identify the\b|recall constraints|refining\b|the user (?:wants|asks|said|says|is asking))/i;
 
 function reasoningCutAt(text: string): number {
   const m = REASONING_CUT.exec(text);
-  return m ? m.index + (m[0].length - m[1]!.length) : -1;
+  if (!m) return -1;
+  // Keep nothing of the marker's dressing ("## Thinking", "**Thinking
+  // Process:**"): walk back over markdown and spaces so the cut lands before
+  // them, never mid-decoration.
+  let idx = m.index + (m[0].length - m[1]!.length);
+  while (idx > 0 && /[*_#>\s]/.test(text[idx - 1]!)) idx--;
+  return idx;
 }
 
 export class ReplyGuard {
@@ -519,6 +543,7 @@ export class ReplyGuard {
       this.opts.openers.push(key);
       if (this.opts.openers.length > OPENERS_KEPT) this.opts.openers.splice(0, this.opts.openers.length - OPENERS_KEPT);
     }
+    this.recentSpoken.length = 0;
   }
 
   /** Everything actually emitted this turn. */
@@ -752,10 +777,22 @@ export class ReplyGuard {
     const sentence = this.secondPerson(full.slice(0, full.length - trail.length));
     // Carry the space to the next sentence so no reply ends with one.
     this.pending = trail;
+    // A model that prints its draft and then its answer says the same
+    // sentence twice, word for word. Real speech never repeats a whole
+    // sentence exactly, so a copy of one spoken moments ago is dropped.
+    const trimmed = sentence.trim();
+    if (trimmed.length > 12 && this.recentSpoken.some((s) => sameSentence(s, sentence))) {
+      return "";
+    }
+    this.recentSpoken.push(sentence);
+    if (this.recentSpoken.length > 6) this.recentSpoken.shift();
     this.sentences++;
     this.spoken += sentence;
     return sentence;
   }
+
+  /** The last few sentences spoken this turn, to drop an exact repeated copy. */
+  private recentSpoken: string[] = [];
 
   /** The camera is his eye on the person talking to us: when it is live, the
    *  man in the frame is "you". A turn asking who he is or how he looks is

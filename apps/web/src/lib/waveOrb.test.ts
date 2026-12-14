@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advancePhase, glassBody, lin, MARK_POSE, micGate, mixFrame, rainbowLinear, srgb, TARGETS, transitionTo, voiceBands, WAVE_ORB_RADIUS, WAVE_ORB_STATES } from "./waveOrb";
+import { advancePhase, drawPortrait, glassBody, lin, MARK_POSE, micGate, mixFrame, portraitCover, rainbowLinear, srgb, TARGETS, transitionTo, voiceBands, WAVE_ORB_RADIUS, WAVE_ORB_STATES } from "./waveOrb";
 
 describe("wave orb colour", () => {
   it("round-trips sRGB through linear light", () => {
@@ -195,5 +195,56 @@ describe("micGate", () => {
 
   it("gives an analyser that has not filled yet as silence", () => {
     expect(micGate()([0, 0, 0, 0, 0], 1 / 60)).toEqual([0, 0, 0, 0, 0]);
+  });
+});
+
+describe("portraitCover", () => {
+  it("fills the oval without stretching: the long side fits, the short side overflows", () => {
+    // Carlton's photo (703x956) into the oval at r=80: narrow side fits exactly.
+    const c = portraitCover(100, 100, 80 / 1.18, 80, 703, 956);
+    expect(c.dw).toBeCloseTo(2 * (80 / 1.18), 6);
+    expect(c.dh).toBeGreaterThan(160);
+    // Aspect preserved, centred.
+    expect(c.dw / c.dh).toBeCloseTo(703 / 956, 9);
+    expect(c.dx + c.dw / 2).toBeCloseTo(100, 9);
+    expect(c.dy + c.dh / 2).toBeCloseTo(100, 9);
+  });
+
+  it("a wide image fits by height instead", () => {
+    const c = portraitCover(0, 0, 50, 80, 400, 100);
+    expect(c.dh).toBeCloseTo(160, 6);
+    expect(c.dw).toBeGreaterThan(100);
+  });
+});
+
+describe("drawPortrait", () => {
+  const stubCtx = () => {
+    const calls: string[] = [];
+    const ctx = {
+      save: () => calls.push("save"), restore: () => calls.push("restore"),
+      beginPath: () => {}, clip: () => calls.push("clip"),
+      ellipse: (...a: number[]) => calls.push(`ellipse ${a[2].toFixed(2)}x${a[3].toFixed(2)}`),
+      drawImage: () => calls.push("draw"),
+      globalAlpha: 1,
+    };
+    let gco = "source-over";
+    Object.defineProperty(ctx, "globalCompositeOperation", {
+      get: () => gco, set: (v: string) => { gco = v; calls.push(`gco ${v}`); },
+    });
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, raw: ctx };
+  };
+
+  it("clips to the glass oval and honours the fade alpha", () => {
+    const { ctx, calls, raw } = stubCtx();
+    drawPortrait(ctx, 100, 100, 80, { naturalWidth: 703, naturalHeight: 956 } as unknown as CanvasImageSource, 0.5, null, 1.18);
+    expect(calls).toEqual(["save", "ellipse 67.80x80.00", "clip", "draw", "restore"]);
+    expect(raw.globalAlpha).toBeCloseTo(0.5, 9);
+  });
+
+  it("punches the cut-out mask from the photo, inside the same clip", () => {
+    const { ctx, calls } = stubCtx();
+    const img = { naturalWidth: 703, naturalHeight: 956 } as unknown as CanvasImageSource;
+    drawPortrait(ctx, 100, 100, 80, img, 1, img);
+    expect(calls).toEqual(["save", "ellipse 67.80x80.00", "clip", "draw", "gco destination-out", "draw", "gco source-over", "restore"]);
   });
 });

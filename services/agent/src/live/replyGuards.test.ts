@@ -387,3 +387,61 @@ test("a repetition runaway collapses to three and cuts at eight", async () => {
   expect(out2).toContain("Yes");
   expect(out2).toContain("Yes we can");
 });
+
+// The model leaked its "Thinking Process" as normal reply text (seen in the
+// app). The guard must never let it reach the transcript or the voice — in
+// any of the shapes it actually arrived in, and never cutting real speech.
+test("a leaked thinking block is never spoken, in every shape it arrives", () => {
+  const leaked = (text: string) => {
+    const g = new ReplyGuard({ openers: [], userText: "hi" });
+    return g.push(text) + g.endStep();
+  };
+  expect(leaked("Thinking Process:\n\nAnalyze the user's request: the user is asking about Bitcoin.\n\nYeah.")).not.toMatch(/Thinking|Analyze/);
+  expect(leaked("**Thinking Process:**\n\nAnalyze the request.\n\nYeah.")).not.toMatch(/Thinking|Analyze/);
+  expect(leaked("## Thinking\n\nAnalyze the request.\n\nYeah.")).not.toMatch(/Thinking|Analyze/);
+  expect(leaked("Thinking:\n\nActually the price is 46000.\n\nHere it is.")).not.toMatch(/Thinking|Actually/);
+  // Plain speech that happens to open with the verb is not a scaffold.
+  expect(leaked("Thinking about it, I think that works.")).toContain("Thinking about it");
+});
+
+// Leak batch 2: the same outline, new labels, sign-off headings, and the draft
+// printed twice. The addon is the live path, so run both: the TS guard here and
+// the Rust guard through the same seam the session uses.
+test("the later outline labels and sign-off headings never reach the voice", async () => {
+  const { createReplyGuard } = await import("./nativeSay.ts");
+  const shapes = [
+    "Execution plan:\n\nSay something in character.",
+    "Identify the request: George asks.\n\nDetermine the output.",
+    "## Thinking\n\nAnalyze the request.",
+    "Recall constraints: no visuals.\n\nFinal Polish: Sure thing.",
+  ];
+  for (const text of shapes) {
+    const g = createReplyGuard({ openers: [], userText: "hi", recentSentences: [], recentTexts: [], liveSources: [] });
+    expect((g.push(text) + g.endStep()).trim()).toBe("");
+  }
+  // A sign-off heading is the mark: the line after it is the answer.
+  const g = createReplyGuard({ openers: [], userText: "hi", recentSentences: [], recentTexts: [], liveSources: [] });
+  const said = g.push("Thinking Process:\n\nAnalyze the Request: x.\n\nFinal Output Generation:\n\nGot it. I won't describe what I don't see.") + g.endStep();
+  expect(said).not.toMatch(/Thinking|Analyze|Generation/);
+});
+
+test("a claimed roster change with no tool behind it is caught", async () => {
+  const { claimsUnbackedAction, looksLikeRequest } = await import("./replyGuards.ts");
+  for (const said of [
+    "So Carlton is officially brought on the call.",
+    "I already did add him to the roster!",
+    "He's on the call now.",
+    "Carlton joined the call.",
+    "I'll bring Carlton on.",
+    "I can add him to the call.",
+  ]) expect(claimsUnbackedAction(said), said).toBe(true);
+  // Ordinary talk about the call is not a claim, and "add"/"put" outside the
+  // roster must never buy a second model call.
+  expect(claimsUnbackedAction("Want me to bring anyone else on?")).toBe(false);
+  expect(claimsUnbackedAction("We're talking about Carlton.")).toBe(false);
+  expect(claimsUnbackedAction("I'll add that to my notes.")).toBe(false);
+  expect(claimsUnbackedAction("Let me put it another way.")).toBe(false);
+  expect(claimsUnbackedAction("I can bring that up later.")).toBe(false);
+  // The user asking for the roster change counts as the request it backs.
+  for (const asked of ["Bring Carlton on.", "add him to the call", "kick Carlton off the call"]) expect(looksLikeRequest(asked), asked).toBe(true);
+});

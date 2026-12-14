@@ -8,8 +8,8 @@
 //!                    [--author A] [--category C] [--tag a,b] [--license L] [--json]
 //!   alice-community install <name> [--dest DIR] [--dry-run]
 //!
-//! The catalog defaults to $ALICE_COMMUNITY_CATALOG, else the Alice repo's
-//! own community/catalog.json on raw.githubusercontent.com. Installs land in
+//! The catalog defaults to $ALICE_COMMUNITY_CATALOG, else
+//! https://stigmergicode.com/community/catalog.json. Installs land in
 //! Alice's skills folder ($OPENLIVE_SKILLS_DIR, else $OPENLIVE_HOME/skills,
 //! else ~/.openlive/skills) — the same folder the app reads user skills from.
 
@@ -21,8 +21,7 @@ use alice_community::{
     pack_entry, search, validate_skill_dir,
 };
 
-const DEFAULT_CATALOG_URL: &str =
-    "https://raw.githubusercontent.com/antonpictures/Alice/main/community/catalog.json";
+const DEFAULT_CATALOG_URL: &str = "https://stigmergicode.com/community/catalog.json";
 const CATALOG_CAP: usize = 4 * 1024 * 1024;
 
 #[derive(Default)]
@@ -36,6 +35,7 @@ struct Opts {
     repo: String,
     commit: String,
     path: String,
+    base_url: String,
     author: String,
     license: String,
     tags: Vec<String>,
@@ -47,7 +47,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
-        let mut take = |i: &mut usize| -> Result<String, String> {
+        let take = |i: &mut usize| -> Result<String, String> {
             *i += 1;
             args.get(*i).cloned().ok_or_else(|| format!("{a} needs a value"))
         };
@@ -72,6 +72,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
             "--repo" => o.repo = take(&mut i)?,
             "--commit" => o.commit = take(&mut i)?,
             "--path" => o.path = take(&mut i)?,
+            "--base-url" => o.base_url = take(&mut i)?,
             "--author" => o.author = take(&mut i)?,
             "--license" => o.license = take(&mut i)?,
             other if other.starts_with('-') => return Err(format!("unknown flag {other}")),
@@ -160,7 +161,9 @@ fn run() -> Result<(), String> {
                 println!("{}", serde_json::to_string_pretty(e).map_err(|err| err.to_string())?);
             } else {
                 print_entry(e);
-                if !e.repo.is_empty() {
+                if !e.base_url.is_empty() {
+                    println!("  hosted at {}", e.base_url);
+                } else if !e.repo.is_empty() {
                     println!("  repo {} @ {}", e.repo, e.commit);
                 }
                 if !e.path.is_empty() {
@@ -197,8 +200,8 @@ fn run() -> Result<(), String> {
         }
         "pack" => {
             let dir = o.positional.first().ok_or("pack needs a skill folder")?;
-            if o.repo.is_empty() || o.commit.is_empty() {
-                return Err("pack needs --repo owner/repo and --commit <full-sha>".into());
+            if o.base_url.is_empty() && (o.repo.is_empty() || o.commit.is_empty()) {
+                return Err("pack needs --repo owner/repo and --commit <full-sha>, or a --base-url to host the folder at".into());
             }
             let repo_path = if o.path.is_empty() {
                 Path::new(dir)
@@ -212,7 +215,7 @@ fn run() -> Result<(), String> {
             for w in &v.warnings {
                 eprintln!("warning: {w}");
             }
-            let e = pack_entry(Path::new(dir), &o.repo, &o.commit, &repo_path, &o.author, &o.category, &o.tags, &o.license)?;
+            let e = pack_entry(Path::new(dir), &o.repo, &o.commit, &repo_path, &o.base_url, &o.author, &o.category, &o.tags, &o.license)?;
             let problems = entry_problems(&e);
             if !problems.is_empty() {
                 return Err(format!("packed entry is invalid:\n  {}", problems.join("\n  ")));
@@ -262,7 +265,8 @@ fn usage_text() -> &'static str {
      alice-community list [query...] [--tag T] [--category C] [--json] [--catalog URL|PATH]\n\
      alice-community info <name> [--catalog URL|PATH]\n\
      alice-community validate <dir>\n\
-     alice-community pack <dir> --repo owner/repo --commit <sha> [--path skills/name] [--author A] [--category C] [--tag a,b] [--license L]\n\
+     alice-community pack <dir> --repo owner/repo --commit <sha> | --base-url https://host/skills/name\n\
+                      [--path skills/name] [--author A] [--category C] [--tag a,b] [--license L]\n\
      alice-community install <name> [--dest DIR] [--dry-run] [--json]\n"
 }
 

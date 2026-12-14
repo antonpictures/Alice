@@ -75,6 +75,39 @@ export function wrapEmitWithNarration(emit: Emit, signal: AbortSignal): Emit {
   };
 }
 
+/** How planning narration opens, for an agent that writes its reasoning as
+ *  ordinary reply text ("The user says "bring Carlton on" — likely a
+ *  character…"). Deliberately narrow: a natural opening line ("Let me take a
+ *  look", "Here's what I found") must still be spoken. */
+const PLANNING_OPEN: readonly RegExp[] = [
+  /^(?:the user|the owner)\b[^.!?\n]{0,60}\b(?:says|asks|wants|said|is asking|is reinforcing|has|just)\b/i,
+  /^(?:okay|ok|alright|hmm|well)?[,.!]?\s*(?:i see that|i need to|i should (?:check|look|analy[sz]e)|let me (?:search|check) for the tool)/i,
+  /^(?:considering|following instructions|being clear|thinking process|thought process|analy[sz]e the request|determine (?:context|the output|the response)|execution plan|initial draft|self[-\s]correction|final check)\b/i,
+];
+
+/** The opening is planning, not speech. Pure, so it is unit-tested. */
+export const opensAsPlanning = (head: string): boolean => {
+  const t = head.trimStart().replace(/^[*_#>\s]+/, "");
+  return PLANNING_OPEN.some((re) => re.test(t));
+};
+
+/** Drop paragraphs that repeat word for word (an agent printing the same
+ *  stretch twice). Only an exact repeat is removed, so real repetition
+ *  survives. */
+export function dedupeParagraphs(text: string): string {
+  const paras = text.split(/\n\s*\n/);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const p of paras) {
+    const key = p.trim();
+    if (!key) { out.push(p); continue; }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(p);
+  }
+  return out.join("\n\n");
+}
+
 /** The commentary gate. Speech should be the opening line + the final answer only —
  *  not the running play-by-play. So: before the first tool of the turn, reply text is
  *  spoken as it streams (a natural "let me take a look"); after the first tool, reply
@@ -83,30 +116,68 @@ export function wrapEmitWithNarration(emit: Emit, signal: AbortSignal): Emit {
  *  end (`flush()`) is the final answer, spoken. Agent-agnostic: it only reshapes the
  *  text stream, so it works the same for every coding agent and the built-in brain.
  *
+ *  The opening line is HELD until it can be classified: an agent's first paragraph
+ *  is often its plan ("The user says… Let me search for the tool"), which belongs in
+ *  the reasoning channel, never in the reply. Everything before the first tool then
+ *  follows that verdict.
+ *
  *  `flush()` is called by the session after the agent's turn resolves (a normal ACP
  *  turn's `done` is sent out-of-band, so the gate can't rely on seeing it). It no-ops
  *  after abort, so a barged-in turn never voices a stale buffered answer. */
 export function createCommentaryGate(inner: Emit, signal: AbortSignal): { emit: Emit; flush: () => Promise<void> } {
   let sawTool = false;
   let buf = "";
+  /** The unclassified opening, held until it is long enough to judge. */
+  let head = "";
+  let opening: "unknown" | "speech" | "planning" = "unknown";
   const flushBufAs = async (type: "reasoning_delta" | "text_delta") => {
-    const text = buf;
+    const text = type === "text_delta" ? dedupeParagraphs(buf) : buf;
     buf = "";
     if (text.trim() && !signal.aborted) await inner({ type, text } as SseEvent);
+  };
+  /** Decide the opening once; "hold" while it is still too short to tell. */
+  const judge = (force = false): "hold" | "speech" | "planning" => {
+    if (opening !== "unknown") return opening;
+    if (opensAsPlanning(head)) return "planning";
+    // A planning opener is short ("The user says"), so hold the first few
+    // words rather than speaking them and rewriting the reply afterwards.
+    if (!force && head.trim().length < 24 && !/[.!?\n]/.test(head)) return "hold";
+    return "speech";
+  };
+  const releaseHead = async () => {
+    const verdict = judge(true);
+    const text = head;
+    head = "";
+    if (verdict === "hold" || !text) return;
+    opening = verdict;
+    if (verdict === "planning") return;                  // dropped whole
+    await inner({ type: "text_delta", text } as SseEvent);
   };
   return {
     emit: async (e) => {
       if (e.type === "text_delta") {
-        if (!sawTool) return void (await inner(e)); // opening line — speak as it streams
-        buf += e.text;                              // mid/late reply — hold until classified
-        return;
+        if (sawTool) { buf += e.text; return; }          // mid/late reply — hold until classified
+        if (opening === "planning") return;              // the agent's plan — never voiced or saved
+        if (opening === "speech") return void (await inner(e));
+        head += e.text;
+        const verdict = judge();
+        if (verdict === "hold") return;
+        opening = verdict;
+        const held = head;
+        head = "";
+        if (verdict === "planning") return;              // dropped whole, like the built-in brain's leak
+        return void (await inner({ ...e, text: held } as SseEvent));
       }
       if (e.type === "tool_start" || e.type === "acp_tool_call") {
-        await flushBufAs("reasoning_delta"); // text before this tool was commentary
+        await releaseHead();                             // text before this tool was commentary
+        await flushBufAs("reasoning_delta");
         sawTool = true;
       }
       await inner(e);
     },
-    flush: () => flushBufAs("text_delta"), // whatever's left after the last tool = the answer
+    flush: async () => {
+      await releaseHead();
+      await flushBufAs("text_delta"); // whatever's left after the last tool = the answer
+    },
   };
 }

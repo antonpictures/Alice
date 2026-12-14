@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { sessionOwner } from "@/lib/sessionOwner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ async function forward(req: NextRequest, { params }: { params: Promise<{ path?: 
   try {
     const res = await fetch(`${AGENT}/memory${path.length ? `/${path.map(encodeURIComponent).join("/")}` : ""}${req.nextUrl.search}`, {
       method: req.method,
-      headers: { "content-type": "application/json", ...(SECRET ? { "x-openlive-secret": SECRET } : {}) },
+      headers: { "content-type": "application/json", ...(SECRET ? { "x-openlive-secret": SECRET } : {}), "x-openlive-owner": sessionOwner(req).id },
       body: read ? undefined : await req.text(),
       cache: "no-store",
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(8000)]),

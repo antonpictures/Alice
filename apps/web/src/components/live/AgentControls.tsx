@@ -17,6 +17,7 @@ import { AskLine } from "./AskLine";
 import { useUi } from "@/lib/uiStore";
 import { usePresence } from "@/lib/usePopIn";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { isHosted } from "@/lib/hosted";
 import { cn } from "@/lib/cn";
 import { Button, groupLabel, menuItem, menuPanel, MenuCheck, useMenu, pill, sidePanel } from "@/components/ui";
 
@@ -58,7 +59,8 @@ export function AgentSelect({ up = false, pending = false }: { up?: boolean; pen
   // The probe runs the person's login shell, so it waits for the menu to open.
   const { agents, missing, loaded } = useTalkTo(boundAgent, mounted);
   const choice = useApiModeChoice();
-  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : API_KEY;
+  const hosted = isHosted();
+  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? "In use: free, runs on SIFTA Datacenter" : API_KEY;
   const pick = (id: AgentId | null) => { if (activeChatId) setConversationBind(activeChatId, id); requestClose(); };
 
   return (

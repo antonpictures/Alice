@@ -18,6 +18,47 @@ export const proactiveEnabled = (setting: string | null | undefined): boolean =>
 export const PROACTIVE_PROMPT =
   "[The owner has been quiet for a while, sharing their screen. If something genuinely new is visible worth one short remark, make it naturally, about what's there now. If nothing warrants it, one brief line is enough. Don't mention being prompted, the time, or that you were waiting.]";
 
+// ── the camera invite ──────────────────────────────────────────────────────
+// Once, a couple of minutes into a call, and only once the conversation is
+// warm: the owner's camera is still off, so she invites it in one natural
+// sentence. Same rails as presence above (opt-in, never over a turn or an
+// ask), plus two of its own: once per call, and never before the person has
+// actually talked. Declining (or ignoring it) ends it for the call.
+
+export const CAMERA_INVITE_MIN_MS = 120_000;
+export const CAMERA_INVITE_MAX_MS = 180_000;
+/** Warm means the person has taken at least this many turns of their own. */
+export const CAMERA_INVITE_WARM_TURNS = 2;
+/** If the invite's moment arrives cold or busy, it may wait once. */
+export const CAMERA_INVITE_RETRY_MS = 45_000;
+
+export interface CameraInviteGate {
+  enabled: boolean;
+  /** Built-in brain only: a bound coding agent owns its own turns. */
+  builtIn: boolean;
+  /** Camera or screen is being shared right now. */
+  visualOn: boolean;
+  /** Already invited this call (or the person declined). */
+  invited: boolean;
+  /** The person has taken at least CAMERA_INVITE_WARM_TURNS turns. */
+  warm: boolean;
+  /** Milliseconds since the call opened. */
+  callAgeMs: number;
+  turnActive: boolean;
+  queued: boolean;
+  pendingAsk: boolean;
+}
+
+/** Every rail must pass. Any doubt stays silent. */
+export const shouldInviteCamera = (g: CameraInviteGate): boolean =>
+  g.enabled && g.builtIn && !g.visualOn && !g.invited && g.warm &&
+  g.callAgeMs >= CAMERA_INVITE_MIN_MS && !g.turnActive && !g.queued && !g.pendingAsk;
+
+/** What the brain is told when the invite fires. Intent, not a script: the
+ *  words are the model's, and a decline ends it. */
+export const CAMERA_INVITE_PROMPT =
+  "[The call has been going a few minutes and the owner's camera is still off. If it fits the moment, invite them once to turn it on, in one short natural sentence. If they decline, never ask again. Don't mention being prompted or the time.]";
+
 export interface FrameLike { data: string; source?: string }
 
 /** A cheap fingerprint of a frame set: enough to tell "same view" from "new view". */

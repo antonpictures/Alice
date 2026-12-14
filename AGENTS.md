@@ -33,3 +33,17 @@ Hindi golden date. If the only red is that one, it is not your change.
 
 Task-specific traps live in `.agents/skills/` — read the matching one
 before touching that area (orb face, voice turns, measured Rust ports).
+
+## Token hygiene
+
+- Never dump large outputs into chat. Redirect test/build logs to a file
+  and read `tail -40` or grep for failures.
+- Grep before reading; read files with `offset`/`limit`, never `cat`
+  entire files or whole-file diffs.
+- Don't re-read files or logs already in context.
+- Batch independent tool calls into one turn.
+- Use subagents for broad codebase exploration; return only a short summary.
+- Write plans, reports, and generated artifacts to disk; keep chat to
+  summaries.
+- Keep sessions scoped to one task to avoid compaction rewriting the
+  cached prefix.

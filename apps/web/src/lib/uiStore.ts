@@ -80,7 +80,10 @@ function restore(f: Fields): Partial<UiState> {
   if (mode) out.mode = mode;
   const sub = capabilityTab(typeof f.capabilitiesTab === "string" ? f.capabilitiesTab : null);
   if (sub) out.capabilitiesTab = sub;
-  if (typeof f.openChat === "string" && f.openChat && f.openChat.length <= 200) Object.assign(out, { activeChatId: f.openChat, liveOpen: true });
+  // No openChat restore: booting always starts on the home screen. Persisting
+  // a chat only remembers which conversation to call back, not whether the
+  // stage is open. (The lobby and the home both offer a call, so restoring the
+  // lobby was a second, duplicate front door.)
   const tab = resolveSettingsTab(typeof f.settings === "string" ? f.settings : null);
   if (tab) Object.assign(out, { settingsOpen: true, settingsTab: tab, settingsShown: tab, settingsOrigin: out.liveOpen ? "OpenLive" : MODE_LABEL[out.mode ?? "chat"] });
   // Sessions filter: OpenLive threads only, unless every session was asked for.

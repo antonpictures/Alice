@@ -23,27 +23,49 @@ const AGENT_HOST = "127.0.0.1";
 const AGENT_PORT = Number(process.env.AGENT_PORT || 8787);
 const AGENT_SECRET = process.env.OPENLIVE_AGENT_SECRET?.trim() || process.env.ALICE_AGENT_SECRET?.trim() || "";
 
-function sessionOk(cookieHeader) {
+const ALLOW_ANON = process.env.ALICE_ALLOW_ANON?.trim() === "1";
+
+/** Verify the alice_session cookie. Returns {id, name, kind} or null.
+ *  Mirrors apps/web/src/lib/authSession.ts — keep the two in step. */
+function verifySession(token, now = Date.now()) {
   const secret = process.env.ALICE_AUTH_SECRET?.trim() ?? "";
-  if (!secret) return false;
+  if (!secret || !token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  const body = `${parts[0]}.${parts[1]}`;
+  const want = Buffer.from(createHmac("sha256", secret).update(body).digest("base64url"));
+  const got = Buffer.from(parts[2]);
+  if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    if (typeof p.exp !== "number" || p.exp * 1000 <= now) return null;
+    if (typeof p.email === "string" && (p.kind === undefined || p.kind === "google")) {
+      return { id: typeof p.id === "string" && p.id ? p.id : p.email, name: typeof p.name === "string" && p.name ? p.name : p.email, kind: "google" };
+    }
+    if (p.kind === "anon" && typeof p.id === "string" && p.id.startsWith("anon-")) {
+      return { id: p.id, name: typeof p.name === "string" && p.name ? p.name : "Guest", kind: "anon" };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function sessionIdentity(cookieHeader) {
   let token = null;
   for (const part of (cookieHeader || "").split(";")) {
     const [k, ...rest] = part.trim().split("=");
     if (k === "alice_session") token = rest.join("=");
   }
-  if (!token) return false;
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== "v1") return false;
-  const body = `${parts[0]}.${parts[1]}`;
-  const want = Buffer.from(createHmac("sha256", secret).update(body).digest("base64url"));
-  const got = Buffer.from(parts[2]);
-  if (got.length !== want.length || !timingSafeEqual(got, want)) return false;
-  try {
-    const p = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-    return typeof p.exp === "number" && p.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
+  return verifySession(token);
+}
+
+/** The /live gate: hosted mode needs a session; anonymous sessions pass only
+ *  where the launcher allows them (ALICE_ALLOW_ANON=1, the public paper). */
+function liveAllowed(identity) {
+  if (!identity) return false;
+  if (identity.kind === "google") return true;
+  return identity.kind === "anon" && ALLOW_ANON;
 }
 
 const app = next({ dev: false, hostname, port });
@@ -69,7 +91,8 @@ server.on("upgrade", (req, socket, head) => {
     socket.destroy();
     return;
   }
-  if (HOSTED && !sessionOk(req.headers.cookie)) {
+  const identity = HOSTED ? sessionIdentity(req.headers.cookie) : { id: "local", name: "Owner", kind: "local" };
+  if (HOSTED && !liveAllowed(identity)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     socket.destroy();
     return;
@@ -85,6 +108,13 @@ server.on("upgrade", (req, socket, head) => {
     }
     lines.push(`Host: ${AGENT_HOST}:${AGENT_PORT}`);
     if (AGENT_SECRET) lines.push(`x-openlive-secret: ${AGENT_SECRET}`);
+    // Who is calling: the agent scopes chats + memory to the owner and
+    // restricts anon callers to the visitor tool set. Loopback-only, secret-gated.
+    if (identity && identity.id) {
+      lines.push(`x-openlive-owner: ${identity.id}`);
+      lines.push(`x-openlive-kind: ${identity.kind}`);
+      if (identity.name) lines.push(`x-openlive-name: ${encodeURIComponent(identity.name)}`);
+    }
     target.write(lines.join("\r\n") + "\r\n\r\n");
     if (head && head.length) target.write(head);
     target.pipe(socket);

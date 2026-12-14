@@ -33,6 +33,15 @@ app.use("*", async (c, next) => {
 
 app.get("/health", (c) => c.json({ ok: true }));
 
+// How full the paper is: live hosted calls right now and the concurrent cap.
+// The web paper serves the waiting line from this; direct sockets hit the same
+// cap in the upgrade handler.
+app.get("/presence", async (c) => {
+  const { liveCallCounts, callCap } = await import("./live/ws.js");
+  const counts = liveCallCounts();
+  return c.json({ anon: counts.anon, google: counts.google, active: counts.anon + counts.google, cap: callCap() });
+});
+
 // Voice Studio: cloned-voice model management, profiles, and synthesis.
 // Lazy import keeps sherpa-onnx (native addon) out of the boot path.
 const { voiceRoutes } = await import("./voice/routes.js");
@@ -73,6 +82,10 @@ const { skillTools } = await import("./skills/tools.js");
 registry.register(skillTools());
 app.route("/skills", skillRoutes);
 
+// Bundled characters (Alice + her desks): the cast a call can bring in.
+const { characterRoutes } = await import("./characters/routes.js");
+app.route("/characters", characterRoutes);
+
 // OpenLive's own tool groups, listed and switched from Settings.
 const { capabilityRoutes } = await import("./capabilities/routes.js");
 app.route("/capabilities", capabilityRoutes);
@@ -110,6 +123,21 @@ if (!isLoopback && !AGENT_SECRET) {
 }
 const server = serve({ fetch: app.fetch, port, hostname: host }) as unknown as Server;
 const wss = attachLiveWs(server); // live voice+vision on ws://…/live
+
+// Anonymous visitors are forgotten after 30 idle days: chats, published
+// files, their memory file, their quota. Google accounts and the machine
+// owner keep everything. Best-effort, off the boot path, never fatal.
+const RETENTION_DAYS = Number(process.env.ANON_RETENTION_DAYS ?? 30);
+setTimeout(() => {
+  void import("@companion/db").then(async ({ idleAnonOwners, forgetVisitor }) => {
+    try {
+      const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      for (const owner of idleAnonOwners(cutoff)) {
+        try { await forgetVisitor(owner); } catch (e) { log.warn("agent", `retention forgot ${owner}:`, e); }
+      }
+    } catch (e) { log.warn("agent", "retention pass failed:", e); }
+  }).catch(() => {});
+}, 30_000).unref?.();
 import("./memory/consolidate.js").then((m) => m.startConsolidator()).catch(() => {});
 console.log(`▸ OpenLive agent service listening on http://${host}:${port}`);
 

@@ -28,6 +28,7 @@ import { MCP_SERVER_NAME } from "../capabilities/mcp.js";
 import { disabledGroups } from "../capabilities/groups.js";
 import { localZone, nowLine } from "../reminders/time.js";
 import { AGENT_CANCELLED } from "../turn.js";
+import { readPictures } from "../tool-images.js";
 
 // Drive an external coding agent as the live brain over the Agent Client Protocol
 // (JSON-RPC over LOCAL stdio — "LSP for agents"). We spawn the agent's ACP adapter
@@ -57,6 +58,17 @@ function voiceCall(): string {
   const custom = customInstructions();
   if (!custom) return preambleText();
   return `${preambleText()}\n[How the user wants you to behave and speak, in their own words — follow within reason:\n${custom}]`;
+}
+
+/** What a blind agent (no image input) is told about a shared view. Mirage
+ *  text → the verbatim description rides along, so a free text-only model
+ *  still sees the screen instead of refusing it. Nothing readable → the
+ *  honest note stands, never a guessed description. Pure: unit-tested
+ *  without spawning an agent. */
+export function blindViewNote(sources: string, orderNote: string, mirageText: string): string {
+  return mirageText.trim()
+    ? `[The user is sharing their ${sources} — ${orderNote}. You can't view images directly, so the vision reader described what is on screen, verbatim: ${mirageText} Talk about that content naturally, with him, as what you're seeing together. If the description is unclear, say what's unclear rather than guessing.]`
+    : `[The user is sharing their ${sources}, but you can't view images here — and nothing readable came out of the picture, so it was not sent. Say plainly you can't see it, and ask them to describe what they're showing.]`;
 }
 
 /** A call's preamble once OpenLive's tools ride along, with what `remember` kept so
@@ -860,9 +872,19 @@ export class AcpAgent implements Agent {
     // Once per session, tell the agent it's in a spoken voice+vision call.
     if (!this.sentPreamble) { userText = `${this.preambleText()}\n\n${userText}`; this.sentPreamble = true; }
     if (sources) {
-      userText += this.supportsImages
-        ? `\n\n[The user is sharing their ${sources} right now — ${frameOrderNote(shownFrames)}. Each picture is labelled immediately before it: trust the label. Talk about what's actually there, naturally, with him.]`
-        : `\n\n[The user is sharing their ${sources}, but you can't view images here — ask them to describe what they're showing.]`;
+      if (this.supportsImages) {
+        userText += `\n\n[The user is sharing their ${sources} right now — ${frameOrderNote(shownFrames)}. Each picture is labelled immediately before it: trust the label. Talk about what's actually there, naturally, with him.]`;
+      } else {
+        // Mirage for a blind model (the Qwen4 scheme): the Rust vision organ
+        // reads the frames into words, so a free text-only agent still sees
+        // the shared view instead of refusing it. Nothing readable → the
+        // honest note stands, never a guessed description.
+        let mirageText = "";
+        try {
+          mirageText = await readPictures(shownFrames.map((f) => ({ data: f.data, mime: f.mime })), true);
+        } catch { mirageText = ""; }
+        userText += `\n\n${blindViewNote(sources, frameOrderNote(shownFrames), mirageText)}`;
+      }
     }
     const body = this.seedText + this.cutNote + this.toolsNote + userText;
     this.seedText = "";

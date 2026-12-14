@@ -169,6 +169,19 @@ export const liveServerMsgSchema = z.discriminatedUnion("t", [
   // A session/load replay just finished and its turns were persisted — the client
   // should refetch this chat's messages so the recovered transcript shows.
   z.object({ t: z.literal("reload_history") }),
+  // A multi-character call picked this turn's speaker: the character whose
+  // persona answered (the host's id when she did). Drives the participant
+  // chips' highlight and the reply's TTS voice; sent once per turn, before
+  // the reply streams. `voice` is the card's concrete TTS voice id, or
+  // absent for the user's own configured voice (host, or a card without one).
+  // `engine` names the engine that speaks it (a clone profile needs "clone"):
+  // the reply routes per-speaker, so a guest's own voice plays whatever the
+  // user's engine is.
+  z.object({ t: z.literal("speaker_changed"), id: z.string(), voice: z.string().optional(), engine: z.string().optional() }),
+  // The server changed the call roster (a character was brought on): the
+  // authoritative participant ids, host first. The mirror of the client's
+  // set_participants — drives the bar's chips without a reload.
+  z.object({ t: z.literal("participants_changed"), ids: z.array(z.string().max(40)).max(8) }),
   // Authoritative result of a bind: the agent + folder this session is ACTUALLY
   // using and whether the coding agent is running. Sent after every applyBind so
   // the client can reconcile its optimistic chips — a folder shown in the top bar
@@ -189,6 +202,30 @@ export type LiveServerMsg = z.infer<typeof liveServerMsgSchema>;
  *  Derived from the shared agent registry — the single source of agent identity. */
 export const AGENT_ID = z.enum(AGENT_IDS);
 export type AgentIdWire = z.infer<typeof AGENT_ID>;
+/** One bundled character as the picker shows it; `body` rides only on the
+ *  single-card fetch. Mirrors the agent's /characters REST surface. */
+export interface CharacterWire {
+  id: string;
+  name: string;
+  description: string;
+  desk: string;
+  voice: string;
+  /** Stock TTS voice id for the user's engine (a Kokoro id), or a clone
+   *  profile id when `ttsEngine` is "clone". */
+  ttsVoice?: string;
+  greeting: string;
+  /** Engine that speaks this card's voice (a clone profile needs "clone").
+   *  Absent: a stock voice id for the user's own engine. */
+  ttsEngine?: string;
+  /** A smile ladder for the portrait, soft → brightest: the orb picks the
+   *  frame the moment calls for. */
+  portraits?: string[];
+  /** Optional portrait shown in the orb while this character holds the floor
+   *  (a same-origin image URL, e.g. /portraits/carlton.png). Absent for the
+   *  host and anyone without a face yet — the drawn face shows instead. */
+  portrait?: string;
+  body?: string;
+}
 export type AgentOptionWire = { id: string; label: string; category: string; values: { id: string; name: string }[]; currentId: string | null };
 export type AgentCommandWire = { name: string; description: string; hint?: string };
 export type AgentMetaWire = { models: { id: string; name: string }[]; currentModelId: string | null; modes: { id: string; name: string }[]; currentModeId: string | null; options: AgentOptionWire[]; commands: AgentCommandWire[]; resumeAcrossRestart: boolean };
@@ -218,6 +255,9 @@ export const liveClientMsgSchema = z.discriminatedUnion("t", [
     aside: z.boolean().optional(),
     // Typed in the call's composer rather than spoken.
     typed: z.boolean().optional(),
+    // Pasted into the composer (a long multi-line block), not written by hand:
+    // content to work on, never the speaker's own words.
+    pasted: z.boolean().optional(),
     // Epoch ms when the client's own playback last ended (0/absent = unknown).
     // The server drops short transcripts landing right after it that match
     // recent speech — speaker echo ("yeah" heard back as "bye").
@@ -250,6 +290,10 @@ export const liveClientMsgSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("set_mode"), modeId: z.string() }),
   // Set any other ACP session config option (thought/reasoning level, …).
   z.object({ t: z.literal("set_option"), optionId: z.string(), valueId: z.string() }),
+  // Who is on this call (character ids, host first). The server keeps only
+  // ids it knows; an unnamed turn answers as the last addressed character.
+  // Built-in brain only — a bound coding agent keeps the whole call.
+  z.object({ t: z.literal("set_participants"), participants: z.array(z.string().max(40)).max(8) }),
   // A completed Flow utterance, with the metadata the desktop captured as the
   // user spoke it. Approval answers reuse `permission_response`.
   z.object({ t: z.literal("flow_text"), text: z.string(), context: flowContextSchema.optional(), lang: languageSchema.optional(), turn: turnIdSchema.optional(), wordsAt: z.array(z.number()).optional(), speaker: z.string().max(40).optional(), quiet: z.boolean().optional(), aside: z.boolean().optional() }),

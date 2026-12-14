@@ -14,6 +14,7 @@ import { LinkRow, useSettingsNav } from "./nav";
 import { AnswerSummary, useDefaultBrain } from "./WhoAnswers";
 import { HistorySection } from "./HistorySection";
 import { SharedSettings } from "./SharedSettings";
+import { CastSettings } from "./CastSettings";
 
 // The Chat tab, in the skeleton Flow's and Dictate's share. The project folder,
 // camera, screen and who answers one call are picked in Set up your call, per
@@ -39,6 +40,7 @@ export function ChatSettings() {
         </ListGroup>
       </Section>
       <SharedSettings id="set-chat-shared" speaks />
+      <CastSettings />
       <ChatHistory />
     </div>
   );

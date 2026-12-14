@@ -27,7 +27,7 @@ export interface LiveHandlers {
   onOpen?: () => void;
   onClose?: () => void;
   onReconnecting?: () => void;
-  onSse?: (e: SseEvent) => void;
+  onSse?: (e: SseEvent, turnless?: boolean) => void;
   /** A frame was requested from one share source; `undefined` means the old
    *  camera-first default (kept for clients that have not been updated). */
   onNeedFrame?: (reqId: string, source?: "camera" | "screen") => void;
@@ -43,6 +43,13 @@ export interface LiveHandlers {
   /** Authoritative bind echo: what agent + folder the server session is ACTUALLY
    *  using, and whether the coding agent is running. */
   onBoundState?: (agentId: AgentId | null, cwd: string, agentActive: boolean, healed?: boolean) => void;
+  /** A multi-character call routed this turn to another character, with its
+   *  concrete TTS voice id when the card names one the reply can speak — and
+   *  `engine` when it needs its own (a clone profile). */
+  onSpeaker?: (id: string, voice?: string, engine?: string) => void;
+  /** The server changed the call roster (a character was brought on): the
+   *  authoritative participant ids, host first. */
+  onParticipants?: (ids: string[]) => void;
   onError?: (message: string, code?: ErrorClass) => void;
   /** A timer or reminder went off, outside any turn. */
   onReminder?: (title: string, body: string) => void;
@@ -148,7 +155,7 @@ export class LiveClient {
       let m: any;
       try { m = JSON.parse(ev.data); } catch { return; }
       switch (m.t) {
-        case "sse": return this.current(m.turn) ? this.h.onSse?.(m.event) : undefined;
+        case "sse": return this.current(m.turn) ? this.h.onSse?.(m.event, m.turn === undefined) : undefined;
         case "need_frame": return this.h.onNeedFrame?.(m.reqId, m.source);
         // A cancelled turn's action is answered empty at once rather than run, so
         // the server is not left waiting out its timeout.
@@ -160,6 +167,8 @@ export class LiveClient {
         case "flow": return this.current(m.turn) ? this.h.onFlow?.(m.event) : undefined;
         case "agent_meta": return this.h.onAgentMeta?.(m);
         case "bound_state": return this.h.onBoundState?.(m.agentId, m.cwd, m.agentActive, m.healed === true);
+        case "speaker_changed": return this.h.onSpeaker?.(m.id, m.voice, m.engine);
+        case "participants_changed": return Array.isArray(m.ids) ? this.h.onParticipants?.(m.ids.filter((id: unknown) => typeof id === "string")) : undefined;
         case "reload_history": return this.h.onReloadHistory?.();
         case "error": return this.h.onError?.(m.message, m.code);
         case "reminder": return this.h.onReminder?.(m.title, m.body);
@@ -180,8 +189,8 @@ export class LiveClient {
     this.queue.push(s);
     if (this.queue.length > LiveClient.MAX_QUEUE) this.queue.shift();
   }
-  userText(text: string, frames?: { data: string; mime: string; source: "camera" | "screen" | "attachment"; phash?: string }[], wordsAt?: number[], speaker?: string, aside?: boolean, typed?: boolean, ownAudioEndedAt?: number) {
-    this.sendUserTurn({ t: "user_text", text, ...(frames && frames.length ? { frames } : {}), ...langField(), turn: ++this.turn, wordsAt, speaker, ...(aside ? { aside } : {}), ...(typed ? { typed } : {}), ...(ownAudioEndedAt ? { ownAudioEndedAt } : {}) });
+  userText(text: string, frames?: { data: string; mime: string; source: "camera" | "screen" | "attachment"; phash?: string }[], wordsAt?: number[], speaker?: string, aside?: boolean, typed?: boolean, ownAudioEndedAt?: number, pasted?: boolean) {
+    this.sendUserTurn({ t: "user_text", text, ...(frames && frames.length ? { frames } : {}), ...langField(), turn: ++this.turn, wordsAt, speaker, ...(aside ? { aside } : {}), ...(typed ? { typed } : {}), ...(ownAudioEndedAt ? { ownAudioEndedAt } : {}), ...(pasted ? { pasted } : {}) });
   }
   cancel(spoken?: string) { this.sendJson({ t: "cancel", ...(spoken !== undefined ? { spoken } : {}) }); }
   /** Interim words while the owner still speaks: warms server recall caches. */
@@ -196,6 +205,9 @@ export class LiveClient {
   /** Start a fresh Flow session on the next utterance. */
   flowNew() { this.sendJson({ t: "flow_new" }); }
   control(action: "camera_on" | "camera_off" | "screen_on" | "screen_off" | "end") { this.sendJson({ t: "control", action }); }
+  /** Who is on the call, by character id (host first). Ephemeral like control:
+   *  the picker re-sends on (re)connect, so a drop never strands a stale cast. */
+  setParticipants(participants: string[]) { this.sendJson({ t: "set_participants", participants }); }
   frameResponse(reqId: string, failed?: boolean) { this.sendJson({ t: "frame_response", reqId, ...(failed ? { failed } : {}) }); }
   toolBridgeResult(reqId: string, output: string) { this.sendJson({ t: "tool_bridge_result", reqId, output }); }
   /** Bind this conversation to a coding agent (null = provider brain) + project folder.

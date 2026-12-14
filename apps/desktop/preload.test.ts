@@ -157,3 +157,19 @@ describe("window.openlive.resetData", () => {
     expect(calls.invoke).toEqual([["openlive:reset-data"]]);
   });
 });
+
+describe("window.openlive.screen", () => {
+  it("lists sources and passes the pick for the next share, over their own channels", async () => {
+    const { api, calls } = load();
+    await api.screen.sources();
+    await api.screen.choose("screen:1");
+    await api.screen.status();
+    await api.screen.openSettings();
+    expect(calls.invoke).toEqual([
+      ["openlive:screen-sources"],
+      ["openlive:screen-source", "screen:1"],
+      ["openlive:screen-status"],
+      ["openlive:screen-settings"],
+    ]);
+  });
+});

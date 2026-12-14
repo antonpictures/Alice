@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-13T17:16:02Z",
+  "skills": [
+    {
+      "name": "computer-use",
+      "description": "Use before operating an app on the user's computer, such as clicking, filling a field, reading a window or moving through a website in their browser.",
+      "author": "Alice project",
+      "repo": "antonpictures/imperialdaily.com",
+      "path": "services/agent/skills/computer-use",
+      "commit": "26f2d3f42284cc436fee72c7a6109778f6ef2398",
+      "base_url": "https://stigmergicode.com/community/skills/computer-use",
+      "license": "Apache-2.0",
+      "category": "Desktop",
+      "tags": [
+        "computer-use",
+        "ui"
+      ],
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "4b39e00d0de2e3ea7bc07dc55d679d7c33aa70ddb32ffdb300f1ee11052fd1db",
+          "size": 5579
+        }
+      ]
+    },
+    {
+      "name": "connector-setup",
+      "description": "Use when the user wants to add, connect, sign in to or fix an MCP connector (a server that gives you tools for an app such as GitHub, Linear or Notion).",
+      "author": "Alice project",
+      "repo": "antonpictures/imperialdaily.com",
+      "path": "services/agent/skills/connector-setup",
+      "commit": "26f2d3f42284cc436fee72c7a6109778f6ef2398",
+      "base_url": "https://stigmergicode.com/community/skills/connector-setup",
+      "license": "Apache-2.0",
+      "category": "System",
+      "tags": [
+        "connectors",
+        "mcp"
+      ],
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "51c305dae302933d4215ea968eddce750bd4138f1dde35d008718d80e2bb512c",
+          "size": 3440
+        }
+      ]
+    },
+    {
+      "name": "research",
+      "description": "Use when the user asks you to research, compare, fact-check or find current information, and the answer should come with sources.",
+      "author": "Alice project",
+      "repo": "antonpictures/imperialdaily.com",
+      "path": "services/agent/skills/research",
+      "commit": "26f2d3f42284cc436fee72c7a6109778f6ef2398",
+      "base_url": "https://stigmergicode.com/community/skills/research",
+      "license": "Apache-2.0",
+      "category": "Productivity",
+      "tags": [
+        "research",
+        "sources"
+      ],
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "8a33d89dec5e48031e30e13081d14513ffb46d6e83670e4f2351f9475da1251a",
+          "size": 3306
+        }
+      ]
+    },
+    {
+      "name": "skill-creator",
+      "description": "Use when the user wants to teach you a workflow, save how they like something done, or make a new skill.",
+      "author": "Alice project",
+      "repo": "antonpictures/imperialdaily.com",
+      "path": "services/agent/skills/skill-creator",
+      "commit": "26f2d3f42284cc436fee72c7a6109778f6ef2398",
+      "base_url": "https://stigmergicode.com/community/skills/skill-creator",
+      "license": "Apache-2.0",
+      "category": "Developer Tools",
+      "tags": [
+        "skills",
+        "authoring"
+      ],
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "06d7568a4e16abe872307545de22f56f8c1acaf4efaf1220abc9b4df6ab1c94c",
+          "size": 2626
+        }
+      ]
+    }
+  ]
+}

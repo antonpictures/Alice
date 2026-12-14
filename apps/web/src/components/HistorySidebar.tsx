@@ -26,8 +26,14 @@ import { deferDelete, usePendingDeletes } from "@/lib/deferredDelete";
 
 type ResumeFn = (c: HistoryChat, cwd: string) => void;
 
+// The website is the paper, not the toolkit: its history holds calls.
+// Filter id stays "openlive" (logic + tests key on it); only the words change.
+const HOSTED_SITE = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
+const CALL_WORD = HOSTED_SITE ? "calls" : "conversations";
+const SITE_NAME = HOSTED_SITE ? "Imperial Daily" : "OpenLive";
+
 const SESSION_FILTERS: SegOption<"all" | "openlive">[] = [
-  { id: "openlive", label: "OpenLive", title: "Only conversations started here. Hides sessions from agents' own CLIs" },
+  { id: "openlive", label: SITE_NAME, title: `Only ${CALL_WORD} started here. Hides sessions from agents' own CLIs` },
   { id: "all", label: "All", title: "Every session, including ones created in the agents' own CLIs" },
 ];
 
@@ -195,7 +201,7 @@ export function HistorySidebar() {
             <div className="animate-fade-in flex flex-col items-center gap-1.5 px-6 py-12 text-center">
               <MessagesSquare className="mb-1 size-5 text-faint" aria-hidden />
               <p className="break-words text-body text-muted-strong">
-                {q ? <>Nothing matches &ldquo;{query.trim()}&rdquo;.</> : filter === "openlive" ? "No OpenLive conversations yet." : "Nothing yet."}
+                {q ? <>Nothing matches &ldquo;{query.trim()}&rdquo;.</> : filter === "openlive" ? `No ${SITE_NAME} ${CALL_WORD} yet.` : "Nothing yet."}
               </p>
               {!q && (
                 <p className="text-caption text-muted-foreground">
@@ -228,14 +234,14 @@ export function HistorySidebar() {
         </motion.div>
 
         <footer className="shrink-0 border-t border-border px-3 pb-3 pt-2">
-          <Button className="w-full" onClick={newChat}><Plus /> New conversation</Button>
+          <Button variant="call" className="w-full" onClick={newChat}><Plus /> New Call</Button>
         </footer>
       </motion.aside>
       )}
     </AnimatePresence>
 
       {open && <SpotlightTour id="history" steps={[
-        { target: "history-actions", title: "All your conversations", body: "Your OpenLive conversations, newest first. Search by title or folder. Switch to All to see sessions from agents' own CLIs; deleting an OpenLive conversation removes what it added to memory." },
+        { target: "history-actions", title: `All your ${CALL_WORD}`, body: `Your ${SITE_NAME} ${CALL_WORD}, newest first. Search by title or folder. Switch to All to see sessions from agents' own CLIs; deleting one removes what it added to memory.` },
       ]} />}
     </>
   );

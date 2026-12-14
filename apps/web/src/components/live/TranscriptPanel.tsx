@@ -5,7 +5,11 @@ import { AnimatePresence, motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertCircle, Brain, Check, ChevronRight, Copy, Download, Image as ImageIcon, Keyboard, ListTodo, Loader2, PanelRightClose, Rabbit } from "lucide-react";
+import { AlertCircle, Brain, Check, ChevronRight, ClipboardPaste, Copy, Download, Image as ImageIcon, Keyboard, ListTodo, Loader2, PanelRightClose, Pencil, Rabbit } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { cleanDisplayName } from "@companion/shared";
+import { api } from "@/lib/api";
+import { toast } from "@/lib/toast";
 import { useChat, type ChatMsg, type Part } from "@/lib/chatStore";
 import { usePresence } from "@/lib/usePopIn";
 import { useLiveStore } from "@/lib/live/liveStore";
@@ -14,7 +18,7 @@ import { cn } from "@/lib/cn";
 import { usePointerDrag } from "@/lib/usePointerDrag";
 import { formatDuration, segmentTurn, summarizeWork, type ToolPart } from "@/lib/live/timeline";
 import { useMotionTokens } from "@/lib/motion";
-import { Disclosure, Button, SidePanelHeader, sidePanel, Swap, Tooltip } from "@/components/ui";
+import { Disclosure, Button, Input, SidePanelHeader, sidePanel, Swap, Tooltip } from "@/components/ui";
 import { ToolGlyph } from "./ToolGlyph";
 import { ToolCallCard } from "./ToolCallCard";
 import { Composer, type ComposerHandle } from "./Composer";
@@ -30,8 +34,8 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
   overlay?: boolean;
 }) {
   const msgs = useChat(chatId);
-  const { userCaption, userPartial, todos, queue } = useLiveStore(useShallow((s) => ({
-    userCaption: s.userCaption, userPartial: s.userPartial, todos: s.todos, queue: s.typedQueue,
+  const { userCaption, userPartial, todos, queue, displayName } = useLiveStore(useShallow((s) => ({
+    userCaption: s.userCaption, userPartial: s.userPartial, todos: s.todos, queue: s.typedQueue, displayName: s.displayName,
   })));
   const scroller = useRef<HTMLDivElement>(null);
   const feed = useRef<HTMLDivElement>(null);
@@ -100,6 +104,7 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
         )}
         <Tooltip label="Hide activity" keys="T"><Button variant="ghost" icon size="sm" onClick={onClose} aria-label="Hide activity"><PanelRightClose /></Button></Tooltip>
       </SidePanelHeader>
+      <YourNameRow name={displayName} />
       {todos.length > 0 && <PlanCard todos={todos} />}
       <div className="relative min-h-0 flex-1">
         {/* overflow-anchor off: we pin to the bottom ourselves; browser scroll
@@ -114,7 +119,7 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
             ))}
             {userPartial && userCaption && (
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-xl rounded-br-md bg-accent-soft px-3 py-1.5 text-body italic text-muted-strong">{userCaption}</div>
+                <div className="max-w-[85%] rounded-xl rounded-br-md bg-accent-soft px-3 py-1.5 text-body italic text-muted-strong">{displayName && <span className="font-medium not-italic text-muted-foreground">{displayName}: </span>}{userCaption}</div>
               </div>
             )}
             <AnimatePresence initial={false}>
@@ -140,6 +145,52 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
       </div>
       <Composer ref={composer} onSent={toLatest} />
     </aside>
+  );
+}
+
+/** Who you are in this transcript: your name over your lines, renamable right
+ *  where the labels live. Saving writes the one `displayName` setting the
+ *  agent stamps turns with; blank never saves (a fresh guest number is
+ *  generated on the next call instead). */
+function YourNameRow({ name }: { name: string }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const shown = name || "Imperial Daily";
+  const save = () => {
+    setEditing(false);
+    const v = cleanDisplayName(draft);
+    if (!v || v === name) return;
+    useLiveStore.setState({ displayName: v });
+    if (process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted") {
+      // Per-visitor memory, never the shared setting (see /api/auth/name).
+      void fetch("/api/auth/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: v }) })
+        .catch(() => toast("Couldn’t save your name. Try again."));
+      return;
+    }
+    void api.updateSettings({ displayName: v })
+      .then((s) => qc.setQueryData(["settings"], s))
+      .catch(() => toast("Couldn’t save your name. Try again."));
+  };
+  if (editing) {
+    return (
+      <div className="flex shrink-0 items-center gap-2 px-5 pb-2">
+        <Input size="sm" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
+          placeholder="Your name" aria-label="Your name in the transcript" className="min-w-0 flex-1" />
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 items-center gap-1.5 px-5 pb-2 text-caption text-faint">
+      You’re <span className="font-medium text-muted-foreground">{shown}</span>
+      <Tooltip label="Rename yourself">
+        <button type="button" onClick={() => { setDraft(name); setEditing(true); }} aria-label="Rename yourself" className="grid size-6 place-items-center rounded-md transition hover:bg-foreground/10 hover:text-foreground">
+          <Pencil className="size-3.5" />
+        </button>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -199,13 +250,13 @@ const speakerName = (speaker?: string) => (speaker && speaker !== "you" ? speake
 function exportTranscript(msgs: ChatMsg[]) {
   const lines: string[] = [];
   for (const m of msgs) {
-    if (m.role === "user") { lines.push(`**${speakerName(m.speaker)}${m.aside ? " (taken as side talk, not sent)" : m.notForYou ? " (marked not for you)" : ""}:** ${m.text ?? ""}`, ""); continue; }
+    if (m.role === "user") { lines.push(`**${m.speakerName ?? speakerName(m.speaker)}${m.aside ? " (taken as side talk, not sent)" : m.notForYou ? " (marked not for you)" : ""}:** ${m.text ?? ""}`, ""); continue; }
     const body = m.parts.filter((p) => p.kind === "text").map((p) => (p as { text: string }).text).join("\n").trim();
     const tools = m.parts.filter((p): p is Extract<Part, { kind: "tool" } | { kind: "acp_tool" }> => p.kind === "tool" || p.kind === "acp_tool");
     if (tools.length) lines.push(tools.map((t) => t.kind === "tool"
       ? `> _${meta(t.tool).label}${t.summary ? `: ${t.summary}` : ""}_`
       : `> _${t.call.title}${t.call.status === "failed" ? " (failed)" : ""}_`).join("\n"), "");
-    if (body) lines.push(`**Assistant:** ${body}`, "");
+    if (body) lines.push(`**${m.speakerName ?? "Assistant"}:** ${body}`, "");
   }
   const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
   const a = document.createElement("a");
@@ -288,8 +339,9 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
             {msg.images.map((src, i) => <img key={i} src={src} alt={`Attached image ${i + 1}`} className="max-h-28 max-w-full rounded-lg object-cover shadow-xs" />)}
           </div>
         )}
-        <div className={cn("ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md px-3 py-1.5 text-body", other ? "bg-foreground/10 text-foreground" : "bg-accent-soft text-foreground")}>{msg.text}</div>
-        {msg.typed && <span className="flex items-center gap-1 text-micro text-faint"><Keyboard aria-hidden className="size-3" />Typed</span>}
+        <div className={cn("ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md px-3 py-1.5 text-body", other ? "bg-foreground/10 text-foreground" : "bg-accent-soft text-foreground")}>{!other && msg.speakerName && <span className="font-medium text-muted-foreground">{msg.speakerName}: </span>}{msg.text}</div>
+        {msg.typed && !msg.pasted && <span className="flex items-center gap-1 text-micro text-faint"><Keyboard aria-hidden className="size-3" />Typed</span>}
+        {msg.pasted && <span className="flex items-center gap-1 text-micro text-faint"><ClipboardPaste aria-hidden className="size-3" />Pasted</span>}
         {/* Only a turn with a logged judgment: the mark is a training label. */}
         {msg.judged && onNotForYou && (msg.notForYou
           ? <span className="text-micro text-faint">Marked not for you</span>
@@ -307,6 +359,7 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
     // ol-cv: off-screen messages skip layout/paint — the panel stays smooth on
     // long transcripts without a virtualization library.
     <div className={cn("ol-cv group/msg flex flex-col gap-beat", rise)}>
+      {msg.speakerName && <span className="text-label font-medium text-muted-foreground">{msg.speakerName}:</span>}
       {streaming && segs.length === 0 && <span className="arc-shimmer text-body font-medium">Thinking…</span>}
       {segs.map((seg, i) => {
         const live = streaming && i === segs.length - 1;
@@ -331,6 +384,13 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
 // it; a pending permission ask forces it open while live. Afterward it is
 // one line that says what it did and how long it took.
 const WorkBlock = memo(function WorkBlock({ parts, active, startedAt, endedAt }: { parts: Part[]; active: boolean; startedAt?: number; endedAt?: number }) {
+  // Her thinking is hidden on the website unless asked for (Settings →
+  // Assistant style): visitors get what she said, the work stays folded
+  // away entirely. Unset means shown everywhere else.
+  const { data: settingsData } = useQuery({ queryKey: ["settings"], queryFn: api.settings, staleTime: 60_000 });
+  const rec = (settingsData ?? {}) as Record<string, string>;
+  const showReasoning = rec.showReasoning !== undefined ? rec.showReasoning === "1" : process.env.NEXT_PUBLIC_PROFILE?.trim() !== "hosted";
+  const shown = showReasoning ? parts : parts.filter((p) => p.kind !== "reasoning");
   const [open, setOpen] = useState(false);
   // A pending permission targeting one of these calls must stay visible even
   // after the block auto-collapses — force it open while the ask is live.
@@ -343,7 +403,7 @@ const WorkBlock = memo(function WorkBlock({ parts, active, startedAt, endedAt }:
   const running = tools.find((t) => (t.kind === "tool" ? !t.done : t.call.status === "pending" || t.call.status === "in_progress"));
   const runningLabel = running?.kind === "tool" ? `${meta(running.tool).active}…`
     : running?.kind === "acp_tool" ? `${kindMeta(running.call.kind).active} ${running.call.title}…` : "Thinking…";
-  const hasReasoning = parts.some((p) => p.kind === "reasoning");
+  const hasReasoning = showReasoning && parts.some((p) => p.kind === "reasoning");
   const summary = summarizeWork(tools);
   const took = startedAt && endedAt ? formatDuration(endedAt - startedAt) : null;
 
@@ -366,8 +426,8 @@ const WorkBlock = memo(function WorkBlock({ parts, active, startedAt, endedAt }:
       </button>
       <Disclosure open={expanded}>
         <div className="ml-1.5 flex flex-col gap-1 border-l border-border py-1 pl-3.5">
-          {parts.map((p, i) =>
-            p.kind === "reasoning" ? <ReasoningRow key={i} text={p.text} live={active && i === parts.length - 1} />
+          {shown.map((p, i) =>
+            p.kind === "reasoning" ? <ReasoningRow key={i} text={p.text} live={active && i === shown.length - 1} />
               : p.kind === "tool" ? <ToolRow key={i} part={p} />
               : p.kind === "acp_tool" ? <ToolCallCard key={p.call.id} call={p.call} /> : null,
           )}
@@ -398,9 +458,29 @@ function ReasoningRow({ text, live }: { text: string; live: boolean }) {
 }
 
 /** A built-in tool: one line, the full summary a tap away when it is cut off. */
+/** A published file inside a tool result: the download card, never a URL
+ *  to read aloud. Matches the /api/files/<token> link publish_file writes. */
+function fileCard(detail: string | undefined): { url: string; name: string } | null {
+  if (!detail) return null;
+  const m = detail.match(/\/api\/files\/([0-9a-f]{32})/);
+  if (!m) return null;
+  const nm = detail.match(/"([^"\n]{1,120})"|'([^'\n]{1,120})'|([A-Za-z0-9][\w\-. ]{1,119}\.(?:txt|md|json|pdf|html|csv|png|jpe?g))/);
+  return { url: `/api/files/${m[1]}`, name: nm?.[1] ?? nm?.[2] ?? nm?.[3] ?? "file" };
+}
+
 function ToolRow({ part }: { part: Extract<Part, { kind: "tool" }> }) {
   const [full, setFull] = useState(false);
   const m = meta(part.tool);
+  const file = part.tool === "publish_file" ? fileCard(part.detail) : null;
+  if (file) {
+    return (
+      <a href={file.url} download className="animate-fade-in flex w-full min-w-0 items-center gap-2 rounded-xl border border-hairline bg-float px-3 py-2 text-left text-body transition hover:border-strong">
+        <Download aria-hidden className="size-4 shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
+        <span className="shrink-0 text-caption text-faint">Download</span>
+      </a>
+    );
+  }
   const failed = part.done && part.detail === "error";
   return (
     <button type="button" onClick={() => part.summary && setFull((v) => !v)} aria-expanded={part.summary ? full : undefined}

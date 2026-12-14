@@ -112,3 +112,14 @@ it("asks for the device in a desktop call, and never in Flow or on the web", () 
   }
   expect(urls.map((u) => new URL(u, "http://localhost").searchParams.get("device"))).toEqual(["1", null, null]);
 });
+
+it("carries the pasted flag on typed turns that came from a paste", () => {
+  const client = new LiveClient({} as never);
+  const sent: Record<string, unknown>[] = [];
+  Object.assign(client, { ws: { readyState: WebSocket.OPEN, send: (s: string) => sent.push(JSON.parse(s)) } });
+  client.userText("pasted block", [], [], undefined, undefined, true, undefined, true);
+  client.userText("own words", [], [], undefined, undefined, true);
+  expect(sent[0]).toMatchObject({ t: "user_text", typed: true, pasted: true });
+  expect(sent[1]).toMatchObject({ t: "user_text", typed: true });
+  expect("pasted" in sent[1]!).toBe(false);
+});

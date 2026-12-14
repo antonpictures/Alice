@@ -46,8 +46,13 @@ pub fn fetch_bytes(url: &str, cap: usize) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
-/// The raw-file URL for `rel` inside an entry, at its pinned commit.
+/// The fetch URL for `rel` inside an entry. A hosted `base_url` (the skill
+/// folder's own URL, typically on stigmergicoin.com) wins; otherwise the
+/// file is read from GitHub raw at the entry's pinned commit.
 pub fn raw_url(entry: &CatalogEntry, rel: &str) -> Result<String, String> {
+    if !entry.base_url.is_empty() {
+        return Ok(format!("{}/{}", entry.base_url.trim_end_matches('/'), rel));
+    }
     let slug = repo_slug(&entry.repo).ok_or_else(|| format!("{}: bad repo `{}`", entry.name, entry.repo))?;
     let mut url = format!("https://raw.githubusercontent.com/{slug}/{}/", entry.commit);
     if !entry.path.is_empty() {
@@ -187,6 +192,7 @@ mod tests {
             repo: "owner/repo".into(),
             path: "skills/tidy-skill".into(),
             commit: "c".repeat(40),
+            base_url: String::new(),
             license: "MIT".into(),
             category: "Widgets".into(),
             tags: vec![],
@@ -229,6 +235,16 @@ mod tests {
     }
 
     #[test]
+    fn hosted_base_url_wins_over_repo_raw_url() {
+        let mut e = test_entry();
+        e.base_url = "https://stigmergicode.com/community/skills/tidy-skill/".into();
+        assert_eq!(
+            raw_url(&e, "SKILL.md").unwrap(),
+            "https://stigmergicode.com/community/skills/tidy-skill/SKILL.md"
+        );
+    }
+
+    #[test]
     fn install_writes_verified_files_and_refuses_reinstall() {
         let root = tempdir("happy");
         let dest_root = root.join("skills");
@@ -252,9 +268,13 @@ mod tests {
         assert!(err.contains("SHA-256"), "{err}");
         assert!(!dest_root.join("tidy-skill").exists());
         // No staging leftovers either.
-        let leftovers: Vec<_> = std::fs::read_dir(&dest_root)
-            .map(|rd| rd.flatten().filter(|en| en.file_name().to_string_lossy().starts_with(".install-")).count())
-            .unwrap_or(0);
+        let leftovers = match std::fs::read_dir(&dest_root) {
+            Ok(rd) => rd
+                .flatten()
+                .filter(|en| en.file_name().to_string_lossy().starts_with(".install-"))
+                .count(),
+            Err(_) => 0,
+        };
         assert_eq!(leftovers, 0);
         let _ = std::fs::remove_dir_all(&root);
     }

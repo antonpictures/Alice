@@ -5,9 +5,7 @@ loud, and it can see your camera or screen when you turn them on. Whoever
 answers is your API key's model or a coding agent you already use, driven
 locally under your own login. The listening and speaking run on this machine.
 
-Chat is not [Flow](FLOW.md) or [Dictate](DICTATE.md). Flow is the same voice
-from any app, over your dock. Dictate types what you say into the text box in
-front of you.
+Chat is not [Flow](FLOW.md), the same voice from any app, over your dock.
 
 - [Chat's home](#chats-home)
 - [Setting up a call](#setting-up-a-call)
@@ -38,7 +36,6 @@ Pick **Chat** at the top of the window.
    No folder · Your API key                              2 h 9 min
 ```
 
-![Chat's home](../assets/home.png)
 
 It is laid out like a phone: the one act first, then the calls you have already
 made.
@@ -121,7 +118,6 @@ anything more downloads.
   ▲ Hold to talk, in push to talk
 ```
 
-![In a live call](../assets/hero.png)
 
 - **Barge-in**: talk over it and it stops mid-word.
 - **Camera and screen**: frames ride each turn. The `look` tool grabs a sharp
@@ -148,7 +144,7 @@ anything more downloads.
 
 ## How you talk
 
-One setting for Chat, Flow and Dictate, in Settings > General > **How you
+One setting for Chat and Flow, in Settings > General > **How you
 talk**, the tray, and the palette:
 
 - **Hands-free** (the default): just talk. A pause ends what you said.
@@ -164,7 +160,7 @@ talk**, the tray, and the palette:
         │
         ├──▶ Chat's home "Who answers"   (the next new chat)
         ├──▶ the call's top bar          (this call; can switch)
-        └──▶ Flow and Dictate follow it unless they have their own
+        └──▶ Flow follows it unless it has its own
 ```
 
 - **Your API key**: Anthropic, OpenAI, Google, MiniMax, Ollama at any address,
@@ -200,7 +196,7 @@ Windows). See [PRIVACY.md](PRIVACY.md).
 
 ## Settings
 
-Settings > Chat has the same shape as Flow's and Dictate's tabs:
+Settings > Chat has the same shape as Flow's tabs:
 
 | Section | What it has |
 |---|---|
@@ -220,7 +216,7 @@ call setup, per call, so they have no setting here.
  (once)      (first visit)        (first setup)       (first call)
 ```
 
-- **Welcome**, once for someone new: the three modes, who answers you, what
+- **Welcome**, once for someone new: the two modes, who answers you, what
   the computer has to allow, How you talk, and one thing to try in each mode.
   **Skip** asks first.
 - **Tours**: each screen shows a short tour the first time, at most four
@@ -230,8 +226,8 @@ call setup, per call, so they have no setting here.
   Settings. **Skip**, the close button and Esc ask before ending it for good;
   a click outside ends it until next time.
 - Settings > About > Getting started > **Show me around again** (also in the
-  palette) asks to confirm, then plays Welcome, Flow's setup, Dictate's first
-  run and every tour again, as for someone new.
+  palette) asks to confirm, then plays Welcome, Flow's setup
+  and every tour again, as for someone new.
 
 ## Troubleshooting
 

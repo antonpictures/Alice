@@ -3,7 +3,7 @@
 //! A community skill is a plain Agent Skills folder (`SKILL.md` with `name` +
 //! `description` frontmatter, plus optional scripts/references/assets) living
 //! in a public git repo. The catalog (`community/catalog.json` in the Alice
-//! repo, served at stigmergicoin.com/community/catalog.json) lists entries
+//! repo, served at stigmergicode.com/community/catalog.json) lists entries
 //! pinned to an exact commit with a SHA-256 manifest of every file, so an
 //! install is verifiable before anything touches disk.
 //!

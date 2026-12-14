@@ -18,6 +18,31 @@ export const ASSISTANT_NAME_MAX = 60;
 
 /** A saved `assistantName` as every consumer should see it: cleaned, or the
  *  default when unset/blank/what's left after cleaning. */
+export const DISPLAY_NAME_MAX = 40;
+
+/** The visitor's own display name, cleaned like the assistant's, or "" when
+ *  unset — the caller decides the fallback (a generated guest name, below),
+ *  because "" here also means "never named themselves", which must not be
+ *  silently replaced by a brand default the way Alice's name is. */
+export function cleanDisplayName(v: unknown): string {
+  if (typeof v !== "string") return "";
+  return v
+    .replace(/[\u0000-\u001f\u007f[\]"`]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, DISPLAY_NAME_MAX)
+    .trim();
+}
+
+/** The name an unnamed visitor gets: `Imperial Daily #<n>`, numbered because
+ *  several unregistered visitors can be reading at once — each keeps
+ *  their own number until they rename themselves. Generated once and saved
+ *  as their `displayName`; the number's only job is telling visitors apart. */
+export function guestDisplayName(rand: () => number = Math.random): string {
+  const n = 1 + Math.floor(Math.abs(rand()) * 9999);
+  return `Imperial Daily #${n}`;
+}
+
 export function cleanAssistantName(v: unknown): string {
   if (typeof v !== "string") return DEFAULT_ASSISTANT_NAME;
   const t = v

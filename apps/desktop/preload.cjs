@@ -38,6 +38,11 @@ contextBridge.exposeInMainWorld("openlive", {
   screen: {
     status: () => ipcRenderer.invoke("openlive:screen-status"),
     openSettings: () => ipcRenderer.invoke("openlive:screen-settings"),
+    // Screens + windows with thumbnails for the share picker (main serves the
+    // chosen id on the next display-media request). Absent in the browser,
+    // where getDisplayMedia shows the native picker itself.
+    sources: () => ipcRenderer.invoke("openlive:screen-sources"),
+    choose: (id) => ipcRenderer.invoke("openlive:screen-source", id),
   },
   // OS notification — shown only when the app isn't focused (main decides).
   notify: (title, body) => ipcRenderer.send("openlive:notify", { title, body }),

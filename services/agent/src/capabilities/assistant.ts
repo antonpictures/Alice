@@ -1,6 +1,13 @@
+import { createHash, randomUUID } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
+import { basename, extname, join } from "node:path";
 import { z } from "zod";
-import { addNote } from "../memory/notes.js";
+import { filesDirFor, LOCAL_OWNER, registerFile } from "@companion/db";
+import { addNote, deleteNote, readNotes } from "../memory/notes.js";
 import { runWorker } from "../live/worker.js";
+import { charactersEnabled } from "../characters/catalog.js";
+import { findCharacter, HOST_ID } from "../characters/participants.js";
+import { appendCharacterMemory } from "../characters/memory.js";
 import { params } from "./web.js";
 import { noParams } from "./text.js";
 import type { Tool, ToolResult } from "./types.js";
@@ -55,13 +62,103 @@ const remember: Tool<{ note: string }, null> = {
   group: "assistant",
   description: "Save a short fact worth keeping across turns and future calls: the user's name, a preference, an ongoing goal. Use sparingly, one clear fact at a time. You'll know remembered facts next time.",
   parameters: params({ note: z.string().describe("The fact to remember, as one short sentence") }),
-  promptGuidelines: ["`remember`: save a lasting fact about the user."],
-  async execute(args) {
+  promptGuidelines: [
+    "`remember`: save a lasting fact about the user.",
+    "Only save what the user themselves said, typed, or explicitly asked to save. Never save overheard audio (TV, another voice) or pasted material unless they explicitly ask in that turn — the tool itself refuses those turns, so ask first.",
+    "A name, a company or a fact the user pasted for you to summarize or read is NOT a memory of them. Summarize it, answer about it, and save nothing about it.",
+    "On a call, a colleague who is not the host saves to their OWN memory: one short fact worth carrying into their next call with this person.",
+  ],
+  async execute(args, ctx) {
+    // Provenance gate: this turn's words came from pasted material or
+    // overheard audio, not from the user — a TV offer filed as their words
+    // is exactly how junk gets into memory. Refuse with the reason, so the
+    // model asks the user instead of silently dropping it.
+    if (ctx.provenance === "pasted" || ctx.provenance === "overheard") {
+      const from = ctx.provenance === "pasted" ? "pasted material" : "overheard audio";
+      return text(`That came from ${from}, not from the user — I won't save it unless they explicitly ask. Ask them first.`);
+    }
+    // A guest holding the floor remembers in their OWN memory, kept beside
+    // their card — continuity for them, not another line in the owner's notes.
+    const speaker = ctx.speakerId;
+    if (speaker && speaker !== HOST_ID) {
+      const saved = appendCharacterMemory(speaker, String(args.note ?? ""));
+      return text(saved ? "Remembered." : "Already remembered.");
+    }
     try {
-      const r = await addNote(String(args.note ?? ""));
+      const r = await addNote(String(args.note ?? ""), ctx?.owner ?? LOCAL_OWNER);
       if (!r.ok) return text({ empty: "Nothing to remember.", duplicate: "Already remembered.", full: "Memory is full. Tell the user to delete some notes in Settings, Memory." }[r.reason]);
     } catch { /* best-effort */ }
     return text("Remembered.");
+  },
+};
+
+/** Delete a remembered fact by what it says: "forget the Verizon offer" finds
+ *  and removes the matching note(s). The other half of `remember`. */
+const forget: Tool<{ query: string }, null> = {
+  name: "forget",
+  group: "assistant",
+  description: "Delete a remembered fact the user wants gone: match by what it says ('forget the Westfield thing'). Use when they correct you or take something back.",
+  parameters: params({ query: z.string().describe("Words from the fact to forget, to match against saved notes") }),
+  promptGuidelines: ["`forget`: delete a remembered fact by what it says, when the user takes it back or corrects it."],
+  async execute(args, ctx) {
+    const q = String(args.query ?? "").trim().toLowerCase();
+    if (!q) return text("Nothing to forget.");
+    const owner = ctx?.owner ?? LOCAL_OWNER;
+    const words = q.split(/\s+/).filter((w) => w.length > 2);
+    if (!words.length) return text("Nothing to forget.");
+    const hits = readNotes(owner).filter((n) => {
+      const t = n.text.toLowerCase();
+      return words.some((w) => t.includes(w));
+    });
+    if (!hits.length) return text("I don't have anything matching that.");
+    let n = 0;
+    for (const h of hits) { try { if (await deleteNote(h.id, owner)) n++; } catch { /* best-effort */ } }
+    return text(n === 1 ? `Forgot it: "${hits[0]!.text}"` : `Forgot ${n} matching notes.`);
+  },
+};
+
+
+/** A file the visitor can download: the agent's output (a compiled brief, a
+ *  generated text file) published as an unguessable link, owned by whoever is
+ *  on the call. The transcript shows it as a download card; the link itself
+ *  is never spoken aloud (a URL read by TTS is gibberish). */
+const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: string; name: string; bytes: number; mime: string } } | null> = {
+  name: "publish_file",
+  group: "assistant",
+  description: "Publish a file you made for the visitor (a compiled brief, notes, a list) as a download link they can open. Use it when they ask for a file, a link, or 'send me' something.",
+  parameters: params({
+    path: z.string().describe("Absolute path of the finished file to publish"),
+    label: z.string().optional().describe("Display name for the download card (defaults to the file name)"),
+  }),
+  promptGuidelines: [
+    "`publish_file`: publish a file the visitor asked for, then tell them it is on their screen — NEVER read the link aloud, letter by letter it is nonsense out loud.",
+  ],
+  async execute(args, ctx) {
+    const owner = ctx?.owner ?? LOCAL_OWNER;
+    const src = String(args.path ?? "").trim();
+    const fail = (why: string) => text(`Couldn't publish that file: ${why}.`);
+    if (!src) return fail("no file given");
+    let size = 0;
+    try {
+      if (!existsSync(src) || !statSync(src).isFile()) return fail("I can't find that file");
+      size = statSync(src).size;
+    } catch { return fail("I can't read that file"); }
+    if (size <= 0 || size > 25 * 1024 * 1024) return fail(size <= 0 ? "that file is empty" : "that file is over 25 MB");
+    const token = createHash("sha256").update(randomUUID()).digest("hex").slice(0, 32);
+    const mimeByExt: Record<string, string> = { ".txt": "text/plain", ".md": "text/markdown", ".json": "application/json", ".pdf": "application/pdf", ".html": "text/html", ".csv": "text/csv", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
+    const mime = mimeByExt[extname(src).toLowerCase()] ?? "application/octet-stream";
+    const name = String(args.label ?? "").trim() || basename(src);
+    const dir = filesDirFor(owner);
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      copyFileSync(src, join(dir, `${token}-${basename(src)}`));
+    } catch { return fail("couldn't store a copy"); }
+    const url = `/api/files/${token}`;
+    registerFile({ token, owner, path: join(dir, `${token}-${basename(src)}`), name, mime, bytes: size });
+    return {
+      content: [{ type: "text", text: `Saved "${name}" (${size} bytes). Download: ${url} — tell them it is on their screen, never read the link aloud.` }],
+      details: { file: { url, name, bytes: size, mime } },
+    };
   },
 };
 
@@ -93,4 +190,54 @@ const look: Tool<Record<string, never>, null> = {
   },
 };
 
-export const ASSISTANT_TOOLS: Tool[] = [delegate, updateTodos, remember, look];
+// Bringing a colleague onto the call — or sending them home — by name, out
+// loud. The roster on screen updates itself through the session; the reply
+// just greets them or says who left. The roster ONLY: web lookups, research
+// and facts belong to `delegate`, never here.
+const bringCharacter: Tool<{ name: string; action?: "add" | "remove" }, null> = {
+  name: "bring_character",
+  group: "assistant",
+  description: "Change who is on the call: ADD a colleague from the cast ('bring Carlton on', 'get Nicole in here') or REMOVE one ('take Carlton off', 'kick Carlton off the call'). Matches first names loosely. The roster on screen updates itself. This touches the call roster ONLY — never the web, never research.",
+  parameters: params({
+    name: z.string().describe("Who — a first name like Carlton"),
+    action: z.enum(["add", "remove"]).optional().describe("add (default) brings them on the call; remove takes them off it"),
+  }),
+  promptGuidelines: [
+    "`bring_character` is the ONLY way someone joins or leaves the call: never claim a colleague joined or left without calling it, and never invent a colleague who is not on the cast list in your prompt.",
+    "`bring_character` is the call roster and nothing else. Searching the web, finding out about a person or a company, a price, a fact, a lookup of 'who is X' — that is `delegate`, never this tool. A name mentioned in a web lookup is not a request to change who is on the call.",
+    "When someone joins, greet them briefly in your own voice and carry on; when someone leaves, say so in a few words and stay on topic.",
+  ],
+  // Calls only, and only while the built-in brain has the floor: a bound
+  // coding agent holds the whole call, so the tool is not offered at all —
+  // no wasted call and no refusal to explain.
+  available: (s) => !!s.callRoster && !s.callRoster.frozen(),
+  async execute(args, ctx) {
+    const roster = ctx.callRoster;
+    if (!roster) return text("No call roster here.");
+    if (roster.frozen()) return text("A coding agent is holding this call, so I can't change who's on it. Take it off first, then ask again.");
+    if (!charactersEnabled()) return text("Characters are off, so it's just me on this call.");
+    const q = String(args.name ?? "").trim();
+    const removing = args.action === "remove";
+    if (!q) return text(removing ? "Nobody named — who should I take off the call?" : "Nobody named — who should I bring on?");
+    const cast = roster.cast();
+    const hit = findCharacter(cast, q);
+    if (!hit) {
+      const names = cast.filter((c) => c.id !== HOST_ID).map((c) => `${c.name} (${c.desk} desk)`);
+      return text(names.length
+        ? `I don't have a ${q} on the cast. I can bring: ${names.join(", ")}.`
+        : `I don't have a ${q} on the cast, and nobody else is on it right now.`);
+    }
+    const on = roster.participants();
+    if (removing) {
+      if (hit.id === HOST_ID) return text("I host the call, so I can't take myself off it.");
+      if (!on.includes(hit.id)) return text(`${hit.name} isn't on the call right now.`);
+      roster.set(on.filter((id) => id !== hit.id));
+      return text(`${hit.name} is off the call.`);
+    }
+    if (on.includes(hit.id)) return text(`${hit.name} is already on the call.`);
+    roster.set([...on, hit.id]);
+    return text(`${hit.name} is joining now — greet them briefly and carry on.`);
+  },
+};
+
+export const ASSISTANT_TOOLS: Tool[] = [delegate, updateTodos, remember, forget, look, publishFileTool, bringCharacter];

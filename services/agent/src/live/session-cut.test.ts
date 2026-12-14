@@ -76,7 +76,7 @@ test("a barge-in after the reply was saved cuts it back to what was voiced, and 
   await started;
   await done(1);
   say({ t: "cancel", spoken: "One." });
-  expect(lastReply("cut-chat")).toEqual([{ type: "text", text: "One." }]);
+  expect(lastReply("cut-chat")).toEqual([{ type: "text", text: "One.", speakerName: "Alice" }]);
 
   say({ t: "user_text", text: "Go on." });
   await done(2);
@@ -95,10 +95,27 @@ test("a barge-in before any of the reply was voiced keeps none of it", async () 
   await started;
   await done(1);
   say({ t: "cancel", spoken: "" });
-  expect(lastReply("cut-empty")).toEqual([{ type: "text", text: "" }]);
+  expect(lastReply("cut-empty")).toEqual([{ type: "text", text: "", speakerName: "Alice" }]);
   say({ t: "user_text", text: "Go on." });
   await done(2);
   expect(inputs.at(-1)!.map((m) => `${m.role}:${JSON.stringify(m.content)}`)).toEqual(['user:"Count to three."', 'user:"Go on."']);
+  ws.emit("close");
+});
+
+test("a screen that says it is on but sends no picture is reported to the model, not guessed at", async () => {
+  const { ws, say, done, started } = connect("screen-quiet");
+  say({ t: "control", action: "screen_on" });
+  say({ t: "user_text", text: "What do you see on my screen?" });
+  await started;
+  await done(1);
+  // No share source and no attached frame: she cannot see it, and the turn
+  // says so (with the offer to re-share) instead of letting her invent a view.
+  expect(JSON.stringify(inputs.at(-1))).toContain("shared screen is on but not sending a picture");
+  // Share state is process-global and persisted (rememberShare): leave it as
+  // it was found, and wait for the write, or the next test's session starts
+  // believing the screen is on.
+  say({ t: "control", action: "screen_off" });
+  while ((await import("./share-state.ts")).shareIntent().screen) await new Promise((r) => setTimeout(r, 10));
   ws.emit("close");
 });
 
@@ -111,8 +128,8 @@ test("a spoken turn is saved with its word onsets, two joined behind a turn keep
   say({ t: "user_text", text: "And that.", wordsAt: [700, 1000] });
   await done(2);
   expect(listMessages("words-at").filter((m) => m.role === "user").map((m) => m.content)).toEqual([
-    [{ type: "text", text: "Count slowly.", wordsAt: [800, 1100] }],
-    [{ type: "text", text: "Also this. And that." }],
+    [{ type: "text", text: "Count slowly.", wordsAt: [800, 1100], speakerName: "Imperial Daily" }],
+    [{ type: "text", text: "Also this. And that.", speakerName: "Imperial Daily" }],
   ]);
   expect(JSON.stringify(inputs.at(-1))).not.toContain("wordsAt");
   ws.emit("close");
@@ -125,7 +142,7 @@ test("a cut mid-turn with nothing voiced yet saves none of the reply", async () 
   await until(() => ws.sent.some((m) => m.event?.type === "text_delta"));
   say({ t: "cancel" });
   await done(1);
-  expect(lastReply("cut-mid")).toEqual([{ type: "text", text: "" }]);
+  expect(lastReply("cut-mid")).toEqual([{ type: "text", text: "", speakerName: "Alice" }]);
   ws.emit("close");
 });
 
@@ -219,8 +236,9 @@ test("outside a turn only a request-scoped elicitation is shown, unnumbered, and
   ws.emit("close");
 });
 
-/** A stub ACP agent that takes no images: it logs each prompt and answers "One. Two. Three." */
-async function stubAgent() {
+/** A stub ACP agent that takes no images: it logs each prompt and answers
+ *  `answer` (default "One. Two. Three."). */
+async function stubAgent(answer = "One. Two. Three.") {
   const sdk = pathToFileURL(createRequire(import.meta.url).resolve("@agentclientprotocol/sdk/unstable")).href;
   const log = join(dir, "prompts.jsonl");
   const stub = join(dir, "stub-agent.mjs");
@@ -238,7 +256,7 @@ async function stubAgent() {
       .onRequest(methods.agent.session.prompt, async ({ params: p, client }) => {
         appendFileSync(${JSON.stringify(log)}, JSON.stringify(p.prompt[0].text) + "\\n");
         if (p.prompt[0].text.includes("slowly")) await new Promise((r) => setTimeout(r, 300));
-        await client.notify(methods.client.session.update, { sessionId: p.sessionId, update: { sessionUpdate: "agent_message_chunk", messageId: "m", content: { type: "text", text: "One. Two. Three." } } });
+        await client.notify(methods.client.session.update, { sessionId: p.sessionId, update: { sessionUpdate: "agent_message_chunk", messageId: "m", content: { type: "text", text: ${JSON.stringify(answer)} } } });
         return { stopReason: "end_turn" };
       })
       .connect(stream);
@@ -257,7 +275,7 @@ test("a coding agent keeps its own memory of a reply, so its next turn says what
   a.say({ t: "user_text", text: "Count to three." });
   await a.done(1);
   a.say({ t: "cancel", spoken: "One." });
-  expect(lastReply("cut-agent")).toEqual([{ type: "text", text: "One." }]);
+  expect(lastReply("cut-agent")).toEqual([{ type: "text", text: "One.", speakerName: "Codex" }]);
   a.say({ t: "user_text", text: "Go on." });
   await a.done(2);
   expect(prompts()[0]).not.toContain("cut you off");
@@ -274,6 +292,19 @@ test("a coding agent keeps its own memory of a reply, so its next turn says what
   await b.done(1);
   expect(prompts()[2]).toContain("[The user cut you off before hearing any of your last reply.]");
   b.ws.emit("close");
+}, 20_000);
+
+test("a coding agent whose reply opens as its own reasoning is never voiced or saved", async () => {
+  const { bindAgent } = await stubAgent("The user is asking how to program personalities. I should check the workspace first.");
+  const a = connect("cut-leak");
+  bindAgent(a.say);
+  await a.started;
+  a.say({ t: "user_text", text: "How do I program distinct personalities?" });
+  await a.done(1);
+  const spoken = a.ws.sent.filter((m) => m.event?.type === "text_delta").map((m) => m.event.text ?? "").join("");
+  expect(spoken).not.toContain("The user is asking");
+  expect(JSON.stringify(lastReply("cut-leak") ?? [])).not.toContain("The user is asking");
+  a.ws.emit("close");
 }, 20_000);
 
 test("a coding agent that takes no images is told plainly, with no second model loaded", async () => {
@@ -370,6 +401,6 @@ test("a sentence sent on from side talk reaches either brain marked as maybe for
   expect(prompts().at(-1)).toContain(sentAside("Hey Sam, grab the mail."));
   acp.ws.emit("close");
   for (const chat of ["aside-api", "aside-acp"]) {
-    expect(listMessages(chat).find((m) => m.role === "user")!.content).toEqual([{ type: "text", text: "Hey Sam, grab the mail." }]);
+    expect(listMessages(chat).find((m) => m.role === "user")!.content).toEqual([{ type: "text", text: "Hey Sam, grab the mail.", speakerName: "Imperial Daily" }]);
   }
 }, 20_000);

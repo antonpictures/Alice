@@ -182,3 +182,13 @@ describe("editing and deleting", () => {
     expect(stored()).toEqual([]);
   });
 });
+
+describe("looksPasted", () => {
+  it("a multi-line or long block is material, a sentence is the user's own words", async () => {
+    const { looksPasted } = await import("./notes.ts");
+    expect(looksPasted("Her name is Gigi.")).toBe(false);
+    expect(looksPasted("a pasted https://example.com/offer link")).toBe(false);
+    expect(looksPasted("Consider applying for YC's Spring 2027 batch!\nApplications are open till February 15.")).toBe(true);
+    expect(looksPasted("x".repeat(201))).toBe(true);
+  });
+});

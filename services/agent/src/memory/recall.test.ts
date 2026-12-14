@@ -144,3 +144,17 @@ test("the last stated person wins; invalid came-up records are skipped", async (
   expect(spelledName("U-S-A.", ["nice day today"])).toBeNull();
   expect(personRememberTarget("A-L-V-A.", ["Her name is Alba.", "Saved Alba to my notes."])).toMatchObject({ name: "Alva" });
 });
+
+test("a dressed-up or bare thinking header is still reasoning, and a real answer after it survives", async () => {
+  const { REASONING_OPEN, stripReasoning } = await import("./recall.js");
+  for (const text of [
+    "**Thinking Process:**\n\nAnalyze the request.",
+    "## Thinking\n\nAnalyze the request.",
+    "Thinking:\n\nAnalyze the user's request.",
+  ]) expect(REASONING_OPEN.test(text)).toBe(true);
+  expect(stripReasoning("**Thinking Process:**\n\nAnalyze the request.\n\nYeah, let me look that up.")).toBe("Yeah, let me look that up.");
+  expect(stripReasoning("Thinking:\n\nActually the price is 46000.\n\nHere it is.")).toBe("Here it is.");
+  // An ordinary sentence that starts with the verb is speech, not a scaffold.
+  expect(REASONING_OPEN.test("Thinking about it, I think that works.")).toBe(false);
+  expect(stripReasoning("Thinking about it, I think that works.")).toBe("Thinking about it, I think that works.");
+});

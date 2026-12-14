@@ -29,7 +29,7 @@ vi.mock("@companion/shared/node", async (importOriginal) => {
 const wslFake = vi.hoisted(() => ({ host: null as { distro: string; path: string; bins: Record<string, string> } | null, mirrored: false, untranslatable: false }));
 const adapter = vi.hoisted(() => ({ command: undefined as string | undefined, off: undefined as string | undefined, wsl: undefined as string | undefined }));
 
-const { AcpAgent, commandsFromAcp, flattenSelect, isAdvertised, optionFromAcp, sessionsFromAcp } = await import("./acp-agent.ts");
+const { AcpAgent, blindViewNote, commandsFromAcp, flattenSelect, isAdvertised, optionFromAcp, sessionsFromAcp } = await import("./acp-agent.ts");
 
 const cwd = mkdtempSync(join(tmpdir(), "acp-agent-test-"));
 const live: { dispose(): Promise<void> }[] = [];
@@ -336,6 +336,14 @@ test("with OpenLive's tools attached, each spoken turn opens with the local time
   adapter.off = "reminders";
   assert.deepEqual(await said(a, { text: "quiet" }), ["quiet"]);
 }, 20_000);
+
+test("a blind agent gets the Mirage reading instead of a refusal", () => {
+  // Pure note, no fixture spawn: the note is what runTurn appends when the
+  // agent cannot take images (the Mirage scheme Qwen4 uses).
+  assert.match(blindViewNote("screen", "screen first", "MIRAGE-DESC"), /MIRAGE-DESC/);
+  assert.match(blindViewNote("screen", "screen first", "MIRAGE-DESC"), /vision reader described/);
+  assert.match(blindViewNote("screen", "screen first", "  "), /can't see it/);
+});
 
 test("a model list given as session state fills the picker and is set with session/set_model", async () => {
   flagged("--legacy-models");

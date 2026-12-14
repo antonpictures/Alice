@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { cleanAssistantName, cleanDisplayName, guestDisplayName } from "@companion/shared";
 import { useShallow } from "zustand/react/shallow";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useLiveSession } from "@/lib/live/useLiveSession";
@@ -24,6 +25,7 @@ import { chatStore } from "@/lib/chatStore";
 import { InCall } from "./InCall";
 import { PermissionPrompt } from "./AgentControls";
 import { ElicitationPrompt } from "./ElicitationPrompt";
+import { ScreenPicker } from "./ScreenPicker";
 import { openliveBridge, setPanelCmdHandler } from "@/lib/live/panelBridge";
 import { useHydrated } from "@/lib/useHydrated";
 import { flattenHistory } from "@/lib/historyList";
@@ -79,6 +81,36 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   // explaining the real problem. `undefined` while the probe is in flight means we
   // hold off one tick rather than spawn on a guess.
   const { data: agentRows } = useQuery({ queryKey: ["agents"], queryFn: api.agents, enabled: !!boundAgent });
+  // The bundled cast (Alice + her desks) for the call's participant picker.
+  const { data: castData } = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
+  useEffect(() => {
+    if (castData) useLiveStore.setState({ cast: castData.characters, castEnabled: castData.enabled });
+  }, [castData]);
+  // Names for the transcript: yours (generated once as "Imperial Daily #n"
+  // and saved, until you rename yourself) and hers (Settings → General).
+  // On the public site the name comes from your session (anonymous id or
+  // Google account), never the shared displayName setting — one value for
+  // everybody there, so writing it would rename every visitor at once.
+  const qc = useQueryClient();
+  const { data: settingsData } = useQuery({ queryKey: ["settings"], queryFn: api.settings, retry: 1 });
+  const { data: meData } = useQuery({ queryKey: ["me"], queryFn: () => fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)), retry: 1, enabled: hosted });
+  useEffect(() => {
+    if (hosted) {
+      const nm = typeof meData?.name === "string" && meData.name ? meData.name : "Guest";
+      useLiveStore.setState({ displayName: nm === "Guest" ? guestDisplayName() : nm, assistantName: "Alice" });
+      return;
+    }
+    if (!settingsData) return;
+    const rec = settingsData as Record<string, string>;
+    const mine = cleanDisplayName(rec.displayName);
+    useLiveStore.setState({ assistantName: cleanAssistantName(rec.assistantName) });
+    if (mine) { useLiveStore.setState({ displayName: mine }); return; }
+    const guest = guestDisplayName();
+    useLiveStore.setState({ displayName: guest });
+    void api.updateSettings({ displayName: guest })
+      .then((s) => qc.setQueryData(["settings"], s))
+      .catch(() => { /* the generated name still stamps this call's turns live */ });
+  }, [settingsData, meData, qc, hosted]);
   const agentRow = boundAgent ? agentRows?.find((r) => r.id === boundAgent) : undefined;
   const agentReady = !!agentRow?.installed && agentRow.credState !== "login_required";
 
@@ -108,14 +140,48 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   // Until then a bare surface covers the home, which would flash.
   const hydrated = useHydrated();
 
+  // The waiting line (hosted only): the paper serves a few calls at once,
+  // so a busy moment parks newcomers in line instead of piling on. First in
+  // line connects; everyone else sees their number, their free turns left,
+  // and the three doors (wait, bring a key, run it yourself). Local calls
+  // always dial straight through.
+  const [line, setLine] = useState<{ position: number; turnsLeft: number | null } | null>(null);
+  const tryCall = useCallback(async () => {
+    if (!hosted) { start(); return; }
+    try {
+      const q = await fetch("/api/queue", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+      if (!q || typeof q.position !== "number" || q.position <= 0) { setLine(null); start(); return; }
+      await fetch("/api/queue", { method: "PUT" }).catch(() => {});
+      setLine({ position: q.position, turnsLeft: typeof q.turnsLeft === "number" ? q.turnsLeft : null });
+    } catch { start(); } // fail open: the agent caps absolutely, the line is courtesy
+  }, [hosted, start]);
+  useEffect(() => {
+    if (!line || active) return;
+    const t = setInterval(async () => {
+      try {
+        const q = await fetch("/api/queue", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+        if (!q) return;
+        if (typeof q.position === "number" && q.position <= 0) {
+          clearInterval(t);
+          setLine(null);
+          void fetch("/api/queue", { method: "DELETE" }).catch(() => {});
+          start();
+        } else if (typeof q.position === "number") {
+          setLine((s) => (s ? { ...s, position: q.position, turnsLeft: typeof q.turnsLeft === "number" ? q.turnsLeft : s.turnsLeft } : s));
+        }
+      } catch { /* next tick retries */ }
+    }, 5000);
+    return () => { clearInterval(t); void fetch("/api/queue", { method: "DELETE" }).catch(() => {}); };
+  }, [line, active, start]);
+
   // Hosted: New Call is the click, so the call starts itself. The first time,
   // start() loads the voice models with progress; after that it is instant.
   const autoStarted = useRef(false);
   useEffect(() => {
     if (!hosted || active || autoStarted.current) return;
     autoStarted.current = true;
-    void start();
-  }, [hosted, active, start]);
+    void tryCall();
+  }, [hosted, active, tryCall]);
 
   // Dialed (the phone home, History, the tray): start at once, always. Anything
   // the call still needs — a key, a download, a sign-in, a refused mic — is named
@@ -136,6 +202,11 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
     <>
       {!active && !hosted && (
         <CallStage readiness={readiness} error={error} onCall={() => void start()}
+          onOpenSettings={openSettings} onExit={() => end()} />
+      )}
+      {!active && hosted && (
+        <CallStage readiness={readiness} error={error} onCall={() => void tryCall()} line={line}
+          onLeaveLine={() => { setLine(null); void fetch("/api/queue", { method: "DELETE" }).catch(() => {}); }}
           onOpenSettings={openSettings} onExit={() => end()} />
       )}
 
@@ -167,6 +238,7 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
       )}
       {active && <PermissionPrompt answerPermission={answerPermission} />}
       {active && <ElicitationPrompt />}
+      {active && <ScreenPicker />}
     </>
   );
 }
@@ -178,8 +250,9 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
  *  (restored at launch, a memory's thread) waits here until its Call press. A
  *  failed start leaves its error here too, with Try again — the call surface is
  *  the only surface. */
-function CallStage({ readiness, error, onCall, onOpenSettings, onExit }: {
+function CallStage({ readiness, error, onCall, onOpenSettings, onExit, line, onLeaveLine }: {
   readiness: ChatReadiness; error?: string; onCall: () => void; onOpenSettings: () => void; onExit: () => void;
+  line?: { position: number; turnsLeft: number | null } | null; onLeaveLine?: () => void;
 }) {
   const gap = readiness.loading ? null : readiness.gap;
   return (
@@ -192,7 +265,9 @@ function CallStage({ readiness, error, onCall, onOpenSettings, onExit }: {
       </div>
       <div className="flex h-full flex-col items-center justify-center gap-6 px-6 pb-16">
         <OpenLiveOrb size={132} />
-        {error ? (
+        {line ? (
+          <LineUi line={line} onLeave={onLeaveLine} onOpenSettings={onOpenSettings} />
+        ) : error ? (
           <div className="flex max-w-sm flex-col items-center gap-3 text-center">
             <p role="alert" className={cn(notice("danger"), "py-1.5")}>{error}</p>
             <Button variant="call" onClick={onCall}><Phone aria-hidden /> Try again</Button>
@@ -247,5 +322,34 @@ function StageRecents() {
         <Button variant="ghost" size="sm" className="mt-1 self-center" onClick={() => setLimit((n) => n + 10)}>Reveal more</Button>
       )}
     </section>
+  );
+}
+
+/** The paper is busy: your number, your free turns, and the three doors —
+ *  wait in line (auto-connects when a slot frees), bring your own model key
+ *  (skips the line — it's your bill, not the paper's), or run the whole thing
+ *  on your own machine (downloads coming; the desktop build already does). */
+function LineUi({ line, onLeave, onOpenSettings }: {
+  line: { position: number; turnsLeft: number | null };
+  onLeave?: () => void; onOpenSettings: () => void;
+}) {
+  return (
+    <div className="flex max-w-sm flex-col items-center gap-4 text-center" role="status">
+      <OpenLiveOrb size={84} />
+      <div>
+        <p className="text-title font-semibold">The paper is busy</p>
+        <p className="mt-1 text-body text-muted-foreground">
+          You&apos;re #{line.position} in line — I&apos;ll put you straight through the moment a slot frees up.
+          {line.turnsLeft !== null && <> You have {line.turnsLeft} free turn{line.turnsLeft === 1 ? "" : "s"} left today.</>}
+        </p>
+      </div>
+      <div className="flex w-full flex-col gap-2">
+        <Button variant="secondary" onClick={onOpenSettings}>Connect your own model key — skip the line</Button>
+        <p className="text-caption text-faint">Your key, your bill, your calls — Settings → Models. Or run it yourself: the desktop app runs the whole paper on your own machine (downloads coming).</p>
+      </div>
+      <button type="button" onClick={onLeave} className="text-label text-faint underline-offset-4 hover:underline">
+        Leave the line
+      </button>
+    </div>
   );
 }

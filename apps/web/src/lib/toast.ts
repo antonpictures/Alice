@@ -33,6 +33,11 @@ export const useToasts = create<ToastState>((set, get) => {
   return {
     toasts: [],
     push: (text, kind = "error", undo) => {
+      // An identical toast already showing is not a new fact: a re-firing
+      // failure (mic flapping, reconnect storm) must not replace it with a
+      // fresh id and timer, or dismissing it never sticks.
+      const existing = get().toasts.find((t) => t.text === text);
+      if (existing && !undo) return existing.id;
       const id = nextId++;
       if (undo) undos.set(id, undo);
       const kept = [...get().toasts.filter((t) => t.text !== text), { id, text, kind, undoable: !!undo }].slice(-3);

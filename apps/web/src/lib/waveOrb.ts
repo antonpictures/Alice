@@ -10,6 +10,7 @@
 // to mouth. Small marks keep the horizontal brand wave untouched.
 
 import { createFaceDriver, drawFace, type FaceDriver } from "./orbFace";
+import { smileFrame } from "./portraitFrames";
 
 const VERT = `#version 300 es
 void main() {
@@ -20,6 +21,12 @@ void main() {
 // The glow falls off by this much per ball radius outside the ball, and the
 // contour bulges out by at most this fraction of it.
 const GLOW_FALLOFF = "8.8", MAX_DEFORM = "0.09";
+
+/** The ball is an oval, not a circle: a face reads as a face, and the width is
+ *  the short axis. Expressed as how many ball radii wide fit in the vertical
+ *  extent the canvas already gave the round orb (height / width), so the orb's
+ *  footprint and every layout that sized it stay exactly as they were. */
+export const ORB_OVAL = 1.18;
 
 // uW holds every time term already reduced to one period (see RATES), so the
 // shader never sees a large, float32-rounded time.
@@ -138,6 +145,9 @@ void main() {
   vec2 fc = gl_FragCoord.xy;
   float minSide = max(min(uSize.x, uSize.y), 1.0);
   vec2 uv = (2.0 * fc - uSize) / minSide;
+  // The oval: squeeze x, so every circle below becomes an ellipse taller than
+  // it is wide while the vertical extent stays the old round orb's.
+  uv.x *= ${ORB_OVAL};
   float rad = max(uD.w, 0.05);
   float deform = clamp(uB.w, 0.0, 1.0) * ${MAX_DEFORM};
   float r = length(uv);
@@ -197,8 +207,8 @@ void main() {
     c = vec4(final, clamp(max(ballA, max(final.r, max(final.g, final.b))), 0.0, 1.0));
   }
 
-  // Round, so whatever of the glow is left at the edge fades out as a circle
-  // and never shows the canvas's square.
+  // The oval's rim, so whatever of the glow is left at the edge fades out
+  // along it and never shows the canvas's square.
   float fitStart = min(mix(contourRad, 1.0, 0.6), 1.0 - 2.0 / minSide);
   outColor = c * (1.0 - smoothstep(fitStart, 1.0, r));
 }`;
@@ -386,6 +396,49 @@ export function rainbowLinear(t: number, out: Float32Array = new Float32Array(18
   return out;
 }
 
+/** Cover-fit for a portrait inside the oval: the rect that fills the ellipse
+ *  at (cx, cy) with radii (rx, ry) from an image of (iw, ih), never
+ *  stretched. Pure, so it is unit-tested without a canvas. */
+export function portraitCover(cx: number, cy: number, rx: number, ry: number, iw: number, ih: number) {
+  const s = Math.max((2 * rx) / Math.max(1, iw), (2 * ry) / Math.max(1, ih));
+  const dw = iw * s, dh = ih * s;
+  return { dx: cx - dw / 2, dy: cy - dh / 2, dw, dh };
+}
+
+function imgSize(img: CanvasImageSource): { w: number; h: number } {
+  const nW = (img as HTMLImageElement).naturalWidth, nH = (img as HTMLImageElement).naturalHeight;
+  if (nW > 0 && nH > 0) return { w: nW, h: nH };
+  const w = (img as { width: number }).width, h = (img as { height: number }).height;
+  return { w: w > 0 ? w : 1, h: h > 0 ? h : 1 };
+}
+
+/** The speaking character's photo inside the glass oval, cover-fit like a video
+ *  tile. The oval clip also trims the photo's own crop, so a square or oval
+ *  source both read as the glass. `mask`, when given, is punched out of the
+ *  photo afterwards (`destination-out`, still inside the clip) — the animated
+ *  eyes-and-mouth cut-out rides here as a second image, same cover-fit.
+ *  Neither image may stretch; both cover. */
+export function drawPortrait(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, img: CanvasImageSource, alpha: number, mask?: CanvasImageSource | null, oval = ORB_OVAL) {
+  const rx = r / oval;
+  const draw = (im: CanvasImageSource) => {
+    const { w: iw, h: ih } = imgSize(im);
+    const { dx, dy, dw, dh } = portraitCover(cx, cy, rx, r, iw, ih);
+    ctx.drawImage(im, dx, dy, dw, dh);
+  };
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, r, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  draw(img);
+  if (mask) {
+    ctx.globalCompositeOperation = "destination-out";
+    draw(mask);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  ctx.restore();
+}
+
 // Without WebGL2 (no GPU, a blocklisted driver, a lost context) the orb keeps
 // its glass disc and a still wave in the state's colours, and still cross-fades.
 function drawFlat(ctx: CanvasRenderingContext2D, w: number, h: number, radius: number, cols: Float32Array, amp: number, envW: number, glow: number, rotated = false) {
@@ -402,7 +455,7 @@ function drawFlat(ctx: CanvasRenderingContext2D, w: number, h: number, radius: n
   }
   ctx.save();
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, TAU);
+  ctx.ellipse(cx, cy, r / ORB_OVAL, r, 0, 0, TAU);
   // The shader's smoothstep lift, from the lower-right to the upper-left.
   const dx = r * 0.566529, dy = r * 0.824042;
   const body = ctx.createLinearGradient(cx + dx, cy + dy, cx - dx, cy - dy);
@@ -413,6 +466,9 @@ function drawFlat(ctx: CanvasRenderingContext2D, w: number, h: number, radius: n
   ctx.clip();
   // Behind a face, the flat wave turns with the shader's and runs vertically.
   if (rotated) { ctx.translate(cx, cy); ctx.rotate(Math.PI / 2); ctx.translate(-cx, -cy); }
+  // The oval's squeeze, innermost like the shader's (before the turn), so the
+  // wave inside the narrower glass is the same wave, not a clipped one.
+  ctx.translate(cx, cy); ctx.scale(1 / ORB_OVAL, 1); ctx.translate(-cx, -cy);
   const spectrum = ctx.createLinearGradient(cx - half, 0, cx + half, 0);
   [0, 2, 4, 1, 3].forEach((c, i) => spectrum.addColorStop(i / 4, rgb(c)));
   const env = (x: number) => Math.cos((Math.PI / 2) * x) ** 2;
@@ -431,7 +487,7 @@ function drawFlat(ctx: CanvasRenderingContext2D, w: number, h: number, radius: n
   ctx.fillRect(cx - half, cy - Math.max(0.5, r * 0.02), 2 * half, Math.max(1, r * 0.04));
   ctx.restore();
   ctx.beginPath();
-  ctx.arc(cx, cy, r - 0.5, 0, TAU);
+  ctx.ellipse(cx, cy, (r - 0.5) / ORB_OVAL, r - 0.5, 0, 0, TAU);
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
   ctx.lineWidth = Math.max(1, r * 0.025);
   ctx.stroke();
@@ -554,14 +610,47 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
   // hum: a logo orb's mouth stays a gentle, closed smile). Off by default.
   let faceOn = face, faceDriver: FaceDriver | null = null;
   let faceRot = face ? 1 : 0;
+  // The speaking character's photo (null: the drawn face). portraitMix eases
+  // 0→1 while they hold the floor so the swap cross-fades instead of popping;
+  // portraitShown keeps the old photo up while it fades back out. portraitMask
+  // is the cut-out punched from the photo (eyes, mouth) once it exists.
+  // portraitFrames is the smile ladder: the frame the moment calls for, with
+  // its neighbour blended in, so the smile grows instead of jumping.
+  let portraitImg: CanvasImageSource | null = null, portraitShown: CanvasImageSource | null = null, portraitMask: CanvasImageSource | null = null, portraitMix = 0;
+  let portraitFrames: CanvasImageSource[] = [];
   // Rainbow time: wheels only while the face is up and motion is allowed.
   let hueT = Math.random() * 8;
   const rainbow = new Float32Array(18);
   const paintFace = (dt: number, reduced: boolean) => {
     if (!faceOn) return;
-    faceDriver ??= createFaceDriver();
-    const pose = faceDriver.pose({ dt, low: band.low, mid: band.mid, high: band.high, all: band.all, state: name, mood, reduced });
-    drawFace(ctx, o.w / 2, o.h / 2, (radius * Math.min(o.w, o.h)) / 2, pose);
+    const frames = portraitFrames.length ? portraitFrames : portraitShown ? [portraitShown] : [];
+    const target = frames.length ? 1 : 0;
+    portraitMix = reduced ? target : portraitMix + (target - portraitMix) * (1 - Math.exp(-dt / 0.15));
+    if (Math.abs(target - portraitMix) < 0.002) portraitMix = target;
+    if (target === 0 && portraitMix === 0) portraitShown = null;
+    const cx = o.w / 2, cy = o.h / 2, r = (radius * Math.min(o.w, o.h)) / 2;
+    // The pose drives the smile ladder even while a photo is shown, so the
+    // photo's expression follows the conversation the same way the drawn
+    // face's does.
+    const showing = portraitMix > 0.001 && (frames.length > 0 || portraitShown);
+    let pose: ReturnType<FaceDriver["pose"]> | null = null;
+    if (showing || portraitMix < 0.999) {
+      faceDriver ??= createFaceDriver();
+      pose = faceDriver.pose({ dt, low: band.low, mid: band.mid, high: band.high, all: band.all, state: name, mood, reduced });
+    }
+    if (showing && frames.length) {
+      const { a, b, mix } = smileFrame(frames.length, pose!.smile);
+      drawPortrait(ctx, cx, cy, r, frames[a]!, portraitMix, portraitMask);
+      if (mix > 0.001 && b !== a) drawPortrait(ctx, cx, cy, r, frames[b]!, portraitMix * mix, portraitMask);
+    }
+    if (portraitMix < 0.999 && pose) {
+      if (portraitMix > 0.001) {
+        ctx.save();
+        ctx.globalAlpha = 1 - portraitMix;
+        drawFace(ctx, cx, cy, r, pose, ORB_OVAL);
+        ctx.restore();
+      } else drawFace(ctx, cx, cy, r, pose, ORB_OVAL);
+    }
   };
 
   const current = (now: number) => mixFrame(from, to, dur ? ease(Math.min(1, Math.max(0, (now - start) / dur))) : 1);
@@ -688,6 +777,31 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
     setFace(on: boolean) {
       if (on === faceOn) return;
       faceOn = on;
+      o.dirty = true;
+      kick();
+    },
+    /** The floor-holder's photo (or null for the drawn face), plus its
+     *  cut-out mask when one exists. The swap cross-fades in paintFace; a
+     *  still orb snaps it on its next frame. */
+    setPortrait(img: CanvasImageSource | null, mask?: CanvasImageSource | null) {
+      if (portraitImg === img && portraitMask === (mask ?? null)) return;
+      portraitImg = img;
+      portraitMask = mask ?? null;
+      portraitFrames = [];
+      if (img) portraitShown = img;
+      o.dirty = true;
+      kick();
+    },
+    /** A smile ladder for the floor-holder: frames from soft to brightest.
+     *  The frame shown follows the same smile the drawn face uses, with its
+     *  neighbour blended in. An empty list is the single photo again. */
+    setPortraitFrames(frames: CanvasImageSource[], mask?: CanvasImageSource | null) {
+      const same = frames.length === portraitFrames.length && frames.every((f, i) => f === portraitFrames[i]) && portraitMask === (mask ?? null);
+      if (same) return;
+      portraitFrames = [...frames];
+      portraitMask = mask ?? null;
+      portraitImg = frames[0] ?? null;
+      if (frames.length) portraitShown = frames[0]!;
       o.dirty = true;
       kick();
     },

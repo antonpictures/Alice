@@ -1,0 +1,191 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
+import { PATHS } from "@companion/db";
+
+// The bundled cast: one folder per character under services/agent/characters,
+// each holding a CHARACTER.md (frontmatter + behavior body) — the same shape
+// as a bundled skill, so a character can later publish through the community
+// catalog like one. Read in place, never copied.
+
+export interface CharacterCard {
+  id: string;
+  name: string;
+  description: string;
+  desk: string;
+  voice: string;
+  /** Concrete TTS voice id (a Kokoro id like am_michael), or "" for the
+   *  user's own configured voice. Validated client-side against the active
+   *  engine family; anything the engine can't speak is ignored. */
+  ttsVoice: string;
+  /** Engine that speaks `ttsVoice` (a clone profile needs the clone engine).
+   *  Absent: the voice is a stock id for the user's own engine. */
+  ttsEngine?: string;
+  greeting: string;
+  /** Same-origin portrait URL (e.g. /portraits/carlton.png) from the card's
+   *  frontmatter, or undefined when the character has no face yet. */
+  portrait?: string;
+  /** A smile ladder for the same face, soft → brightest. The orb picks the
+   *  frame the moment calls for and cross-fades between neighbours. */
+  portraits?: string[];
+  /** The behavior instructions the persona layer speaks for this character. */
+  body: string;
+}
+
+const FRONT = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+
+const str = (v: unknown): string =>
+  typeof v === "string" ? v.trim() : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+
+/** Where the bundled characters sit. Dev: src/characters/catalog.ts → ../../characters/;
+ *  bundled: beside the packed agent (pack-agent.cjs copies characters/ next to it). */
+export function bundledCharactersDir(): string {
+  // OPENLIVE_CHARACTERS_DIR moves the cast, so a test runs against its own
+  // folder instead of writing into the repo's cards.
+  const moved = process.env.OPENLIVE_CHARACTERS_DIR?.trim();
+  if (moved) return moved;
+  const moduleUrl = import.meta.url;
+  return fileURLToPath(new URL(moduleUrl.endsWith(".ts") ? "../../characters/" : "./characters/", moduleUrl));
+}
+
+/** The person's own cards. Separate from the shipped folder because a packaged
+ *  app's bundle can be read-only: a character they create always has somewhere
+ *  to live. Read after the shipped ones, and wins on the same id. */
+export function userCharactersDir(): string {
+  return join(PATHS.data, "characters");
+}
+
+/** The host of every call: the one character who is always on it. The wire
+ *  contract with the web app, which keeps the same id. */
+export const HOST_ID = "alice";
+
+export function charactersEnabled(): boolean {
+  return process.env.ALICE_CHARACTERS?.trim() !== "0";
+}
+
+function parseCard(id: string, text: string): CharacterCard | null {
+  const m = FRONT.exec(text);
+  if (!m) return null;
+  let meta: unknown;
+  try { meta = parseYaml(m[1]!); } catch { return null; }
+  if (!meta || typeof meta !== "object") return null;
+  const f = meta as Record<string, unknown>;
+  const name = str(f.name);
+  if (!name) return null;
+  return {
+    id,
+    name,
+    description: str(f.description),
+    desk: str(f.desk) || "Desk",
+    voice: str(f.voice),
+    ttsVoice: str(f.ttsVoice),
+    ttsEngine: str(f.ttsEngine) || undefined,
+    greeting: str(f.greeting),
+    portrait: str(f.portrait) || undefined,
+    portraits: Array.isArray(f.portraits)
+      ? f.portraits.map((p) => str(p)).filter(Boolean)
+      : str(f.portraits) ? [str(f.portraits)] : undefined,
+    body: text.slice(m[0].length).trim(),
+  };
+}
+
+let cache: CharacterCard[] | undefined;
+
+/** One folder of cards, sorted by folder name. */
+function scanCharacters(dir: string): CharacterCard[] {
+  const out: CharacterCard[] = [];
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory()) continue;
+    const file = join(dir, entry.name, "CHARACTER.md");
+    if (!existsSync(file)) continue;
+    try {
+      const card = parseCard(entry.name, readFileSync(file, "utf8"));
+      if (card) out.push(card);
+    } catch { /* an unreadable card simply does not join the cast */ }
+  }
+  return out;
+}
+
+/** The cast: the shipped cards, plus the person's own (which win on an id). */
+export function characterCards(dir: string = bundledCharactersDir()): CharacterCard[] {
+  const shipped = dir === bundledCharactersDir();
+  if (cache && shipped) return cache;
+  const out = scanCharacters(dir);
+  if (shipped) {
+    const own = scanCharacters(userCharactersDir()).filter((c) => c.id !== HOST_ID);
+    for (const card of own) {
+      const at = out.findIndex((c) => c.id === card.id);
+      if (at >= 0) out[at] = card; else out.push(card);
+    }
+    out.sort((a, b) => a.id.localeCompare(b.id));
+    cache = out;
+  }
+  return out;
+}
+
+export function characterById(id: string): CharacterCard | undefined {
+  return characterCards().find((c) => c.id === id);
+}
+
+/** Forget the parsed cast, so a card just written (or edited on disk) is read
+ *  again on the next ask instead of at the next restart. */
+export function invalidateCharacterCache(): void {
+  cache = undefined;
+}
+
+/** A filesystem-safe character id: lowercase letters, digits and dashes, the
+ *  same shape a skill folder uses so a card can be shared as one folder. */
+export const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** Write one character's card as `<dir>/<id>/CHARACTER.md`, the same
+ *  frontmatter + behavior body the bundled cast uses. Returns the parsed card
+ *  that will be read back. Throws on an invalid or duplicate id. */
+export function writeCharacter(id: string, field: {
+  name: string; desk: string; description: string; voice: string;
+  ttsVoice?: string; ttsEngine?: string; greeting: string; portrait?: string; body: string;
+}, dir: string = bundledCharactersDir()): CharacterCard {
+  if (!CHARACTER_ID.test(id)) throw new Error("id must be lowercase letters, digits and dashes");
+  const existsIn = (d: string) => existsSync(join(d, id, "CHARACTER.md"));
+  // A custom dir (tests) is checked alone; the real cast is the merged view.
+  if (dir === bundledCharactersDir() ? !!characterById(id) : existsIn(dir)) throw new Error(`${id} already exists`);
+  const quoted = (v: string) => JSON.stringify(v); // YAML scalars: always safe when quoted
+  const lines = [
+    "---",
+    `id: ${id}`,
+    `name: ${quoted(field.name)}`,
+    `description: ${quoted(field.description)}`,
+    `desk: ${quoted(field.desk)}`,
+    `voice: ${quoted(field.voice)}`,
+    ...(field.ttsVoice ? [`ttsVoice: ${quoted(field.ttsVoice)}`] : []),
+    ...(field.ttsEngine ? [`ttsEngine: ${quoted(field.ttsEngine)}`] : []),
+    `greeting: ${quoted(field.greeting)}`,
+    ...(field.portrait ? [`portrait: ${quoted(field.portrait)}`] : []),
+    "---",
+    "",
+    field.body.trim(),
+    "",
+  ];
+  const body = lines.join("\n");
+  const write = (target: string) => {
+    const cardDir = join(target, id);
+    if (existsIn(target)) throw new Error(`${id} already exists`);
+    mkdirSync(cardDir, { recursive: true });
+    writeFileSync(join(cardDir, "CHARACTER.md"), body, { mode: 0o600 });
+  };
+  // The shipped folder in a dev checkout, the person's own folder when the app
+  // bundle is read-only (a packaged app): a card always has somewhere to live.
+  try {
+    write(dir);
+  } catch (e) {
+    if (dir !== bundledCharactersDir() || (e as Error).message.includes("already exists")) throw e;
+    write(userCharactersDir());
+    invalidateCharacterCache();
+    return characterById(id) ?? (() => { throw e; })();
+  }
+  if (dir === bundledCharactersDir()) invalidateCharacterCache();
+  const card = characterCards(dir).find((c) => c.id === id);
+  if (!card) throw new Error("the card could not be read back");
+  return card;
+}

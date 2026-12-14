@@ -28,7 +28,8 @@ export async function verifyGoogleCredential(credential: string): Promise<Sessio
   const { payload } = await jwtVerify(credential, JWKS, { audience: GOOGLE_CLIENT_ID, algorithms: ["RS256"] });
   const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
   if (!email || payload.email_verified !== true) throw new Error("unverified email");
-  return { email, name: typeof payload.name === "string" && payload.name ? payload.name : email };
+  const name = typeof payload.name === "string" && payload.name ? payload.name : email;
+  return { id: email, email, name, kind: "google" };
 }
 
 // ── who is allowed in ────────────────────────────────────────────────────────

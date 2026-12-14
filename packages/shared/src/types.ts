@@ -63,9 +63,13 @@ export interface ChatMessage {
 import type { ToolCallState } from "./tool-call";
 
 export type MessageBlock =
-  // `wordsAt`: a spoken user turn's word onsets, `speaker` who said it, and `typed`
-  // a turn typed in the call instead, as the user_text that sent it (live-events.ts).
-  | { type: "text"; text: string; wordsAt?: number[]; speaker?: string; typed?: boolean }
+  // `wordsAt`: a spoken user turn's word onsets, `speaker` who said it (voiceprint:
+  // "you"/"other N"), `typed` a turn typed in the call instead, `pasted` text
+  // pasted into the composer rather than written — as the user_text that sent
+  // it (live-events.ts). `speakerName` is the display name
+  // stamped at persist time for the transcript prefix ("Ledger:", your own
+  // name) — unlike `speaker`, it survives reloads and renames don't rewrite it.
+  | { type: "text"; text: string; wordsAt?: number[]; speaker?: string; typed?: boolean; pasted?: boolean; speakerName?: string }
   | { type: "reasoning"; text: string }
   | { type: "tool"; id?: string; tool: string; summary?: string; detail?: string; status: "running" | "done" }
   // Rich ACP tool call (coding agents) — the final merged state, with terminal

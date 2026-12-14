@@ -6,7 +6,7 @@
 
 ### SIFTA — Power to the Swarm 🐜⚡
 
-One organism, many surfaces: the Talk window, Flow, Dictate, the coding hands —
+One organism, many surfaces: the Talk window, Flow, the coding hands —
 all arms of the same Alice, with one shared memory and one voice. She sees your
 screen, hears you, talks back, and writes code on your machine — and proves it
 worked before she says it's done.
@@ -21,7 +21,7 @@ alternative to ElevenLabs Agents, Gemini Live, and OpenAI Realtime.
 > Alice's body; the Rust organs, working-folder coding loop, and SIFTA identity are
 > the fork's own work. Her name is configurable in Settings → General.
 >
-> This repo is [antonpictures/Alice](https://github.com/antonpictures/Alice), and
+> This repo is [antonpictures/imperialdaily.com](https://github.com/antonpictures/imperialdaily.com), and
 > `Alice` is the name the app installs as. What the fork adds on top of OpenLive's
 > body: the Rust organs under `native/alice-*`, a working-folder coding loop (a
 > persistent allowlisted shell, a fuzzy edit ladder, read-before-edit guards, a
@@ -91,8 +91,7 @@ switch: see [Privacy](#privacy).
 The same ears, mouth, and eyes also work outside a call. **Flow** is OpenLive's
 voice assistant for the whole machine: tap `Control` twice in any app, say what you
 want, and it answers out loud, types where your cursor is, or drives your apps for
-you. **Dictate** types what you say into any text box. More in [Flow](#flow) and
-[Dictate](#dictate) below.
+you. More in [Flow](#flow) below.
 
 An honest note on architecture: OpenLive is a cascaded pipeline (speech to text to
 model to speech), not a full-duplex speech-to-speech model like GPT-Live. That's a
@@ -121,14 +120,13 @@ before it ships, like every other step in [docs/RUST_PORT.md](docs/RUST_PORT.md)
 
 ## Features
 
-Three modes, one voice. Pick **Chat**, **Flow** or **Dictate** at the top of
+Three modes, one voice. Pick **Chat** or **Flow** at the top of
 the window; each has its own home, its own History and its own tab in Settings,
 in the same shape.
 
 ```
  Chat     a call in the window       talk, it answers out loud, sees if you let it
  Flow     any app, over your dock    ask, it answers out loud and acts for you
- Dictate  any text box               talk, your words are typed at the cursor
 ```
 
 What every mode is built on, the ears, mouth and eyes:
@@ -260,27 +258,9 @@ you.
 The full guide, with every setting, failure card, platform detail, and the
 architecture, is in [docs/FLOW.md](docs/FLOW.md).
 
-### Dictate
-
-Voice typing into any text box: double-tap Option (Alt on Windows and Linux),
-talk the way you set in **How you talk**, and your words are typed at the
-cursor. The full guide is [docs/DICTATE.md](docs/DICTATE.md).
-
-- **On this machine.** No AI and nothing spoken back. Rules on this machine
-  tidy what you said: punctuation, filler words, backtrack, lists, numbers.
-- **AI polish, if you want it.** Off by default. Rewrites what you said in a
-  tone you pick, with your API key or a coding agent.
-- **Edit by voice.** Select text, then say how to change it ("make this
-  formal").
-- **Your words.** A dictionary for names and terms, snippets that expand, and
-  spoken commands like "new line" and "undo that".
-- **Undo on the orb** for a few seconds after Dictate types, and your clipboard
-  put back after each paste (Settings > General > Typing at cursor).
-- **On and off on its home**, or from the tray. Off until you turn it on.
-
 ### How you talk
 
-One setting for Chat, Flow and Dictate, in Settings > General, the tray and
+One setting for Chat and Flow, in Settings > General, the tray and
 the command palette, also asked once in Welcome:
 
 ```
@@ -300,7 +280,6 @@ Each mode keeps its own, on this machine, under one name: **History**.
 |---|---|---|---|---|---|
 | Chat | The drawer from Chat's home, `H` in a call | Titles and folders | Undo toast | Settings > Chat | Forever |
 | Flow | Flow's home | What you said | Undo toast | Settings > Flow | Forever |
-| Dictate | Dictate's home | What you dictated | Undo toast | Settings > Dictate | 30 days |
 
 Each History section in Settings offers Keep nothing, 1 day, 7 days, 30 days or
 forever, and **Clear all**, which asks first. Flow's sessions take their
@@ -311,21 +290,20 @@ CLI sessions are left alone.
 ### Command palette and tray
 
 `⌘K` (`Ctrl+K` on Windows and Linux) opens the command palette. The tray (menu
-bar on macOS) has the same verbs, so Flow and Dictate work with no window open.
+bar on macOS) has the same verbs, so Flow works with no window open.
 
 ```
  Palette                              Tray
  New call                             Flow is ready  ·  Double-tap ⌃
- Start Flow                           Dictate is on  ·  Double-tap ⌥
- Turn Flow on / off                   Open OpenLive
- Turn Dictate on / off                New call
+ Start Flow                           Open OpenLive
+ Turn Flow on / off                   New call
  How you talk: Push to talk           Start Flow
- Open Chat / Flow / Dictate history   Turn Flow off
- Show me around again                 Turn Dictate off
- Show shortcuts                       How you talk ▸ Hands-free / Push to talk
- Toggle theme                         Allow Accessibility… (only when needed)
- Report a problem                     Settings…
- every Settings tab                   Quit OpenLive
+ Open Chat / Flow history             Turn Flow off
+ Show me around again                 How you talk ▸ Hands-free / Push to talk
+ Show shortcuts                       Allow Accessibility… (only when needed)
+ Toggle theme                         Settings…
+ Report a problem                     Quit OpenLive
+ every Settings tab
 ```
 
 ### Ready at a glance
@@ -338,20 +316,17 @@ thing missing as a button that goes to the fix.
   the microphone.
 - **Flow**: allow the microphone or Accessibility (input access on Windows and
   Linux), or the key listener stopped.
-- **Dictate**: the same grants as Flow, while it's on.
 
 ### Getting started
 
 ```
  first launch ──▶ Welcome ──▶ a mode's first run ──▶ that screen's tour
                   (once)      Flow: setup             at most 4 steps, once
-                              Dictate: 2 cards
 ```
 
-- **Welcome**: the three modes, who answers you, what the computer has to
+- **Welcome**: the two modes, who answers you, what the computer has to
   allow, How you talk, and one thing to try in each mode.
-- **First runs**: Flow's setup asks for what Flow needs; Dictate's two cards
-  explain it and give you a box to try it in.
+- **First runs**: Flow's setup asks for what Flow needs.
 - **Tours**: each screen points at a few things the first time it shows,
   skipping anything a first run just covered.
 - **Skip** always asks first, since it's for good. Settings > About > **Show
@@ -359,23 +334,10 @@ thing missing as a button that goes to the fix.
 
 ## Screenshots
 
-| Chat home | In a live call |
-|---|---|
-| ![Home](assets/home.png) | ![In a live call](assets/hero.png) |
-| **Pre-call setup** | **Settings, General** |
-| ![Pre-call setup](assets/lobby.png) | ![Settings](assets/settings.png) |
-| **Clone your voice** | **Flow home** |
-| ![Clone Voice](assets/clone-voice.png) | ![Flow home](assets/flow-home.png) |
-| **Flow acting, with Stop** | **Flow asks once before it acts** |
-| ![Flow acting with the caption strip and Stop](assets/flow-orb-acting.png) | ![Flow permission card](assets/flow-orb-permission.png) |
-| **Flow speaking** | **Hover controls beside the orb** |
-| ![Flow speaking](assets/flow-orb-speaking.png) | ![Flow hover controls](assets/flow-orb-hover.png) |
-| **A failure card with its fix** | **Settings, Flow** |
-| ![Flow failure card](assets/flow-orb-failure.png) | ![Settings, Flow](assets/flow-settings.png) |
-| **Dictate, words and snippets** | **Dictate home** |
-| ![Settings, Dictate, Words](assets/dictate.png) | ![Dictate home](assets/dictate-home.png) |
-| **First-run welcome** | **A tour, the first time a screen shows** |
-| ![Welcome](assets/welcome.png) | ![Chat's tour](assets/tour.png) |
+Fresh screenshots of the Imperial Daily app are coming — the phone home, a
+live call with the cast, and Settings. (The previous gallery showed upstream
+OpenLive screens and no longer matches the product, so it is out until
+re-shot.)
 
 ## Why on-device voice matters
 
@@ -404,7 +366,7 @@ keys, model ids or error text.
 ```
 
 - Builds you run from source, and any build without release settings, send nothing.
-- Which of Chat, Flow and Dictate you use each day is counted, and so is adding, switching,
+- Which of Chat and Flow you use each day is counted, and so is adding, switching,
   removing or signing in to a memory, skill, connector or tool, as a plain kind and action.
   Never its name or text.
 - Turning it off in the app sends one last anonymous event saying so, then nothing.
@@ -435,7 +397,7 @@ erases it and starts fresh, after a confirm.
   skills/         your skills
   secrets/        API keys and tokens, encrypted, readable by your user only
   data/           chats, voice profiles, downloaded voice models
-  flow/           Flow's settings and history, and Dictate's dictations
+  flow/           Flow's settings and history
   workspace/      Flow's own folder for files it makes
   state/          window position, app state, usage-sharing state
   logs/           agent.log
@@ -518,7 +480,7 @@ packages/flow-store Flow's config and session history in ~/.openlive/flow
 native/          the Rust organs, tabulated below
 tools/           evals behind the root scripts: voice:*, voiceprint:eval,
                  addressee:*, converse:eval
-docs/            ARCHITECTURE, CHAT, FLOW, DICTATE, DESIGN, PRIVACY, TELEMETRY,
+docs/            ARCHITECTURE, CHAT, FLOW, DESIGN, PRIVACY, TELEMETRY,
                  and RUST_PORT — the port ledger: what moved to Rust, what measurably
                  did not, and why
 ```
@@ -527,7 +489,7 @@ The `native/` crates, and where each one actually stands:
 
 | Crate | Status | What it does |
 |---|---|---|
-| `ol-input` | addon | napi addon: Flow and Dictate's global key, typing at the cursor, accessibility reads, screenshot, OCR, pointer and keyboard |
+| `ol-input` | addon | napi addon: Flow's global key, typing at the cursor, accessibility reads, screenshot, OCR, pointer and keyboard |
 | `openlive-cu` | addon | computer-use helper the agent drives over a local socket, its own app so its OS grants are its own |
 | `alice-vision` | wired | image routing: decode, downscale, strip EXIF, OCR, describe, and the blind fallback |
 | `alice-mirage` | addon | a 51M-param second reading of a scene, object or text, through the Cactus engine (dlopen, no Python) |
@@ -557,8 +519,7 @@ brains, and tools), and `apps/desktop/flow-*.cjs` (the addon bridge).
 
 For how the pieces fit together (the ACP driver, the voice loop, resume, and the
 delegate/worker tool flow), see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-For each mode, see [docs/CHAT.md](docs/CHAT.md), [docs/FLOW.md](docs/FLOW.md) and
-[docs/DICTATE.md](docs/DICTATE.md). For what moved to Rust, what was measured and
+For each mode, see [docs/CHAT.md](docs/CHAT.md) and [docs/FLOW.md](docs/FLOW.md). For what moved to Rust, what was measured and
 stayed TypeScript, and why, see [docs/RUST_PORT.md](docs/RUST_PORT.md).
 
 ## Contributing

@@ -40,6 +40,24 @@ describe("perf slice", () => {
     record(1);
     expect(perf.since(0)).toHaveLength(1);
   });
+
+  it("carries the stt-vs-end-of-turn split when the caller timed the legs", () => {
+    perf.turnCommitted(100, { sttMs: 60, eotMs: 90 });
+    perf.firstToken();
+    perf.firstAudio();
+    const last = perf.since(0).at(-1)!;
+    expect(last.sttMs).toBe(60);
+    expect(last.eotMs).toBe(90);
+  });
+
+  it("leaves the split empty for callers that did not time the legs", () => {
+    perf.turnCommitted(0);
+    perf.firstToken();
+    perf.firstAudio();
+    const last = perf.since(0).at(-1)!;
+    expect(last.sttMs).toBeUndefined();
+    expect(last.eotMs).toBeUndefined();
+  });
 });
 
 describe("latencyFact", () => {

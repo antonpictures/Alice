@@ -1,6 +1,6 @@
 // Recall over what OpenLive actually stored, in code. A question about the past
 // must never be answered from the camera or from the model's parameters.
-import { listChats, readFacts, searchFacts, searchMessages, type SearchHit, type Fact } from "@companion/db";
+import { listChats, readFacts, searchFacts, searchMessages, visibleTo, LOCAL_OWNER, type SearchHit, type Fact } from "@companion/db";
 
 /** A question about earlier turns, a named entity we may have seen, or an exact count. */
 const PAST = /\b(did|do|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:mention|say|said|tell|show|showed|keep|kept|remember|talk|share|shared)\b|\b(did|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:see|seen|look)\b|\bwhat\s+did\s+(?:i|we|you)\s+(?:say|tell|show|mention|call)\b|\bwhen\s+did\s+(?:i|we)\b|\bwhat\s+was\s+the\s+(?:first|last)\b|\bname\s+(?:any|a|the)\b|\bwhat\s+(?:brand|account|handle|swimsuit|swimwear)\b|\bhow\s+many\b|\bbefore\b|\bearlier\b|\byesterday\b/i;
@@ -19,20 +19,38 @@ export const isRecallQuestion = (text: string): boolean => {
   return false;
 };
 
-/** Some local models emit their chain of thought into the visible text. Never speak it. */
-export const REASONING_OPEN = /^(?:(?:here'?s|here is)\s+(?:a\s+|my\s+)?(?:thinking|thought|reasoning|analysis)(?:\s+process)?\b|thinking\s+process|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt|analyze\s+the\s+request|determine\s+(?:context|the\s+information)|formulate\s+(?:a\s+strategy|the|a|my)|execute\s+step|initial\s+draft|self[-\s]correction|final\s+check|construct\s+the\s+output|select\s+the\s+tool)/i;
+/** Some local models emit their chain of thought into the visible text. Never speak it.
+ *  The opener may be dressed up for the eye ("**Thinking Process:**", "## Thinking",
+ *  "> Analysis"), and a bare "Thinking:" is just as common as "Thinking Process".
+ *  The vocabulary is harvested from real leaks: the same outline keeps growing
+ *  new labels ("Execution plan", "Determine the output", "Recall constraints"). */
+export const REASONING_OPEN = /^(?:[\s>*_#-]*)(?:(?:here'?s|here is)\s+(?:a\s+|my\s+)?(?:thinking|thought|reasoning|analysis)(?:\s+process)?\b|thinking(?:\s+process\b|\s*[:：]|(?=\s*(?:\n|$)))|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt|analyze\s+the\s+request|determine\s+(?:context|the\s+information|the\s+(?:output|response|action))|formulate(?:\s+(?:a\s+strategy|the|a|my))?\b|execute\s+step|execution\s+plan|initial\s+draft|self[-\s]correction|final\s+check|construct\s+the\s+output|select\s+the\s+tool|identify\s+the\b|recall\s+constraints|refining\b|final\s+(?:output|response)(?:\s+generation)?\b|final\s+polish\b|final\s+response\s+generation\b)/i;
 
 /** A whole message that is a reasoning plan document: 3+ lines that each
  *  open like reasoning. Mirrors the Rust `is_plan_document`. */
 const isPlanDocument = (t: string): boolean =>
   t.split("\n").filter((l) => REASONING_OPEN.test(l.trim())).length >= 3;
 
+/** "A.\n\nA." → "A." — a model that printed its draft and then its final
+ *  answer as the same paragraph twice. Only collapses when every paragraph is
+ *  identical, so real repetition is untouched. */
+function dedupeDraft(s: string): string {
+  const parts = s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  return parts.length >= 2 && parts.every((p) => p === parts[0]) ? parts[0]! : s;
+}
+
 export function stripReasoning(text: string): string {
+  return dedupeDraft(stripReasoningCore(text));
+}
+
+function stripReasoningCore(text: string): string {
   const t = text.trim();
   if (!REASONING_OPEN.test(t) && !isPlanDocument(t)) return text;
   // A model that reasoned in the open sometimes still marks the answer it
-  // meant to give. Only that marked remainder may be spoken.
-  const marks = [...t.matchAll(/(?:^|\n)\s*final(?:\s+(?:answer|output|response))*\s*[:.]?\s*/gi)];
+  // meant to give. Only that marked remainder may be spoken. The mark can be
+  // a heading ("Final Output Generation:", "Final Response Generation:", the
+  // draft's "Final Polish:") — all of it is the mark, not the answer.
+  const marks = [...t.matchAll(/(?:^|\n)\s*final(?:\s+(?:answer|output|response|generation|polish|draft))*\s*[:.]?\s*/gi)];
   const mark = marks.at(-1);
   if (mark?.index !== undefined) {
     const candidate = t.slice(mark.index + mark[0].length).replace(/^[-=\s]+/, "").trim();
@@ -42,7 +60,18 @@ export function stripReasoning(text: string): string {
   const section = [...sections].reverse().find((s) => !REASONING_OPEN.test(s) && !isPlanDocument(s));
   if (sections.length > 1 && section) return section;
   const spoken = t.match(/(?:^|[.!?]\s+)((?:I can|I see|I'm|I'll|You|Okay|Sure|No,|Yes,|From |Looking |Here )[\s\S]*)$/);
-  return spoken?.[1]?.trim() ?? "";
+  if (spoken?.[1]?.trim()) return spoken[1].trim();
+  // A thinking block followed by the real answer ("Thinking:\n\n…\n\nHere it is."):
+  // the last paragraph that reads like a finished sentence, not more scaffold.
+  // Conservative on purpose: a colon-ended heading, a list item or a plan line
+  // is never the answer, so the fallback can only save real speech.
+  const paras = t.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const isAnswerLike = (p: string) =>
+    !REASONING_OPEN.test(p) && !isPlanDocument(p) && !/[:;,\-–—]\s*$/.test(p) && !/^(?:[-*+•]|\d+\.)\s/.test(p) &&
+    /[.!?]["')\]]?$/.test(p) && p.length <= 400 && !p.includes("\n");
+  const tail = [...paras].reverse().find(isAnswerLike);
+  if (paras.length > 1 && tail) return tail;
+  return "";
 }
 
 export const isFaceRemember = (text: string): boolean =>
@@ -199,9 +228,9 @@ export function latestStatedPersonFromDisk(): { name: string; handle?: string } 
  * nothing. Keeps a small model from treating this conversation as the only
  * memory.
  */
-export function memoryHeader(maxFacts = 10): string {
+export function memoryHeader(maxFacts = 10, owner: string = LOCAL_OWNER): string {
   let facts: Fact[] = [];
-  try { facts = readFacts(); } catch { return ""; }
+  try { facts = readFacts().filter((f) => visibleTo(f, owner)); } catch { return ""; }
   if (!facts.length) return "";
   const now = Date.now();
   const recent = [...facts]
@@ -212,10 +241,11 @@ export function memoryHeader(maxFacts = 10): string {
 }
 
 /** Disk evidence, formatted for a turn: date, chat, verbatim words. Nothing invented. */
-export function recallBlock(query: string): { text: string; hits: number } {
-  const titles = new Map(listChats().map((c) => [c.id, c.title]));
-  const messages: SearchHit[] = searchMessages(query, { limit: 6 });
-  let facts: Fact[] = searchFacts(query, 4);
+export function recallBlock(query: string, owner: string = LOCAL_OWNER): { text: string; hits: number } {
+  const ownChats = new Set(listChats(owner).map((c) => c.id));
+  const titles = new Map(listChats(owner).map((c) => [c.id, c.title]));
+  const messages: SearchHit[] = searchMessages(query, { limit: 32 }).filter((m) => ownChats.has(m.chatId)).slice(0, 6);
+  let facts: Fact[] = searchFacts(query, 4, owner);
   // A name question gets the one last-stated name, not every candidate fact
   // the search happened to surface.
   if (directScreenPersonQuestion(query)) {

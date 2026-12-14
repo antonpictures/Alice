@@ -46,7 +46,7 @@ vi.mock("./tapeSpeech", () => ({
   tapeVad: async () => { if (vad.broken) throw new Error("no wasm"); return { reset_state() {}, process: async () => ({ isSpeech: 0 }) }; },
   speechFrom: async () => vad.from,
 }));
-const { VoiceEngine } = await import("./voiceEngine");
+const { VoiceEngine, resolveSpeakerVoice } = await import("./voiceEngine");
 const { DEFAULT_PIPELINE_CONFIG } = await import("./pipelineConfig");
 
 // Between two words, or in a pause a voice keeps inside a line, the output is
@@ -1414,5 +1414,25 @@ describe("push to talk holds the microphone only while the key is down", () => {
     eng.dropPtt();
     await settle(eng);
     expect(t.stopped).toBe(true);
+  });
+});
+
+describe("resolveSpeakerVoice", () => {
+  it("stays on the user's voice without a card voice", () => {
+    expect(resolveSpeakerVoice(undefined, undefined)).toBeNull();
+  });
+
+  it("takes a stock voice the user's engine family lists", () => {
+    expect(resolveSpeakerVoice("af_heart", undefined)).toEqual({ voice: "af_heart" });
+  });
+
+  it("refuses a voice no engine here speaks", () => {
+    expect(resolveSpeakerVoice("not-a-voice", undefined)).toBeNull();
+    expect(resolveSpeakerVoice("abc123", "not-an-engine")).toBeNull();
+  });
+
+  it("routes a guest's cloned voice to the clone engine whatever the user's is", () => {
+    expect(resolveSpeakerVoice("8705a7b7-4032-4067-bdd6-e270bdf18183", "clone"))
+      .toEqual({ voice: "8705a7b7-4032-4067-bdd6-e270bdf18183", engine: "clone" });
   });
 });

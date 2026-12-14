@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { readdirSync, rmSync, statSync } from "node:fs";
 import type {
   Provider, ChatSummary, ChatMessage,
   ProviderKind, MessageBlock, MessageRole,
 } from "@companion/shared";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { SECRET_SETTINGS } from "@companion/shared/home";
 import { readJson, updateJson } from "./store";
 import { encryptSecret, decryptSecret } from "./crypto";
@@ -15,7 +16,11 @@ import { PATHS } from "./paths";
 // Stored shapes. Providers/settings/voice-profiles live in tiny JSON files;
 // chats + messages live in SQLite (append-shaped, growing — see sqlite.ts).
 interface ProviderRow { id: string; name: string; kind: string; apiKeyCiphertext: string | null; keyLast4: string | null; isDefault: boolean }
-interface ChatDbRow { id: string; title: string; created_at: string; updated_at: string | null; agent_id: string | null; cwd: string | null; agent_session_id: string | null }
+interface ChatDbRow { id: string; title: string; created_at: string; updated_at: string | null; agent_id: string | null; cwd: string | null; agent_session_id: string | null; owner: string | null }
+
+/** The machine owner's namespace: pre-owner rows, desktop runs, scripts, and
+ *  direct (secrethead-less dev) connections all live here. */
+export const LOCAL_OWNER = "local";
 
 const PROVIDERS = PATHS.providers;
 const SETTINGS = PATHS.settings;
@@ -113,21 +118,148 @@ const toSummary = (c: ChatDbRow): ChatSummary => ({
   agentId: c.agent_id ?? null, cwd: c.cwd ?? "", agentSessionId: c.agent_session_id ?? undefined,
 });
 
-export async function createChat(id?: string, title = "Live conversation"): Promise<ChatSummary> {
+export async function createChat(id?: string, title = "Live conversation", owner = LOCAL_OWNER): Promise<ChatSummary> {
   const chatId = id ?? randomUUID();
   const db = getDb();
   withBusyRetry(() => db.prepare(
-    "INSERT OR IGNORE INTO chats (id, title, created_at) VALUES (?, ?, ?)",
-  ).run(chatId, title, new Date().toISOString()));
+    "INSERT OR IGNORE INTO chats (id, title, created_at, owner) VALUES (?, ?, ?, ?)"
+  ).run(chatId, title, new Date().toISOString(), owner));
   const row = db.prepare("SELECT * FROM chats WHERE id = ?").get(chatId) as unknown as ChatDbRow;
   return toSummary(row);
 }
 
-export function listChats(): ChatSummary[] {
-  const rows = getDb().prepare(
-    "SELECT * FROM chats ORDER BY COALESCE(updated_at, created_at) DESC",
-  ).all() as unknown as ChatDbRow[];
+/** Conversations one owner may see. No owner = every conversation (local and
+ *  desktop runs, where the machine has a single user). The website always
+ *  passes its session's owner. */
+export function listChats(owner?: string): ChatSummary[] {
+  const rows = (owner === undefined
+    ? getDb().prepare("SELECT * FROM chats ORDER BY COALESCE(updated_at, created_at) DESC").all()
+    : getDb().prepare("SELECT * FROM chats WHERE owner = ? ORDER BY COALESCE(updated_at, created_at) DESC").all(owner)
+  ) as unknown as ChatDbRow[];
   return rows.map(toSummary);
+}
+
+/** Who owns a conversation, or null when it does not exist. */
+export function chatOwner(id: string): string | null {
+  const row = getDb().prepare("SELECT owner FROM chats WHERE id = ?").get(id) as unknown as { owner: string | null } | undefined;
+  return row?.owner ?? null;
+}
+
+/** Refuse cross-owner access: a visitor's chat id is unguessable, but guessing
+ *  must still fail closed. Throws when the chat is missing or owned by another. */
+export function requireChatOwner(id: string, owner: string): void {
+  if (chatOwner(id) !== owner) throw new Error("not found");
+}
+
+/** A published file: content the visitor may download. Tokens are unguessable;
+ *  the download route re-checks the owner, so a token alone never opens
+ *  another visitor's file (defense in depth with the unguessability). */
+export interface PublishedFile { token: string; owner: string; path: string; name: string; mime: string; bytes: number; created_at: string }
+
+export function registerFile(f: Omit<PublishedFile, "created_at">): void {
+  withBusyRetry(() => getDb().prepare(
+    "INSERT OR REPLACE INTO files (token, owner, path, name, mime, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).run(f.token, f.owner, f.path, f.name, f.mime, f.bytes, new Date().toISOString()));
+}
+
+/** The file a download token names, or null. Ownership is checked by the caller. */
+export function fileByToken(token: string): PublishedFile | null {
+  const row = getDb().prepare("SELECT token, owner, path, name, mime, bytes, created_at FROM files WHERE token = ?").get(token) as unknown as PublishedFile | undefined;
+  return row ?? null;
+}
+
+/** Drop one owner's published files (account for account deletion / retention). Returns paths to unlink. */
+export function deleteOwnerFiles(owner: string): string[] {
+  const rows = getDb().prepare("SELECT path FROM files WHERE owner = ?").all(owner) as unknown as { path: string }[];
+  withBusyRetry(() => getDb().prepare("DELETE FROM files WHERE owner = ?").run(owner));
+  return rows.map((r) => r.path);
+}
+
+/** Forget an anonymous visitor wholesale: chats (+their settings keys and
+ *  search/transcript traces, via deleteChatsBefore), published files on disk,
+ *  their memory file, and their quota counter. Google accounts and the machine
+ *  owner are never touched by this. Returns what went away. */
+export async function forgetVisitor(owner: string): Promise<{ chats: number; files: string[] }> {
+  const paths = deleteOwnerFiles(owner);
+  for (const f of paths) { try { rmSync(f, { force: true }); } catch { /* best effort */ } }
+  try { rmSync(memoryPathFor(owner), { force: true }); } catch { /* best effort */ }
+  const chats = await deleteChatsBefore(new Date(Date.now() + 1000).toISOString(), "", owner);
+  await updateJson(SETTINGS, {}, (st) => Object.fromEntries(Object.entries(st).filter(([k]) => k !== `quota:${owner}`)));
+  return { chats, files: paths };
+}
+
+const ownersDir = (): string => join(dirname(PATHS.memory), "owners");
+
+/** Anonymous owners idle since `before` (ISO time): last chat activity, else
+ *  last file publish, else their memory file's mtime. */
+export function idleAnonOwners(before: string): string[] {
+  const latest = new Map<string, string>();
+  const rows = getDb().prepare("SELECT owner, MAX(COALESCE(updated_at, created_at)) AS at FROM chats WHERE owner LIKE 'anon-%' GROUP BY owner").all() as { owner: string; at: string }[];
+  for (const r of rows) latest.set(r.owner, r.at);
+  const frows = getDb().prepare("SELECT owner, MAX(created_at) AS at FROM files WHERE owner LIKE 'anon-%' GROUP BY owner").all() as { owner: string; at: string }[];
+  for (const r of frows) if (!latest.has(r.owner) || r.at > latest.get(r.owner)!) latest.set(r.owner, r.at);
+  let memOwners: string[] = [];
+  try {
+    const dir = ownersDir();
+    // Filenames ARE owner ids (ownerSlug only strips path separators).
+    memOwners = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+  } catch { /* no owners dir yet */ }
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const consider = (owner: string, at: string | undefined) => {
+    if (seen.has(owner)) return;
+    seen.add(owner);
+    if (!at || at < before) out.push(owner);
+  };
+  for (const [owner, at] of latest) if (owner.startsWith("anon-")) consider(owner, at);
+  for (const owner of memOwners) {
+    if (!owner.startsWith("anon-") || seen.has(owner)) continue;
+    try {
+      const st = statSync(join(ownersDir(), `${owner}.json`));
+      consider(owner, new Date(st.mtimeMs).toISOString());
+    } catch { consider(owner, undefined); }
+  }
+  return out;
+}
+
+/** Google sign-in links a visitor: their anonymous chats become the account's.
+ *  Returns how many moved. Memory files merge separately (see linkOwnerMemory). */
+/** Daily free turns per owner kind (website paper). Anonymous visitors get a
+ *  taste; signed-in accounts get room; the machine owner is unbounded. */
+export const FREE_TURNS_PER_DAY: Record<string, number> = { anon: 20, google: 200 };
+
+/** Today's usage for an owner: {day, turns}. Day rolls over in local time. */
+export function quotaFor(owner: string): { day: string; turns: number } {
+  const day = new Date().toLocaleDateString("en-CA");
+  try {
+    const v = JSON.parse(getSetting(`quota:${owner}`) ?? "null") as { day?: unknown; turns?: unknown } | null;
+    if (v && v.day === day && typeof v.turns === "number") return { day, turns: v.turns };
+  } catch { /* corrupted entry resets below */ }
+  return { day, turns: 0 };
+}
+
+/** Consume one turn. Returns the turns used including this one. Awaited by
+ *  the caller so two quick turns cannot spend the same count twice. */
+export async function spendTurn(owner: string): Promise<number> {
+  const q = quotaFor(owner);
+  const next = q.turns + 1;
+  await setSetting(`quota:${owner}`, JSON.stringify({ day: q.day, turns: next }));
+  return next;
+}
+
+/** Turns left today, or null when unbounded (the machine owner). */
+export function turnsLeft(owner: string, kind: string): number | null {
+  if (owner === LOCAL_OWNER || kind === "local") return null;
+  const cap = FREE_TURNS_PER_DAY[kind] ?? FREE_TURNS_PER_DAY.anon!;
+  return Math.max(0, cap - quotaFor(owner).turns);
+}
+
+export function reownChats(fromOwner: string, toOwner: string): number {
+  if (!fromOwner || fromOwner === toOwner) return 0;
+  const r = withBusyRetry(() => getDb().prepare(
+    "UPDATE chats SET owner = ? WHERE owner = ?"
+  ).run(toOwner, fromOwner));
+  return Number(r.changes ?? 0);
 }
 
 /** Whether a chat is saved. O(log chats): the id is the primary key. */
@@ -184,10 +316,14 @@ export async function deleteChat(id: string): Promise<void> {
  *  but `except` (the one open now), with their settings. Agents' own CLI
  *  sessions never live here, so they are never touched. Returns how many went.
  *  O(chats + settings): one delete, one settings pass with a set lookup per key. */
-export async function deleteChatsBefore(before: string, except = ""): Promise<number> {
-  const rows = withBusyRetry(() => getDb().prepare(
-    "DELETE FROM chats WHERE COALESCE(updated_at, created_at) < ? AND id != ? RETURNING id", // messages cascade
-  ).all(before, except)) as unknown as { id: string }[];
+export async function deleteChatsBefore(before: string, except = "", owner?: string): Promise<number> {
+  const rows = withBusyRetry(() => owner === undefined
+    ? getDb().prepare(
+      "DELETE FROM chats WHERE COALESCE(updated_at, created_at) < ? AND id != ? RETURNING id", // messages cascade
+    ).all(before, except)
+    : getDb().prepare(
+      "DELETE FROM chats WHERE COALESCE(updated_at, created_at) < ? AND id != ? AND owner = ? RETURNING id",
+    ).all(before, except, owner)) as unknown as { id: string }[];
   if (!rows.length) return 0;
   scrubDeleted();
   const gone = new Set(rows.map((r) => r.id));
@@ -268,11 +404,53 @@ export function getAllSettings(): Record<string, string> {
 }
 
 // ─── Memory (memory.json: the notes `remember` keeps, oldest first) ───────────
-export const getMemory = (): unknown => readJson<unknown>(PATHS.memory, []);
+// Per owner: the machine owner's notes stay in memory.json; every other owner
+// (an anonymous visitor, a linked Google account) gets owners/<id>.json next
+// to it.
+// A visitor's notes never enter another visitor's prompt, and legacy notes
+// (written before owners existed) belong to LOCAL_OWNER.
+// File-safe owner key. Deliberately reversible (only path separators and NUL
+// are stripped): retention maps a memory file or folder straight back to the
+// exact owner id, so memory-only visitors are forgettable too.
+const ownerSlug = (owner: string): string => owner.replace(/[/\\\0]+/g, "-").slice(0, 120) || "owner";
+
+export const memoryPathFor = (owner: string = LOCAL_OWNER): string =>
+  owner === LOCAL_OWNER ? PATHS.memory : resolve(dirname(PATHS.memory), "owners", `${ownerSlug(owner)}.json`);
+
+/** Where an owner's published files live: one folder per owner, never shared. */
+export const filesDirFor = (owner: string = LOCAL_OWNER): string =>
+  owner === LOCAL_OWNER ? resolve(PATHS.data, "files") : resolve(PATHS.data, "files", ownerSlug(owner));
+
+export const getMemory = (owner: string = LOCAL_OWNER): unknown => readJson<unknown>(memoryPathFor(owner), []);
+
+/** Fold one owner's notes into another's (Google sign-in keeping an
+ *  anonymous visitor's memory): text-deduped, target keeps its ids, source
+ *  file removed. Returns how many notes the target gained. */
+export async function linkOwnerMemory(fromOwner: string, toOwner: string): Promise<number> {
+  if (!fromOwner || fromOwner === toOwner || fromOwner === LOCAL_OWNER) return 0;
+  const norm = (t: unknown): string => typeof t === "string" ? t.trim().toLowerCase().replace(/\s+/g, " ") : "";
+  const textOf = (n: unknown): string => typeof n === "string" ? n.trim() : (n as { text?: unknown })?.text && typeof (n as { text: unknown }).text === "string" ? ((n as { text: string }).text as string).trim() : "";
+  const from = (Array.isArray(getMemory(fromOwner)) ? (getMemory(fromOwner) as unknown[]) : []).filter((n) => textOf(n));
+  if (!from.length) return 0;
+  const to = (Array.isArray(getMemory(toOwner)) ? (getMemory(toOwner) as unknown[]) : []).slice();
+  const seen = new Set(to.map((n) => norm(textOf(n))));
+  let gained = 0;
+  for (const n of from) {
+    if (seen.has(norm(textOf(n)))) continue;
+    seen.add(norm(textOf(n)));
+    to.push(n);
+    gained++;
+  }
+  if (gained) await updateJson(memoryPathFor(toOwner), [], () => to);
+  try {
+    rmSync(memoryPathFor(fromOwner), { force: true });
+  } catch { /* an orphaned anon file is pruned by retention; never fail sign-in */ }
+  return gained;
+}
 
 /** Read, change and write the notes under the store's lock, as updateSetting does for a setting. */
-export async function updateMemory(fn: (cur: unknown) => unknown): Promise<void> {
-  await updateJson<unknown>(PATHS.memory, [], fn);
+export async function updateMemory(fn: (cur: unknown) => unknown, owner: string = LOCAL_OWNER): Promise<void> {
+  await updateJson<unknown>(memoryPathFor(owner), [], fn);
 }
 
 // ─── Messages ────────────────────────────────────────────────────────────────

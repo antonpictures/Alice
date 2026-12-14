@@ -2,14 +2,16 @@ import { create } from "zustand";
 import type { ModelProgress } from "./models";
 import type { ErrorClass, Mood } from "@companion/shared";
 import type { AgentId, AgentMeta, ElicitationWire, PermissionOption } from "./liveClient";
+import type { CharacterWire } from "@companion/shared";
 import type { TalkMode } from "@companion/flow-store";
+import type { ScreenSource } from "@/lib/platform";
 
 export type LivePhase = "off" | "connecting" | "loading" | "reconnecting" | "idle" | "listening" | "thinking" | "speaking";
 
 export interface DeviceOpt { id: string; label: string }
 /** A message typed in the call, waiting for its turn: it goes once the agent
  *  is done and the user is not talking, never over either. */
-export interface TypedDraft { id: string; text: string; images: { data: string; mime: string }[] }
+export interface TypedDraft { id: string; text: string; images: { data: string; mime: string }[]; pasted?: boolean }
 export interface PendingPermission { reqId: string; question: string; options: PermissionOption[]; expiresAt?: number; toolCallId?: string }
 
 interface LiveState {
@@ -46,6 +48,19 @@ interface LiveState {
   agentMeta: AgentMeta | null;        // the bound agent's selectable models + modes (once connected)
   agentConnecting: boolean;           // pre-call: connecting to the bound agent to fetch its models/modes
   permission: PendingPermission | null; // a bound agent's pending permission ask (chips + spoken)
+  /** The bundled cast (Alice + her desks) the call picker offers; [] until fetched. */
+  cast: CharacterWire[];
+  castEnabled: boolean;
+  /** Character ids on this call, host first. Reset to the host when a call ends. */
+  participants: string[];
+  /** Who is answering this turn (set by the server's speaker_changed). */
+  activeSpeaker: string;
+  /** Your display name in the transcript ("Imperial Daily #n" until renamed). */
+  displayName: string;
+  /** The host's current display name (Settings → General), for live stamps. */
+  assistantName: string;
+  /** Tell the server who is on the call — installed by useLiveSession while live. */
+  sendParticipants?: (ids: string[]) => void;
   todos: { text: string; done: boolean }[]; // the agent's working plan/checklist (ACP plan / update_todos)
   usage: { contextTokens: number; outputTokens?: number; contextSize?: number; costUsd: number } | null; // latest turn usage
   // Live output of client-hosted ACP terminals, keyed by terminalId. Tail-capped;
@@ -54,13 +69,24 @@ interface LiveState {
   // A pending agent elicitation (login URL / input form), one at a time.
   elicitation: ElicitationWire | null;
   typedQueue: TypedDraft[];
+  /** Desktop share picker: sources listed while the user picks which screen or
+   *  window to share; pickScreen resolves the wait (null = dismissed). The
+   *  browser never sets this — its native picker does the job. */
+  screenPicker: ScreenSource[] | null;
+  pickScreen: ((id: string | null) => void) | null;
   /** A call with no voice loop: typed turns only, because this browser cannot run
    *  the models (the call says why). No mic, no orb speech, no captions. */
   textOnly: boolean;
+  /** A text-only call still talks: finished replies are read with the OS voice
+   *  (window.speechSynthesis — zero download). Off = silent reading. */
+  browserVoice: boolean;
   error?: string;
   /** Why `error` happened, when the brain said. Cleared by any write of `error` that does not carry one. */
   errorCode?: ErrorClass;
   micId?: string;
+  /** The mic the call fell back from (unplugged mid-call): returned to if it
+   *  reappears and no other mic was picked since. Cleared on any explicit pick. */
+  lostMicId: string | null;
   camId?: string;
   mics: DeviceOpt[];
   cams: DeviceOpt[];
@@ -114,14 +140,24 @@ export const useLiveStore = create<LiveState>((set) => ({
   agentMeta: null,
   agentConnecting: false,
   permission: null,
+  cast: [],
+  castEnabled: false,
+  participants: ["alice"],
+  activeSpeaker: "alice",
+  displayName: "",
+  assistantName: "Alice",
   todos: [],
   usage: null,
   terminals: {},
   elicitation: null,
   typedQueue: [],
+  screenPicker: null,
+  pickScreen: null,
   textOnly: false,
+  browserVoice: true,
   mics: [],
   cams: [],
+  lostMicId: null,
   set: (p) => set("error" in p && !("errorCode" in p) ? { ...p, errorCode: undefined } : p),
   termAppend: (terminalId, chunk, truncated) =>
     set((s) => {

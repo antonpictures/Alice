@@ -71,4 +71,17 @@ describe("streamProvider without tools", () => {
     expect(await run(provider("retry-d", "openai"), req("m"))).toContain("done")
     expect(toolsSent(fetch)).toEqual([1, 0])
   })
+
+  it("sends keep_alive for ollama only, never for other providers", async () => {
+    const done = () => new Response('data: {"type":"response.completed","response":{}}\n\n', { status: 200 })
+    const fetch = vi.fn().mockImplementation(async () => done())
+    vi.stubGlobal("fetch", fetch)
+    await run(provider("ollama", "openai"), req("m"))
+    await run(provider("ollama-cloud", "openai-chat"), req("m"))
+    await run(provider("other", "openai"), req("m"))
+    const bodies = fetch.mock.calls.map((c) => JSON.parse(String(c[1].body)) as { keep_alive?: unknown })
+    expect(bodies[0]!.keep_alive).toBe("30m")
+    expect(bodies[1]!.keep_alive).toBe("30m")
+    expect("keep_alive" in bodies[2]!).toBe(false)
+  })
 })

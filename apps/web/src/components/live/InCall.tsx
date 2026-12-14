@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, WandSparkles } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, WandSparkles, Volume2, VolumeX } from "lucide-react";
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
+import { browserVoiceAvailable, stopBrowserVoice } from "@/lib/live/browserVoice";
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { captionWindow } from "@/lib/live/voiceText";
 import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/lib/live/models";
@@ -14,6 +15,7 @@ import { captionWords, wordsHeard } from "@companion/shared/speech/timing";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { Orb } from "./Orb";
+import { OrbPiP } from "./OrbPiP";
 import { CameraPiP } from "./CameraPiP";
 import { ScreenTile } from "./ScreenTile";
 import { EndCallButton } from "./EndCallButton";
@@ -22,6 +24,8 @@ import { HintChips } from "./HintChips";
 import { TranscriptPanel } from "./TranscriptPanel";
 import { TopBar } from "./TopBar";
 import { DownloadOffer } from "./DownloadOffer";
+import { ParticipantsBar } from "./ParticipantsBar";
+import { HOST_ID } from "@/lib/characters";
 import { isTextTarget } from "@/lib/live/keyTargets";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { cn } from "@/lib/cn";
@@ -58,10 +62,18 @@ export function InCall(props: InCallProps) {
     toggleMute, toggleCamera, toggleScreen, toggleBlur, setMic, setCam, getLevels, getBands, onEnd, sendNow, sendAside, notForYou, pttDown, pttUp } = props;
   // Narrow selector: the captions and the status line change many times a turn,
   // so only <Caption> subscribes to them; this re-renders for the dock's state.
-  const { ptt, mics, cams, micId, camId, blurBg, textOnly } = useLiveStore(useShallow((s) => ({
-    ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, blurBg: s.blurBg, textOnly: s.textOnly,
+  const { ptt, mics, cams, micId, camId, blurBg, textOnly, browserVoice } = useLiveStore(useShallow((s) => ({
+    ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, blurBg: s.blurBg, textOnly: s.textOnly, browserVoice: s.browserVoice,
   })));
   const mood = useLiveStore((s) => s.mood);
+  // The floor-holder's portrait (if their card has one): the orb wears their
+  // face while they speak, and the drawn face the rest of the time.
+  // The floor-holder's portrait (if their card has one): the orb wears their
+  // face while they speak, and the drawn face the rest of the time. The host
+  // never wears a photo — "Alice is speaking" means the glass, not a guest's
+  // last frame left hanging.
+  const speakerPortrait = useLiveStore((s) => (s.activeSpeaker === HOST_ID ? null : s.cast.find((c) => c.id === s.activeSpeaker)?.portrait ?? null));
+  const speakerPortraits = useLiveStore((s) => (s.activeSpeaker === HOST_ID ? null : s.cast.find((c) => c.id === s.activeSpeaker)?.portraits ?? null));
   const root = useRef<HTMLDivElement>(null);
   const sharing = cameraOn || screenOn; // orb shrinks into the bar while a visual source is on
 
@@ -163,7 +175,7 @@ export function InCall(props: InCallProps) {
           {!sharing && (
             <div className="openlive-scroll flex min-h-0 w-full flex-1 flex-col items-center justify-center-safe overflow-y-auto">
               <div ref={orbBox} className="flex min-h-0 w-[13.75rem] max-w-full shrink grow-0 basis-[13.75rem] items-center justify-center">
-                {orbSize > 0 && <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={orbSize} />}
+                {orbSize > 0 && <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={orbSize} portrait={speakerPortrait} portraits={speakerPortraits} />}
               </div>
               <Caption phase={phase} />
               {!textOnly && <div className="mt-3 min-h-[1.875rem] shrink-0"><HoldToSend sendNow={sendNow} /></div>}
@@ -172,6 +184,13 @@ export function InCall(props: InCallProps) {
 
           {cameraOn && <CameraPiP stream={cameraStream} />}
           {screenOn && <ScreenTile stream={screenStream} />}
+
+          {/* Sharing hides the hero, but the face stays: it floats top-right
+              like the camera/screen tiles (draggable). The cast lives in the
+              dock now, so guests can still be added mid-share. */}
+          {sharing && (
+            <OrbPiP phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} portrait={speakerPortrait} portraits={speakerPortraits} />
+          )}
 
           <div className="absolute inset-x-0 top-3 z-20 mx-auto flex w-fit max-w-[min(28rem,calc(100%-7rem))] flex-col gap-2">
             {error && <p role="alert" className={notice("danger")}>{error}</p>}
@@ -189,11 +208,11 @@ export function InCall(props: InCallProps) {
           {/* Stacked in flow above the bottom edge, so whatever is shown (the sharing
               pill, hints) takes its own height and nothing can lie over the dock. */}
           <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-4 pb-6 pt-3">
-          {/* Status pill (orb + caption) while sharing, above the control bar
-              so toggling a screen/camera share never resizes the bar itself. */}
+          {/* Status pill (caption) while sharing, above the control bar
+              so toggling a screen/camera share never resizes the bar itself.
+              The face lives in the floating cluster now, not here. */}
           {sharing && (
             <div className="flex max-w-full items-center gap-2 rounded-full border border-hairline px-3 py-1.5 shadow-pop surface-float">
-              <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={26} />
               <Caption phase={phase} pill />
               <HoldToSend sendNow={sendNow} compact />
             </div>
@@ -206,7 +225,10 @@ export function InCall(props: InCallProps) {
               solid in flat. A stable width regardless of sharing. */}
           <div data-tour="controls" role="toolbar" aria-label="Call controls"
             className="flex max-w-full items-center gap-1.5 rounded-full border border-hairline p-1.5 shadow-pop surface-float">
-            {/* A typed-only call has no mic, camera or screen: only hanging up. */}
+            {/* Who is on the call + Add lives here, at the left of the bar. */}
+            <ParticipantsBar variant="dock" />
+            {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
+            {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}
             {!textOnly && (<>
             {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
             <ControlWithMenu on={!muted} icon={muted ? MicOff : Mic} danger={muted} label={muted ? "Unmute" : "Mute"} keys="M" onClick={toggleMute}

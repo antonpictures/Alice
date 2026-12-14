@@ -23,7 +23,7 @@ This page covers the anonymous usage data the OpenLive desktop app can send to t
 
 ## What is collected
 
-- **Feature use.** Which screens and features were used, as counts, and how a session went: how long, how many turns, whether a tool was used, how it ended. Once a day, which of Chat, Flow and Dictate you started using. When you add, switch on or off, remove or sign in to a memory note, skill, connector or tool group, only which kind and which of those you did, never its name, text or address.
+- **Feature use.** Which screens and features were used, as counts, and how a session went: how long, how many turns, whether a tool was used, how it ended. Once a day, which of Chat and Flow you started using. When you add, switch on or off, remove or sign in to a memory note, skill, connector or tool group, only which kind and which of those you did, never its name, text or address.
 - **Errors and speed.** The kind of failure (as a fixed label, never the message), crashes counted as crashes, and rounded timings such as how long a reply took to start.
 - **Setup and first use.** Which first-run steps were reached, which settings were changed to which fixed value, and whether a download or install worked.
 - **Your setup, in broad strokes.** The app version, your OS family and major version, your CPU type, and which provider or coding agent you picked as a fixed id, and the family of the model that answered (such as `sonnet` or `gpt`). Never the model id or version, never a key.
@@ -46,7 +46,7 @@ Every field is a label from a fixed list, true or false, a capped number or an a
 
 These stay on your computer whatever the sharing setting, and are here so you know when OpenLive reads them.
 
-- **The microphone** is open only while Flow, Dictate or a call is. In Push to talk (Settings > General > How you talk) it is open only while you hold the key or the Hold to talk button, and every track is stopped when you let go, so the system's microphone indicator is off between holds. Hands-free, it stays open while the session does.
+- **The microphone** is open only while Flow or a call is. In Push to talk (Settings > General > How you talk) it is open only while you hold the key or the Hold to talk button, and every track is stopped when you let go, so the system's microphone indicator is off between holds. Hands-free, it stays open while the session does.
 - **Selected text**, for editing it by voice, is read through the system's accessibility API only. OpenLive never copies a selection to read it, so your clipboard is not touched for it. Where an app does not share its selection that way, your words are typed instead.
 
 ## Why
@@ -120,8 +120,6 @@ OpenLive has no crash reporter and never uploads logs. The crash events only cou
 ## What this policy does not cover
 
 The words you say and the frames you share go to the model provider or coding agent you chose, under their terms, and nowhere else. Choose a local model and they stay on your machine. The project does not see them and this page does not govern them.
-
-Dictate's history (listed on Dictate's home) keeps what you dictated in a file on your machine, for as long as Settings > Dictate > Basics > History says (30 days by default; or a day, a week, forever, or nothing at all), and never sends it anywhere. Delete one dictation on the home, all of them with Clear all in Settings, or set it to keep nothing. Deleted means gone from the file on disk, not hidden: a delete is removed once its few seconds of Undo pass, Clear all removes the file, and a dictation past what History keeps is removed the next time the history is read. Past the newest 1,000, the oldest are removed from disk a hundred at a time. Plain dictation goes to no model at all; AI polish and command mode send the words, and the selected text, to your API key's provider or the coding agent that answers for Dictate.
 
 Chat's conversations and Flow's sessions, with the screenshots Flow took, have the same History choice, in Settings > Chat and Settings > Flow: keep them for a day, a week, a month, forever (the default for both), or not past the end of each, and Clear all. A conversation or session still open is never deleted, and Chat's never touches the sessions coding agents keep in their own CLIs. Deleting removes it from disk: a Flow session's file and screenshots are deleted, and a conversation's words are overwritten in OpenLive's database rather than only unlisted.
 

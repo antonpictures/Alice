@@ -37,6 +37,22 @@ const NOT_A_REACTION = /\b(?:what|when|why|how|who|where|which|remember|save|for
  * body". Still answered by the model — there may be something to say — but with
  * nothing to deliberate over and one sentence to say it in.
  */
+/** One word or two that only makes sense as a continuation of the line just
+ *  before it ("today.", "in the morning", "and then?"). A fresh turn on it
+ *  alone has nothing to answer with — the earlier line must carry it. */
+export const CONTINUATION = new Set([
+  "today", "tonight", "tomorrow", "yesterday", "now", "then", "later", "again",
+  "in the morning", "in the afternoon", "in the evening", "this morning",
+  "this afternoon", "this evening", "right now",
+]);
+
+/** True for a very short turn that only continues the previous line. */
+export function isContinuation(text: string): boolean {
+  const key = reactionKey(text);
+  if (!key || /[?？]/.test(text) || /\d/.test(text)) return false;
+  return CONTINUATION.has(key);
+}
+
 export function isNearReaction(text: string): boolean {
   const key = reactionKey(text);
   if (!key || /[?？]/.test(text) || /\d/.test(text)) return false;

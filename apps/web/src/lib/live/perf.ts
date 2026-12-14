@@ -10,7 +10,7 @@
 //   voice-to-voice = stt+endpoint + model + tts (deliberate "wait for them to
 //                    finish" pauses are excluded, since those are chosen, not latency)
 
-export type Turn = { sttEndpoint: number; model: number; tts: number; total: number };
+export type Turn = { sttEndpoint: number; model: number; tts: number; total: number; sttMs?: number; eotMs?: number };
 type Pct = { p50: number; p95: number };
 export type PerfStats = { turns: number; sttEndpoint: Pct; model: Pct; tts: Pct; voiceToVoice: Pct };
 
@@ -19,7 +19,7 @@ const CAP = 200;
 const turns: Turn[] = [];
 /** Turns ever recorded: `turns` holds the newest CAP, and a mark counts from here. */
 let recorded = 0;
-let cur: { committedAt: number; sttEndpoint: number; firstTokenAt: number } | null = null;
+let cur: { committedAt: number; sttEndpoint: number; firstTokenAt: number; sttMs?: number; eotMs?: number } | null = null;
 let stats: PerfStats | null = null;
 const listeners = new Set<() => void>();
 
@@ -32,7 +32,7 @@ function pct(values: number[], p: number): number {
 /** Medians and p95 per stage; null before the first turn. O(n log n). */
 function perfStats(list: Turn[]): PerfStats | null {
   if (!list.length) return null;
-  const col = (k: keyof Turn) => { const v = list.map((t) => t[k]); return { p50: pct(v, 50), p95: pct(v, 95) }; };
+  const col = (k: "sttEndpoint" | "model" | "tts" | "total") => { const v = list.map((t) => t[k]); return { p50: pct(v, 50), p95: pct(v, 95) }; };
   return { turns: list.length, sttEndpoint: col("sttEndpoint"), model: col("model"), tts: col("tts"), voiceToVoice: col("total") };
 }
 
@@ -49,9 +49,14 @@ const changed = () => { stats = perfStats(turns); for (const l of listeners) l()
 
 export const perf = {
   // Turn committed: the final text is going to the model now. sttEndpointMs is the
-  // transcribe + end-of-turn time already measured before this point.
-  turnCommitted(sttEndpointMs: number) {
+  // transcribe + end-of-turn time already measured before this point; sttMs/eotMs
+  // split it when the caller timed the two parallel legs separately.
+  turnCommitted(sttEndpointMs: number, split?: { sttMs?: number; eotMs?: number }) {
     cur = { committedAt: performance.now(), sttEndpoint: Math.round(sttEndpointMs), firstTokenAt: 0 };
+    if (split) {
+      if (split.sttMs !== undefined) cur.sttMs = Math.round(split.sttMs);
+      if (split.eotMs !== undefined) cur.eotMs = Math.round(split.eotMs);
+    }
   },
   firstToken() {
     if (cur && !cur.firstTokenAt) cur.firstTokenAt = performance.now();
@@ -62,10 +67,13 @@ export const perf = {
     const model = cur.firstTokenAt ? Math.round(cur.firstTokenAt - cur.committedAt) : 0;
     const tts = Math.round(now - (cur.firstTokenAt || cur.committedAt));
     const t: Turn = { sttEndpoint: cur.sttEndpoint, model, tts, total: cur.sttEndpoint + model + tts };
+    if (cur.sttMs !== undefined) t.sttMs = cur.sttMs;
+    if (cur.eotMs !== undefined) t.eotMs = cur.eotMs;
     turns.push(t);
     recorded++;
     if (turns.length > CAP) turns.shift();
-    console.debug(`[live:perf] turn ${recorded}: stt+endpoint ${t.sttEndpoint}ms · model ${t.model}ms · tts ${t.tts}ms · voice-to-voice ${t.total}ms`);
+    const split = t.eotMs !== undefined || t.sttMs !== undefined ? ` (stt ${t.sttMs ?? "?"} · eot ${t.eotMs ?? "?"})` : "";
+    console.debug(`[live:perf] turn ${recorded}: stt+endpoint ${t.sttEndpoint}ms · model ${t.model}ms · tts ${t.tts}ms · voice-to-voice ${t.total}ms${split}`);
     cur = null;
     changed();
   },

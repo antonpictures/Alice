@@ -38,10 +38,14 @@ async function* streamOpenAICompatible(
   req: ChatRequest,
   signal: AbortSignal,
 ): AsyncGenerator<ProviderEvent> {
+  // Ollama unloads an idle model, so the next turn pays a full load (~10s+).
+  // A 30-minute keep-alive holds the site's brain warm between calls; other
+  // providers must never see the field (some reject unknown body params).
+  const keepAlive = provider.id === "ollama" || provider.id === "ollama-cloud" ? "30m" : undefined
   const stream = (r: ChatRequest) =>
     provider.protocol === "openai-chat"
-      ? streamOpenAIChat({ baseURL: provider.baseURL, apiKey, req: r, signal })
-      : streamOpenAIResponses({ baseURL: provider.baseURL, apiKey, req: r, signal })
+      ? streamOpenAIChat({ baseURL: provider.baseURL, apiKey, req: r, signal, ...(keepAlive ? { keepAlive } : {}) })
+      : streamOpenAIResponses({ baseURL: provider.baseURL, apiKey, req: r, signal, ...(keepAlive ? { keepAlive } : {}) })
   const key = `${provider.baseURL}|${req.model}`
   const bare: ChatRequest = { ...req, tools: [], toolChoice: undefined }
   if (!req.tools.length || noTools.has(key)) return yield* stream(bare)

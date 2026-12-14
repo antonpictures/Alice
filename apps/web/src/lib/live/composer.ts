@@ -61,6 +61,13 @@ export function composeMessage(command: Command | null, text: string, images = 0
   return body || (images ? `(${images === 1 ? "an image" : `${images} images`} attached)` : "");
 }
 
+/** Pasted text is material to work on, not the writer's own words — but only
+ *  a long or multi-line paste marks the draft. A pasted URL or one-liner
+ *  stays their own words. */
+export function isPastedText(t: string): boolean {
+  return !!t && (t.includes("\n") || t.length > 200);
+}
+
 type FileLike = { name: string; type: string; size: number };
 
 /** Split picked, pasted or dropped files into the ones that attach and the ones

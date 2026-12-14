@@ -108,8 +108,29 @@ test("gate: pure chat (no tools) is spoken as it streams", async () => {
   await gate.emit({ type: "text_delta", text: "Hey — " });
   await gate.emit({ type: "text_delta", text: "all good." });
   await gate.flush();
-  expect(of("text_delta")).toEqual(["Hey — ", "all good."]);
+  // The opening is held until it can be judged, then spoken as one stretch.
+  expect(of("text_delta")).toEqual(["Hey — all good."]);
   expect(of("reasoning_delta")).toEqual([]);
+});
+
+test("gate: an agent's planning narration is never voiced or saved", async () => {
+  const { gate, of } = gateHarness();
+  await gate.emit({ type: "text_delta", text: "The user says \"bring Carlton on\" — likely a character. Let me search for the tool." });
+  await gate.emit({ type: "text_delta", text: "Hmm. Maybe there's a delegate tool." });
+  await gate.emit({ type: "tool_start", id: "1", tool: "read" });
+  await gate.emit({ type: "text_delta", text: "I tried, but I can't add Carlton right now." });
+  await gate.flush();
+  // Nothing from the plan reaches either channel; the final answer is spoken.
+  expect(of("text_delta")).toEqual(["I tried, but I can't add Carlton right now."]);
+  expect(of("reasoning_delta")).toEqual([]);
+});
+
+test("gate: a repeated paragraph in the final answer is spoken once", async () => {
+  const { gate, of } = gateHarness();
+  await gate.emit({ type: "tool_start", id: "1", tool: "read" });
+  await gate.emit({ type: "text_delta", text: "Here is the summary.\n\nHere is the summary." });
+  await gate.flush();
+  expect(of("text_delta")).toEqual(["Here is the summary."]);
 });
 
 test("gate: abort drops the buffered final answer (barge-in safety)", async () => {

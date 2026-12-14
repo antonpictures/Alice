@@ -169,18 +169,35 @@ function wirePermissions() {
   ses.setPermissionCheckHandler((_wc, permission) => permission === "media");
 
   // Screen share: without a handler, getDisplayMedia() fails in Electron. The native
-  // system picker (useSystemPicker) cancels the request on recent macOS, so share the
-  // primary screen directly — reliable, no picker prompt.
+  // system picker (useSystemPicker) cancels the request on recent macOS, so the
+  // renderer lists sources itself and the pick rides the next request (one-shot,
+  // then back to the primary-screen default and the web's native picker).
+  let pendingScreenSource = null;
+  ipcMain.handle("openlive:screen-sources", async () => {
+    try {
+      const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+      const own = app.getName();
+      return sources
+        .filter((s) => !(s.id.startsWith("window:") && s.name === own))
+        .map((s) => ({ id: s.id, name: s.name || (s.id.startsWith("screen:") ? "Screen" : "Window"), kind: s.id.startsWith("screen:") ? "screen" : "window", thumbnail: s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : "" }));
+    } catch { return []; }
+  });
+  ipcMain.handle("openlive:screen-source", (_e, id) => {
+    pendingScreenSource = typeof id === "string" && id ? id : null;
+    return true;
+  });
   ses.setDisplayMediaRequestHandler((_request, callback) => {
     desktopCapturer.getSources({ types: ["screen", "window"] })
       .then((sources) => {
-        const screenSrc = sources.find((s) => s.id.startsWith("screen:")) || sources[0];
+        const picked = pendingScreenSource ? sources.find((s) => s.id === pendingScreenSource) : null;
+        pendingScreenSource = null;
+        const screenSrc = picked || sources.find((s) => s.id.startsWith("screen:")) || sources[0];
         // No source means Screen Recording TCC is not granted. The renderer
         // reads the real status and opens the exact settings pane; a made-up
         // source here only produces this TypeError, so fail cleanly.
         callback(screenSrc ? { video: screenSrc } : {});
       })
-      .catch(() => callback({}));
+      .catch(() => { pendingScreenSource = null; callback({}); });
   });
 }
 

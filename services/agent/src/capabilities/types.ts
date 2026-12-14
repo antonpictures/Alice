@@ -82,6 +82,23 @@ interface LiveShare {
 }
 
 /**
+ * A live call's roster, where a tool may invite the cast. Only a call has
+ * one: chat, Flow and worker sessions leave it absent, so roster tools are
+ * offered only where there is a call to change.
+ */
+export interface CallRoster {
+  /** The cast the model may invite from (bodies stay server-side). */
+  cast(): { id: string; name: string; desk: string; description: string }[];
+  /** Who is on the call right now, host first. */
+  participants(): string[];
+  /** Replace the roster (unknown ids dropped, host always leads) and push it
+   *  to the app, so the chips update without a reload. */
+  set(ids: string[]): void;
+  /** A bound coding agent holds the whole call: the roster is frozen. */
+  frozen(): boolean;
+}
+
+/**
  * What one session can reach. A tool is offered only where what it needs is
  * here, so one registry serves a call and Flow, whichever brain drives them.
  */
@@ -108,6 +125,18 @@ export interface Session {
   emit?: Emit;
   /** Ask the person something a tool's server needs mid-call: a page to visit or a form. */
   elicit?: (req: ElicitationAsk) => Promise<ElicitationAnswer>;
+  /** The call's roster, where a tool may invite the cast. Present on calls only. */
+  callRoster?: CallRoster;
+  /** Whose data a tool reads and writes (chats, memory). Omitted: the machine owner. */
+  owner?: string;
+  /** The character holding the floor this turn (host id when she does). Lets a
+   *  guest write to their own memory instead of the owner's. */
+  speakerId?: string;
+  /** Where this turn's words came from, set fresh every turn before the model
+   *  runs: spoken aloud, typed in the composer, pasted material, or overheard
+   *  audio (another voice / background, not the owner). Tools that write down
+   *  what the user said (notably `remember`) refuse pasted/overheard turns. */
+  provenance?: "spoken" | "typed" | "pasted" | "overheard";
 }
 
 export interface ToolCtx extends Session {

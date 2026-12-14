@@ -8,7 +8,7 @@ import { agentLabel } from "@companion/shared";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { api } from "@/lib/api";
 import { featureUsed } from "@/lib/featureUse";
-import { acceptFiles, composeMessage, filterCommands, promoteCommand, slashQuery, withSkills, type Command } from "@/lib/live/composer";
+import { acceptFiles, composeMessage, filterCommands, isPastedText, promoteCommand, slashQuery, withSkills, type Command } from "@/lib/live/composer";
 import { useMotionTokens } from "@/lib/motion";
 import { Badge, Button, Swap, Tooltip, menuPanel, groupLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -61,6 +61,7 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [sent, setSent] = useState(false);
+  const [pasted, setPasted] = useState(false); // a long/multi-line paste is in this draft: material, not their words
   const [reading, setReading] = useState(0); // images still being scaled down
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -107,6 +108,7 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
   const change = (v: string) => {
     setDismissed(false);
     setNote("");
+    if (!v) setPasted(false); // emptied after a paste: a fresh draft is their own words again
     const p = command ? null : promoteCommand(v, commands);
     if (p) { setCommand(p.command); setText(p.rest); setForced(false); return; }
     setText(v);
@@ -124,8 +126,8 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
   const send = () => {
     if (!message || reading) return;
     const st = useLiveStore.getState();
-    st.set({ typedQueue: [...st.typedQueue, { id: crypto.randomUUID(), text: message, images: images.map(({ data, mime }) => ({ data, mime })) }] });
-    setText(""); setCommand(null); setImages([]); setNote(""); setForced(false); setSent(true);
+    st.set({ typedQueue: [...st.typedQueue, { id: crypto.randomUUID(), text: message, images: images.map(({ data, mime }) => ({ data, mime })), ...(pasted ? { pasted } : {}) }] });
+    setText(""); setCommand(null); setImages([]); setNote(""); setForced(false); setSent(true); setPasted(false);
     featureUsed("n_typed_msg");
     onSent();
   };
@@ -146,10 +148,15 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
 
   const onPaste = (e: React.ClipboardEvent) => {
     const files = Array.from(e.clipboardData.files);
-    if (!files.length) return;
-    // Rich copies carry text and a picture of it: keep the text, as a paste should.
-    if (!e.clipboardData.getData("text/plain")) e.preventDefault();
-    addFiles(files);
+    if (files.length) {
+      // Rich copies carry text and a picture of it: keep the text, as a paste should.
+      if (!e.clipboardData.getData("text/plain")) e.preventDefault();
+      addFiles(files);
+    }
+    // Pasted text is material to work on, not the user's own words: a long or
+    // multi-line paste marks the draft, so the brain never files it as said.
+    const t = e.clipboardData.getData("text/plain");
+    if (t && isPastedText(t)) setPasted(true);
   };
 
   const toggleCommands = () => {

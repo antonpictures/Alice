@@ -9,7 +9,7 @@ old tech. George tests each step in the real app and reports.
 
 | Piece | What it does | Build |
 |---|---|---|
-| `native/ol-input` (napi addon) | Flow/Dictate hotkeys, text insertion at cursor, accessibility reads, OCR, screenshot, pointer/keyboard | `pnpm native:build` |
+| `native/ol-input` (napi addon) | Flow hotkeys, text insertion at cursor, accessibility reads, OCR, screenshot, pointer/keyboard | `pnpm native:build` |
 | `native/openlive-cu` (helper app) | Computer-use: window accessibility trees, actions, screen text | `pnpm native:build` |
 
 Both were deleted locally by a cleanup pass and restored verbatim from
@@ -49,7 +49,7 @@ TypeScript there.** (Proven by measurement, not opinion.)
 
 1. **Phase 0 — restore + baseline: DONE.** native/ back, built, git
    baseline, numbers above. George: open Flow once, grant Accessibility
-   when asked, dictate a sentence into another app.
+   when asked, and confirm it types where the cursor is.
 2. **Phase 1 — measure the voice worker boundary: MEASURED, parked.**
    `pnpm --filter @companion/agent bench:voice` on this M5 reports "No
    native engines installed in this OpenLive home" — speech runs through

@@ -10,4 +10,6 @@ export const MIC_COPY = {
   lostDetail: "It was unplugged or its access was turned off. Nothing was lost. Try again once it's back.",
   /** It went away and the default took over. */
   switched: "The microphone went away. Switched to the default mic.",
+  /** A lost mic came back and the call returned to it. */
+  back: "Your microphone is back.",
 } as const;

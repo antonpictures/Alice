@@ -5,12 +5,17 @@ import { chatStore, isRepeatTurn, turnKey } from "@/lib/chatStore";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { isAgentId, agentLabel, initialAgentModel } from "@companion/shared";
-import { notifyDesktop, openScreenSettings, screenPermissionStatus } from "@/lib/platform";
+import { chooseScreenSource, isDesktop, listScreenSources, notifyDesktop, openScreenSettings, screenPermissionStatus } from "@/lib/platform";
+import { confirmMicGone, micMissing } from "./micFallback";
 import { LiveClient, type AgentId, type AgentMeta } from "./liveClient";
 import { CameraCapture } from "./cameraCapture";
 import { AudioPlayer } from "./audioPlayback";
 import { deviceOptions } from "./devices";
 import { VoiceEngine, type EnginePhase } from "./voiceEngine";
+import { loadPipelineConfig } from "./pipelineConfig";
+import { resolveSpeakerVoice } from "./voiceEngine";
+import { placeTurn } from "./turnRoute";
+import { speakBrowserReply, stopBrowserVoice } from "./browserVoice";
 import { labelJudgment } from "./addressee";
 import { loadModels, modelsCachedSettled, modelsMatchConfig } from "./models";
 import { voiceGapMessage, voiceGaps } from "./capabilities";
@@ -18,6 +23,7 @@ import { kindMeta, toolActive } from "./toolMeta";
 import { classifyYesNo, buildElicitationAnswer, optionForVerdict } from "./modalAnswer";
 import { log } from "@/lib/log";
 import { useLiveStore, type TypedDraft } from "./liveStore";
+import { HOST_ID } from "@/lib/characters";
 import { callFactProps, newCallFact, type CallEndedBy } from "./callFact";
 import { perf } from "./perf";
 import { speechFacts } from "./speechFacts";
@@ -176,6 +182,8 @@ export function useLiveSession(chatId: string) {
   const lastPreview = useRef({ text: "", at: 0 }); // predictive warm-up throttle
   const cwdHealTried = useRef(false); // one self-heal re-bind per session when the server lost the folder
   const tornDown = useRef(false);
+  const micFailAt = useRef(0); // last mic-fallback attempt: a reopen that fails reports its own failure, which must not re-trigger the fallback in a loop
+  const fallBackMicRef = useRef<() => Promise<void>>(async () => {}); // the fallback below, reachable from handlers created before it
   // What the call reports about itself when it ends (see callFact.ts).
   const fact = useRef(newCallFact());
   const onPageHide = useRef<() => void>(() => {});
@@ -207,6 +215,34 @@ export function useLiveSession(chatId: string) {
     segText.current = "";
     curChunk.current = null;
   }, [chatId]);
+
+  // A server turn (greeting, proactive remark) streams the same events as a
+  // reply but carries no turn number, and no user turn was committed either.
+  // It gets its OWN message: `assistantId` still points at the finished reply
+  // of the last user turn (kept so trailing events can attach), so reusing it
+  // printed a guest's greeting inside the host's bubble — she read as
+  // "thinking" while the guest never visibly spoke.
+  const serverTurn = useRef<string | null>(null);
+  const serverMsg = useCallback(() => {
+    const p = placeTurn({ turnless: true, serverTurnId: serverTurn.current, assistantId: assistantId.current });
+    if (p.openNew || !serverTurn.current) {
+      serverTurn.current = chatStore.liveServerTurn(chatId);
+      assistantId.current = serverTurn.current;
+    }
+    return serverTurn.current;
+  }, [chatId]);
+
+  // A server turn streams the same events as a reply but no user turn was ever
+  // committed, so assistantId is still null and the words would voice with no
+  // message to print into. Open one on first use instead.
+  const ensureAssistantId = useCallback(() => {
+    if (!assistantId.current) assistantId.current = chatStore.liveServerTurn(chatId);
+    return assistantId.current;
+  }, [chatId]);
+
+  /** Where this turn's output lands: a turnless (server-initiated) turn gets
+   *  its own message, a user turn keeps the one it opened. */
+  const target = (turnless?: boolean) => (turnless ? serverMsg() : ensureAssistantId());
 
   // A minimised or hidden desktop window freezes rAF, and a call keeps running
   // there: snap the in-flight word reveal to its full chunk so the saved/visible
@@ -270,15 +306,25 @@ export function useLiveSession(chatId: string) {
     player.current = null;
     try { camRef.current?.stop(); } catch { /* */ }              // camera light off
     try { screenRef.current?.stop(); } catch { /* */ }             // stop screen share
+    stopBrowserVoice();                                            // OS voice off with the call
+    useLiveStore.getState().pickScreen?.(null); // a share picker left open resolves dismissed, never hangs
     if (assistantId.current) { chatStore.liveFinish(chatId, assistantId.current); assistantId.current = null; }
+    serverTurn.current = null;
     // The on-device voice worker is left running on purpose — kept warm for the
     // tab's lifetime so reopening Live is instant (no re-download / shader recompile).
     client.current = null; engine.current = null; camRef.current = null; screenRef.current = null;
     textBuf.current = ""; turnOpen.current = false; lastTurn.current = null;
     // Keep `error` so the user sees why it ended; start() clears it next time.
-    set({ active: false, phase: "off", textOnly: false, downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [] });
+    set({ active: false, phase: "off", textOnly: false, downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [], screenPicker: null, pickScreen: null, lostMicId: null, participants: ["alice"], activeSpeaker: "alice" });
   }, [chatId, set]);
   teardownRef.current = teardown;
+
+  // Unmount ends the call. LiveDock is keyed by chat, so switching
+  // conversations mid-call remounts it: without this, the old call stays
+  // "active" in the store (its engine orphaned, mic held), and the new
+  // chat's dial sees active=true and silently never starts — the stage
+  // opens on "Ready to call" instead of the call. Idempotent via tornDown.
+  useEffect(() => () => { teardownRef.current("switched_chat"); }, []);
 
   // The call is usable once Start has run and the link is up, whichever came last.
   const markReady = useCallback(() => {
@@ -315,6 +361,44 @@ export function useLiveSession(chatId: string) {
         // reconnect silently blinded `look` while the preview stayed on.
         // Replay the store's truth right after bind.
         for (const a of shareReannounce(st)) client.current?.control(a);
+        // Same for the cast: a fresh server session starts with the host alone.
+        client.current?.setParticipants(st.participants);
+      },
+      onSpeaker: (id, voice, speakerEngine) => {
+        set({ activeSpeaker: id });
+        const st = useLiveStore.getState();
+        const name = id === "alice" ? st.assistantName : st.cast.find((c) => c.id === id)?.name ?? st.assistantName;
+        // A reply to something you said lands in the turn you opened. A
+        // server-initiated turn (a guest's greeting) has none open — it gets
+        // its own message, so it never renames or overwrites the last reply.
+        if (turnOpen.current) { if (assistantId.current) chatStore.setSpeakerName(chatId, assistantId.current, name); }
+        else chatStore.setSpeakerName(chatId, target(true), name);
+        // The reply's voice follows the speaker's card — its own engine when
+        // the card names one (a guest's clone plays whatever the user's engine
+        // is), a stock id only the user's engine family lists, else the user's
+        // own configured voice instead of breaking audio.
+        engine.current?.setReplyVoice(resolveSpeakerVoice(voice, speakerEngine));
+      },
+      // The server brought someone onto the call (her tool): take the roster
+      // as authoritative, keeping the speaker only if they are still on it.
+      // A guest with their own cloned voice warms it now, while she announces
+      // them — their first line then speaks at once instead of cold-starting.
+      onParticipants: (ids) => {
+        const st = useLiveStore.getState();
+        const before = new Set(st.participants);
+        useLiveStore.setState({
+          participants: ids,
+          ...(ids.includes(st.activeSpeaker) ? {} : { activeSpeaker: HOST_ID }),
+        });
+        for (const id of ids) {
+          if (before.has(id)) continue;
+          const card = useLiveStore.getState().cast.find((c) => c.id === id);
+          if (card?.ttsEngine === "clone" && card.ttsVoice) {
+            void fetch("/api/voice/tts", { method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ text: "Hi.", profileId: card.ttsVoice }) })
+              .then((r) => r.arrayBuffer()).catch(() => {});
+          }
+        }
       },
       onReconnecting: () => {
         if (linkUp) { linkUp = false; fact.current.linkDrops++; }
@@ -419,7 +503,7 @@ export function useLiveSession(chatId: string) {
           set({ error: `${agentLabel(agentId)} didn't get the project folder. Pick it again from the top bar.`, agentConnecting: false });
         }
       },
-      onSse: (e) => {
+      onSse: (e, turnless) => {
         // Also clear agentConnecting — a server-sent agent-start failure would
         // otherwise leave the lobby's "Connecting to <agent>…" selects stuck.
         if (e.type === "error") {
@@ -444,12 +528,13 @@ export function useLiveSession(chatId: string) {
         // races ahead) — so an interrupt leaves the panel showing only what was said.
         // A typed-only call has no voice to pace it: the text is written as it arrives.
         if (e.type === "text_delta") {
+          target(turnless);
           if (engine.current) engine.current.feedAgentDelta(e.text);
-          else if (assistantId.current) { textBuf.current += e.text; chatStore.liveText(chatId, assistantId.current, textBuf.current); }
+          else { textBuf.current += e.text; chatStore.liveText(chatId, assistantId.current!, textBuf.current); }
           return;
         }
         // Reasoning streams into the transcript's work block (interleaved with tools).
-        if (e.type === "reasoning_delta") { closeSpokenSegment(); if (assistantId.current) chatStore.liveReason(chatId, assistantId.current, e.text); return; }
+        if (e.type === "reasoning_delta") { closeSpokenSegment(); chatStore.liveReason(chatId, target(turnless), e.text); return; }
         if (e.type === "done") {
           set({ toolStatus: "" });
           turnOpen.current = false;
@@ -462,8 +547,16 @@ export function useLiveSession(chatId: string) {
           turnStartedAt.current = 0;
           // Finish the spoken turn but KEEP assistantId pointing at it, so any
           // trailing event still attaches. It rolls forward on the next user turn
-          // (handleUserText) and is finalized on teardown.
+          // (handleUserText) and is finalized on teardown. A server-initiated
+          // turn is finished and released instead: anything still trailing it
+          // would be a new server turn, and must not reopen a finished bubble.
           if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
+          if (turnless) { serverTurn.current = null; assistantId.current = null; }
+          // A text-only call has no voice loop: the OS voice reads the finished
+          // reply aloud (zero download), when the toggle is on.
+          if (useLiveStore.getState().textOnly && useLiveStore.getState().browserVoice && textBuf.current.trim()) {
+            speakBrowserReply(textBuf.current, { lang: loadPipelineConfig().language });
+          }
           return;
         }
         // Show tool activity LIVE — the moment it starts — so the user gets a real
@@ -473,7 +566,7 @@ export function useLiveSession(chatId: string) {
           engine.current?.endAgentStep();
           closeSpokenSegment(); // don't let the pre-tool text re-emit after the tool part
           set({ toolStatus: toolActive(e.tool, e.summary) });
-          if (assistantId.current) chatStore.liveEvent(chatId, assistantId.current, e);
+          chatStore.liveEvent(chatId, target(turnless), e);
           return;
         }
         if (e.type === "tool_done") {
@@ -487,7 +580,7 @@ export function useLiveSession(chatId: string) {
           engine.current?.endAgentStep();
           closeSpokenSegment();
           set({ toolStatus: `${kindMeta(e.call.kind).active}: ${e.call.title}` });
-          if (assistantId.current) chatStore.liveEvent(chatId, assistantId.current, e);
+          chatStore.liveEvent(chatId, target(turnless), e);
           return;
         }
         if (e.type === "acp_tool_update") {
@@ -580,7 +673,7 @@ export function useLiveSession(chatId: string) {
     // re-reading the saved picks at Start raced it: a pick saved under another chatId
     // clobbered the store with "", the change-effect re-bound with no folder, and
     // the agent silently fell back — folder chip full, session empty.
-    set({ error: undefined, phase: "connecting", active: true, textOnly: false, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", permission: null });
+    set({ error: undefined, phase: "connecting", active: true, textOnly: false, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", permission: null, participants: ["alice"], activeSpeaker: "alice" });
     // Unlock audio NOW, synchronously inside the click gesture. iOS Safari blocks
     // AudioContext playback that starts after an await, so priming here (before the
     // model download) is what lets the agent's voice actually play on iPhone.
@@ -697,8 +790,9 @@ export function useLiveSession(chatId: string) {
         // (yes/no for permission, form-fill for elicitation) — fully hands-free.
         holdBargeIn: () => { const s = useLiveStore.getState(); return !!s.permission || !!s.elicitation; },
         answersAsk: (text) => !!useLiveStore.getState().permission && !!classifyYesNo(text),
-        // The chosen mic can come back later; the call needs one now.
-        onMicLost: () => { fact.current.micLost++; toast(MIC_COPY.switched, "info"); void setMic(""); },
+        // The chosen mic can come back later; the call needs one now. Remember
+        // which, so a later devicechange can return to it if it reappears.
+        onMicLost: () => { void fallBackMicRef.current(); },
       }, player.current ?? undefined);
       engine.current = eng;
       // How you talk is shared with Flow and Dictate: push to talk shuts the gate between holds.
@@ -803,8 +897,8 @@ export function useLiveSession(chatId: string) {
   // card (rendered deep in the transcript, no prop thread) share the exact same
   // resolution as the overlay.
   useEffect(() => {
-    useLiveStore.setState({ answerPermission, answerElicitation, interruptReply: () => engine.current?.dropReply() });
-    return () => { useLiveStore.setState({ answerPermission: undefined, answerElicitation: undefined, interruptReply: undefined }); };
+    useLiveStore.setState({ answerPermission, answerElicitation, interruptReply: () => engine.current?.dropReply(), sendParticipants: (ids: string[]) => client.current?.setParticipants(ids) });
+    return () => { useLiveStore.setState({ answerPermission: undefined, answerElicitation: undefined, interruptReply: undefined, sendParticipants: undefined }); };
   }, [answerPermission, answerElicitation]);
 
 
@@ -825,7 +919,8 @@ export function useLiveSession(chatId: string) {
   // A completed user turn: attach the freshest camera frame, send the text, and
   // reflect the exchange in the chat store (so it renders + persists like typing).
   // `typed`: the images a typed turn carries (a typed turn never waits on a modal).
-  const handleUserText = useCallback(async (text: string, wordsAt: number[], speaker?: string, judged?: string, aside?: boolean, typed?: TypedDraft["images"]) => {
+  const handleUserText = useCallback(async (text: string, wordsAt: number[], speaker?: string, judged?: string, aside?: boolean, typed?: TypedDraft["images"], pasted?: boolean) => {
+    stopBrowserVoice(); // typing cuts her off, like a barge-in cuts the voice loop
     // One utterance, one turn: the same words arriving again within a breath is
     // the same speech delivered twice (the agent already has it, and the
     // Activity would print it twice) — drop the copy before it sends or shows.
@@ -855,14 +950,21 @@ export function useLiveSession(chatId: string) {
     if (tornDown.current) return;
     if (typed) fact.current.typedTurns++;
     telemetry.track("onboarding_step", { step: "first_call_turn" });
-    client.current?.userText(text, frames, wordsAt, speaker, aside, !!typed, typed ? undefined : engine.current?.ownAudioEndedAt());
+    client.current?.userText(text, frames, wordsAt, speaker, aside, !!typed, typed ? undefined : engine.current?.ownAudioEndedAt(), pasted);
     turnStartedAt.current = Date.now();
     turnOpen.current = true;
     textBuf.current = "";
-    set({ userCaption: "", userPartial: false, agentCaption: "" });
+    // A new turn can belong to anyone: the last guest's face and chip must not
+    // hang over it until the next speaker_changed lands — or never, if this one
+    // does not announce (a coding agent, a server turn). Start on the host.
+    set({ userCaption: "", userPartial: false, agentCaption: "", activeSpeaker: HOST_ID });
     if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
+    serverTurn.current = null; // a server turn still open (greeting) ends at the user's line
     resetTranscript(); // new turn → the word reveal starts fresh (don't carry prior spoken text)
-    assistantId.current = chatStore.liveUserTurn(chatId, text, wordsAt, speaker, judged, typed && { images: typed.map((i) => `data:${i.mime};base64,${i.data}`) });
+    // Your own lines carry your display name live too (another voice keeps
+    // its voiceprint label, matching what the server stamps on reload).
+    const ownName = !speaker || speaker === "you" ? useLiveStore.getState().displayName || undefined : undefined;
+    assistantId.current = chatStore.liveUserTurn(chatId, text, wordsAt, speaker, judged, typed && { images: typed.map((i) => `data:${i.mime};base64,${i.data}`) }, ownName, pasted);
   }, [chatId, set, answerModalByVoice]);
 
   // Typed messages wait their turn: sent once the reply is over and the user is
@@ -881,7 +983,7 @@ export function useLiveSession(chatId: string) {
       sending = true;
       set({ typedQueue: useLiveStore.getState().typedQueue.filter((q) => q !== next) }); // openTurn just moved the store on
       sending = false;
-      void handleUserText(next.text, [], undefined, undefined, false, next.images);
+      void handleUserText(next.text, [], undefined, undefined, false, next.images, next.pasted);
     };
     flush(useLiveStore.getState());
     return useLiveStore.subscribe(flush);
@@ -914,10 +1016,12 @@ export function useLiveSession(chatId: string) {
     set({ muted: next });
   }, [set]);
 
+
   // Change the mic — live if a call is active (rebuild the stream + VAD), else it
   // just applies on the next start. `id` "" = system default.
   const setMic = useCallback(async (id: string) => {
-    set({ micId: id || undefined });
+    // An explicit pick ends the wait for a lost mic: never override their choice.
+    set({ micId: id || undefined, ...(id ? { lostMicId: null } : {}) });
     const eng = engine.current;
     if (!useLiveStore.getState().active || !eng) return;
     try {
@@ -927,26 +1031,61 @@ export function useLiveSession(chatId: string) {
     }
   }, [set]);
 
-  // Devices coming and going mid-call: refresh the pickers, and if the ACTIVE mic
-  // was unplugged, fall back to the system default so the call keeps listening.
+  // Mic-loss fallback, rate-limited: a reopen that fails reports its own
+  // failure, which would otherwise re-trigger the fallback in a tight loop of
+  // fresh, undismissable toasts. At most one attempt per window; the visible
+  // toast already says what happened. With a single mic there is nothing to
+  // switch to, so it says the mic went away instead of claiming a switch.
+  const fallBackMic = useCallback(async () => {
+    const now = Date.now();
+    if (now - micFailAt.current < 10_000) return;
+    micFailAt.current = now;
+    fact.current.micLost++;
+    const st = useLiveStore.getState();
+    if (st.micId) set({ lostMicId: st.micId });
+    let single = false;
+    try {
+      const devs = await navigator.mediaDevices?.enumerateDevices() ?? [];
+      single = devs.filter((d) => d.kind === "audioinput").length <= 1;
+    } catch { /* assume a switch happened */ }
+    toast(single ? MIC_COPY.lost : MIC_COPY.switched, "info");
+    await setMic("");
+  }, [set, setMic]);
+  fallBackMicRef.current = fallBackMic;
+
+  // Devices coming and going mid-call: refresh the pickers; a missing active
+  // mic is re-checked after a beat (transient re-listings lie) before falling
+  // back to the system default, and a lost mic that reappears takes the call
+  // back — unless the user picked another mic since.
   useEffect(() => {
     const md = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
     if (!md?.addEventListener) return;
     const onChange = async () => {
       await refreshDevices();
       const st = useLiveStore.getState();
-      if (!st.active || !st.micId) return;
-      try {
-        const devs = await md.enumerateDevices();
-        if (!devs.some((d) => d.kind === "audioinput" && d.deviceId === st.micId)) {
-          toast(MIC_COPY.switched, "info");
-          await setMic("");
-        }
-      } catch { /* enumerate unavailable */ }
+      if (!st.active) return;
+      // A lost mic came back and no other pick was made since: return to it.
+      if (st.lostMicId && !st.micId) {
+        try {
+          const devs = await md.enumerateDevices();
+          if (!micMissing(devs, st.lostMicId)) {
+            const back = st.lostMicId;
+            set({ lostMicId: null });
+            toast(MIC_COPY.back, "info");
+            await setMic(back);
+            return;
+          }
+        } catch { /* enumerate unavailable */ }
+      }
+      if (!st.micId) return;
+      if (await confirmMicGone(() => md.enumerateDevices(), st.micId)) {
+        if (!useLiveStore.getState().active) return; // the call ended during the beat
+        await fallBackMic();
+      }
     };
     md.addEventListener("devicechange", onChange);
     return () => md.removeEventListener("devicechange", onChange);
-  }, [refreshDevices, setMic]);
+  }, [refreshDevices, setMic, fallBackMic]);
 
   const setCam = useCallback(async (id: string) => {
     set({ camId: id });
@@ -1007,6 +1146,21 @@ export function useLiveSession(chatId: string) {
     try {
       const on = !useLiveStore.getState().screenOn;
       if (on) {
+        // Desktop: Electron serves the share with no picker of its own, so ask
+        // which screen or window first; the browser keeps its native picker.
+        // No sources (TCC denied) falls through to the direct attempt so the
+        // permission error + settings path runs unchanged.
+        if (isDesktop) {
+          const sources = await listScreenSources();
+          if (sources && sources.length) {
+            const id = await new Promise<string | null>((resolve) => {
+              set({ screenPicker: sources, pickScreen: resolve });
+            });
+            set({ screenPicker: null, pickScreen: null });
+            if (!id) return; // dismissed: sharing stays off
+            await chooseScreenSource(id);
+          }
+        }
         const cap = new CameraCapture();
         screenRef.current = cap;
         try {

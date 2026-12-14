@@ -51,6 +51,9 @@ export async function* streamOpenAIResponses(opts: {
   req: ChatRequest
   signal: AbortSignal
   headers?: Record<string, string>
+  /** Keep a local model loaded between turns (Ollama `keep_alive`).
+   *  Only sent when set; other providers must never see this field. */
+  keepAlive?: string
 }): AsyncGenerator<ProviderEvent> {
   const { baseURL, apiKey, req, signal } = opts
   const { instructions, input } = toResponsesInput(req.messages)
@@ -68,6 +71,7 @@ export async function* streamOpenAIResponses(opts: {
   if (req.reasoningEffort) body.reasoning = { effort: req.reasoningEffort }
   else if (req.effort) body.reasoning = { effort: EFFORT_MAP[req.effort], summary: "auto" }
   if (req.maxTokens) body.max_output_tokens = req.maxTokens
+  if (opts.keepAlive) body.keep_alive = opts.keepAlive
 
   const res = await fetchWithRetry(
     `${baseURL.replace(/\/$/, "")}/responses`,

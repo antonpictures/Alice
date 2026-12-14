@@ -71,12 +71,10 @@ function talkItems({ talk, platform }, act) {
 
 /** `act` holds the click handlers: open, newCall, startFlow, flowOn, flowOff, dictateOn, dictateOff, talkHandsFree, talkPtt, allowAccess, settings, quit. */
 function trayTemplate(state, act, name = "Alice") {
-  const dictateOn = !!state.dictate?.on;
   return [
-    // Flow and Dictate run with no window at all, so the menu bar is the only
-    // place their state is always visible.
+    // Flow runs with no window at all, so the menu bar is the only place its
+    // state is always visible. Dictate is out of the tray: it lives in the app.
     { label: statusLine(state), enabled: false },
-    { label: dictateLine(state), enabled: false },
     { type: "separator" },
     // Always enabled: `isVisible()` stays true for a window that's merely BEHIND
     // another app, so gating on it would grey out the one control that brings
@@ -87,14 +85,12 @@ function trayTemplate(state, act, name = "Alice") {
     // Always enabled: when a double tap would not work it opens Flow's home, which says why.
     // Electron cannot show a double tap as an accelerator, so the status line carries it.
     { label: "Start Flow", click: act.startFlow },
-    // The same switches as Flow's and Dictate's homes.
+    // The same switch as Flow's home.
     { label: state.armed ? "Turn Flow off" : "Turn Flow on", click: state.armed ? act.flowOff : act.flowOn },
-    // Unknown until its settings are read.
-    { label: dictateOn ? "Turn Dictate off" : "Turn Dictate on", enabled: !!state.dictate, click: dictateOn ? act.dictateOff : act.dictateOn },
-    // The same choice as Settings > General > How you talk, for Flow, Dictate and calls alike.
+    // The same choice as Settings > General > How you talk, for Flow and calls alike.
     { label: "How you talk", enabled: !!state.talk, submenu: talkItems(state, act) },
     // The one state the menu can fix in place.
-    ...(state.readiness === "access" || (dictateOn && state.hook === "access") ? [{ label: state.platform === "darwin" ? "Allow Accessibility…" : "Allow input access…", click: act.allowAccess }] : []),
+    ...(state.readiness === "access" ? [{ label: state.platform === "darwin" ? "Allow Accessibility…" : "Allow input access…", click: act.allowAccess }] : []),
     { label: "Settings…", accelerator: "CmdOrCtrl+,", click: act.settings },
     { type: "separator" },
     // No accelerator: ⌘Q and Ctrl+Q close to the menu bar, and only this item quits.

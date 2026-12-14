@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, acceptFiles, composeMessage, filterCommands, promoteCommand, slashQuery, withSkills } from "./composer";
+import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, acceptFiles, composeMessage, filterCommands, isPastedText, promoteCommand, slashQuery, withSkills } from "./composer";
 
 const CMDS = [
   { name: "review", description: "Review the current changes" },
@@ -82,5 +82,14 @@ describe("acceptFiles", () => {
       { name: "notes.pdf", reason: "Only images can be attached." },
       { name: "huge.png", reason: "That image is too large." },
     ]);
+  });
+});
+
+describe("isPastedText", () => {
+  it("marks long or multi-line pastes as material, not the writer's words", () => {
+    expect(isPastedText("line one\nline two")).toBe(true);
+    expect(isPastedText("x".repeat(201))).toBe(true);
+    expect(isPastedText("a pasted https://example.com/offer link")).toBe(false);
+    expect(isPastedText("")).toBe(false);
   });
 });

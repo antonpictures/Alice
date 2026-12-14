@@ -9,7 +9,7 @@ import { cueTone, type HoldCue } from "./holdCue";
 import { holdVerdict, micWaitMs } from "./holdLive";
 import { perf } from "./perf";
 import { capturePart, nextCaptureReply } from "./ttsCapture";
-import { loadPipelineConfig, variantInfo } from "./pipelineConfig";
+import { loadPipelineConfig, familyInfo, variantInfo } from "./pipelineConfig";
 import type { LanguageCode } from "@companion/shared";
 import { compileLexicon, type Lexicon } from "@companion/shared/speech/lexicon";
 import { normalizeAligned } from "@companion/shared/speech/normalize";
@@ -141,10 +141,30 @@ type Job = { text: string; epoch: number; chars: number; sec: number };
 
 /** The TTS settings one reply is spoken with, the pronunciation dictionary compiled once for it. */
 type ReplyVoice = { engine: string; family: string; voice: string; speed: number; lang: LanguageCode; lexicon: Lexicon | null };
-const voiceNow = (speedFactor = 1): ReplyVoice => {
+/** A voice picked for one reply: a voice id, and the engine that speaks it
+ *  when it is not the user's own (a guest's cloned voice). */
+export type ReplyVoiceSel = { voice: string; engine?: string };
+const voiceNow = (speedFactor = 1, sel?: ReplyVoiceSel | null): ReplyVoice => {
   const { tts, language, pronunciations } = loadPipelineConfig();
-  return { engine: tts.variant, family: tts.family, voice: tts.voice, speed: tts.speed * speedFactor, lang: language, lexicon: compileLexicon(pronunciations, language) };
+  // A named engine the app knows routes the reply to it (a guest's clone);
+  // anything else stays on the user's own engine.
+  const engine = sel?.engine && variantInfo(sel.engine) ? sel.engine : tts.variant;
+  return { engine, family: tts.family, voice: sel?.voice || tts.voice, speed: tts.speed * speedFactor, lang: language, lexicon: compileLexicon(pronunciations, language) };
 };
+
+/**
+ * Which voice a speaker's reply uses: the card's own voice when the reply
+ * can speak it — its own engine (a clone) whatever the user's engine is, or
+ * a stock id the user's engine family lists — else the user's own voice.
+ * Pure, so it is unit-tested without audio or a browser.
+ */
+export function resolveSpeakerVoice(voice: string | undefined, engine: string | undefined): ReplyVoiceSel | null {
+  if (!voice) return null;
+  if (engine) return variantInfo(engine) ? { voice, engine } : null;
+  const { tts } = loadPipelineConfig();
+  const family = familyInfo("tts", tts.family);
+  return family?.voices?.some((v) => v.id === voice) ? { voice } : null;
+}
 
 /** `b`, heard after `a`'s `aSamples` of audio, joined onto it. */
 const joinHeard = (a: Heard, aSamples: number, b: Heard): Heard =>
@@ -241,6 +261,15 @@ export class VoiceEngine {
   // Fixed at the reply's first delta, so a settings change mid-reply applies
   // from the next one instead of switching voice between two sentences.
   private replyVoice: ReplyVoice | null = null;
+  /** The speaking character's card voice, consumed by the next reply's first
+   *  sentence. Null = the user's configured voice (host, or a card without one). */
+  private pendingVoice: ReplyVoiceSel | null = null;
+
+  /** A multi-character call routed this turn to another voice: the reply now
+   *  forming speaks in it (its own engine when the card names one — a guest's
+   *  clone plays whatever the user's engine is). A new user turn discards an
+   *  unconsumed override. */
+  setReplyVoice(sel: ReplyVoiceSel | null) { this.pendingVoice = sel; }
   // Per voice (voiceKey) on this machine: synthesis seconds and audio seconds per character.
   private paces = new Map<string, { synth: number; audio: number }>();
   // A voice's first synthesis carries its cold start (Kokoro native: 6 s against 1-2 s warm),
@@ -920,9 +949,20 @@ export class VoiceEngine {
           return mode === "ignore" && verdict;
         })
         : false;
+      // Step-1 instrumentation: time the transcribe leg and the end-of-turn-model
+      // leg separately (they run in parallel). Two performance.now calls per
+      // turn; the numbers ride the existing perf line, no new telemetry.
+      let sttMs = 0;
+      let eotMs = 0;
       const [heard, modelComplete, who, aside] = await Promise.all([
-        transcript,
-        useTurnModel ? turnComplete(combined, turnCfg.threshold) : Promise.resolve(true),
+        transcript.then((h) => {
+          sttMs = performance.now() - perf0;
+          return h;
+        }),
+        (useTurnModel ? turnComplete(combined, turnCfg.threshold) : Promise.resolve(true)).then((v) => {
+          eotMs = performance.now() - perf0;
+          return v;
+        }),
         named,
         side,
       ]);
@@ -989,7 +1029,7 @@ export class VoiceEngine {
       this.acceptingReply = true; // re-arm: this turn's reply should be voiced
       this.replyOpen = true;
       this.turnSentAt = performance.now();
-      perf.turnCommitted(sttEndpointMs);
+      perf.turnCommitted(sttEndpointMs, { sttMs, eotMs });
       this.tempoSamples = [...this.tempoSamples.slice(-4), { words: text.split(/\s+/).filter(Boolean).length, voicedMs: voiced }];
       this.tempo = tempoFactor(this.tempoSamples);
       this.armStall(text);
@@ -1039,7 +1079,7 @@ export class VoiceEngine {
     const commit = (h: Heard) => {
       if (this.stopped) return;
       const text = h.text.trim();
-      if (text && !isJunk(text)) { this.cutPlayingReply(); this.setPhase("thinking"); this.spokenText = ""; this.voicing = null; this.replyFed = false; this.replyVoice = null; this.acceptingReply = true; this.replyOpen = true; this.turnSentAt = performance.now(); perf.turnCommitted(0); this.armStall(text); this.h.onUserText(text, h.at, speaker, judged); }
+      if (text && !isJunk(text)) { this.cutPlayingReply(); this.setPhase("thinking"); this.spokenText = ""; this.voicing = null; this.replyFed = false; this.replyVoice = null; this.pendingVoice = null; this.acceptingReply = true; this.replyOpen = true; this.turnSentAt = performance.now(); perf.turnCommitted(0); this.armStall(text); this.h.onUserText(text, h.at, speaker, judged); }
       else this.h.onPartial(""); // held fragment came back empty/junk → clear the caption
     };
     // The held audio was already transcribed in onSpeechEnd (that's how we knew it
@@ -1065,7 +1105,7 @@ export class VoiceEngine {
   openTurn(userText = ""): boolean {
     if (this.stopped || this.phase === "listening" || this.finalizing) return false;
     if (this.replyOpen || this.player.playing()) this.bargeIn();
-    this.setPhase("thinking"); this.spokenText = ""; this.voicing = null; this.replyFed = false; this.replyVoice = null; this.acceptingReply = true; this.replyOpen = true; this.turnSentAt = performance.now(); perf.turnCommitted(0);
+    this.setPhase("thinking"); this.spokenText = ""; this.voicing = null; this.replyFed = false; this.replyVoice = null; this.pendingVoice = null; this.acceptingReply = true; this.replyOpen = true; this.turnSentAt = performance.now(); perf.turnCommitted(0);
     this.armStall(userText);
     return true;
   }
@@ -1237,7 +1277,8 @@ export class VoiceEngine {
     this.replyOpen = true;
     perf.firstToken(); // no-op after the first delta of a turn
     if (!this.replyVoice) { this.captureReply = nextCaptureReply(); this.captureChunks = 0; this.openingDue = true; }
-    const v = this.replyVoice ??= voiceNow(this.tempo);
+    const v = this.replyVoice ??= voiceNow(this.tempo, this.pendingVoice);
+    this.pendingVoice = null;
     for (const s of this.chunker.push(text, v.lang)) this.enqueueSpeak(s, this.epoch, v);
     this.feed();
   }
@@ -1412,8 +1453,11 @@ export class VoiceEngine {
   say(text: string) {
     const t = text.trim();
     if (!t) return;
-    // In the reply's voice when it lands mid-reply.
-    this.enqueueSpeak(t, this.epoch, this.replyVoice ?? voiceNow(this.tempo), true /* out-of-band: voice it, don't persist it */);
+    // In the reply's voice when it lands mid-reply — and in the pending
+    // speaker's voice (a guest's clone) when no reply has formed yet, so an
+    // out-of-band line never speaks in the host's voice under a guest's name.
+    const voice = this.replyVoice ?? voiceNow(this.tempo, this.pendingVoice);
+    this.enqueueSpeak(t, this.epoch, voice, true /* out-of-band: voice it, don't persist it */);
     // Outside a reply no endAgentTurn follows to end the "speaking" this line starts.
     if (!this.replyOpen) { const ep = this.epoch; void this.ttsChain.then(() => this.waitDrainThenIdle(ep)); }
   }

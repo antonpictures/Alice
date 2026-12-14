@@ -243,6 +243,7 @@ pub fn pack_entry(
     repo: &str,
     commit: &str,
     repo_path: &str,
+    base_url: &str,
     author: &str,
     category: &str,
     tags: &[String],
@@ -263,6 +264,7 @@ pub fn pack_entry(
         repo: repo.to_string(),
         path: repo_path.trim_matches('/').to_string(),
         commit: commit.to_string(),
+        base_url: base_url.trim_end_matches('/').to_string(),
         license: if license.is_empty() { meta.license } else { license.to_string() },
         category: category.to_string(),
         tags: tags.to_vec(),
@@ -332,7 +334,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("node_modules/junk")).unwrap();
         std::fs::write(dir.join("node_modules/junk/x.js"), "x").unwrap();
 
-        let e = pack_entry(&dir, "owner/repo", &"b".repeat(40), "skills/tidy-skill", "Tester", "Widgets", &["demo".into()], "").unwrap();
+        let e = pack_entry(&dir, "owner/repo", &"b".repeat(40), "skills/tidy-skill", "", "Tester", "Widgets", &["demo".into()], "").unwrap();
         assert_eq!(e.path, "skills/tidy-skill");
         assert_eq!(e.name, "tidy-skill");
         assert_eq!(e.license, "MIT");
@@ -349,7 +351,7 @@ mod tests {
         let dir = root.join("broken");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("SKILL.md"), "# no frontmatter").unwrap();
-        assert!(pack_entry(&dir, "owner/repo", &"b".repeat(40), "", "", "", &[], "").is_err());
+        assert!(pack_entry(&dir, "owner/repo", &"b".repeat(40), "", "", "", "", &[], "").is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

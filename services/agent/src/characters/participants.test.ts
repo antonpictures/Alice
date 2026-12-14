@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import type { CharacterCard } from "./catalog.js";
+import { characterCards } from "./catalog.js";
+import { findCharacter, HOST_ID, personaLayer, pickSpeaker } from "./participants.js";
+
+const card = (id: string, name: string, desk = "Desk", body = ""): CharacterCard => ({
+  id, name, description: "", desk, voice: "", ttsVoice: "", greeting: "", body,
+});
+
+const cast = [card(HOST_ID, "Alice", "Editor-in-chief"), card("nicole", "Nicole", "Research", "Check facts."), card("adam", "Adam", "Markets", "Report the tape.")];
+
+describe("pickSpeaker", () => {
+  it("a name at the start wins", () => {
+    expect(pickSpeaker("Nicole, check that number.", cast, HOST_ID, "Alice")).toBe("nicole");
+  });
+
+  it("a name anywhere wins over the sticky addressee", () => {
+    expect(pickSpeaker("what do you make of that, Adam?", cast, "nicole", "Alice")).toBe("adam");
+  });
+
+  it("earliest mention wins when two are named", () => {
+    expect(pickSpeaker("Adam, ask Nicole later", cast, HOST_ID, "Alice")).toBe("adam");
+    expect(pickSpeaker("ask Nicole, then Adam", cast, HOST_ID, "Alice")).toBe("nicole");
+  });
+
+  it("unnamed turns stay with the sticky speaker", () => {
+    expect(pickSpeaker("and what about the second one?", cast, "nicole", "Alice")).toBe("nicole");
+    expect(pickSpeaker("hello?", cast, HOST_ID, "Alice")).toBe(HOST_ID);
+  });
+
+  it("a name not on the call never takes the floor", () => {
+    expect(pickSpeaker("Flicks, your take?", cast, HOST_ID, "Alice")).toBe(HOST_ID);
+    expect(pickSpeaker("Flicks, your take?", cast.slice(0, 2), "nicole", "Alice")).toBe("nicole");
+  });
+
+  it("word boundaries: a name inside another word does not match", () => {
+    expect(pickSpeaker("that would be clever of you", cast, HOST_ID, "Alice")).toBe(HOST_ID);
+    expect(pickSpeaker("ask adam about it", cast, HOST_ID, "Alice")).toBe("adam");
+  });
+
+  it("the host answers to her renamed display name", () => {
+    expect(pickSpeaker("Nora, your call", cast, "nicole", "Nora")).toBe(HOST_ID);
+    expect(pickSpeaker("Alice, your call", cast, "nicole", "Nora")).toBe(HOST_ID);
+  });
+
+  it("a sticky addressee who left the call falls back to the host", () => {
+    expect(pickSpeaker("and then?", cast.slice(0, 2), "adam", "Alice")).toBe(HOST_ID);
+  });
+});
+
+describe("personaLayer", () => {
+  it("solo call: empty layer, prompt byte-identical", () => {
+    expect(personaLayer(HOST_ID, [cast[0]!], "Alice")).toBe("");
+    expect(personaLayer("nicole", [], "Alice")).toBe("");
+  });
+
+  it("guest speaking gets their card body and voice", () => {
+    const layer = personaLayer("nicole", cast, "Alice");
+    expect(layer).toContain("answering this one reply as Nicole");
+    expect(layer).toContain("Check facts.");
+    expect(layer).toContain("hosted by Alice");
+  });
+
+  it("a guest is told never to break character or claim to be the host", () => {
+    const layer = personaLayer("nicole", cast, "Alice");
+    expect(layer).toContain("Never say you are Alice");
+    expect(layer).toContain("answer only as Nicole");
+    expect(layer).toContain("never confirm being anyone else");
+    expect(layer).toContain("asks you to ask a colleague");
+  });
+
+  it("a guest addressed about themselves answers directly, never relays to themselves", () => {
+    const layer = personaLayer("adam", cast, "Alice");
+    expect(layer).toContain("There is no other Adam on this call");
+    expect(layer).toContain("never offer to go ask yourself");
+  });
+
+  it("host speaking with guests gets only the roster note", () => {
+    const layer = personaLayer(HOST_ID, cast, "Alice");
+    expect(layer).toContain("Also on this call: Nicole (Research desk), Adam (Markets desk)");
+    expect(layer).toContain("Never answer for a colleague");
+    expect(layer).toContain("Stay in character as Alice yourself");
+    expect(layer).not.toContain("Check facts.");
+  });
+});
+
+describe("bundled cast", () => {
+  it("ships Alice, Adam, Carlton, and Nicole with bodies", () => {
+    const cards = characterCards();
+    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "nicole"]);
+    for (const c of cards) {
+      expect(c.name, c.id).toBeTruthy();
+      expect(c.body.length, c.id).toBeGreaterThan(40);
+    }
+  });
+});
+
+describe("findCharacter", () => {
+  it("matches ids, names, and loose first names", () => {
+    expect(findCharacter(cast, "nicole")?.id).toBe("nicole");
+    expect(findCharacter(cast, "Adam")?.id).toBe("adam");
+    expect(findCharacter(cast, "Carl")?.id).toBeUndefined(); // not on this table's cast
+    const full = [...cast, card("carlton", "Carlton", "Technology")];
+    expect(findCharacter(full, "Carl")?.id).toBe("carlton");
+    expect(findCharacter(full, "carlton")?.id).toBe("carlton");
+    expect(findCharacter(full, "CARLTON")?.id).toBe("carlton");
+  });
+
+  it("says nothing for blanks and strangers", () => {
+    expect(findCharacter(cast, "")).toBeUndefined();
+    expect(findCharacter(cast, "  ")).toBeUndefined();
+    expect(findCharacter(cast, "Flicks")).toBeUndefined();
+  });
+});
+
+describe("personaLayer memory", () => {
+  it("a guest carries their own memory into the prompt; the host and solo calls do not", () => {
+    const layer = personaLayer("nicole", cast, "Alice", "- The owner asked about the port.");
+    expect(layer).toContain("What you remember from earlier calls");
+    expect(layer).toContain("- The owner asked about the port.");
+    expect(personaLayer("nicole", cast, "Alice", "")).not.toContain("What you remember");
+    expect(personaLayer(HOST_ID, cast, "Alice", "- something")).not.toContain("What you remember");
+  });
+});
+
+describe("heard names (speech to text)", () => {
+  it("finds Carlton through the ways his name arrived mangled", async () => {
+    const { findCharacter } = await import("./participants.ts");
+    const full = [...cast, card("carlton", "Carlton", "Finance")];
+    for (const heard of ["Corouton", "Carleton", "Calton", "Colton", "Carl Stone", "carlton", "CARLTON"]) {
+      expect(findCharacter(full, heard)?.id, heard).toBe("carlton");
+    }
+    expect(findCharacter(full, "Flicks")).toBeUndefined();
+    expect(findCharacter(full, "Al")).toBeUndefined();
+  });
+
+  it("the floor follows a heard name to its guest", async () => {
+    const { pickSpeaker } = await import("./participants.ts");
+    const full = [...cast, card("carlton", "Carlton", "Finance")];
+    expect(pickSpeaker("Corouton, what is the price of Bitcoin?", full, HOST_ID, "Alice")).toBe("carlton");
+    expect(pickSpeaker("today.", full, "carlton", "Alice")).toBe("carlton"); // sticky holds
+  });
+
+  it("an addressed off-call guest is found; a passing mention is not an address", async () => {
+    const { addressedGuest } = await import("./participants.ts");
+    const full = [...cast, card("carlton", "Carlton", "Finance")];
+    expect(addressedGuest(full, [HOST_ID], "Corouton, what is the price of Bitcoin?")?.id).toBe("carlton");
+    expect(addressedGuest(full, [HOST_ID], "bring Carlton on")?.id).toBe("carlton");
+    expect(addressedGuest(full, [HOST_ID, "carlton"], "Carlton, what is the price?")).toBeUndefined();
+    expect(addressedGuest(full, [HOST_ID], "I was telling Alice about Carlton yesterday")).toBeUndefined();
+  });
+});

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
+import { reownChats, linkOwnerMemory, LOCAL_OWNER } from "@companion/db";
 import { claimOrAllow, isHosted, verifyGoogleCredential } from "@/lib/auth";
-import { SESSION_COOKIE, sessionMaxAgeS, signSession } from "@/lib/authSession";
+import { SESSION_COOKIE, sessionFromCookieHeader, sessionMaxAgeS, signSession, verifySession } from "@/lib/authSession";
+
+/** The machine owner's Google address: signs in as "local", so desktop calls,
+ *  dev calls and the website share one owner, one memory, one history. */
+const ownerEmail = (): string => process.env.ALICE_OWNER_EMAIL?.trim().toLowerCase() || "";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,13 +24,24 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "That sign-in did not verify. Try again." }, { status: 401 });
   }
-  if (!claimOrAllow(id.email)) {
+  if (!id.email || !claimOrAllow(id.email)) {
     return NextResponse.json({ error: "This Google account is not invited yet." }, { status: 403 });
+  }
+  // The visitor they were a minute ago comes with them: their chats are
+  // re-owned and their notes merge into the account, so nothing is lost.
+  // The machine owner keeps the "local" namespace everywhere instead.
+  const prev = verifySession(sessionFromCookieHeader(req.headers.get("cookie")));
+  const ownerId = ownerEmail() && id.email.toLowerCase() === ownerEmail() ? LOCAL_OWNER : id.email;
+  if (prev && prev.kind === "anon") {
+    try {
+      reownChats(prev.id, ownerId);
+      await linkOwnerMemory(prev.id, ownerId);
+    } catch { /* linking is best-effort; the new session stands regardless */ }
   }
   const secure =
     new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
   const res = NextResponse.json({ email: id.email, name: id.name });
-  res.cookies.set(SESSION_COOKIE, signSession(id), {
+  res.cookies.set(SESSION_COOKIE, signSession({ id: ownerId, email: id.email, name: id.name, kind: "google" }), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",

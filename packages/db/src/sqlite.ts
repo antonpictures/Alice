@@ -49,7 +49,25 @@ export function getDb(): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id, seq);
+    CREATE TABLE IF NOT EXISTS files (
+      token      TEXT PRIMARY KEY,
+      owner      TEXT NOT NULL,
+      path       TEXT NOT NULL,
+      name       TEXT NOT NULL,
+      mime       TEXT NOT NULL DEFAULT 'application/octet-stream',
+      bytes      INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner, created_at);
   `);
+  // Owner-scoped chats (anonymous visitors, Google-linked accounts): who may
+  // list, open, rename or delete a conversation. Pre-owner rows predate the
+  // distinction and belong to the machine's owner ("local").
+  const cols = db.prepare("PRAGMA table_info(chats)").all() as { name: string }[];
+  if (!cols.some((c) => c.name === "owner")) {
+    db.exec(`ALTER TABLE chats ADD COLUMN owner TEXT NOT NULL DEFAULT 'local'`);
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_chats_owner ON chats(owner, COALESCE(updated_at, created_at))`);
   migrateConversationsJson(db);
   return db;
 }

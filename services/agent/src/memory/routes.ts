@@ -4,7 +4,13 @@ import { NOTES_MAX } from "@companion/shared";
 import { deletePersonProfile, listChats, readFacts, readPeopleIndex, listPeopleFiles, resetLearnedMemory } from "@companion/db";
 import { ensureSeedPeople } from "./people.js";
 import { sealConsolidation } from "./consolidate.js";
+import { LOCAL_OWNER, visibleTo } from "@companion/db";
 import { addNote, clearNotes, deleteNote, editNote, memoryWire, type NoteResult } from "./notes.js";
+
+/** Whose memory this request reads and writes. The web proxy sets it from
+ *  the verified session cookie; direct callers (desktop, tests) are the
+ *  machine owner. */
+const ownerOf = (c: Context): string => c.req.header("x-openlive-owner")?.trim() || LOCAL_OWNER;
 
 // The /memory REST surface, behind the agent's shared-secret gate. Every
 // change answers with the whole list, since one note joining or leaving moves
@@ -26,14 +32,15 @@ async function textOf(c: Context): Promise<string | null> {
   catch { return null; }
 }
 
-memoryRoutes.get("/", (c) => c.json(memoryWire()));
+memoryRoutes.get("/", (c) => c.json(memoryWire(undefined, ownerOf(c))));
 
 /** One place everything remembered is visible: facts from every conversation,
  *  plus the people profiles, with which thread each came from. */
 memoryRoutes.get("/facts", (c) => {
   let titles = new Map<string, string>();
-  try { titles = new Map(listChats().map((x) => [x.id, x.title || "Conversation"])); } catch { /* */ }
-  const facts = readFacts().map((f) => ({
+  const owner = ownerOf(c);
+  try { titles = new Map(listChats(owner).map((x) => [x.id, x.title || "Conversation"])); } catch { /* */ }
+  const facts = readFacts().filter((f) => visibleTo(f, owner)).map((f) => ({
     kind: f.kind,
     text: f.text,
     chatId: f.chatId,
@@ -60,16 +67,16 @@ const saved = (c: Context, r: NoteResult<keyof typeof REFUSED>, status: 200 | 20
 
 memoryRoutes.post("/", async (c) => {
   const t = await textOf(c);
-  return t === null ? c.json({ error: "send { text }" }, 400) : saved(c, await addNote(t), 201);
+  return t === null ? c.json({ error: "send { text }" }, 400) : saved(c, await addNote(t, ownerOf(c)), 201);
 });
 
 memoryRoutes.put("/note/:id", async (c) => {
   const t = await textOf(c);
-  return t === null ? c.json({ error: "send { text }" }, 400) : saved(c, await editNote(c.req.param("id"), t), 200);
+  return t === null ? c.json({ error: "send { text }" }, 400) : saved(c, await editNote(c.req.param("id"), t, ownerOf(c)), 200);
 });
 
 memoryRoutes.delete("/note/:id", async (c) =>
-  (await deleteNote(c.req.param("id"))) ? c.json(memoryWire()) : c.json({ error: "not found" }, 404));
+  (await deleteNote(c.req.param("id"), ownerOf(c))) ? c.json(memoryWire(undefined, ownerOf(c))) : c.json({ error: "not found" }, 404));
 
 memoryRoutes.delete("/", async (c) => { await clearNotes(); return c.json(memoryWire()); });
 
@@ -81,6 +88,6 @@ memoryRoutes.delete("/", async (c) => { await clearNotes(); return c.json(memory
 memoryRoutes.delete("/all", async (c) => {
   sealConsolidation();
   resetLearnedMemory();
-  await clearNotes();
-  return c.json(memoryWire());
+  await clearNotes(ownerOf(c));
+  return c.json(memoryWire(undefined, ownerOf(c)));
 });

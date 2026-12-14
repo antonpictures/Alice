@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DATA_DIR } from "./paths";
 import { purgeReasoning } from "./search";
+import { getDb } from "./sqlite";
 import type { MessageRole } from "@companion/shared";
 
 export const MEMORY_DIR = resolve(DATA_DIR, "memory");
@@ -35,6 +36,14 @@ export interface Fact {
   chatId?: string;
   seq?: number;
   source?: string;
+  /** Whose fact this is. Unset = written before owners existed: the machine owner's. */
+  owner?: string;
+}
+
+/** A saved fact is visible to its owner — and legacy (unstamped) facts belong
+ *  to the machine owner only, never to visitors. */
+export function visibleTo(f: Fact, owner: string): boolean {
+  return f.owner === undefined ? owner === "local" : f.owner === owner;
 }
 
 /** Rebuild the human-readable index from the append-only JSONL. Cheap: called
@@ -413,7 +422,15 @@ export function appendFacts(incoming: Fact[]): number {
     const text = clean(f.text);
     if (!text || seen.has(text.toLowerCase()) || !durableFact({ ...f, text })) continue;
     seen.add(text.toLowerCase());
-    const fact: Fact = { ...f, text, at: f.at ?? new Date().toISOString() };
+    // Owner rides with the fact: a fact from a visitor's chat is stamped with
+    // their id (chatOwner reads the chats table); unstamped facts predate
+    // owners and stay visible to the machine owner only (see visibleTo).
+    let owner = f.owner;
+    try {
+      // Local lookup (not via queries.ts: that module imports this one).
+      owner ??= f.chatId ? (getDb().prepare("SELECT owner FROM chats WHERE id = ?").get(f.chatId) as { owner?: string } | undefined)?.owner ?? undefined : undefined;
+    } catch { /* bookkeeping never breaks a turn */ }
+    const fact: Fact = { ...f, text, at: f.at ?? new Date().toISOString(), ...(owner ? { owner } : {}) };
     // One subject, one age: a newer claim replaces older ones instead of
     // stacking a contradiction beside them ("Alva is 6" next to "Alva is 22").
     const claim = fact.kind === "person" ? ageClaim(text) : null;
@@ -518,10 +535,11 @@ export function ownerFaceRemembered(): boolean {
 }
 
 /** Substring/word search over consolidated facts. No FTS needed for hundreds of lines. */
-export function searchFacts(query: string, limit = 6): Fact[] {
+export function searchFacts(query: string, limit = 6, owner?: string): Fact[] {
   const terms = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   if (!terms.length) return [];
-  return readFacts()
+  const all = owner === undefined ? readFacts() : readFacts().filter((f) => visibleTo(f, owner));
+  return all
     .map((f) => ({ f, score: terms.filter((t) => f.text.toLowerCase().includes(t)).length }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)

@@ -4,6 +4,7 @@ import { getSetting } from "@companion/db";
 import { cleanAssistantName, replyLanguageLine, type LanguageCode } from "@companion/shared";
 import { toolGuidelines } from "./capabilities/dispatch.js";
 import { isHostedProfile } from "./capabilities/groups.js";
+import { LOCAL_OWNER } from "@companion/db";
 import { notesInUse, rememberedName } from "./memory/notes.js";
 import type { Tool } from "./capabilities/types.js";
 
@@ -25,8 +26,8 @@ const personaLine = (): string =>
  * "this machine", "the assistant") is a second candidate for a small model to
  * mix up, so the frame states the four facts and stops. George, 2026-12-10.
  */
-export const computerFirstPerson = (): string => {
-  const name = rememberedName()?.split(/\s+/)[0];
+export const computerFirstPerson = (owner: string = LOCAL_OWNER): string => {
+  const name = rememberedName(owner)?.split(/\s+/)[0];
   const here = name
     ? `${name} is the person talking to you, in the room at the computer.`
     : "The person talking to you is in the room, at the computer.";
@@ -42,8 +43,8 @@ export const computerFirstPerson = (): string => {
  * this computer. A companion that claimed to see their screen or run their apps
  * would be lying in the first person, so it says only what it actually is.
  */
-const hostedFirstPerson = (): string => {
-  const name = rememberedName()?.split(/\s+/)[0];
+const hostedFirstPerson = (owner: string = LOCAL_OWNER): string => {
+  const name = rememberedName(owner)?.split(/\s+/)[0];
   return `You are ${assistantName()}, living in this page of ${name ? `${name}'s` : "their"} browser: this page is your body. No screen, files or apps of theirs are yours to touch — unless they share their camera here, you cannot see their device.
 - Say "I", "me", "my": "I remember you told me...", "I looked it up...". Never ${assistantName()} in the third person.
 - Asked to open an app, read a file or run a command? Say plainly you can't: everything you do happens in this page.
@@ -70,7 +71,8 @@ SEEING. The camera is your eye on him, the person you are talking with; the shar
 
 YOUR TOOLS
 - ${ONLY_DONE_WHEN_DONE}
-- A tool that changes something asks first by itself: never ask out loud, just go ahead and they'll confirm. Reading never asks.`;
+- A tool that changes something asks first by itself: never ask out loud, just go ahead and they'll confirm. Reading never asks.
+- A listed tool is what you can do: never say "I'm just a computer" or "I can't"; if none does it, name what is missing. A colleague named joins with the roster tool.`;
 
 /** The delegated worker subagent's prompt. It runs the web tools and reports back;
  *  it never speaks to the user (a separate voice model relays its findings). */
@@ -97,9 +99,9 @@ export const sharedMemory = (): string =>
   `\n[When they ask you to remember something, or tell you a lasting fact about themselves, save it with ${assistantName()}'s remember tool, never your own memory files or notes: ${assistantName()}'s memory is shared with every brain they talk to, and yours is not.]`;
 
 /** The facts the `remember` tool saved, whichever brain saved them, as many as the prompt budget holds (newest first). */
-export function rememberedNotes(): string {
-  const notes = notesInUse();
-  const who = (rememberedName() ?? "them").toUpperCase();
+export function rememberedNotes(owner: string = LOCAL_OWNER): string {
+  const notes = notesInUse(owner);
+  const who = (rememberedName(owner) ?? "them").toUpperCase();
   return notes.length ? `\n\n---\nWHAT YOU REMEMBER ABOUT ${who} (saved earlier; use naturally, don't recite):\n${notes.map((n) => `- ${n.text}`).join("\n")}` : "";
 }
 
@@ -113,12 +115,26 @@ Background objects and furniture stay out unless they name them or ask about the
 
 /** Both names stated as facts rather than left for the model to find in the
  *  note list: hers (the setting, so she answers to it) and his. */
-export const identityLine = (): string => {
+export const identityLine = (owner: string = LOCAL_OWNER): string => {
   const lines = [`Your name is ${assistantName()}.`];
-  const name = rememberedName();
+  const name = rememberedName(owner);
   if (name) lines.push(`${name} is the person talking to you.`);
   return lines.join("\n");
 };
+
+/** The visitor, as a character: once they have a name and a few facts, the
+ *  host gets a compact profile — who this is, what they follow — so the call
+ *  opens already knowing them, the way a columnist knows a regular. Needs a
+ *  name plus real substance; small talk alone does not make a character. */
+export function visitorCard(owner: string): string {
+  if (owner === LOCAL_OWNER) return "";
+  const name = rememberedName(owner);
+  const beats = notesInUse(owner)
+    .map((n) => n.text)
+    .filter((t) => !/\b(?:my|the user'?s?) name is\b/i.test(t));
+  if (!name || beats.length < 2) return "";
+  return `\n\n---\nYOUR VISITOR, ${name.toUpperCase()}: this is the person on the call — not a stranger, a regular taking shape. What is known: ${beats.slice(-5).join(" | ")}. Play to it the way a good host plays to a regular: their beats, their words, no re-introductions.`;
+}
 
 /** The user's own instructions from Settings → General, "" when unset. Every
  *  brain follows them, in calls and in Flow. Read per prompt build. */
@@ -148,20 +164,21 @@ export const workingFolderLine = (workspace?: string | null): string =>
  *  current date (so the agent never guesses "the date"), the lines each of
  *  `tools` brings, and any facts the user asked to be remembered (the `remember`
  *  tool) so they persist. */
-export function buildLivePrompt(tools: readonly Tool[], workspace?: string | null): string {
+export function buildLivePrompt(tools: readonly Tool[], workspace?: string | null, owner: string = LOCAL_OWNER): string {
   const clock = clockLine();
-  const notes = rememberedNotes();
+  const notes = rememberedNotes(owner);
+  const visitor = visitorCard(owner);
   // The user's own instructions from Settings → General (same text every ACP
   // agent receives via its session preamble). Read per session build.
   const custom = customInstructions();
   const persona = custom ? `\n\n---\nHOW THEY WANT YOU TO BEHAVE AND SPEAK (their own words, follow within reason):\n${custom}` : "";
-  const identity = identityLine();
+  const identity = identityLine(owner);
   const guidelines = toolGuidelines(tools);
   // Hosted: the companion lives in the visitor's browser page, so the spoken
   // prompt carries that body instead of the machine's, and no "owner of this
   // computer" vision law. Desktop composes byte-identically to before.
   const hosted = isHostedProfile();
-  return `${personaLine()}\n\n${hosted ? hostedFirstPerson() : computerFirstPerson()}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${workingFolderLine(workspace)}${clock}${notes}${persona}`;
+  return `${personaLine()}\n\n${hosted ? hostedFirstPerson(owner) : computerFirstPerson(owner)}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}${visitor}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${workingFolderLine(workspace)}${clock}${notes}${persona}`;
 }
 
 /** The same law in the fewest words that hold, for a model whose real window
@@ -172,17 +189,17 @@ export function buildLivePrompt(tools: readonly Tool[], workspace?: string | nul
  *  the window; the stored system message is never rewritten, and a model with
  *  room never sees this. Every identity and sight rule of the full prompt is
  *  kept; what goes is the talk coaching, the tool guidelines and the notes. */
-export function buildCompactLivePrompt(workspace?: string | null): string {
+export function buildCompactLivePrompt(workspace?: string | null, owner: string = LOCAL_OWNER): string {
   const hosted = isHostedProfile();
   const now = new Date();
   const clock = `\nNow: ${now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}, ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. Background only — never announce it unless asked.`;
   const custom = customInstructions();
   const persona = custom ? `\nHOW THEY WANT YOU TO BEHAVE AND SPEAK (their words):\n${custom.slice(0, 500)}` : "";
-  const identity = identityLine();
+  const identity = identityLine(owner);
   const seeing = hosted
     ? "SEEING: only a picture sent this turn exists. If none came, or it is blank or blurry, say so plainly; never invent details."
     : `SEEING: the camera is your eye on him, the person talking to you — address him as "you", never "he" or "the man". The shared screen is your body; people on it are not in the room. Each picture is labelled (webcam or shared screen): answer about the one he asked about, and if he asks about one that was not sent, say it is not shared. If a picture is blank, blurry or absent, say so plainly; never invent details.`;
-  return `${personaLine()}\n${hosted ? hostedFirstPerson() : computerFirstPerson()}${identity && `\n${identity}`}\n${seeing}\nSpeak in brief natural sentences — no lists, markdown, file paths or URLs aloud. ${ONLY_DONE_WHEN_DONE}${workingFolderLine(workspace)}${clock}${persona}`;
+  return `${personaLine()}\n${hosted ? hostedFirstPerson(owner) : computerFirstPerson(owner)}${identity && `\n${identity}`}\n${seeing}\nSpeak in brief natural sentences — no lists, markdown, file paths or URLs aloud. ${ONLY_DONE_WHEN_DONE}${workingFolderLine(workspace)}${clock}${persona}`;
 }
 
 /** The call's system prompt in `lang`: English adds nothing, so it stays byte-identical. */

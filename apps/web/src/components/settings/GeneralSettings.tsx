@@ -105,6 +105,28 @@ function EndOnLockToggle() {
   );
 }
 
+/** Whether transcripts show her thinking, folded under each reply. Off on the
+ *  website (visitors get what she said, not how); dig here to turn it back on.
+ *  Unset means on everywhere else, off on the hosted site. */
+function ReasoningToggle() {
+  const hosted = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
+  const qc = useQueryClient();
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const rec = (settings ?? {}) as Record<string, string>;
+  const on = rec.showReasoning !== undefined ? rec.showReasoning === "1" : !hosted;
+  const save = useMutation({
+    mutationFn: (v: boolean) => api.updateSettings({ showReasoning: v ? "1" : "0" }),
+    onSuccess: (st) => qc.setQueryData(["settings"], st),
+    onError: () => toast("Couldn’t save that. Try again."),
+  });
+  return (
+    <ListRow asLabel label="Show her reasoning" detail="Her thinking, folded under each reply"
+      info="Off keeps transcripts to what she actually said. Her thinking is still saved with the call — turning this back on reveals it, including on past calls.">
+      <Switch on={on} onFlip={() => save.mutate(!on)} />
+    </ListRow>
+  );
+}
+
 /** What the assistant is called. Ships as "Alice", built by SIFTA; the
  *  person's name for it reaches the window title, the tray and About, and
  *  the name every brain answers to in its prompt. Debounced save, like the
@@ -132,6 +154,38 @@ function AssistantName() {
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Alice" aria-label="Assistant name" />
       <div className="flex items-center gap-3 text-caption text-faint">
         <OneLine text="What she answers to, everywhere: the title bar, the tray, and her own prompts. Renaming moves nothing on disk." className="flex-1" />
+        <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Your own name, as the transcript shows it over your lines. Until you set
+ *  one, the first call assigns a numbered guest name ("Imperial Daily #n")
+ *  and saves it here; clearing the field brings a fresh number next call. */
+function YourName() {
+  const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const [text, setText] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const value = text ?? (data as Record<string, string> | undefined)?.displayName ?? "";
+
+  const onChange = (v: string) => {
+    setText(v);
+    setSaved(false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void api.updateSettings({ displayName: v })
+        .then(() => { setSaved(true); setTimeout(() => setSaved(false), 1500); })
+        .catch(() => toast("Couldn’t save your name. Keep typing to try again."));
+    }, 600);
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Imperial Daily #34" aria-label="Your name" />
+      <div className="flex items-center gap-3 text-caption text-faint">
+        <OneLine text="Shown over your lines in the transcript, next to hers. Leave blank and you’re a numbered Imperial Daily guest." className="flex-1" />
         <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : ""}</span>
       </div>
     </div>
@@ -350,9 +404,11 @@ export function GeneralSettings() {
         </Section>
       )}
 
-      <Section id="set-general-style" title="Assistant style" desc="Her name, and your words, passed to whoever answers.">
+      <Section id="set-general-style" title="Assistant style" desc="Her name, your name, and your words, passed to whoever answers.">
         <AssistantName />
+        <YourName />
         <CustomInstructions />
+        <ReasoningToggle />
       </Section>
 
       {!hosted && (

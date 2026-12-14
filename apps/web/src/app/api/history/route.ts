@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { listChats, chatMessageCounts, deleteChatsBefore, getSetting } from "@companion/db";
+import { sessionOwner } from "@/lib/sessionOwner";
 import { historyKeep, KEEP_MS } from "@companion/flow-store";
 import { AGENT_LIST, type HistoryChat, type HistoryWorkspace } from "@companion/shared";
 import { mergeListed, readExternalAgentSessions, readListedAgentSessions } from "./agentSessions";
@@ -22,8 +23,9 @@ const isHidden = (id: string | null) => !!id && getSetting(`agentHidden:${id}`) 
 const openOf = (req: Request) => new URL(req.url).searchParams.get("open") ?? "";
 
 export async function GET(req: Request) {
+  const { id: owner, kind } = sessionOwner(req);
   const keep = historyKeep(getSetting("chatHistory"));
-  if (keep !== "forever") await deleteChatsBefore(new Date(Date.now() - KEEP_MS[keep]).toISOString(), openOf(req));
+  if (keep !== "forever") await deleteChatsBefore(new Date(Date.now() - KEEP_MS[keep]).toISOString(), openOf(req), owner);
   const byCwd = new Map<string, HistoryWorkspace>();
   const add = (cwd: string, c: HistoryChat) => {
     const ws = byCwd.get(cwd) ?? { cwd, chats: [] };
@@ -32,8 +34,9 @@ export async function GET(req: Request) {
   };
 
   // OpenLive's own sessions (folderless ones grouped under "" → "No folder").
+  // Anonymous visitors see only their own chats, never anyone's CLI sessions.
   const counts = chatMessageCounts();
-  for (const c of listChats()) {
+  for (const c of listChats(owner)) {
     if ((counts[c.id] ?? 0) === 0) continue; // hide empty (a lobby connect never spoken in)
     if (isHidden(c.agentId ?? null)) continue;
     // Carry the agent's own session id so this OpenLive chat dedups against its
@@ -43,7 +46,9 @@ export async function GET(req: Request) {
 
   // Each agent's own external sessions: from disk, overlaid with the agent's own
   // ACP session/list where it has one. Hidden agents are skipped entirely (no
-  // discovery work either).
+  // discovery work either). Anonymous visitors never see the machine's CLI
+  // sessions — nothing they could resume, and binding is refused anyway.
+  if (kind !== "anon") {
   const seen = new Set([...byCwd.values()].flatMap((w) => w.chats.map((s) => s.resumeSessionId ?? s.id)));
   const shown = AGENT_LIST.filter((a) => !isHidden(a.id));
   const disk = new Map(readExternalAgentSessions().map((a) => [a.agentId, a.sessions]));
@@ -57,6 +62,8 @@ export async function GET(req: Request) {
     }
   }
 
+  } // end non-anon external sessions
+
   const recent = (ws: HistoryWorkspace) => ws.chats.reduce((m, s) => (s.updatedAt > m ? s.updatedAt : m), "");
   const workspaces: HistoryWorkspace[] = [...byCwd.values()]
     .map((ws) => ({ ...ws, chats: ws.chats.sort((x, y) => (x.updatedAt < y.updatedAt ? 1 : -1)) }))
@@ -68,5 +75,6 @@ export async function GET(req: Request) {
 
 /** Clear all: every OpenLive chat but the open one. Agents' own CLI sessions stay. */
 export async function DELETE(req: Request) {
-  return NextResponse.json({ deleted: await deleteChatsBefore(new Date(Date.now() + 1000).toISOString(), openOf(req)) });
+  const { id: owner } = sessionOwner(req);
+  return NextResponse.json({ deleted: await deleteChatsBefore(new Date(Date.now() + 1000).toISOString(), openOf(req), owner) });
 }

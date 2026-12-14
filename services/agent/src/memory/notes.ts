@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { getMemory, updateMemory } from "@companion/db";
+import { LOCAL_OWNER, getMemory, updateMemory } from "@companion/db";
 import { cleanNote, noteCost, noteKey, NOTES_BUDGET_CHARS, NOTES_MAX, type MemoryWire } from "@companion/shared";
 
 // The notes behind the `remember` tool: one JSON array in memory.json, oldest
@@ -29,7 +29,15 @@ export function parseNotes(arr: unknown): Note[] {
   return notes;
 }
 
-export const readNotes = (): Note[] => parseNotes(getMemory());
+/** A pasted block typed into the composer is material to work on, never the
+ *  user's own words — even when the client did not flag the paste (a short
+ *  multi-line paste, a right-click paste, another surface). Mirrors
+ *  `isPastedText` in apps/web/src/lib/live/composer.ts: a newline or a long
+ *  block. Used as the provenance safety net, so the `remember` gate holds
+ *  whatever the composer sent. */
+export const looksPasted = (text: string): boolean => text.includes("\n") || text.length > 200;
+
+export const readNotes = (owner: string = LOCAL_OWNER): Note[] => parseNotes(getMemory(owner));
 
 /** The newest notes that fit the prompt budget, oldest first as they are listed. A note that does not fit ends the run: older ones are never let in past it. O(notes). */
 export function budgeted(notes: readonly Note[]): { inUse: Note[]; used: number } {
@@ -48,13 +56,13 @@ const isClockNote = (text: string): boolean =>
   /^\s*(?:at\s+)?\d{1,2}:\d{2}/.test(text) && !/\b(?:my|our|user|name|prefer|like|remember|is|was)\b/i.test(text);
 
 /** Notes that are actually fed to a brain: no clock readings. */
-const promptNotes = (): Note[] => readNotes().filter((n) => !isClockNote(n.text));
+const promptNotes = (owner: string = LOCAL_OWNER): Note[] => readNotes(owner).filter((n) => !isClockNote(n.text));
 
-export const notesInUse = (): Note[] => budgeted(promptNotes()).inUse;
+export const notesInUse = (owner: string = LOCAL_OWNER): Note[] => budgeted(promptNotes(owner)).inUse;
 
 /** The user's name, read from a stored fact rather than guessed from the camera. Newest first. */
-export function rememberedName(): string | null {
-  for (const note of [...promptNotes()].reverse()) {
+export function rememberedName(owner: string = LOCAL_OWNER): string | null {
+  for (const note of [...promptNotes(owner)].reverse()) {
     const t = note.text;
     const named = t.match(/\b(?:my|their|the user'?s?)\s+name\s+is\s+([A-Z][\w'-]+)/i)
       ?? t.match(/\bname\s*[:=]\s*([A-Z][\w'-]+)/)
@@ -64,26 +72,27 @@ export function rememberedName(): string | null {
   return null;
 }
 
-export function memoryWire(notes: readonly Note[] = readNotes()): MemoryWire {
-  const { inUse, used } = budgeted(notes.filter((n) => !isClockNote(n.text)));
+export function memoryWire(notes?: readonly Note[], owner: string = LOCAL_OWNER): MemoryWire {
+  const all = notes ?? readNotes(owner);
+  const { inUse, used } = budgeted(all.filter((n) => !isClockNote(n.text)));
   const live = new Set(inUse.map((n) => n.id));
-  return { notes: notes.map((n) => ({ ...n, inUse: live.has(n.id) })).reverse(), used, budget: NOTES_BUDGET_CHARS, max: NOTES_MAX };
+  return { notes: all.map((n) => ({ ...n, inUse: live.has(n.id) })).reverse(), used, budget: NOTES_BUDGET_CHARS, max: NOTES_MAX };
 }
 
 export type NoteResult<R extends string> = { ok: true; note: Note } | { ok: false; reason: R };
 
 /** Read, change and write the notes under one lock; the stored array always leaves in the current shape. */
-async function mutate<R>(fn: (notes: Note[]) => R): Promise<R> {
+async function mutate<R>(fn: (notes: Note[]) => R, owner: string = LOCAL_OWNER): Promise<R> {
   let result!: R;
   await updateMemory((raw) => {
     const notes = parseNotes(raw);
     result = fn(notes);
     return notes;
-  });
+  }, owner);
   return result;
 }
 
-export const addNote = (input: string): Promise<NoteResult<"empty" | "duplicate" | "full">> => mutate((notes) => {
+export const addNote = (input: string, owner: string = LOCAL_OWNER): Promise<NoteResult<"empty" | "duplicate" | "full">> => mutate((notes) => {
   const text = cleanNote(input);
   if (!text || isClockNote(text)) return { ok: false, reason: "empty" };
   const key = noteKey(text);
@@ -92,9 +101,9 @@ export const addNote = (input: string): Promise<NoteResult<"empty" | "duplicate"
   const note = { id: randomUUID(), text, at: Date.now() };
   notes.push(note);
   return { ok: true, note };
-});
+}, owner);
 
-export const editNote = (id: string, input: string): Promise<NoteResult<"empty" | "duplicate" | "missing">> => mutate((notes) => {
+export const editNote = (id: string, input: string, owner: string = LOCAL_OWNER): Promise<NoteResult<"empty" | "duplicate" | "missing">> => mutate((notes) => {
   const i = notes.findIndex((n) => n.id === id);
   if (i < 0) return { ok: false, reason: "missing" };
   const text = cleanNote(input);
@@ -103,15 +112,15 @@ export const editNote = (id: string, input: string): Promise<NoteResult<"empty" 
   if (notes.some((n, j) => j !== i && noteKey(n.text) === key)) return { ok: false, reason: "duplicate" };
   notes[i] = { ...notes[i]!, text };
   return { ok: true, note: notes[i]! };
-});
+}, owner);
 
-export const deleteNote = (id: string): Promise<boolean> => mutate((notes) => {
+export const deleteNote = (id: string, owner: string = LOCAL_OWNER): Promise<boolean> => mutate((notes) => {
   const i = notes.findIndex((n) => n.id === id);
   if (i >= 0) notes.splice(i, 1);
   return i >= 0;
-});
+}, owner);
 
-export const clearNotes = (): Promise<void> => mutate((notes) => { notes.length = 0; });
+export const clearNotes = (owner?: string): Promise<void> => mutate((notes) => { notes.length = 0; }, owner);
 
 /** The owner stating their own name: "my name is George", "call me George". */
 export const ownerNameFrom = (text: string): string | null => {
@@ -121,10 +130,10 @@ export const ownerNameFrom = (text: string): string | null => {
 
 /** Save the owner's name as ONE note, updated in place: a correction replaces
  *  the old name instead of piling a second one beside it. */
-export const rememberOwnerName = (name: string): Promise<void> => mutate((notes) => {
+export const rememberOwnerName = (name: string, owner: string = LOCAL_OWNER): Promise<void> => mutate((notes) => {
   const text = `My name is ${name}.`;
   const i = notes.findIndex((n) => /\b(?:my|the user'?s?) name is\b/i.test(n.text));
   if (i >= 0) notes[i] = { ...notes[i]!, text };
   else if (notes.length < NOTES_MAX) notes.push({ id: randomUUID(), text, at: Date.now() });
   return undefined;
-});
+}, owner);

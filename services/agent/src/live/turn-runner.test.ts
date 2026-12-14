@@ -389,7 +389,7 @@ test("a shared screen never enters the stored turns: each request repeats the la
   });
   // As the last request had them: the history cap cuts the first turn after it.
   expect(kept(asked.at(-1)!).filter((m) => m.role === "user").map((m) => (m as { text: string }).text)).toEqual(
-    [1, 2, 3].map((n) => `turn ${n}\n\n[Live screen attached, labelled in order.]`),
+    [1, 2, 3].map((n) => `turn ${n}\n\n[The person talking to you is George.]\n\n[Live screen attached, labelled in order.]`),
   );
 });
 
@@ -816,4 +816,36 @@ test("'describe what I'm doing' is answered from the view, said in code", async 
   await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("please describe in detail what I'm doing right now", [cam], () => {}, new AbortController().signal);
   const note = asked[0]!.messages.map((m) => ("text" in m && typeof m.text === "string" ? m.text : "")).join("\n");
   expect(note).toContain("[He asked what he's doing, from the live view.]");
+});
+
+test("provenance tags ride the prompt: typed, pasted, overheard — never plain speech", async () => {
+  asked.length = 0;
+  final = "speak";
+  const noop = () => {};
+  const sig = new AbortController().signal;
+  const userTexts = (mark: number) =>
+    asked.slice(mark).flatMap((r) => r.messages).filter((m) => m.role === "user" && "text" in m && typeof m.text === "string");
+  let mark = asked.length;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("typed marker alpha: what is two plus two", [], noop, sig, undefined, false, true);
+  const typedTexts = userTexts(mark).map((m) => (m as { text: string }).text);
+  expect(typedTexts.some((t) => t.includes("typed marker alpha"))).toBe(true);
+  expect(typedTexts.some((t) => t.includes("Typed, not spoken"))).toBe(true);
+  mark = asked.length;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("pasted marker beta: what is two plus two", [], noop, sig, undefined, false, false, true);
+  const pastedTexts = userTexts(mark).map((m) => (m as { text: string }).text);
+  expect(pastedTexts.some((t) => t.includes("Pasted material, not their own words"))).toBe(true);
+  expect(pastedTexts.some((t) => t.includes("never save it with `remember` unless they explicitly ask"))).toBe(true);
+  mark = asked.length;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("overheard marker gamma: what is two plus two", [], noop, sig, undefined, false, false, false, "other 1");
+  const heardTexts = userTexts(mark).map((m) => (m as { text: string }).text);
+  expect(heardTexts.some((t) => t.includes("Overheard audio"))).toBe(true);
+  mark = asked.length;
+  await new LiveTurnRunner(look, {}, { approve: allowAll }).runTurn("spoken marker delta: what is two plus two", [], noop, sig);
+  const spokenTexts = userTexts(mark).map((m) => (m as { text: string }).text);
+  expect(spokenTexts.some((t) => t.includes("spoken marker delta"))).toBe(true);
+  for (const t of spokenTexts) {
+    expect(t).not.toContain("Typed, not spoken");
+    expect(t).not.toContain("Pasted material");
+    expect(t).not.toContain("Overheard audio");
+  }
 });

@@ -126,13 +126,40 @@ pub fn is_meta_sentence(sentence: &str) -> bool {
 rx!(action_claim, r"(?i)\b(?:i(?:'m| am|'ll| will|'ve| have)?|let me)\s+(?:now\s+)?(?:delet(?:e|ed|ing)|mov(?:e|ed|ing)|creat(?:e|ed|ing)|writ(?:e|ten|ing)|open(?:ed|ing)?|sav(?:e|ed|ing)|send(?:ing|t)?|schedul(?:e|ed|ing)|updat(?:e|ed|ing)|renam(?:e|ed|ing)|remov(?:e|ed|ing)|run(?:ning)?)\b");
 rx!(done_shape, r"(?i)(?:^|[.!?]\s+)done\b|\b(?:is|are|was|were|has been|have been) (?:now )?(?:deleted|moved|saved|created|sent|updated|removed|in the trash)\b|,\s*(?:deleted|moved|saved|created|sent|updated|removed)\b");
 rx!(action_offer, r"(?i)\bi can (?:certainly |definitely )?(?:build|create|write|make|delete|remove|open|save|send|schedule|move|rename|update)\b|\bi(?:'m| am) going to (?:build|create|write|make|put|place|name|delete|move|open|save)\b");
+// Roster claims only count in a roster sentence ("I added him to the call",
+// "he's on the roster"), so "I'll add that to my notes" never buys a retry.
+rx!(roster_context, r"(?i)\b(?:call|roster|three-way|on the line|in the call)\b");
+const NOT_A_NAME: &[&str] = &["I", "Ill", "Im", "Id", "Ive", "A", "An", "The", "Well", "So", "Okay", "And", "But", "Yes", "No", "Sure", "Alright", "Got", "Done", "Right", "Now", "Hey", "Oh", "Ah", "Hmm", "Let", "That", "This", "It", "He", "She", "They", "We", "You", "If", "When", "Then", "Also", "Maybe", "Sorry", "Thanks", "Thank"];
+/// A roster sentence: about the call/roster, or naming someone (a capitalised
+/// name). "I added him to the call" yes; "I'll add that to my notes" no.
+fn roster_scope(s: &str) -> bool {
+    if is_match(roster_context(), s) {
+        return true;
+    }
+    for w in s.split_whitespace() {
+        let clean: String = w.chars().filter(|c| c.is_alphabetic()).collect();
+        if clean.len() < 3 || NOT_A_NAME.contains(&clean.as_str()) {
+            continue;
+        }
+        let mut ch = clean.chars();
+        if matches!(ch.next(), Some(c) if c.is_uppercase()) {
+            return true;
+        }
+    }
+    false
+}
+rx!(roster_claim, r"(?i)\b(?:i(?:'m| am|'ll| will|'ve| have)?|let me|he's|she's|they're|already|officially|is|are|was|were|has been|have been)\b[^.!?]{0,40}\b(?:add(?:ed|ing)?|brought|bring(?:ing)?|put(?:ting)?|invit(?:e|ed|ing)|joined|on the (?:call|roster)|in the (?:call|roster))\b|\b(?:joined|is on|is in) the (?:call|roster)\b");
 pub fn claims_unbacked_action(said: &str) -> bool {
-    is_match(action_claim(), said) || is_match(done_shape(), said) || is_match(action_offer(), said)
+    is_match(action_claim(), said)
+        || is_match(done_shape(), said)
+        || is_match(action_offer(), said)
+        || (roster_scope(said) && is_match(roster_claim(), said))
 }
 
 rx!(request_intent, r"(?i)\b(?:delete|remove|create|make|write|open|save|send|schedule|update|rename|move|run|build|fix|install|download)\b");
+rx!(roster_request, r"(?i)\b(?:bring|add|put|invite|kick|summon)\s+(?:[A-Z][a-z]+|him|her|them)\b|\b(?:bring|add|put|invite|kick|summon)\b[^.!?]{0,30}\b(?:on|off|to|in)\s+(?:the\s+)?(?:call|roster|line)\b");
 pub fn looks_like_request(user_text: &str) -> bool {
-    is_match(request_intent(), user_text)
+    is_match(request_intent(), user_text) || is_match(roster_request(), user_text)
 }
 
 rx!(file_intent, r"(?i)\b(?:html|file|game|script|code|page|document|markdown|json|css|js|ts|rust|python)\b");
@@ -412,11 +439,15 @@ pub fn echo_gate(utterance: &str, recent_spoken: &str, now_ms: u64, own_audio_en
 
 // Anchored reasoning openers, widened to the families small models actually
 // emit ("Here's a thinking process for responding to…", "Analyze the
-// Request:", "Step 1 (…)", "Formulate a Strategy", "Execute Step 1").
-// Mirrors `REASONING_OPEN` in services/agent/src/memory/recall.ts.
+// Request:", "Step 1 (…)", "Formulate a Strategy", "Execute Step 1"). The
+// opener may be dressed for the eye ("**Thinking Process:**", "## Thinking")
+// and a bare "Thinking:" is as common as "Thinking Process"; the outline also
+// grows new labels ("Execution plan", "Determine the output", "Recall
+// constraints", "Refining"). Mirrors `REASONING_OPEN` in
+// services/agent/src/memory/recall.ts.
 rx!(
     reasoning_open,
-    r"(?i)^(?:(?:here'?s|here is)\s+(?:a\s+|my\s+)?(?:thinking|thought|reasoning|analysis)(?:\s+process)?\b|thinking\s+process|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt|analyze\s+the\s+request|determine\s+(?:context|the\s+information)|formulate\s+(?:a\s+strategy|the|a|my)|execute\s+step|initial\s+draft|self[-\s]correction|final\s+check|construct\s+the\s+output|select\s+the\s+tool)"
+    r"(?i)^(?:[\s>*_#-]*)(?:(?:here'?s|here is)\s+(?:a\s+|my\s+)?(?:thinking|thought|reasoning|analysis)(?:\s+process)?\b|thinking(?:\s+process\b|\s*[:：]|(?=\s*(?:\n|$)))|thought\s+process|chain\s+of\s+thought|analysis|analy[sz]e\b|reasoning|step\s+\d+\b|the\s+user\s+(?:wants|asks|said|says|is)|i\s+need\s+to|wait,|based\s+on\s+the\s+(?:conversation|context|prompt)|let\s+me\s+(?:think|check|look|analy[sz]e)|since\s+i\s+don't\s+have|however,\s+the\s+prompt|analyze\s+the\s+request|determine\s+(?:context|the\s+information|the\s+(?:output|response|action))|formulate(?:\s+(?:a\s+strategy|the|a|my))?\b|execute\s+step|execution\s+plan|initial\s+draft|self[-\s]correction|final\s+check|construct\s+the\s+output|select\s+the\s+tool|identify\s+the\b|recall\s+constraints|refining\b|final\s+(?:output|response)(?:\s+generation)?\b|final\s+polish\b)"
 );
 
 pub fn looks_like_reasoning(text: &str) -> bool {
@@ -430,21 +461,92 @@ fn is_plan_document(t: &str) -> bool {
     t.lines().filter(|l| looks_like_reasoning(l)).count() >= 3
 }
 
-rx!(final_mark, r"(?im)^\s*final(?:\s+(?:answer|output|response))*\s*[:.]?\s*");
+rx!(final_mark, r"(?im)^\s*final(?:\s+(?:answer|output|response|generation|polish|draft))*\s*[:.]?\s*");
 rx!(
     spoken_tail,
     r"(?s)(?:^|[.!?]\s+)((?:I can|I see|I'm|I'll|You|Okay|Sure|No,|Yes,|From |Looking |Here )[\s\S]*)$"
 );
 
+/// Paragraph split for the answer-after-scaffold fallback and the doubled-draft
+/// check: blank lines separate paragraphs.
+fn paragraphs(t: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let bytes = t.as_bytes();
+    let mut i = 0usize;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'\n' {
+            let mut j = i + 1;
+            while j < bytes.len() && (bytes[j] as char).is_whitespace() && bytes[j] != b'\n' {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'\n' {
+                let chunk = t[start..i].trim();
+                if !chunk.is_empty() {
+                    out.push(chunk);
+                }
+                start = j + 1;
+                i = start;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    let tail = t[start..].trim();
+    if !tail.is_empty() {
+        out.push(tail);
+    }
+    out
+}
+
+/// A paragraph that reads like a finished spoken sentence, not more scaffold.
+/// Conservative on purpose: a colon-ended heading, a list item or a plan line
+/// is never the answer, so the fallback can only save real speech.
+fn answer_like(p: &str) -> bool {
+    if looks_like_reasoning(p) || is_plan_document(p) {
+        return false;
+    }
+    let t = p.trim();
+    if t.is_empty() || t.chars().count() > 400 || t.contains('\n') {
+        return false;
+    }
+    if matches!(t.chars().last(), Some(':' | ';' | ',' | '-' | '–' | '—')) {
+        return false;
+    }
+    if t.starts_with("- ") || t.starts_with("* ") || t.starts_with("+ ") || t.starts_with("• ")
+        || t.starts_with("1. ") || t.starts_with("2. ")
+    {
+        return false;
+    }
+    matches!(t.chars().last(), Some('.' | '!' | '?' | '"' | '\'' | ')' | ']'))
+}
+
+/// "A.\n\nA." → "A." — a model that printed its draft and then its final
+/// answer as the same paragraph twice. Only collapses when every paragraph is
+/// identical, so real repetition is untouched.
+fn dedupe_draft(s: &str) -> String {
+    let ps = paragraphs(s);
+    if ps.len() >= 2 && ps.iter().all(|p| *p == ps[0]) {
+        return ps[0].to_string();
+    }
+    s.to_string()
+}
+
 /// Strip a reasoning preamble from a model reply, keeping only a clearly
 /// marked or clearly spoken remainder. Empty when the whole reply was
 /// reasoning — the caller retries or falls back, never speaks the scaffold.
 pub fn strip_reasoning(text: &str) -> String {
+    dedupe_draft(&strip_reasoning_core(text))
+}
+
+fn strip_reasoning_core(text: &str) -> String {
     let t = text.trim();
     if !looks_like_reasoning(t) && !is_plan_document(t) {
         return text.to_string();
     }
-    // A marked final answer is the only part meant to be spoken.
+    // A marked final answer is the only part meant to be spoken. The mark can
+    // be a heading ("Final Output Generation:", "Final Response Generation:",
+    // the draft's "Final Polish:") — all of it is the mark, not the answer.
     let mut last_mark_end: Option<usize> = None;
     for m in final_mark().find_iter(t) {
         if let Ok(m) = m {
@@ -466,7 +568,18 @@ pub fn strip_reasoning(text: &str) -> String {
         }
     }
     if let Ok(Some(caps)) = spoken_tail().captures(t) {
-        return caps.get(1).unwrap().as_str().trim().to_string();
+        let tail = caps.get(1).unwrap().as_str().trim();
+        if !tail.is_empty() {
+            return tail.to_string();
+        }
+    }
+    // A thinking block followed by the real answer ("Thinking:\n\n…\n\nHere
+    // it is."): the last paragraph that reads like a finished sentence.
+    let ps = paragraphs(t);
+    if ps.len() > 1 {
+        if let Some(tail) = ps.iter().rev().find(|p| answer_like(p)) {
+            return tail.to_string();
+        }
     }
     String::new()
 }
@@ -496,12 +609,27 @@ fn split_sections(t: &str) -> Vec<String> {
 // to go" in normal speech must not truncate.
 rx!(
     reasoning_cut_re,
-    r"(?i)(?:^|[.!?\n]\s+)(here'?s a thinking|here is my thinking|thinking process|thought process|analyze the request|determine context|formulate a strategy|execute step|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|construct the output|the user (?:wants|asks|said|says|is asking))"
+    r"(?i)(?:^|[.!?\n]\s+)[*_#>\s]{0,6}(here'?s a thinking|here is my thinking|thinking(?:\s+process\b|\s*[:：](?:\s|$|\*)|(?=\s*(?:\n|$)))|thought process|analyze the request|determine (?:context|the (?:output|response|action)|the information)|formulate|execute step|execution plan|step\s+\d+\s*\(|initial draft|self[-\s]correction|final check|final (?:output|response)(?:\s+generation)?\b|final polish|construct the output|identify the\b|recall constraints|refining\b|the user (?:wants|asks|said|says|is asking))"
 );
 
 fn reasoning_cut_at(text: &str) -> Option<usize> {
     match reasoning_cut_re().captures(text) {
-        Ok(Some(caps)) => caps.get(1).map(|g| g.start()),
+        Ok(Some(caps)) => caps.get(1).map(|g| {
+            // Keep nothing of the marker's dressing ("## Thinking", "**Thinking
+            // Process:**"): walk back over markdown and spaces so the cut lands
+            // before them, never mid-decoration.
+            let mut idx = g.start();
+            let bytes = text.as_bytes();
+            while idx > 0 {
+                let c = bytes[idx - 1] as char;
+                if matches!(c, '*' | '_' | '#' | '>' | ' ') || c == '\n' || c == '\r' || c == '\t' {
+                    idx -= 1;
+                } else {
+                    break;
+                }
+            }
+            idx
+        }),
         _ => None,
     }
 }
@@ -715,6 +843,8 @@ pub struct ReplyGuard {
     /// dropped (reset at endStep), speech before the marker stands.
     reasoning_cut: bool,
     moods: Vec<String>,
+    /// The last few sentences spoken this turn, to drop an exact repeated copy.
+    recent_spoken: Vec<String>,
 }
 
 struct Span {
@@ -756,6 +886,7 @@ impl ReplyGuard {
             run_len: 0,
             reasoning_cut: false,
             moods: Vec::new(),
+            recent_spoken: Vec::new(),
         }
     }
 
@@ -848,6 +979,7 @@ impl ReplyGuard {
                 self.opts.openers.drain(..excess);
             }
         }
+        self.recent_spoken.clear();
         self.opts.openers.clone()
     }
 
@@ -1185,6 +1317,18 @@ impl ReplyGuard {
         let core = &full[..full.len() - trail_len];
         let sentence = self.second_person(core);
         self.pending = trail;
+        // A model that prints its draft and then its answer says the same
+        // sentence twice, word for word. Real speech never repeats a whole
+        // sentence exactly, so a copy of one spoken moments ago is dropped.
+        if sentence.trim().chars().count() > 12
+            && self.recent_spoken.iter().any(|s| same_sentence(s, &sentence))
+        {
+            return String::new();
+        }
+        self.recent_spoken.push(sentence.clone());
+        if self.recent_spoken.len() > 6 {
+            self.recent_spoken.remove(0);
+        }
         self.sentences += 1;
         self.spoken.push_str(&sentence);
         sentence
@@ -1324,6 +1468,28 @@ mod tests {
     }
 
     #[test]
+    fn a_claimed_roster_change_with_no_tool_is_caught() {
+        for said in [
+            "So Carlton is officially brought on the call.",
+            "I already did add him to the roster!",
+            "He's on the call now.",
+            "Carlton joined the call.",
+            "I'll bring Carlton on.",
+            "I can add him to the call.",
+        ] {
+            assert!(claims_unbacked_action(said), "should be a claim: {said}");
+        }
+        assert!(!claims_unbacked_action("Want me to bring anyone else on?"));
+        assert!(!claims_unbacked_action("We're talking about Carlton."));
+        assert!(!claims_unbacked_action("I'll add that to my notes."));
+        assert!(!claims_unbacked_action("Let me put it another way."));
+        assert!(!claims_unbacked_action("I can bring that up later."));
+        for asked in ["Bring Carlton on.", "add him to the call", "kick Carlton off the call"] {
+            assert!(looks_like_request(asked), "should be a request: {asked}");
+        }
+    }
+
+    #[test]
     fn reasoning_leaks_are_stripped_or_cut() {
         assert!(looks_like_reasoning("Here's a thinking process for responding to \"who is Alva?\":"));
         assert!(looks_like_reasoning("Analyze the Request:"));
@@ -1349,6 +1515,49 @@ mod tests {
         assert!(out.contains("Nice to talk to you."), "out: {out:?}");
         assert!(!out.contains("thinking process"), "out: {out:?}");
         assert!(!out.contains("Analyze"), "out: {out:?}");
+    }
+
+    #[test]
+    fn dressed_openers_signoffs_and_the_doubled_draft_are_caught() {
+        // The shapes a real leak arrived in: markdown-dressed headers, a bare
+        // "Thinking:", and the later outline labels.
+        for text in [
+            "**Thinking Process:**\n\nAnalyze the request.",
+            "## Thinking\n\nAnalyze the request.",
+            "Thinking:\n\nAnalyze the user's request.",
+            "Execution plan:\n\nSay something in character.",
+            "Identify the request: George asks.\n\nDetermine the output.",
+            "Recall constraints: no visuals.\n\nFinal Polish: Sure thing.",
+        ] {
+            assert!(looks_like_reasoning(text), "should be reasoning: {text:?}");
+        }
+        // Plain speech that opens with the verb is not a scaffold.
+        assert!(!looks_like_reasoning("Thinking about it, I think that works."));
+        assert_eq!(strip_reasoning("Thinking about it, I think that works."), "Thinking about it, I think that works.");
+
+        // Sign-off heading: the heading is the mark, the line after it is the answer.
+        assert_eq!(
+            strip_reasoning("Thinking Process:\n\nAnalyze the Request: x.\n\nFinal Output Generation:\n\nGot it. I won't try to describe what I don't see."),
+            "Got it. I won't try to describe what I don't see."
+        );
+        assert_eq!(
+            strip_reasoning("Execution plan:\n\nSay something in character.\n\nFinal Response Generation: Here is your price."),
+            "Here is your price."
+        );
+        // The same paragraph twice collapses to one.
+        let dbl = "Got it. I won't try to describe what I don't see.\n\nGot it. I won't try to describe what I don't see.";
+        assert_eq!(strip_reasoning(dbl), "Got it. I won't try to describe what I don't see.");
+
+        // The streaming guard cuts every leaking opener at once.
+        for text in [
+            "Execution plan:\n\nSay something in character.",
+            "Identify the request: George asks.\n\nDetermine the output.",
+            "## Thinking\n\nAnalyze the request.",
+        ] {
+            let mut g = ReplyGuard::new(opts(vec![]));
+            let out = g.push(text) + &g.end_step();
+            assert_eq!(out.trim(), "", "leaked: {out:?} from {text:?}");
+        }
     }
 
     #[test]

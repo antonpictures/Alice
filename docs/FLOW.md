@@ -6,9 +6,8 @@ for you: open apps and links, click, type, scroll, read the screen, run
 commands. It works on macOS, Windows and Linux, on the same on-device voice loop
 as a call, and thinks with your API key or a coding agent you already use.
 
-Flow is not [Dictate](DICTATE.md). Dictate is voice typing: it types what you
-say into the text box in front of you, with no AI and nothing spoken back. And it's not
-[Chat](CHAT.md), the call inside the OpenLive window.
+Flow is not [Chat](CHAT.md), the call inside the OpenLive window: it acts on
+the computer in front of you instead of talking through one.
 
 - [Flow's home](#flows-home)
 - [First run](#first-run)
@@ -40,7 +39,6 @@ behaves is in Settings > Flow.
    "open my calendar"   2 min · 3 steps
 ```
 
-![Flow home](../assets/flow-home.png)
 
 - **The switch**: **Flow is on** or **Flow is off**. Off closes Flow and
   ignores the double tap until you turn it back on, here, from the tray or the
@@ -55,8 +53,8 @@ behaves is in Settings > Flow.
   you said. Open one to read it with its screenshots, **Copy** the transcript,
   **Rename** it, **Carry on** where it left off, or **Delete** it; a row's **⋯**
   has Rename and Delete too. Delete hides
-  it at once and offers **Undo** on a toast for a few seconds, as Chat and
-  Dictate do. **Select** picks several to delete together, which asks first.
+  it at once and offers **Undo** on a toast for a few seconds, as Chat
+  does. **Select** picks several to delete together, which asks first.
   **See more** loads older ones. See [History](#history) for how long they're
   kept.
 
@@ -109,13 +107,11 @@ The tray (menu bar) menu is short:
 
 ```
  Flow is ready  ·  Double-tap ⌃       status, in plain words
- Dictate is on  ·  Double-tap ⌥        Dictate's, the same way
  ─────────────────────────────
  Open OpenLive
  New call                             Chat's call setup
  Start Flow
  Turn Flow off                        the switch on Flow's home
- Turn Dictate off                     the switch on Dictate's home
  How you talk  ▸  ◉ Hands-free        the same choice as Settings > General
                   ○ Push to talk  ·  Hold Fn
  Settings…                    ⌘,
@@ -124,16 +120,15 @@ The tray (menu bar) menu is short:
 ```
 
 The status line reads **Flow is ready** (with the gesture, `Double-tap Ctrl`
-on Windows and Linux), **Flow is open** (only while the orb is Flow's, not
-Dictate's), **Flow needs permission** (with
+on Windows and Linux), **Flow is open** (only while the orb is Flow's),
+**Flow needs permission** (with
 **Allow Accessibility…** under it, **Allow input access…** off macOS),
 **Flow stopped listening** (the key listener died) or **Flow is off** (the
-switch on Flow's home is off). Dictate's line works the same way; see
-[Dictate](DICTATE.md#dictates-home).
+switch on Flow's home is off).
 
 Flow only listens to the keyboard for its keys, has no wake word, and opens
 the microphone only while Flow is open. How you talk once it is open is one
-setting for Flow, Dictate and calls, in Settings > General > **How you talk**
+setting for Flow and calls, in Settings > General > **How you talk**
 (also in the tray):
 
 ```
@@ -148,14 +143,11 @@ silence** (30 sec by default; 90 sec, 5 min or Never) with nothing said and
 nothing being answered; in push to talk, a stretch with no hold counts as
 silence. Esc never closes it: Esc always goes to the app in front. It also
 closes when the computer sleeps, and by default when the screen locks (macOS
-and Windows); see [Settings](#settings). Opening Flow closes
-[Dictate](DICTATE.md), and opening Dictate closes Flow.
+and Windows); see [Settings](#settings).
 
 Every key is editable in Settings > General: **Open Flow** (double-tap
-Control), **Open Dictate** (double-tap Option or Alt) and **Push to talk**,
-each with a picker, a clash check and **Reset**, and a change applies at once.
-The rules (one side kept for push to talk, Fn and the 🌐 setting on macOS,
-AltGr on Windows and Linux) are in [Dictate's Keys](DICTATE.md#keys).
+Control) and **Push to talk**, each with a picker, a clash check and **Reset**,
+and a change applies at once.
 
 Flow belongs to the machine, not to the OpenLive window. Closing the window (or
 `Cmd+Q`, which closes to the menu bar) keeps Flow running; only the tray's **Quit
@@ -181,9 +173,8 @@ transcript, not on the orb.
 | Error | Dark red, with a failure card | The turn failed; the card says why. |
 
 **Hover controls.** Point at the orb and three buttons appear around it: close
-Flow on the left, open OpenLive on the right, and above it the mic, which opens
-[Dictate](DICTATE.md). While Dictate is open, the mic becomes a badge, always
-shown, that says how it listens and closes it. In push to talk, a badge over
+Flow on the left, open OpenLive on the right, and above it the mic. In push to
+talk, a badge over
 the orb says which key to hold while Flow waits for it, **Getting ready** from
 the press until the microphone gives its first sound, then **Listening**.
 
@@ -232,8 +223,7 @@ and a call in the desktop app can reach the machine too. Flow takes its one
 permission up front; a call asks before each action that changes something.
 
 **Who answers.** Flow follows the default, set once in Settings > Models >
-**Who answers you** (and in Welcome), which new chats and Dictate's AI polish
-start with too. Settings > Flow > **Who answers in Flow** can give Flow its own
+**Who answers you** (and in Welcome), which new chats start with too. Settings > Flow > **Who answers in Flow** can give Flow its own
 instead (**Same as default** or **Its own**):
 
 - **Your API key.** The provider, model, effort, vision model and Ollama
@@ -286,13 +276,13 @@ is one, a single button that fixes it.
 
 | Card | Cause | Fix |
 |---|---|---|
-| Flow's key listener stopped | The global key hook died or could not start. On Linux (X11 or Wayland) that usually means no read access to `/dev/input` | **Try again** restarts it. On Linux, first add yourself to the `input` group (`sudo usermod -aG input $USER`) and sign back in, or skip the keys: bind a shortcut to `<AppImage> --toggle-flow` (see [Linux without `/dev/input`](DICTATE.md#linux-without-devinput)) |
+| Flow's key listener stopped | The global key hook died or could not start. On Linux (X11 or Wayland) that usually means no read access to `/dev/input` | **Try again** restarts it. On Linux, first add yourself to the `input` group (`sudo usermod -aG input $USER`) and sign back in, or skip the keys: bind a shortcut to `<AppImage> --toggle-flow`. |
 | Flow hears you, but can't type for you | No Accessibility (macOS) or input access | **Open settings**, then allow OpenLive |
 | A password field has the keyboard | Secure input is on | Leave the password field |
 | Nothing is set to answer yet | No key for the chosen provider, and no agent | **Choose one** opens Settings > Flow |
 | You're offline | No network | **Try again** |
-| Download the voice models first? | First run of Flow or Dictate: names the models that mode uses (Dictate: speech recognition and turn-taking; Flow adds the voice when it speaks replies), their size and where they are kept, and nothing listens until it is answered | **Download** shows the progress on the card, then opens what asked; **Try again** if it stops |
-| Download the Supertonic voice? / Download speech recognition for French? | A voice or language switched while Flow was open, or Whisper needed in place of a native engine that failed: names it, its size, and what Flow does meanwhile (it keeps the voice or model it has). Shown at the next open, or Dictate's next start, when it came up with the orb closed | **Download** fetches it and the session uses it from the next sentence; Close leaves things as they are |
+| Download the voice models first? | First run of Flow: names the models it uses (speech recognition and turn-taking, plus the voice when it speaks replies), their size and where they are kept, and nothing listens until it is answered | **Download** shows the progress on the card, then opens what asked; **Try again** if it stops |
+| Download the Supertonic voice? / Download speech recognition for French? | A voice or language switched while Flow was open, or Whisper needed in place of a native engine that failed: names it, its size, and what Flow does meanwhile (it keeps the voice or model it has). Shown at the next open | **Download** fetches it and the session uses it from the next sentence; Close leaves things as they are |
 | Couldn't open the microphone | Its access is off, or another app holds it | **Try again** |
 | Your API key is missing / The key or sign-in was refused | Missing or refused key or sign-in | **Open settings** (Models, or Agents for a coding agent) |
 | That model isn't available | Unknown model | **Open settings** |
@@ -305,7 +295,7 @@ Every card also has **Close Flow**.
 
 ## Settings
 
-Settings > Flow has the same shape as Chat's and Dictate's tabs: status,
+Settings > Flow has the same shape as Chat's tabs: status,
 Trigger, Who answers, Shared settings, what only Flow has, then History.
 
 ```
@@ -322,7 +312,7 @@ Trigger, Who answers, Shared settings, what only Flow has, then History.
 | Section | Setting | Options |
 |---|---|---|
 | Trigger | Open and close | The double tap, shown as keycaps, with a note when the key listener stopped; set in General |
-| | How you talk, Close after silence | Links to Settings > General, shared with Dictate and calls |
+| | How you talk, Close after silence | Links to Settings > General, shared with calls |
 | Who answers | Who answers in Flow | Same as default, or Its own: your API key, or an installed coding agent (model and effort under Advanced) |
 | Shared settings | Typing at cursor, Language, Voice, Narrate agent progress, Speech engine | Each links to where it's set, used by every mode |
 | Voice | Say replies out loud | On / off |
@@ -334,7 +324,6 @@ Trigger, Who answers, Shared settings, what only Flow has, then History.
 Your API key's provider, model, vision model and Ollama address, and the
 default for who answers, live in Settings > Models and are shared with Chat.
 
-![Settings > Flow](../assets/flow-settings.png)
 
 ![Settings > Flow > Access](../assets/flow-access.png)
 
@@ -445,8 +434,8 @@ PipeWire (installed by default on current GNOME and KDE), and pasting needs
 
 ## Troubleshooting
 
-- **Holding the push to talk key does nothing.** It works only with Flow or
-  Dictate open (or in a call), and only with **How you talk** set to **Push to
+- **Holding the push to talk key does nothing.** It works only with Flow
+  open (or in a call), and only with **How you talk** set to **Push to
   talk**. On macOS, Fn held may also switch the input source or open Emoji &
   Symbols: set **Press 🌐 key to** to Do Nothing in Keyboard settings.
 - **The double tap does nothing.** Check the Flow tab: it should say **Flow is
@@ -538,8 +527,8 @@ process, two hidden or floating renderers, and the agent service.
 - **Who answers** (`packages/flow-store/src/shared.ts`). `defaultBrain` reads
   the default from settings.json (`defaultAgent`, `defaultAgentModel`,
   `defaultAgentEffort`; unset is the API key), `flowBrain` gives Flow's own
-  while `brain.override` is on and the default otherwise, and `dictateBrain`
-  gives Dictate's own or Flow's. flow-ws, Dictate's rewrite, `/api/flow/config`
+  while `brain.override` is on and the default otherwise. flow-ws,
+  `/api/flow/config`
   and every screen resolve through them; a new chat records the default as its
   bind when it is made, so a later change of default never moves it.
 - **Loop and brains** (`services/agent/src/flow/`). `runFlow` runs turns until the

@@ -228,8 +228,22 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
         reject(new Error("The voice models stopped responding. Check your connection, then try again."));
       }, IDLE_MS);
     };
+    // Past 100% the fuse is fixed and short: a worker that keeps chatting (or
+    // goes quiet) after the last byte without ever saying "ready" is wedged —
+    // typically an old browser that downloaded the weights but cannot run
+    // them. Without this, "Preparing voice · 100%" sits forever, because every
+    // stray message re-arms the idle timer above.
+    const FINAL_MS = 60_000;
+    let complete = false;
+    let finalTimer: ReturnType<typeof setTimeout> | undefined;
+    const failFinal = () => {
+      settle();
+      if (finalTimer !== undefined) { clearTimeout(finalTimer); finalTimer = undefined; }
+      resetWorker();
+      reject(new Error("The voice models downloaded but wouldn't start — this browser is likely too old to run them. You can still chat without voice."));
+    };
     w.onmessage = tw.onmessage = (e: MessageEvent) => {
-      arm();
+      if (!complete) arm();
       const m = e.data;
       switch (m.type) {
         case "progress": {
@@ -250,6 +264,13 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
               .map((k) => ({ key: k, name: MODEL_NAMES[k], loaded: per.get(k)!.loaded, total: per.get(k)!.total }));
             bytes = tot;
             onProgress({ pct: tot ? load / tot : 0, loaded: load, total: tot, models });
+            if (!complete && tot > 0 && load >= tot) {
+              // Every byte is in: from here only "ready" may speak, on a
+              // fixed fuse. Further progress chatter extends nothing.
+              complete = true;
+              settle();
+              finalTimer = setTimeout(failFinal, FINAL_MS);
+            }
           }
           break;
         }
@@ -258,6 +279,7 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
           else { whisperLoaded = m.whisper; if (voice) voicesLoaded.add(workerVoice(voice)); }
           if (--waiting) break;
           settle();
+          if (finalTimer !== undefined) { clearTimeout(finalTimer); finalTimer = undefined; }
           ready = true; loadedTag = readyTag(needsVoice, cfg);
           warmNativeEngines();
           try { localStorage.setItem(READY_KEY, [...new Set([...loadedTags(), readyTag(needsVoice, cfg)])].join(" ")); } catch { /* private mode */ }
@@ -267,7 +289,7 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
         case "error":
           const err = m.missing ? new ModelsNotDownloaded(m.missing) : new Error(m.message);
           if (m.id != null) { const p = pending.get(m.id); if (p) { pending.delete(m.id); p.reject(err); } }
-          else { settle(); resetWorker(); reject(err); } // load failed → clean slate for a retry
+          else { settle(); if (finalTimer !== undefined) { clearTimeout(finalTimer); finalTimer = undefined; } resetWorker(); reject(err); } // load failed → clean slate for a retry
           break;
       }
     };
@@ -276,6 +298,7 @@ async function loadWorker(onProgress: (p: LoadProgress) => void, trigger: Models
       // Terminate the dead worker + reject every in-flight inference (resetWorker),
       // so a retry starts clean instead of awaiting a corpse with stale progress.
       settle();
+      if (finalTimer !== undefined) { clearTimeout(finalTimer); finalTimer = undefined; }
       resetWorker();
       reject(err); // the load promise, if we never became ready
     };
@@ -724,6 +747,17 @@ let hungSentences = 0;
  *  would repeat. Resolves once every piece is handed over; aborting `signal`
  *  ends it quietly. */
 export async function ttsStream(text: string, opts: TtsOpts | undefined, onChunk: (audio: Float32Array, sampleRate: number, source?: TtsSource) => void, signal?: AbortSignal): Promise<void> {
+  // A cloned voice runs on the agent too (ZipVoice) and arrives in one piece:
+  // the streaming path below never saw it, so a guest's reply streamed in the
+  // host's voice instead of their own. One piece, through the same clone route
+  // `tts()` uses.
+  if (opts?.engine === "clone" && opts.voice && !cloneFailed) {
+    // A one-off failure (the sentence goes unspoken) is an ending, not a
+    // reason to fall through and speak it twice or in another voice.
+    const cloned = await cloneTts(text, opts.voice, opts.speed);
+    if (cloned) onChunk(cloned.audio, cloned.sampleRate, { route: "clone", engine: "clone", fallback: false });
+    return;
+  }
   // A browser voice the agent runs streams from it the same way, and on a
   // lasting failure gives way to the same voice in the browser, quietly.
   const engine = isNativeTts(opts?.engine) ? opts?.engine : await agentCopy(opts?.engine);

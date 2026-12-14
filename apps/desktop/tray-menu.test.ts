@@ -72,8 +72,8 @@ describe("hotkeyLabel", () => {
 });
 
 describe("trayTemplate", () => {
-  it("is the minimal menu: both statuses, open, start, both switches, settings, quit", () => {
-    expect(labels(ready)).toEqual(["Flow is ready  ·  Double-tap ⌃", "Dictate is off", "separator", "Open Alice", "New call", "Start Flow", "Turn Flow off", "Turn Dictate on", "How you talk", "Settings…", "separator", "Quit Alice"]);
+  it("is the minimal menu: Flow status, open, start, switch, how you talk, settings, quit", () => {
+    expect(labels(ready)).toEqual(["Flow is ready  ·  Double-tap ⌃", "separator", "Open Alice", "New call", "Start Flow", "Turn Flow off", "How you talk", "Settings…", "separator", "Quit Alice"]);
   });
 
   it("turns Flow on or off, and says so on its status line", () => {
@@ -82,20 +82,15 @@ describe("trayTemplate", () => {
     const off = { ...ready, readiness: "off", armed: false };
     expect(item(off)).toMatchObject({ label: "Turn Flow on", click: act.flowOn });
     expect(item(off).enabled).not.toBe(false);
-    expect(labels(off).slice(0, 2)).toEqual(["Flow is off", "Dictate is off"]);
+    expect(labels(off)[0]).toBe("Flow is off");
   });
 
-  it("turns Dictate on or off, once its settings have been read", () => {
-    const item = (state: object) => trayTemplate(state, act).find((i: { label?: string }) => /^Turn Dictate/.test(i.label ?? ""));
-    expect(item(ready)).toMatchObject({ label: "Turn Dictate on", enabled: true, click: act.dictateOn });
-    expect(item({ ...ready, dictate: { on: true, binding: "option_right" } })).toMatchObject({ label: "Turn Dictate off", enabled: true, click: act.dictateOff });
-    expect(item({ ...ready, dictate: null }).enabled).toBe(false);
-  });
-
-  it("offers the grant for Dictate too, while Flow is off", () => {
-    const dictating = { ...ready, readiness: "off", hook: "access", dictate: { on: true, binding: "option_right" } };
-    expect(labels(dictating)).toContain("Allow Accessibility…");
-    expect(labels({ ...dictating, dictate: { on: false, binding: "option_right" } })).not.toContain("Allow Accessibility…");
+  it("keeps Dictate out of the tray", () => {
+    const names = (state: object) => labels(state).join(" | ");
+    expect(names(ready)).not.toMatch(/Dictate/);
+    expect(names({ ...ready, readiness: "off", hook: "access", dictate: { on: true, binding: "option_right" } })).not.toMatch(/Dictate/);
+    // Dictate's own line still exists for the app's own surfaces.
+    expect(dictateLine({ ...ready, dictate: { on: false } })).toBe("Dictate is off");
   });
 
   it("names the open/quit items after the assistant, defaulting to Alice", () => {
@@ -107,7 +102,7 @@ describe("trayTemplate", () => {
   it("keeps the status line read-only and shows Settings' own shortcut", () => {
     const items = trayTemplate(ready, act);
     expect(items[0].enabled).toBe(false);
-    expect(items[1].enabled).toBe(false);
+    expect(items[1].type).toBe("separator"); // no second read-only status line any more
     expect(items.find((i: { label?: string }) => i.label === "Settings…").accelerator).toBe("CmdOrCtrl+,");
     // ⌘Q only closes to the menu bar, so Quit shows no shortcut.
     expect(items.find((i: { label?: string }) => i.label === "Quit Alice").accelerator).toBeUndefined();

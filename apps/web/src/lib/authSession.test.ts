@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { sessionFromCookieHeader, signSession, verifySession } from "./authSession";
+import { mintAnon, sessionFromCookieHeader, signSession, verifySession } from "./authSession";
 
 beforeEach(() => {
   process.env.ALICE_AUTH_SECRET = "test-secret-for-authSession";
@@ -10,12 +10,23 @@ afterEach(() => {
 
 describe("hosted session cookie", () => {
   it("round-trips the identity it signed", () => {
-    const t = signSession({ email: "george@example.com", name: "George" });
-    expect(verifySession(t)).toEqual({ email: "george@example.com", name: "George" });
+    const t = signSession({ id: "george@example.com", email: "george@example.com", name: "George", kind: "google" });
+    expect(verifySession(t)).toEqual({ id: "george@example.com", email: "george@example.com", name: "George", kind: "google" });
+  });
+
+  it("round-trips a minted anonymous visitor", () => {
+    const anon = mintAnon();
+    expect(anon.id.startsWith("anon-")).toBe(true);
+    expect(verifySession(signSession(anon))).toEqual(anon);
+  });
+
+  it("reads a pre-kind cookie as google with id=email", () => {
+    const t = signSession({ id: "george@example.com", email: "george@example.com", name: "George", kind: "google" });
+    expect(verifySession(t)?.kind).toBe("google");
   });
 
   it("rejects a tampered payload and a wrong secret", () => {
-    const t = signSession({ email: "george@example.com", name: "George" });
+    const t = signSession({ id: "george@example.com", email: "george@example.com", name: "George", kind: "google" });
     const [v, p, s] = t.split(".");
     expect(verifySession(`${v}.${p}x.${s}`)).toBeNull();
     process.env.ALICE_AUTH_SECRET = "a-different-secret";
@@ -23,12 +34,12 @@ describe("hosted session cookie", () => {
   });
 
   it("rejects an expired session", () => {
-    const t = signSession({ email: "george@example.com", name: "George" }, 0);
+    const t = signSession({ id: "george@example.com", email: "george@example.com", name: "George", kind: "google" }, 0);
     expect(verifySession(t, 8 * 24 * 60 * 60 * 1000)).toBeNull();
   });
 
   it("fails closed with no secret configured", () => {
-    const t = signSession({ email: "george@example.com", name: "George" });
+    const t = signSession({ id: "george@example.com", email: "george@example.com", name: "George", kind: "google" });
     delete process.env.ALICE_AUTH_SECRET;
     expect(verifySession(t)).toBeNull();
   });

@@ -2,8 +2,7 @@
 
 How OpenLive fits together, and the few decisions that shape everything else.
 
-For what each mode does from the user's side, see [CHAT.md](CHAT.md), [FLOW.md](FLOW.md)
-and [DICTATE.md](DICTATE.md).
+For what each mode does from the user's side, see [CHAT.md](CHAT.md) and [FLOW.md](FLOW.md).
 
 ## The one big idea: thick client, thin server
 
@@ -1341,8 +1340,7 @@ the two share a physical key. The owner renderer's `createTalk`
 (`lib/flow/talk.ts`) keeps one session open at a time and routes each hold;
 with neither open, main sends the hold to a call. Esc is never bound. In push
 to talk `VoiceEngine` opens the microphone on the press and stops every track
-on the release, taping the hold from its first frame; see
-[DICTATE.md](DICTATE.md#architecture-for-developers).
+on the release, taping the hold from its first frame.
 
 Full user and developer guide: [FLOW.md](FLOW.md).
 

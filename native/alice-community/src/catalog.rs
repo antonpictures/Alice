@@ -34,9 +34,14 @@ pub struct CatalogEntry {
     /// Exact 40-hex commit the files are fetched and verified at.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub commit: String,
+    /// Folder URL the files are fetched from, e.g.
+    /// `https://stigmergicode.com/community/skills/research`. When set it
+    /// wins over repo+commit (the repo may be private; the site is not).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub base_url: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub license: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub category: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
@@ -93,7 +98,10 @@ pub fn description_problem(description: &str) -> &'static str {
 /// `owner/repo` from either spelling, or None when it is not a GitHub repo.
 pub fn repo_slug(repo: &str) -> Option<String> {
     let s = repo.trim();
-    let s = s.strip_prefix("https://github.com/").or_else(|| s.strip_prefix("http://github.com/"))?;
+    let s = s
+        .strip_prefix("https://github.com/")
+        .or_else(|| s.strip_prefix("http://github.com/"))
+        .unwrap_or(s);
     let s = s.trim_end_matches('/');
     let s = s.strip_suffix(".git").unwrap_or(s);
     let mut parts = s.split('/');
@@ -104,6 +112,22 @@ pub fn repo_slug(repo: &str) -> Option<String> {
     }
     let seg = |v: &str| v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
     (seg(owner) && seg(name)).then(|| format!("{owner}/{name}"))
+}
+
+/// Why a hosted-folder URL is not fetchable, or "" when it is fine.
+/// HTTPS anywhere; plain HTTP only to loopback (local tests and dev).
+pub fn base_url_problem(url: &str) -> &'static str {
+    if url.is_empty() {
+        return "empty";
+    }
+    if let Some(rest) = url.strip_prefix("https://") {
+        return if rest.is_empty() || rest.contains(' ') { "expected an https:// folder URL" } else { "" };
+    }
+    if let Some(rest) = url.strip_prefix("http://") {
+        let loopback = rest.starts_with("127.0.0.1") || rest.starts_with("localhost");
+        return if loopback { "" } else { "plain http is loopback-only; use https://" };
+    }
+    "expected an https:// folder URL"
 }
 
 /// A path inside a skill folder or repo: relative, POSIX, no traversal.
@@ -131,12 +155,24 @@ pub fn entry_problems(e: &CatalogEntry) -> Vec<String> {
     if let Some(p) = nonempty(description_problem(&e.description)) {
         out.push(format!("description: {p}"));
     }
-    if repo_slug(&e.repo).is_none() {
-        out.push("repo: expected owner/repo or a github.com URL".into());
+    let hosted = base_url_problem(&e.base_url).is_empty();
+    if !e.base_url.is_empty() && !hosted {
+        out.push(format!("base_url: {}", base_url_problem(&e.base_url)));
     }
-    let is_commit = e.commit.len() == 40 && e.commit.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
-    if !is_commit {
-        out.push("commit: expected a full 40-character lowercase commit SHA".into());
+    if !hosted {
+        if repo_slug(&e.repo).is_none() {
+            out.push("repo: expected owner/repo or a github.com URL".into());
+        }
+        let is_commit = e.commit.len() == 40 && e.commit.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+        if !is_commit {
+            out.push("commit: expected a full 40-character lowercase commit SHA".into());
+        }
+    } else if !e.commit.is_empty() {
+        // Provenance only: still must look like a commit when recorded.
+        let is_commit = e.commit.len() == 40 && e.commit.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+        if !is_commit {
+            out.push("commit: expected a full 40-character lowercase commit SHA".into());
+        }
     }
     if !e.path.is_empty() {
         if let Some(p) = nonempty(rel_path_problem(&e.path)) {
@@ -233,6 +269,7 @@ mod tests {
             repo: "owner/repo".into(),
             path: "skills/thing".into(),
             commit: "a".repeat(40),
+            base_url: String::new(),
             license: "MIT".into(),
             category: "Widgets".into(),
             tags: vec!["demo".into()],
@@ -276,6 +313,19 @@ mod tests {
         let mut e = entry("ok-skill");
         e.files = vec![CatalogFile { path: "SKILL.md".into(), sha256: "xyz".into(), size: 3 }];
         assert!(entry_problems(&e).iter().any(|p| p.contains("sha256")));
+    }
+
+    #[test]
+    fn hosted_entry_needs_no_repo_but_http_is_loopback_only() {
+        let mut e = entry("hosted-skill");
+        e.repo = String::new();
+        e.commit = String::new();
+        e.base_url = "https://stigmergicode.com/community/skills/hosted-skill".into();
+        assert!(entry_problems(&e).is_empty(), "{:?}", entry_problems(&e));
+        e.base_url = "http://example.com/skills/hosted-skill".into();
+        assert!(entry_problems(&e).iter().any(|p| p.contains("base_url")), "{:?}", entry_problems(&e));
+        e.base_url = "http://127.0.0.1:18101/skills/hosted-skill".into();
+        assert!(entry_problems(&e).is_empty(), "{:?}", entry_problems(&e));
     }
 
     #[test]

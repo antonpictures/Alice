@@ -42,6 +42,27 @@ export const openScreenSettings = async (): Promise<void> => {
   await api?.openSettings?.();
 };
 
+/** A screen or window the desktop shell can share, with a thumbnail for the picker. */
+export interface ScreenSource { id: string; name: string; kind: "screen" | "window"; thumbnail: string }
+
+/** Screens + windows from the desktop shell, or null in the browser (where
+ *  getDisplayMedia shows its own native picker instead). */
+export const listScreenSources = async (): Promise<ScreenSource[] | null> => {
+  if (typeof window === "undefined") return null;
+  const api = (window as unknown as { openlive?: { screen?: { sources?: () => Promise<ScreenSource[]> } } }).openlive?.screen;
+  if (typeof api?.sources !== "function") return null;
+  try {
+    const r = await api.sources();
+    return Array.isArray(r) ? r : [];
+  } catch { return []; }
+};
+
+/** Remember the pick for the next display-media request (desktop only). */
+export const chooseScreenSource = async (id: string): Promise<void> => {
+  const api = (window as unknown as { openlive?: { screen?: { choose?: (id: string) => Promise<unknown> } } }).openlive?.screen;
+  try { await api?.choose?.(id); } catch { /* the share attempt surfaces it */ }
+};
+
 /** The Electron preload bridge for OS actions (clipboard / open URL / pick folder),
  *  or undefined in the browser. */
 export const bridge: ((op: string, arg?: string) => Promise<string>) | undefined =

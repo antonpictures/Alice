@@ -188,8 +188,10 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
   };
 }
 
-/** Draws the face inside the ball at (cx, cy) with radius r, clipped to the glass. */
-export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, pose: FacePose) {
+/** Draws the face inside the ball at (cx, cy) with radius r, clipped to the
+ *  glass. `oval` is the glass's height/width ratio: the clip is the same oval
+ *  the shader draws, while the features keep their own round proportions. */
+export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, pose: FacePose, oval = 1) {
   if (!(r > 0)) return;
   const faceY = cy + pose.nod * r * 0.08;
   const eyeDX = r * 0.34, eyeY = faceY - r * 0.14;
@@ -202,7 +204,7 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
 
   ctx.save();
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, r / oval, r, 0, 0, Math.PI * 2);
   ctx.clip();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";

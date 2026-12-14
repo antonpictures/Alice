@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Plus, MessagesSquare } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import { api } from "@/lib/api";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
 import { setConversationBind } from "@/lib/live/useLiveSession";
@@ -37,6 +37,10 @@ export function ThreadPill({ className }: { className?: string }) {
     const ui = useUi.getState();
     ui.newConversation();
     setConversationBind(ui.activeChatId, (defaultAgent ?? null) as AgentId | null);
+    // A new call dials straight in; changing the conversation also ends any
+    // call that was running (the dock is keyed by chat).
+    ui.setAutoStart(true);
+    ui.setLiveOpen(true);
   };
 
   return (
@@ -48,8 +52,8 @@ export function ThreadPill({ className }: { className?: string }) {
           <span className="truncate">{title}</span>
         </button>
       </Tooltip>
-      <Tooltip label="New conversation">
-        <Button variant="ghost" icon size="sm" onClick={newChat} aria-label="New conversation"><Plus /></Button>
+      <Tooltip label="New call">
+        <Button variant="call" size="sm" onClick={newChat} aria-label="New call">New Call</Button>
       </Tooltip>
     </span>
   );

@@ -9,7 +9,20 @@
 // public website: ALICE_PROFILE=hosted, a non-loopback Host) replaces "must be
 // loopback" with "must hold a verified session" — Google sign-in puts the
 // cookie there — and keeps the same write checks against the public host.
-import { sessionFromCookieHeader, verifySession } from "./lib/authSession";
+import { NextResponse } from "next/server";
+import { SESSION_COOKIE, mintAnon, sessionMaxAgeS, sessionFromCookieHeader, signSession, verifySession } from "./lib/authSession";
+
+/** The public paper Mint: anonymous visitors get a signed id on first sight
+ *  (ALICE_ALLOW_ANON=1) instead of a sign-in wall — their queue ticket, their
+ *  memory namespace, their free allowance. Google stays optional: sign in to
+ *  keep everything across devices. Off everywhere else. */
+const allowAnon = (): boolean => process.env.ALICE_ALLOW_ANON?.trim() === "1";
+
+/** API paths an anonymous visitor may touch: their chats, the cast, the
+ *  models list, voice setup, auth itself. Everything else (settings, memory
+ *  inspector, providers/keys, skills) needs a Google session. */
+const ANON_API = ["/api/chats", "/api/history", "/api/characters", "/api/models", "/api/voice", "/api/auth/", "/api/ui-state", "/api/queue", "/api/files"];
+const anonAllowed = (path: string): boolean => path === "/api" || ANON_API.some((p) => path === p || path.startsWith(p));
 
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 const READS = ["GET", "HEAD", "OPTIONS"];
@@ -52,17 +65,39 @@ export function proxy(req: Request) {
   const loopback = LOOPBACK.includes(host);
 
   if (hostedRun() && !loopback) {
-    // Public door: sign-in itself, then only verified sessions.
+    // Public door: sign-in itself, then verified sessions — or, where the
+    // deployment allows it, a minted anonymous visitor (no wall, no Google).
     const open = path === "/signin" || path.startsWith("/api/auth/");
     if (!open) {
       const id = verifySession(sessionFromCookieHeader(req.headers.get("cookie")));
-      if (!id) {
+      if (id) {
+        // Google sessions go everywhere; anonymous ones stay on their paths.
+        if (id.kind === "anon" && !anonAllowed(path)) {
+          if (path.startsWith("/api/")) return Response.json({ error: "unauthorized" }, { status: 401 });
+          return Response.redirect(new URL("/", url), 302);
+        }
+      } else if (allowAnon() && (path === "/" || anonAllowed(path))) {
+        // First sight: mint the visitor and let them straight through in the
+        // same pass — the fresh cookie rides the rewritten request headers, so
+        // the page or API route below sees a verified session immediately.
+        const anon = mintAnon();
+        const token = signSession(anon);
+        const headers = new Headers(req.headers);
+        const prior = headers.get("cookie");
+        headers.set("cookie", prior ? `${prior}; ${SESSION_COOKIE}=${token}` : `${SESSION_COOKIE}=${token}`);
+        const res = NextResponse.next({ request: { headers } });
+        res.cookies.set(SESSION_COOKIE, token, {
+          httpOnly: true, sameSite: "lax", path: "/",
+          maxAge: sessionMaxAgeS, secure: new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https",
+        });
+        return res;
+      } else {
         if (path.startsWith("/api/")) return Response.json({ error: "unauthorized" }, { status: 401 });
         const to = new URL("/signin", url);
         to.searchParams.set("next", path + url.search);
         return Response.redirect(to, 302);
       }
-      if (path === "/signin") return Response.redirect(new URL("/", url), 302);
+      if (id && path === "/signin") return Response.redirect(new URL("/", url), 302);
     }
     if (path.startsWith("/api/")) {
       const no = writeRefusal(req);
