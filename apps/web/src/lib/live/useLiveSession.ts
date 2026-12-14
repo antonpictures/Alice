@@ -965,6 +965,11 @@ export function useLiveSession(chatId: string) {
     // its voiceprint label, matching what the server stamps on reload).
     const ownName = !speaker || speaker === "you" ? useLiveStore.getState().displayName || undefined : undefined;
     assistantId.current = chatStore.liveUserTurn(chatId, text, wordsAt, speaker, judged, typed && { images: typed.map((i) => `data:${i.mime};base64,${i.data}`) }, ownName, pasted);
+    // A bound coding agent answers every turn itself and never sends a speaker
+    // change, so the live reply would sit unlabeled until a reload showed the
+    // saved stamp. Name it now, the same label it is persisted under.
+    const bound = useLiveStore.getState().boundAgent;
+    if (bound) chatStore.setSpeakerName(chatId, assistantId.current, agentLabel(bound));
   }, [chatId, set, answerModalByVoice]);
 
   // Typed messages wait their turn: sent once the reply is over and the user is
