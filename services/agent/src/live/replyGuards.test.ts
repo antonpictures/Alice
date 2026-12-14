@@ -445,3 +445,15 @@ test("a claimed roster change with no tool behind it is caught", async () => {
   // The user asking for the roster change counts as the request it backs.
   for (const asked of ["Bring Carlton on.", "add him to the call", "kick Carlton off the call"]) expect(looksLikeRequest(asked), asked).toBe(true);
 });
+
+// Seen in a call: the model read its own persona layer back out loud
+// ("me to adopt the persona of Ioan… The instruction") instead of answering.
+test("the persona layer read back is never spoken", async () => {
+  const { createReplyGuard } = await import("./nativeSay.ts");
+  const leak = "me to adopt the persona of Ioan, the markets desk of the Imperial Daily, on a live voice call. The instruction";
+  const g = createReplyGuard({ openers: [], userText: "hey", recentSentences: [], recentTexts: [], liveSources: [] });
+  expect((g.push(leak) + g.endStep()).trim()).toBe("");
+  // And real speech from the same voice is untouched.
+  const g2 = createReplyGuard({ openers: [], userText: "hey", recentSentences: [], recentTexts: [], liveSources: [] });
+  expect(g2.push("Hey George, Ioan here. What are we looking at?") + g2.endStep()).toContain("Ioan here");
+});

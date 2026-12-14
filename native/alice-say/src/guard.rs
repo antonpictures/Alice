@@ -98,6 +98,12 @@ const META_SENTENCE_PATS: &[&str] = &[
     r"(?i)\bi'?ll follow (?:that|the|your) (?:instruction|rule|guideline|lead)\b",
     r"(?i)\bwon'?t bring (?:that|it) up again\b",
     r"(?i)\bnot going to (?:mention|read|say)\b[^.]{0,50}\b(?:time|clock|date|that|it)\b",
+    // The persona layer itself, read back: the model narrating how it was told
+    // to behave instead of answering as them. Never ordinary speech.
+    r"(?i)\b(?:adopt|assume|take on)\s+(?:the\s+)?persona\b",
+    r"(?i)\banswering (?:this|the) (?:one )?reply as\b",
+    r"(?i)\b(?:stay|staying) in character for this reply\b",
+    r"(?i)^(?:the|that) instruction[.!]?$",
 ];
 
 fn meta_sentence_res() -> &'static Vec<fancy_regex::Regex> {

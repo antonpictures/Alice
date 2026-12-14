@@ -66,6 +66,13 @@ const META_SENTENCE: readonly RegExp[] = [
   /\bi'?ll follow (?:that|the|your) (?:instruction|rule|guideline|lead)\b/i,
   /\bwon'?t bring (?:that|it) up again\b/i,
   /\bnot going to (?:mention|read|say)\b[^.]{0,50}\b(?:time|clock|date|that|it)\b/i,
+  // The persona layer itself, read back: the model narrating how it was told to
+  // behave ("me to adopt the persona of Ioan… The instruction") instead of
+  // answering as them. Never ordinary speech.
+  /\b(?:adopt|assume|take on)\s+(?:the\s+)?persona\b/i,
+  /\banswering (?:this|the) (?:one )?reply as\b/i,
+  /\b(?:stay|staying) in character for this reply\b/i,
+  /^(?:the|that) instruction[.!]?$/i,
 ];
 /** A bare acknowledgment sentence: dropped only when a meta sentence follows,
  *  or when the sentence right after it opens with the same word ("Yeah. Yeah,
