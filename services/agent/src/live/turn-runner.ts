@@ -24,7 +24,7 @@ import { bumpAdmiration, readPeopleIndex, recordSighting, rememberOwnerFace, rem
 import { admirationCue, confirmationName, ensureSeedPeople, identify, PRINT_MATCH, PRINT_MAYBE, printDistance, verdictOf } from "../memory/people.js";
 import { turnEnded, turnStarted } from "../memory/consolidate.js";
 import { classifySpeechAct, isViewCorrection, rhythmCue, isNearReaction, isReaction, nextReactionLine, claimsUnbackedAction, looksLikeRequest, needsFillerRetry, retryNoteFor, createReplyGuard, stripReasoning } from "./nativeSay.js";
-import { isContinuation } from "./reaction.js";
+import { isContinuation, isMetaAddress } from "./reaction.js";
 import { applyCompactionNote, harnessContextVerdict, localContextWindow, summarizeHistory, summaryCut } from "./contextBudget.js";
 
 type Frame = { data: string; mime: string; source?: "camera" | "screen" | "attachment"; phash?: string; motion?: boolean };
@@ -677,6 +677,19 @@ export class LiveTurnRunner {
       if (prev) {
         userText = `${(prev as { text: string }).text} ${userText}`;
         (prev as { text?: string }).text = undefined;
+      }
+    }
+    // A turn that hands the floor over ("I want Carlton to answer this
+    // question") asks nothing itself; the question it means is the last
+    // substantive one in history, which is right there in the log. Fold that
+    // question into this turn (blanking its earlier copy, like a continuation)
+    // so the guest answers the ask instead of the meta-request.
+    if (!proactive && isMetaAddress(userText)) {
+      const prev = [...this.messages].reverse().find((m) => m.role === "user" && "text" in m && typeof m.text === "string" && (m.text as string).trim() && !isContinuation(m.text as string) && !isMetaAddress(m.text as string));
+      if (prev) {
+        const asked = (prev as { text: string }).text;
+        (prev as { text?: string }).text = undefined;
+        userText = `${asked} (${userText})`;
       }
     }
     // A pure reaction ("Uh oh.") is answered in code: no model, no reasoning,

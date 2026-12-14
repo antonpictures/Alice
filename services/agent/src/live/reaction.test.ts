@@ -52,3 +52,12 @@ test("a short tail only makes sense after its line", async () => {
   expect(isContinuation("today?")).toBe(false);      // a question stands alone
   expect(isContinuation("today I want to talk")).toBe(false);
 });
+
+test("a handover turn asks nothing itself", async () => {
+  const { isMetaAddress } = await import("./reaction.ts");
+  expect(isMetaAddress("I want Carlton to answer this question.")).toBe(true);
+  expect(isMetaAddress("let him respond")).toBe(true);
+  expect(isMetaAddress("answer this question")).toBe(true);
+  expect(isMetaAddress("what is the price of NIO?")).toBe(false);
+  expect(isMetaAddress("Neil, NIO")).toBe(false);
+});

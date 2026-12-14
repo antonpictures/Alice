@@ -5,6 +5,15 @@
 
 /** Which two frames a smile level (0..1) picks, and how far between them it
  *  sits. Pure, so the ladder is unit-tested without a canvas. */
+/** A drawn face's smile runs about -0.1..0.75 (mood, damped while speaking);
+ *  the ladder runs 0..1. Map the honest range onto the ladder so every frame
+ *  is reachable: neutral sits near the soft frame, excited reaches the
+ *  brightest. Pure, so it is unit-tested. */
+export function ladderLevel(smile: number): number {
+  if (!Number.isFinite(smile)) return 0;
+  return Math.min(1, Math.max(0, smile / 0.6));
+}
+
 export function smileFrame(count: number, smile: number): { a: number; b: number; mix: number } {
   if (count <= 1) return { a: 0, b: 0, mix: 0 };
   const s = Math.min(1, Math.max(0, Number.isFinite(smile) ? smile : 0));
@@ -88,6 +97,17 @@ export function keyStudioBackground(data: Uint8ClampedArray, width: number, heig
 /** An image with its studio surround keyed out, drawn onto a canvas once so
  *  the orb can blit it cheaply every frame. Falls back to the image itself
  *  when there is nothing to key or the pixels cannot be read. */
+/** Which frames to draw and whether a photo is fading in or out, from the
+ *  three portrait slots: the smile ladder, the single photo, and the copy
+ *  kept only so a departing face can fade out. The kept copy must never count
+ *  as the target — that was the stuck-face bug: with no live photo, the kept
+ *  copy made the target 1 forever, so the fade-out never started and the
+ *  guest's face stayed up under the host's voice. Pure, so it is unit-tested. */
+export function portraitFramesFor<T>(frames: readonly T[], img: T | null, shown: T | null): { frames: T[]; target: 0 | 1 } {
+  const active: T[] = frames.length ? [...frames] : img ? [img] : [];
+  return { frames: active.length ? active : shown ? [shown] : [], target: active.length ? 1 : 0 };
+}
+
 export function keyPortrait(img: HTMLImageElement): CanvasImageSource {
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w || !h) return img;
@@ -99,6 +119,9 @@ export function keyPortrait(img: HTMLImageElement): CanvasImageSource {
   ctx.drawImage(img, 0, 0);
   try {
     const d = ctx.getImageData(0, 0, w, h);
+    // Already cut out (a PNG with transparent edges): keep it, no key pass.
+    const a = (x: number, y: number) => d.data[(y * w + x) * 4 + 3]!;
+    if (a(0, 0) === 0 || a(w - 1, 0) === 0 || a(0, h - 1) === 0 || a(w - 1, h - 1) === 0) return img;
     if (!keyStudioBackground(d.data, w, h)) return img;
     ctx.putImageData(d, 0, 0);
     return c;

@@ -10,7 +10,7 @@
 // to mouth. Small marks keep the horizontal brand wave untouched.
 
 import { createFaceDriver, drawFace, type FaceDriver } from "./orbFace";
-import { smileFrame } from "./portraitFrames";
+import { ladderLevel, portraitFramesFor, smileFrame } from "./portraitFrames";
 
 const VERT = `#version 300 es
 void main() {
@@ -623,8 +623,7 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
   const rainbow = new Float32Array(18);
   const paintFace = (dt: number, reduced: boolean) => {
     if (!faceOn) return;
-    const frames = portraitFrames.length ? portraitFrames : portraitShown ? [portraitShown] : [];
-    const target = frames.length ? 1 : 0;
+    const { frames, target } = portraitFramesFor(portraitFrames, portraitImg, portraitShown);
     portraitMix = reduced ? target : portraitMix + (target - portraitMix) * (1 - Math.exp(-dt / 0.15));
     if (Math.abs(target - portraitMix) < 0.002) portraitMix = target;
     if (target === 0 && portraitMix === 0) portraitShown = null;
@@ -639,7 +638,7 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
       pose = faceDriver.pose({ dt, low: band.low, mid: band.mid, high: band.high, all: band.all, state: name, mood, reduced });
     }
     if (showing && frames.length) {
-      const { a, b, mix } = smileFrame(frames.length, pose!.smile);
+      const { a, b, mix } = smileFrame(frames.length, ladderLevel(pose!.smile));
       drawPortrait(ctx, cx, cy, r, frames[a]!, portraitMix, portraitMask);
       if (mix > 0.001 && b !== a) drawPortrait(ctx, cx, cy, r, frames[b]!, portraitMix * mix, portraitMask);
     }

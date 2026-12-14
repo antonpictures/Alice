@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyStudioBackground, smileFrame } from "./portraitFrames";
+import { keyStudioBackground, ladderLevel, portraitFramesFor, smileFrame } from "./portraitFrames";
 
 describe("smileFrame", () => {
   it("one frame is always frame zero", () => {
@@ -69,5 +69,32 @@ describe("keyStudioBackground", () => {
     const d = buf(6, 6, () => "face");
     expect(keyStudioBackground(d, 6, 6)).toBe(0);
     expect(d.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true);
+  });
+});
+
+describe("portraitFramesFor", () => {
+  it("a kept copy with no live photo is a fade-out, never a target", () => {
+    // The stuck-face bug: his face stayed up under Alice's voice because the
+    // copy kept for the fade-out counted as the target forever.
+    expect(portraitFramesFor([], null, "carlton")).toEqual({ frames: ["carlton"], target: 0 });
+    expect(portraitFramesFor([], null, null)).toEqual({ frames: [], target: 0 });
+  });
+
+  it("a live photo or the ladder is the target", () => {
+    expect(portraitFramesFor([], "carlton", null)).toEqual({ frames: ["carlton"], target: 1 });
+    expect(portraitFramesFor(["1", "2"], null, "old")).toEqual({ frames: ["1", "2"], target: 1 });
+  });
+});
+
+describe("ladderLevel", () => {
+  it("maps the drawn face's smile range onto all four frames", () => {
+    expect(ladderLevel(-0.1)).toBe(0);          // serious/tired: softest frame
+    expect(ladderLevel(0.14)).toBeCloseTo(0.2333, 4); // neutral: mostly frame 1
+    expect(ladderLevel(0.45)).toBeCloseTo(0.75, 6); // warm listening: frames 3-4
+    expect(ladderLevel(0.75)).toBe(1);          // excited: brightest frame
+    expect(ladderLevel(2)).toBe(1);
+    // The mapping actually reaches frames 3 and 4 (index 2 and 3 of 4).
+    expect(smileFrame(4, ladderLevel(0.45)).b).toBe(3);
+    expect(smileFrame(4, ladderLevel(0.75)).a).toBe(3);
   });
 });

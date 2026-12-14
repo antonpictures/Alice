@@ -14,19 +14,27 @@ import { Button, Tooltip, menuItem, menuLabel, menuPanel, useMenu } from "@/comp
  *  the row stays hidden.
  *  `dock` puts the row inside the call control bar (compact chips, divider
  *  after); `hero` is the standalone row under the orb/caption. */
+/** The host is always on the call, so her chip shows even before the cast list
+ *  has loaded (a slow or failed fetch must never make the row vanish). */
+type BarPerson = { id: string; name: string; desk: string; portrait?: string };
+
 export function ParticipantsBar({ variant = "hero" }: { variant?: "hero" | "dock" }) {
-  const { cast, castEnabled, participants, activeSpeaker, boundAgent } = useLiveStore(useShallow((s) => ({
-    cast: s.cast, castEnabled: s.castEnabled, participants: s.participants, activeSpeaker: s.activeSpeaker, boundAgent: s.boundAgent,
+  const { cast, castEnabled, participants, activeSpeaker, boundAgent, assistantName } = useLiveStore(useShallow((s) => ({
+    cast: s.cast, castEnabled: s.castEnabled, participants: s.participants, activeSpeaker: s.activeSpeaker, boundAgent: s.boundAgent, assistantName: s.assistantName,
   })));
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { open, mounted, requestClose, toggle } = useMenu(ref, menuRef);
 
-  if (!castEnabled || boundAgent || cast.length === 0) return null;
-  const byId = new Map(cast.map((c) => [c.id, c]));
-  const onCall = participants.map((id) => byId.get(id)).filter((c) => c !== undefined);
-  const waiting = cast.filter((c) => !participants.includes(c.id));
-  if (onCall.length === 0) return null;
+  // With a coding agent bound, the agent holds the whole call: the roster stays
+  // visible (who is on the line, whose turn it is) but read-only, and Add is not
+  // offered, since the server would ignore it anyway.
+  const frozen = !!boundAgent;
+  const byId = new Map(cast.map((c) => [c.id, c as BarPerson]));
+  const host: BarPerson = byId.get(HOST_ID) ?? { id: HOST_ID, name: assistantName || "Alice", desk: "Host" };
+  const onCall: BarPerson[] = participants.map((id) => (id === HOST_ID ? host : byId.get(id))).filter((c): c is BarPerson => c !== undefined);
+  if (!onCall.some((c) => c.id === HOST_ID)) onCall.unshift(host);
+  const waiting = castEnabled && !frozen ? cast.filter((c) => !participants.includes(c.id)) : [];
 
   const apply = (next: string[]) => {
     const st = useLiveStore.getState();
@@ -57,6 +65,10 @@ export function ParticipantsBar({ variant = "hero" }: { variant?: "hero" | "dock
         );
         return c.id === HOST_ID ? (
           <Tooltip key={c.id} label={`${c.desk} desk — hosts the call`}>
+            <span>{chip}</span>
+          </Tooltip>
+        ) : frozen ? (
+          <Tooltip key={c.id} label={`${c.desk} desk — a coding agent is answering this call`}>
             <span>{chip}</span>
           </Tooltip>
         ) : (
@@ -90,7 +102,6 @@ export function ParticipantsBar({ variant = "hero" }: { variant?: "hero" | "dock
           )}
         </>
       )}
-      {dock && <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />}
     </div>
   );
 }

@@ -832,7 +832,9 @@ export class VoiceEngine {
   private async playStall() {
     if (this.stopped || this.replyFed || this.phase !== "thinking" || this.hearing || this.h.holdBargeIn?.() || this.stallFired) { this.cancelStall(); return; }
     this.stallFired = true;
-    const v = voiceNow(), key = voiceKey(v);
+    // In the voice that is about to answer: a guest's pending clone selection
+    // when the speaker already changed, else the host's own voice.
+    const v = this.replyVoice ?? voiceNow(this.tempo, this.pendingVoice), key = voiceKey(v);
     const pool = STALL_LINES[v.lang] ?? STALL_LINES.en;
     // Feeling: a recall or a "what/why/how" turn gets the pondering non-word,
     // an easy question the softer one. Rotation keeps one from coming back twice running.

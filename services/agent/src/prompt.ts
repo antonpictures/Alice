@@ -6,6 +6,7 @@ import { toolGuidelines } from "./capabilities/dispatch.js";
 import { isHostedProfile } from "./capabilities/groups.js";
 import { LOCAL_OWNER } from "@companion/db";
 import { notesInUse, rememberedName } from "./memory/notes.js";
+import { catalog as skillCatalog } from "./skills/catalog.js";
 import type { Tool } from "./capabilities/types.js";
 
 /** Every brain in every mode, Flow and calls alike. */
@@ -174,11 +175,41 @@ export function buildLivePrompt(tools: readonly Tool[], workspace?: string | nul
   const persona = custom ? `\n\n---\nHOW THEY WANT YOU TO BEHAVE AND SPEAK (their own words, follow within reason):\n${custom}` : "";
   const identity = identityLine(owner);
   const guidelines = toolGuidelines(tools);
+  const skills = skillIndex(tools, workspace);
   // Hosted: the companion lives in the visitor's browser page, so the spoken
   // prompt carries that body instead of the machine's, and no "owner of this
   // computer" vision law. Desktop composes byte-identically to before.
   const hosted = isHostedProfile();
-  return `${personaLine()}\n\n${hosted ? hostedFirstPerson(owner) : computerFirstPerson(owner)}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}${visitor}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${workingFolderLine(workspace)}${clock}${notes}${persona}`;
+  return `${personaLine()}\n\n${hosted ? hostedFirstPerson(owner) : computerFirstPerson(owner)}\n\n${hosted ? "" : OWNER_FIRST_VISION}${identity && `\n\n${identity}`}${visitor}\n\n${LIVE_RULES}${guidelines && `\n${guidelines}`}${skills}${workingFolderLine(workspace)}${clock}${notes}${persona}`;
+}
+
+/**
+ * Tier one of progressive disclosure: the skill catalogue, one line per skill,
+ * always in the prompt so the model knows a playbook exists before it needs it.
+ * Only when the skill tools are offered (the whole body is read on demand with
+ * skill_read; nothing here loads it). Empty without them, so a session that
+ * cannot read a skill never pays for the list. Bounded: a trimmed description
+ * per skill, and the whole block capped.
+ */
+export function skillIndex(tools: readonly Tool[], workspace?: string | null): string {
+  const has = (n: string) => tools.some((t) => t.name === n);
+  if (!has("skill_read")) return "";
+  let skills: { name: string; description: string }[] = [];
+  try { skills = skillCatalog(workspace ?? "").skills.map((s) => ({ name: s.name, description: s.description })); } catch { return ""; }
+  if (!skills.length) return "";
+  const line = (s: { name: string; description: string }) => {
+    const d = s.description.split(/(?<=[.!?])\s/)[0] ?? s.description;
+    return `- ${s.name}: ${d.length > 110 ? `${d.slice(0, 109).trimEnd()}…` : d}`;
+  };
+  const lines: string[] = [];
+  let used = 0;
+  for (const s of skills) {
+    const l = line(s);
+    if (used + l.length > 900) break;
+    used += l.length + 1;
+    lines.push(l);
+  }
+  return `\n\nSKILLS you can load (read one with skill_read before acting when the task matches, and follow it):\n${lines.join("\n")}`;
 }
 
 /** The same law in the fewest words that hold, for a model whose real window

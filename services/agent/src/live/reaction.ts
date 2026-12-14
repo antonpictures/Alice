@@ -53,6 +53,15 @@ export function isContinuation(text: string): boolean {
   return CONTINUATION.has(key);
 }
 
+/** A turn that hands the floor over without asking anything itself ("I want
+ *  Carlton to answer this question", "let him respond", "answer this
+ *  question"). The real question is the one before it; answered alone, this
+ *  turn is a meta-request and the actual ask gets lost. */
+const META_ADDRESS = /\b(?:want|need|let|ask|have|get)\s+(?:\w+\s+){0,2}?(?:to\s+)?(?:answer|respond|weigh in)\b|\banswer this question\b|\bweigh in on (?:this|that|it)\b/i;
+export function isMetaAddress(text: string): boolean {
+  return META_ADDRESS.test(text.trim());
+}
+
 export function isNearReaction(text: string): boolean {
   const key = reactionKey(text);
   if (!key || /[?？]/.test(text) || /\d/.test(text)) return false;

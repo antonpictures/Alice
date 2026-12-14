@@ -27,7 +27,7 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-const SHIPPED = ["computer-use", "connector-setup", "finance", "flow", "research", "skill-creator", "whatsapp"];
+const SHIPPED = ["computer-use", "connector-setup", "finance", "flow", "research", "skill-creator", "voice-clone", "whatsapp"];
 const repoSkills = fileURLToPath(new URL("../../skills/", import.meta.url));
 const md = (name: string, description: string, body = "Mine.") => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`;
 const call = async (method: string, path: string, body?: unknown) => {

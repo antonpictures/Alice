@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@ricky0123/vad-web", () => ({ MicVAD: class {} }));
 // A streaming engine: the sentence's audio in two chunks, a tick apart.
-const tts = vi.hoisted(() => ({ chunks: [] as Float32Array[], calls: 0, texts: [] as string[], heard: "", at: [] as number[], gate: Promise.resolve(), complete: false }));
+const tts = vi.hoisted(() => ({ chunks: [] as Float32Array[], calls: 0, texts: [] as string[], opts: [] as unknown[], heard: "", at: [] as number[], gate: Promise.resolve(), complete: false }));
 // Speech-to-text hears `tts.heard` at `tts.at`, and the turn model calls it unfinished.
 vi.mock("./models", () => ({
   resetNativeFallbacks() {},
@@ -12,7 +12,7 @@ vi.mock("./models", () => ({
     for (const c of tts.chunks) { if (signal?.aborted) return; onChunk(c, 24000); await new Promise((r) => setTimeout(r, 5)); }
   },
   stt: async () => { await tts.gate; return { text: tts.heard, at: tts.at }; },
-  tts: async (text: string) => { tts.texts.push(text); return { audio: new Float32Array(2400).fill(0.1), sampleRate: 24000 }; },
+  tts: async (text: string, o?: unknown) => { tts.texts.push(text); tts.opts.push(o); return { audio: new Float32Array(2400).fill(0.1), sampleRate: 24000 }; },
   turnModelReady: () => true,
   turnComplete: async () => tts.complete,
   activeSttEngine: () => "whisper",
@@ -454,6 +454,21 @@ it("a slow first token on a thinking turn gets one soft stall, then just the pau
     eng.armStall("make a correction");
     await vi.advanceTimersByTimeAsync(5000);
     expect(played).toHaveLength(1);
+  } finally { vi.useRealTimers(); }
+});
+
+it("the thinking stall speaks in the pending guest's voice, not the host's", async () => {
+  vi.useFakeTimers();
+  try {
+    const played: unknown[] = [];
+    const eng: any = new VoiceEngine({ onPhase() {}, onAgentText() {} } as never, playNow as never);
+    Object.assign(eng, { phase: "thinking", cuePlayer: { play: (a: unknown) => { played.push(a); } } });
+    eng.setReplyVoice({ voice: "guest-profile", engine: "clone" });
+    const before = tts.opts.length;
+    eng.armStall("what is the price of Bitcoin?");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(played).toHaveLength(1);
+    expect(tts.opts[before]).toMatchObject({ engine: "clone", voice: "guest-profile" });
   } finally { vi.useRealTimers(); }
 });
 

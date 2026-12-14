@@ -223,10 +223,12 @@ export function InCall(props: InCallProps) {
 
           {/* The dock: one capsule of equal controls, glass under the glass look and
               solid in flat. A stable width regardless of sharing. */}
+          {/* Two rows, so a full call bar never crowds: who is on the call
+              (and Add) above, the controls below. */}
           <div data-tour="controls" role="toolbar" aria-label="Call controls"
-            className="flex max-w-full items-center gap-1.5 rounded-full border border-hairline p-1.5 shadow-pop surface-float">
-            {/* Who is on the call + Add lives here, at the left of the bar. */}
+            className="flex max-w-full flex-col items-center gap-1.5 rounded-xl border border-hairline p-1.5 shadow-pop surface-float">
             <ParticipantsBar variant="dock" />
+            <div className="flex max-w-full items-center gap-1.5">
             {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
             {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}
             {!textOnly && (<>
@@ -240,6 +242,7 @@ export function InCall(props: InCallProps) {
             <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
             </>)}
             <EndCallButton onEnd={handleEnd} />
+            </div>
           </div>
           </div>
         </main>

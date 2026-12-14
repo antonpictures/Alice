@@ -225,3 +225,21 @@ describe("importing from other tools", () => {
     await expect(copySkill(pdf)).rejects.toThrow("already added");
   });
 });
+
+it("the skill index names every skill when the skill tools are offered, and costs nothing without them", async () => {
+  const { skillIndex } = await import("../prompt.ts");
+  const { rescan } = await import("./catalog.ts");
+  mkdirSync(join(userDir, "tape-reading"), { recursive: true });
+  writeFileSync(join(userDir, "tape-reading", "SKILL.md"), "---\nname: tape-reading\ndescription: Read a market tape. Use when a price moves.\n---\n\nBody.\n");
+  rescan();
+  const skillTools = [{ name: "skill_read", description: "", parameters: {} }, { name: "skill_list", description: "", parameters: {} }] as never[];
+  const idx = skillIndex(skillTools);
+  expect(idx).toContain("SKILLS you can load");
+  expect(idx).toContain("- tape-reading: Read a market tape.");
+  expect(idx.length).toBeLessThan(1200);
+  // No skill tools (chat without them, Flow): no index at all.
+  expect(skillIndex([])).toBe("");
+  expect(skillIndex([{ name: "look", description: "", parameters: {} }] as never[])).toBe("");
+  rmSync(join(userDir, "tape-reading"), { recursive: true, force: true });
+  rescan();
+});
