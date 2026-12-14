@@ -85,9 +85,9 @@ describe("personaLayer", () => {
 });
 
 describe("bundled cast", () => {
-  it("ships Alice, Carlton, Ioan, and Nicole with bodies", () => {
+  it("ships Alice, Adam, Carlton, and Nicole with bodies", () => {
     const cards = characterCards();
-    expect(cards.map((c) => c.id)).toEqual(["alice", "carlton", "ioan", "nicole"]);
+    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "nicole"]);
     for (const c of cards) {
       expect(c.name, c.id).toBeTruthy();
       expect(c.body.length, c.id).toBeGreaterThan(40);
