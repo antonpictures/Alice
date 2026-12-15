@@ -25,6 +25,8 @@ import { TranscriptPanel } from "./TranscriptPanel";
 import { TopBar } from "./TopBar";
 import { DownloadOffer } from "./DownloadOffer";
 import { ParticipantsBar } from "./ParticipantsBar";
+import { AgentSelect } from "./AgentControls";
+import { isHosted } from "@/lib/hosted";
 import { HOST_ID } from "@/lib/characters";
 import { isTextTarget } from "@/lib/live/keyTargets";
 import { SpotlightTour } from "@/components/SpotlightTour";
@@ -207,7 +209,7 @@ export function InCall(props: InCallProps) {
 
           {/* Stacked in flow above the bottom edge, so whatever is shown (the sharing
               pill, hints) takes its own height and nothing can lie over the dock. */}
-          <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-4 pb-6 pt-3">
+          <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
           {/* Status pill (caption) while sharing, above the control bar
               so toggling a screen/camera share never resizes the bar itself.
               The face lives in the floating cluster now, not here. */}
@@ -227,7 +229,12 @@ export function InCall(props: InCallProps) {
               (and Add) above, the controls below. */}
           <div data-tour="controls" role="toolbar" aria-label="Call controls"
             className="flex max-w-full flex-col items-center gap-1.5 rounded-xl border border-hairline p-1.5 shadow-pop surface-float">
-            <ParticipantsBar />
+            <div className="flex max-w-full items-center gap-1.5">
+              <ParticipantsBar />
+              {/* The call line is switchable mid-call on the website too: who
+                  answers this thread, not a new conversation. */}
+              {isHosted() && <AgentSelect up />}
+            </div>
             <div className="flex max-w-full items-center gap-1.5">
             {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
             {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}

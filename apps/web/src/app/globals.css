@@ -838,3 +838,10 @@ summary:focus-visible,
 /* Off-screen transcript messages skip layout+paint (native lazy rendering —
    no virtualization lib). The intrinsic-size estimate keeps scrollHeight sane. */
 .ol-cv { content-visibility: auto; contain-intrinsic-size: auto 80px; }
+
+/* iPhone and other touch devices: iOS zooms the whole page when a focused
+   field is under 16px, which makes the composer unreadable mid-call. Fields
+   stay at 16px on touch only; the desktop keeps its own scale. */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px; }
+}

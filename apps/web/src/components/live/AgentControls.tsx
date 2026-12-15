@@ -79,6 +79,10 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
   }, [mounted]);
   // The probe runs the person's login shell, so it waits for the menu to open.
   const { agents, missing, loaded } = useTalkTo(boundAgent, mounted);
+  // A line is named as the character it is (Codex Altman Free), the CLI as
+  // its detail: the cast card is the name people know, the agent is what runs.
+  const cast = useLiveStore((s) => s.cast);
+  const lineName = (id: AgentId, fallback: string) => cast.find((c) => c.id === id)?.name?.trim() || fallback;
   const choice = useApiModeChoice();
   const hosted = isHosted();
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled: mounted });
@@ -123,7 +127,7 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
             <p aria-hidden className={cn("px-2.5 pb-1 pt-3", groupLabel)}>{CODING_AGENT}</p>
             {agents.map((a) => (
               <Item key={a.id} checked={a.id === boundAgent} onClick={() => pick(a.id)} icon={<AgentIcon id={a.id} className="size-4" />}
-                name={a.label} detail={a.state} />
+                name={lineName(a.id, a.label)} detail={[a.label, a.state].filter(Boolean).join(" · ")} />
             ))}
             {loaded && !agents.length && <p className="px-2.5 py-1.5 text-caption text-muted-foreground">None is set up on this machine yet.</p>}
             {!loaded && <p className="px-2.5 py-1.5 text-caption text-muted-foreground">Looking for coding agents&hellip;</p>}

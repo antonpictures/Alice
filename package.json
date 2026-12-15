@@ -33,7 +33,8 @@
     "desktop:build": "pnpm --filter @companion/desktop build",
     "desktop:build:mac": "pnpm --filter @companion/desktop build:mac",
     "desktop:build:win": "pnpm --filter @companion/desktop build:win",
-    "desktop:build:linux": "pnpm --filter @companion/desktop build:linux"
+    "desktop:build:linux": "pnpm --filter @companion/desktop build:linux",
+    "site:deploy": "cd apps/web && ALICE_PROFILE=hosted NEXT_PUBLIC_PROFILE=hosted pnpm build && launchctl kickstart -k gui/$(id -u)/com.alice.imperialdaily && sleep 3 && curl -s -o /dev/null -w 'imperialdaily.com: %{http_code}\\n' -L --max-redirs 5 https://imperialdaily.com/"
   },
   "devDependencies": {
     "concurrently": "^10.0.5",
