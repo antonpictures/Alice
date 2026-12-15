@@ -61,6 +61,7 @@ export const FREE_MODELS: Record<string, readonly string[]> = {
 export const MODEL_LABELS: Record<string, string> = {
   "nvidia/nemotron-3.5-lightning-30b-a3b": "Jensen's Girlfriend Free",
   "nvidia/nemotron-3.5-super-vl-120b-a12b": "Jensen's Girlfriend VL",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": "Jensen's Girlfriend Nano",
   "iceman-contributor-free": "OpenCode Cleopatra Free",
   "iceman-free": "OpenCode Cleopatra Free",
   "beam-contributor": "OpenCode Beam Free",

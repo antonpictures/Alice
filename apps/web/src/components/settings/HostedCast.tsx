@@ -45,6 +45,33 @@ export function siteFreeName(settings: Record<string, string> | undefined): stri
   return (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
 }
 
+/** The model field for one character: a picker fed by the provider's own live
+ *  catalog (so the three NVIDIA rows appear by name instead of being typed from
+ *  memory), falling back to plain text when the list cannot be fetched. */
+function ModelSelect({ providerId, value, onChange, label }: {
+  providerId: string; value: string; onChange: (e: { target: { value: string } }) => void; label: string;
+}) {
+  const q = useQuery({
+    queryKey: ["models", "website", providerId],
+    queryFn: () => api.models(providerId),
+    enabled: !!providerId,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const list = q.data ?? [];
+  if (!providerId || q.isError) {
+    return <Input value={value} onChange={onChange} placeholder="model id" aria-label={label} maxLength={120} />;
+  }
+  const known = list.some((m) => m.id === value);
+  return (
+    <Select value={value} onChange={onChange} aria-label={label}>
+      <option value="">{q.isLoading ? "Loading models…" : "Pick a model"}</option>
+      {value && !known && <option value={value}>{value}</option>}
+      {list.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
+    </Select>
+  );
+}
+
 export function HostedCast() {
   const qc = useQueryClient();
   const cast = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
@@ -115,7 +142,7 @@ export function HostedCast() {
                     <option value="">Alice of SIFTA Free (default)</option>
                     {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
-                  <Input value={r.model} onChange={set(c.id, "model")} placeholder="model id" aria-label={`${c.name}'s model`} maxLength={120} />
+                  <ModelSelect providerId={r.provider} value={r.model} onChange={set(c.id, "model")} label={`${c.name}'s model`} />
                   <Input value={r.label} onChange={set(c.id, "label")} placeholder="name visitors see" aria-label={`${c.name}'s model name`} maxLength={80} />
                 </div>
               </ListRow>
