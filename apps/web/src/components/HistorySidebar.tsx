@@ -15,7 +15,7 @@ import { OpenLiveOrb } from "./OpenLiveOrb";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
 import { STAGGER_MAX, useMotionTokens } from "@/lib/motion";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { Button, Tooltip, Input, SidePanelHeader, sidePanel, Segmented, type SegOption, menuItem, menuPanel, useMenu, groupLabel, ConfirmButton } from "@/components/ui";
+import { Button, Tooltip, Input, SidePanelHeader, sidePanel, Segmented, menuItem, menuPanel, useMenu, groupLabel, ConfirmButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, isNonMacDesktop, basename } from "@/lib/platform";
 import { agentLabel, isAgentId } from "@companion/shared";
@@ -24,19 +24,17 @@ import { canDelete, flattenHistory, folderSessions, groupHistory, relativeTime, 
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";
 import { deferDelete, usePendingDeletes } from "@/lib/deferredDelete";
+import { isHosted } from "@/lib/hosted";
 
 type ResumeFn = (c: HistoryChat, cwd: string) => void;
 
 // The website is the paper, not the toolkit: its history holds calls.
 // Filter id stays "openlive" (logic + tests key on it); only the words change.
-const HOSTED_SITE = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
-const CALL_WORD = HOSTED_SITE ? "calls" : "conversations";
-const SITE_NAME = HOSTED_SITE ? "Imperial Daily" : "OpenLive";
-
-const SESSION_FILTERS: SegOption<"all" | "openlive">[] = [
-  { id: "openlive", label: SITE_NAME, title: `Only ${CALL_WORD} started here. Hides sessions from agents' own CLIs` },
-  { id: "all", label: "All", title: "Every session, including ones created in the agents' own CLIs" },
-];
+// Read per render: the build may only know it is hosted from the server's
+// `data-profile`, which is not available when this module is first evaluated.
+const hostedSite = () => isHosted();
+const callWord = () => (hostedSite() ? "calls" : "conversations");
+const siteName = () => (hostedSite() ? "Imperial Daily" : "OpenLive");
 
 // Rows rendered at first and per "Show more": a long agent history stays quick to open.
 const PAGE = 120;
@@ -188,7 +186,10 @@ export function HistorySidebar() {
           <Input type="search" icon={<Search />} value={query} onChange={(e) => { if (!query && e.target.value) featureUsed("n_history_search"); setQuery(e.target.value); }} placeholder="Search conversations and folders" spellCheck={false}
             aria-label="Search conversations" onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} />
           <Segmented label="Which sessions to show" size="sm" className="grid w-full"
-            value={filter} onChange={setFilter} options={SESSION_FILTERS} />
+            value={filter} onChange={setFilter} options={[
+              { id: "openlive", label: siteName(), title: `Only ${callWord()} started here. Hides sessions from agents' own CLIs` },
+              { id: "all", label: "All", title: "Every session, including ones created in the agents' own CLIs" },
+            ]} />
           {hidden.size > 0 && (
             <Button variant="ghost" size="sm" className="self-start" onClick={() => useUi.getState().clearHiddenExternal()}>
               Unhide {hidden.size} hidden CLI session{hidden.size === 1 ? "" : "s"}
@@ -204,7 +205,7 @@ export function HistorySidebar() {
             <div className="animate-fade-in flex flex-col items-center gap-1.5 px-6 py-12 text-center">
               <MessagesSquare className="mb-1 size-5 text-faint" aria-hidden />
               <p className="break-words text-body text-muted-strong">
-                {q ? <>Nothing matches &ldquo;{query.trim()}&rdquo;.</> : filter === "openlive" ? `No ${SITE_NAME} ${CALL_WORD} yet.` : "Nothing yet."}
+                {q ? <>Nothing matches &ldquo;{query.trim()}&rdquo;.</> : filter === "openlive" ? `No ${siteName()} ${callWord()} yet.` : "Nothing yet."}
               </p>
               {!q && (
                 <p className="text-caption text-muted-foreground">
@@ -244,7 +245,7 @@ export function HistorySidebar() {
     </AnimatePresence>
 
       {open && <SpotlightTour id="history" steps={[
-        { target: "history-actions", title: `All your ${CALL_WORD}`, body: `Your ${SITE_NAME} ${CALL_WORD}, newest first. Search by title or folder. Switch to All to see sessions from agents' own CLIs; deleting one removes what it added to memory.` },
+        { target: "history-actions", title: `All your ${callWord()}`, body: `Your ${siteName()} ${callWord()}, newest first. Search by title or folder. Switch to All to see sessions from agents' own CLIs; deleting one removes what it added to memory.` },
       ]} />}
     </>
   );

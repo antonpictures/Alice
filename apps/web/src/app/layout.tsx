@@ -42,8 +42,13 @@ function remembered() {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Read per request, never at build: the first HTML is the view the person left.
   await connection();
+  // Which build this is, in the HTML the server already knows: the client reads
+  // it back when NEXT_PUBLIC_PROFILE was not baked in at build time. A hosted
+  // deploy that forgot the public var used to render the desktop app's whole
+  // chrome — folders, agents, model menus — to visitors.
+  const profile = (process.env.ALICE_PROFILE ?? process.env.NEXT_PUBLIC_PROFILE ?? "").trim();
   return (
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning data-profile={profile || undefined} className={`${geistSans.variable} ${geistMono.variable}`}>
       <head>
         {/* Before the first paint: the desktop shell says which look this window
             wears, so a glass window never flashes flat. lib/look.ts takes over. */}
