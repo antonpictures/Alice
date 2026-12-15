@@ -176,7 +176,6 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
   partialize: (s) => (mainWindow() ? {
     mode: s.mode,
     capabilitiesTab: s.capabilitiesTab,
-    openChat: s.liveOpen ? s.activeChatId : null,
     settings: s.settingsOpen ? s.settingsShown : null,
     sessionsFilter: s.sessionsFilter,
     sessionsFilterV1: true, // filter was chosen under the OpenLive-default rule
