@@ -13,15 +13,13 @@ import { modelsCached, modelsCachedSettled, voiceDownloadPlan } from "./models";
 import { loadPipelineConfig } from "./pipelineConfig";
 import { aboutSize, voiceModels } from "./weights";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
-import { useApiModeChoice } from "./useApiModeChoice";
 import { useLiveStore } from "./liveStore";
-import { isHosted } from "@/lib/hosted";
 
 // Whether a new call would start, as Chat's home chip, the call stage's banner
 // and Settings > Chat say it, and the one fix for what is missing, in the order
 // they are named: who answers first, then the models, then the microphone.
 
-type ChatGap = "agent_install" | "agent_signin" | "key" | "models" | "mic";
+type ChatGap = "agent_install" | "agent_signin" | "models" | "mic";
 
 export interface ChatReadiness {
   /** Null while ready, or while it is still being read. */
@@ -55,7 +53,6 @@ export function useChatReadiness(): ChatReadiness {
   const agent = useLiveStore((s) => s.boundAgent);
   // The bound agent is the default until settings say which, so the chip waits for them.
   const defaultPending = useDefaultAgentPending();
-  const choice = useApiModeChoice();
   const { data: agents, isLoading: agentsLoading } = useQuery({ queryKey: ["agents"], queryFn: api.agents, enabled: !!agent });
   const row = agent ? agents?.find((r) => r.id === agent) : undefined;
   const saved = useVoicePrefs((s) => s.pipeline);
@@ -76,7 +73,7 @@ export function useChatReadiness(): ChatReadiness {
   // The size is asked of the hub only when the download is what the chip would say.
   const { data: plan, isError: planFailed } = useQuery({ queryKey: ["voice-download-plan", engines], queryFn: () => voiceDownloadPlan(true, cfg), enabled: settled && !cached && !first, staleTime: 60_000 });
   const models = voiceModels(settled, cached, plan, planFailed);
-  const reading = defaultPending || choice.loading || (!!agent && agentsLoading) || models === "reading";
+  const reading = defaultPending || (!!agent && agentsLoading) || models === "reading";
   const gap: ChatGap | null = first
     ?? (reading ? null : models === "missing" ? "models" : micRefused ? "mic" : null);
   const size = aboutSize(plan?.bytes ?? null);
@@ -84,7 +81,6 @@ export function useChatReadiness(): ChatReadiness {
   switch (gap) {
     case "agent_install": return { gap, loading: false, label: `Install ${name}`, tip: `Chat answers with ${name}, which isn't installed yet`, fix: () => open("agents") };
     case "agent_signin": return { gap, loading: false, label: `Sign in to ${name}`, tip: `${name} needs you to sign in`, fix: () => open("agents") };
-    case "key": return { gap, loading: false, label: "Add an API key", tip: "Chat needs a key, or a coding agent, to answer", fix: () => open("models", { anchor: "set-models-provider" }) };
     case "models": return { gap, loading: false, label: size ? `Download voice models, ${size}` : "Download voice models", tip: "Speech recognition and voice run on this device once they're downloaded", fix: () => open("engine", { anchor: "set-engine-stage-stt" }) };
     case "mic": return {
       gap, loading: false, label: "Allow microphone", tip: flowBridge() ? "Chat hears you through the microphone" : "Allow the microphone in your browser's site settings",
