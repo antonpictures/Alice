@@ -108,6 +108,27 @@ export function portraitFramesFor<T>(frames: readonly T[], img: T | null, shown:
   return { frames: active.length ? active : shown ? [shown] : [], target: active.length ? 1 : 0 };
 }
 
+/** Opaque studio surround still on the image border: very dark, or very
+ *  light with no colour, in a run — an oval's backdrop crossing the edge
+ *  runs for many pixels, while a clean cut-out shows at most a few dark
+ *  hair pixels straying onto the border (5px on Kiro's warm frame, against
+ *  8–35px runs on Maria's half-cut ones). Pure, so it is unit-tested. */
+export function borderSurround(data: Uint8ClampedArray, w: number, h: number): boolean {
+  if (w <= 0 || h <= 0 || data.length < w * h * 4) return false;
+  const hit = (x: number, y: number): boolean => {
+    const p = (y * w + x) * 4;
+    return data[p + 3]! > 250 && isBackgroundMaterial(data[p]!, data[p + 1]!, data[p + 2]!);
+  };
+  const run = (flags: Iterable<boolean>): boolean => {
+    let n = 0;
+    for (const f of flags) { n = f ? n + 1 : 0; if (n >= 6) return true; }
+    return false;
+  };
+  const row = (y: number) => { const xs: boolean[] = []; for (let x = 0; x < w; x++) xs.push(hit(x, y)); return xs; };
+  const col = (x: number) => { const ys: boolean[] = []; for (let y = 0; y < h; y++) ys.push(hit(x, y)); return ys; };
+  return run(row(0)) || run(row(h - 1)) || run(col(0)) || run(col(w - 1));
+}
+
 export function keyPortrait(img: HTMLImageElement): CanvasImageSource {
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w || !h) return img;
@@ -119,9 +140,12 @@ export function keyPortrait(img: HTMLImageElement): CanvasImageSource {
   ctx.drawImage(img, 0, 0);
   try {
     const d = ctx.getImageData(0, 0, w, h);
-    // Already cut out (a PNG with transparent edges): keep it, no key pass.
+    // Already cut out (a PNG with transparent edges): keep it, no key pass —
+    // unless opaque studio surround still sits on the border inside the
+    // cut-out (transparent corners over an opaque black backdrop: Maria).
     const a = (x: number, y: number) => d.data[(y * w + x) * 4 + 3]!;
-    if (a(0, 0) === 0 || a(w - 1, 0) === 0 || a(0, h - 1) === 0 || a(w - 1, h - 1) === 0) return img;
+    const cutOut = a(0, 0) === 0 || a(w - 1, 0) === 0 || a(0, h - 1) === 0 || a(w - 1, h - 1) === 0;
+    if (cutOut && !borderSurround(d.data, w, h)) return img;
     if (!keyStudioBackground(d.data, w, h)) return img;
     ctx.putImageData(d, 0, 0);
     return c;

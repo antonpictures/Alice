@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyStudioBackground, ladderLevel, portraitFramesFor, smileFrame } from "./portraitFrames";
+import { borderSurround, keyStudioBackground, ladderLevel, portraitFramesFor, smileFrame } from "./portraitFrames";
 
 describe("smileFrame", () => {
   it("one frame is always frame zero", () => {
@@ -69,6 +69,29 @@ describe("keyStudioBackground", () => {
     const d = buf(6, 6, () => "face");
     expect(keyStudioBackground(d, 6, 6)).toBe(0);
     expect(d.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true);
+  });
+});
+
+describe("borderSurround", () => {
+  it("spots opaque black surround on the border of a half-cut frame (Maria's)", () => {
+    const d = buf(11, 11, () => "face");
+    for (const [x, y] of [[0, 0], [10, 0], [0, 10], [10, 10]] as const) d[(y * 11 + x) * 4 + 3] = 0; // transparent corners
+    for (let y = 3; y <= 8; y++) { const p = (y * 11 + 0) * 4; d[p] = 0; d[p + 1] = 0; d[p + 2] = 0; } // backdrop run down the left edge
+    expect(borderSurround(d, 11, 11)).toBe(true);
+  });
+
+  it("ignores a short stray of dark hair on the border (Kiro's warm frame)", () => {
+    const d = buf(11, 11, () => "face");
+    for (let y = 3; y <= 7; y++) { const p = (y * 11 + 0) * 4; d[p] = 0; d[p + 1] = 0; d[p + 2] = 0; } // 5px run
+    expect(borderSurround(d, 11, 11)).toBe(false);
+  });
+
+  it("is silent on a clean cut-out (transparent border) and a plain face", () => {
+    const clean = buf(11, 11, () => "face");
+    for (let x = 0; x < 11; x++) { clean[x * 4 + 3] = 0; clean[(10 * 11 + x) * 4 + 3] = 0; }
+    for (let y = 0; y < 11; y++) { clean[(y * 11) * 4 + 3] = 0; clean[(y * 11 + 10) * 4 + 3] = 0; }
+    expect(borderSurround(clean, 11, 11)).toBe(false);
+    expect(borderSurround(buf(6, 6, () => "face"), 6, 6)).toBe(false);
   });
 });
 
