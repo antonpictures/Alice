@@ -178,6 +178,7 @@ pub fn retry_note_for(user_text: &str) -> String {
 }
 
 rx!(stage_re, r"^\s*(?:\([^)]*\)[\s,]*)+");
+rx!(voice_stage, r"(?i)\s*\([^)]*\b(?:voice|tone|accent|delivery)\b[^)]*\)");
 rx!(clock_prefix1, r"(?i)^(?:the\s+)?time is\s+\d{1,2}:\d{2}[^.!?\n]*[.!?]\s*");
 rx!(clock_prefix2, r"(?i)^(?:it'?s|it is)\s+(?:now\s+)?\d{1,2}:\d{2}\s*(?:[ap]m)?[^.!?\n]*[.!?]\s*");
 rx!(clock_maybe, r"(?i)^(?:\d{1,2}:?\d{0,2}|the time|time is|it'?s|it is)");
@@ -197,6 +198,7 @@ pub struct GuardOpts {
     pub scene: bool,
     pub owner_name: Option<String>,
     pub owner_name_recently: bool,
+    pub speaker_name: Option<String>,
 }
 
 rx!(unseen_screen, r"(?i)\b(i can see|i'm seeing|i see|looking at)\b[^.]{0,60}\b(screen|instagram|post|page|browser|safari)\b");
@@ -1321,7 +1323,7 @@ impl ReplyGuard {
         let trail_len = full.len() - full.trim_end().len();
         let trail = full[full.len() - trail_len..].to_string();
         let core = &full[..full.len() - trail_len];
-        let sentence = self.second_person(core);
+        let sentence = self.scrub_self_stage(&self.second_person(core));
         self.pending = trail;
         // A model that prints its draft and then its answer says the same
         // sentence twice, word for word. Real speech never repeats a whole
@@ -1338,6 +1340,60 @@ impl ReplyGuard {
         self.sentences += 1;
         self.spoken.push_str(&sentence);
         sentence
+    }
+
+    // Persona read-back mid-sentence (mirror of the TS scrubSelfStage): a
+    // parenthetical describing the speaker's own voice is a stage direction,
+    // dropped anywhere; a first-person sentence naming the speaker in the
+    // third person ("glad you want to speak with Maria", said by Maria) says
+    // "me" instead. The host naming a guest is untouched: the pattern needs
+    // the SPEAKER's own name.
+    fn scrub_self_stage(&self, sentence: &str) -> String {
+        let mut out = replace_all_literal(voice_stage(), sentence, "");
+        if let Some(name) = self
+            .opts
+            .speaker_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+        {
+            let first_person = out
+                .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+                .any(|w| matches!(w.to_lowercase().as_str(), "i" | "i'm" | "i've" | "my" | "me"));
+            if first_person {
+                let pat = format!(r"(?i)\b(speak|talk|chat) with {}\b", escape_regex_literal(name));
+                if let Ok(re) = fancy_regex::Regex::new(&pat) {
+                    let mut rewritten = String::with_capacity(out.len());
+                    let mut last = 0usize;
+                    for caps in re.captures_iter(&out) {
+                        let Ok(caps) = caps else { continue };
+                        let m = caps.get(0).unwrap();
+                        let verb = caps.get(1).unwrap().as_str();
+                        rewritten.push_str(&out[last..m.start()]);
+                        rewritten.push_str(verb);
+                        rewritten.push_str(" with me");
+                        last = m.end();
+                    }
+                    rewritten.push_str(&out[last..]);
+                    out = rewritten;
+                }
+            }
+        }
+        let cleaned = collapse_spaces(&out);
+        // Keep the stream's separator space (flush_sentence splits it off as
+        // the trail): a scrubbed sentence head must not eat the join.
+        let lead = if sentence.starts_with(char::is_whitespace) { " " } else { "" };
+        let cleaned = cleaned.trim_start();
+        let mut res = String::from(lead);
+        res.reserve(cleaned.len());
+        let mut it = cleaned.chars().peekable();
+        while let Some(c) = it.next() {
+            if c == ' ' && matches!(it.peek(), Some('.' | '!' | '?' | ',')) {
+                continue;
+            }
+            res.push(c);
+        }
+        res
     }
 
     fn second_person(&self, sentence: &str) -> String {
@@ -1413,6 +1469,7 @@ mod tests {
             scene: false,
             owner_name: None,
             owner_name_recently: false,
+            speaker_name: None,
         }
     }
 
@@ -1427,6 +1484,31 @@ mod tests {
         let mut g = ReplyGuard::new(opts(vec!["right".to_string()]));
         let _ = g.push("Right.");
         let _ = g.end_step();
+    }
+
+    #[test]
+    fn mid_reply_voice_stage_and_self_name_are_scrubbed() {
+        // Maria's greeting, seen in a call: a stage direction about her own
+        // voice mid-reply, and herself named in the third person.
+        let mut o = opts(vec![]);
+        o.speaker_name = Some("Maria".to_string());
+        let mut g = ReplyGuard::new(o);
+        let said = format!(
+            "{}{}",
+            g.push("I'm so glad you want to speak with Maria. (Maria's voice is warm and quick) Oh, George, hello."),
+            g.end_step()
+        );
+        assert_eq!(said.trim(), "I'm so glad you want to speak with me. Oh, George, hello.");
+        // The host naming a guest in the third person stands untouched.
+        let mut o = opts(vec![]);
+        o.speaker_name = Some("Alice".to_string());
+        let mut g = ReplyGuard::new(o);
+        let said = format!(
+            "{}{}",
+            g.push("I'm so glad you want to speak with Maria. She is ready when you are."),
+            g.end_step()
+        );
+        assert!(said.contains("speak with Maria"), "{said}");
     }
 
     #[test]

@@ -1045,10 +1045,14 @@ export class LiveTurnRunner {
     // sticky addressee); her persona layers onto the prompt for this reply
     // only. The pick is announced even solo (personaLayer is "" alone), so
     // the transcript can stamp who spoke — and characters off means neither.
+    // Who is speaking this turn, for the reply guard's self-reference scrub
+    // ("speak with Maria", said by Maria). Undefined with characters off.
+    let speakerNameForGuard: string | undefined;
     if (charactersEnabled()) {
       const cards = this.participants.map((id) => characterById(id)).filter((c) => c !== undefined);
       const speaker = forced ?? pickSpeaker(userText, cards, this.stickySpeaker, assistantName());
       this.stickySpeaker = speaker;
+      speakerNameForGuard = speaker === HOST_ID ? assistantName() : characterById(speaker)?.name;
       this.system.text += personaLayer(speaker, cards, assistantName(), readCharacterMemory(speaker));
       // Who else exists, on a solo call too: the cast she may invite by name.
       // Without this a solo call knows "Carlton" only as a note from memory,
@@ -1127,6 +1131,7 @@ export class LiveTurnRunner {
       scene: act === "scene" || act === "bid",
       ownerName: ownerFirst,
       ownerNameRecently,
+      speakerName: speakerNameForGuard,
       maxSentences: near || act === "bid" ? 1 : act === "scene" ? sceneSentences(userText) : undefined,
       onMood: (mood) => { void emit({ type: "mood", mood }); },
     });

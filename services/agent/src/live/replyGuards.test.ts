@@ -457,3 +457,33 @@ test("the persona layer read back is never spoken", async () => {
   const g2 = createReplyGuard({ openers: [], userText: "hey", recentSentences: [], recentTexts: [], liveSources: [] });
   expect(g2.push("Hey George, Ioan here. What are we looking at?") + g2.endStep()).toContain("Ioan here");
 });
+
+// Seen in a call: Maria's greeting carried a stage direction about her own
+// voice, mid-reply, and named herself in the third person ("I'm so glad you
+// want to speak with Maria. (Maria's voice is warm and quick) …"). The lead
+// strips in decidePrefix cannot reach either shape.
+test("a mid-reply voice stage direction is dropped, never spoken", async () => {
+  const { createReplyGuard } = await import("./nativeSay.ts");
+  for (const make of [
+    () => new ReplyGuard({ openers: [], userText: "Maria", speakerName: "Maria" }),
+    () => createReplyGuard({ openers: [], userText: "Maria", speakerName: "Maria" }),
+  ]) {
+    const g = make();
+    const said = g.push("I'm so glad you want to speak with Maria. (Maria's voice is warm and quick) Oh, George, hello.") + g.endStep();
+    expect(said.trim()).toBe("I'm so glad you want to speak with me. Oh, George, hello.");
+  }
+});
+
+test("the host naming a guest in the third person stands untouched", async () => {
+  const { createReplyGuard } = await import("./nativeSay.ts");
+  const g = createReplyGuard({ openers: [], userText: "bring Maria", speakerName: "Alice" });
+  const said = g.push("I'm so glad you want to speak with Maria. She is ready when you are.") + g.endStep();
+  expect(said).toContain("speak with Maria");
+});
+
+test("a voice parenthetical is dropped even with no speaker known", () => {
+  const g = new ReplyGuard({ openers: [], userText: "hi" });
+  const said = g.push("Hello there. (warm tone) Nice to see you.") + g.endStep();
+  expect(said).not.toContain("warm tone");
+  expect(said).toContain("Hello there.");
+});

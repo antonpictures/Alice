@@ -174,6 +174,11 @@ export interface GuardOpts {
   ownerName?: string;
   /** The previous reply already used the owner's name. */
   ownerNameRecently?: boolean;
+  /** Who is speaking this turn (the host's display name, or a guest's card
+   *  name). A first-person sentence that names them in the third person —
+   *  "glad you want to speak with Maria", said by Maria — is persona
+   *  read-back, not address; the scrub says "me" instead. */
+  speakerName?: string;
 }
 
 /** A present-tense seeing claim about a source that is not live this turn:
@@ -781,7 +786,7 @@ export class ReplyGuard {
   private flushSentence(): string {
     const full = this.pending;
     const trail = full.match(/\s+$/)?.[0] ?? "";
-    const sentence = this.secondPerson(full.slice(0, full.length - trail.length));
+    const sentence = this.scrubSelfStage(this.secondPerson(full.slice(0, full.length - trail.length)));
     // Carry the space to the next sentence so no reply ends with one.
     this.pending = trail;
     // A model that prints its draft and then its answer says the same
@@ -804,6 +809,26 @@ export class ReplyGuard {
   /** The camera is his eye on the person talking to us: when it is live, the
    *  man in the frame is "you". A turn asking who he is or how he looks is
    *  about him rather than a description of a stranger, so it stays as said. */
+  // Persona read-back mid-sentence, which the lead-only strips in
+  // decidePrefix cannot reach: a parenthetical describing the speaker's own
+  // voice ("(Maria's voice is warm and quick)") is a stage direction, never
+  // speech — dropped anywhere in the sentence. And a first-person sentence
+  // naming the speaker in the third person ("glad you want to speak with
+  // Maria", said by Maria) says "me" instead. The host naming a guest is
+  // untouched: the pattern needs the SPEAKER's own name.
+  private scrubSelfStage(sentence: string): string {
+    let s = sentence.replace(/\s*\([^)]*\b(?:voice|tone|accent|delivery)\b[^)]*\)/gi, "");
+    const name = this.opts.speakerName?.trim();
+    if (name && /\b(i|i'?m|i'?ve|my|me)\b/i.test(s)) {
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      s = s.replace(new RegExp(`\\b(speak|talk|chat) with ${esc}\\b`, "gi"), "$1 with me");
+    }
+    // Keep the stream's separator space: flushSentence splits it off as the
+    // trail, so a sentence scrubbed at its head must not eat the join.
+    const lead = /^\s/.test(sentence) ? " " : "";
+    return lead + s.replace(/\s{2,}/g, " ").replace(/^\s+/, "").replace(/\s+([.!?,])/g, "$1");
+  }
+
   private secondPerson(sentence: string): string {
     if (!this.opts.liveSources?.includes("camera") || NAME_OK_TURN.test(this.opts.userText)) return sentence;
     return toSecondPerson(sentence);

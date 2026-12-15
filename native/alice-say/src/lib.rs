@@ -22,6 +22,7 @@ pub struct GuardOpts {
     pub scene: Option<bool>,
     pub owner_name: Option<String>,
     pub owner_name_recently: Option<bool>,
+    pub speaker_name: Option<String>,
 }
 
 impl From<GuardOpts> for guard::GuardOpts {
@@ -37,6 +38,7 @@ impl From<GuardOpts> for guard::GuardOpts {
             scene: o.scene.unwrap_or(false),
             owner_name: o.owner_name,
             owner_name_recently: o.owner_name_recently.unwrap_or(false),
+            speaker_name: o.speaker_name,
         }
     }
 }

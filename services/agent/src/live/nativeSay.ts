@@ -195,6 +195,7 @@ export function createReplyGuard(opts: GuardOpts): ReplyGuardLike {
       scene: opts.scene,
       ownerName: opts.ownerName,
       ownerNameRecently: opts.ownerNameRecently,
+      speakerName: opts.speakerName,
     });
     return new NativeGuardHandle(instance, opts);
   } catch {
