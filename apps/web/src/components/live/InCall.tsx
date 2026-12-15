@@ -6,7 +6,7 @@ import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, P
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
-import { browserVoiceAvailable, stopBrowserVoice } from "@/lib/live/browserVoice";
+import { browserVoiceAvailable, primeBrowserVoice, stopBrowserVoice } from "@/lib/live/browserVoice";
 import { browserListenAvailable, listenOnce } from "@/lib/live/browserListen";
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { captionWindow } from "@/lib/live/voiceText";
@@ -111,6 +111,9 @@ export function InCall(props: InCallProps) {
   const stopListen = useRef<(() => void) | null>(null);
   const toggleListen = () => {
     if (listening) { stopListen.current?.(); stopListen.current = null; setListening(false); return; }
+    // This tap is the gesture: unlock the OS voice now, so her reply to the
+    // recognized words can be spoken later (iOS drops speech no tap asked for).
+    primeBrowserVoice();
     const stop = listenOnce((t, final) => {
       if (!t) return;
       if (!final) return;
