@@ -15,7 +15,7 @@ import { VoiceEngine, type EnginePhase } from "./voiceEngine";
 import { loadPipelineConfig } from "./pipelineConfig";
 import { resolveSpeakerVoice } from "./voiceEngine";
 import { placeTurn } from "./turnRoute";
-import { speakBrowserReply, stopBrowserVoice } from "./browserVoice";
+import { browserVoiceAvailable, speakBrowserReply, stopBrowserVoice } from "./browserVoice";
 import { labelJudgment } from "./addressee";
 import { loadModels, modelsCachedSettled, modelsMatchConfig } from "./models";
 import { voiceGapMessage, voiceGaps } from "./capabilities";
@@ -828,7 +828,10 @@ export function useLiveSession(chatId: string) {
     tornDown.current = false;
     turnOpen.current = false;
     textBuf.current = "";
-    set({ error: undefined, phase: "connecting", active: true, textOnly: true, warming: true });
+    // Her replies still come out loud where the browser can speak: a typed-only
+    // call is a conversation you can READ and HEAR, never a silent one.
+    const speak = browserVoiceAvailable();
+    set({ error: undefined, phase: "connecting", active: true, textOnly: true, warming: true, ...(speak ? { browserVoice: true } : {}) });
     try {
       ensureClient();
       markReady();
