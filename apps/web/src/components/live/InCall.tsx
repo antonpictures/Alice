@@ -7,6 +7,7 @@ import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
 import { browserVoiceAvailable, stopBrowserVoice } from "@/lib/live/browserVoice";
+import { browserListenAvailable, listenOnce } from "@/lib/live/browserListen";
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { captionWindow } from "@/lib/live/voiceText";
 import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/lib/live/models";
@@ -104,6 +105,21 @@ export function InCall(props: InCallProps) {
   };
 
   // Transcript sidebar: resizable width + open/closed, both remembered.
+  // Listening in a text call, through the browser's own recognizer: the words
+  // you say go into the thread exactly as if typed.
+  const [listening, setListening] = useState(false);
+  const stopListen = useRef<(() => void) | null>(null);
+  const toggleListen = () => {
+    if (listening) { stopListen.current?.(); stopListen.current = null; setListening(false); return; }
+    const stop = listenOnce((t, final) => {
+      if (!t) return;
+      if (!final) return;
+      const st = useLiveStore.getState();
+      st.set({ typedQueue: [...st.typedQueue, { id: crypto.randomUUID(), text: t, images: [] }] });
+      stopListen.current?.(); stopListen.current = null; setListening(false);
+    });
+    if (stop) { stopListen.current = stop; setListening(true); }
+  };
   const panelOpen = useUi((s) => s.transcriptOpen);
   const setPanelOpen = (v: boolean | ((open: boolean) => boolean)) =>
     useUi.setState((s) => ({ transcriptOpen: typeof v === "function" ? v(s.transcriptOpen) : v }));
@@ -237,6 +253,7 @@ export function InCall(props: InCallProps) {
             </div>
             <div className="flex max-w-full items-center gap-1.5">
             {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
+            {textOnly && browserListenAvailable() && <IconBtn on={listening} label={listening ? "Listening\u2026 tap to stop" : "Talk: tap and speak"} onClick={toggleListen} icon={listening ? MicOff : Mic} />}
             {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}
             {!textOnly && (<>
             {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
