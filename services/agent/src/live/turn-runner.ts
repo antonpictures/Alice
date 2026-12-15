@@ -15,7 +15,7 @@ import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
 import { assistantName } from "../prompt.js";
-import { characterById, charactersEnabled } from "../characters/catalog.js";
+import { characterById, charactersEnabled, isAgentCard } from "../characters/catalog.js";
 import { castNote, HOST_ID, personaLayer, pickSpeaker } from "../characters/participants.js";
 import { readCharacterMemory } from "../characters/memory.js";
 import { rememberedName, ownerNameFrom, rememberOwnerName } from "../memory/notes.js";
@@ -368,7 +368,9 @@ export class LiveTurnRunner {
    *  always leads, and a sticky addressee who left falls back to her. */
   setParticipants(ids: readonly string[]): void {
     if (!charactersEnabled()) { this.participants = [HOST_ID]; this.stickySpeaker = HOST_ID; return; }
-    const known = ids.filter((id, i) => ids.indexOf(id) === i && characterById(id));
+    // Agent cards are dropped here too: the roster is guests the host brain
+    // can voice — a bound agent never enters it, whatever sends the ids.
+    const known = ids.filter((id, i) => ids.indexOf(id) === i && characterById(id) && !isAgentCard(id));
     this.participants = [HOST_ID, ...known.filter((id) => id !== HOST_ID)];
     if (!this.participants.includes(this.stickySpeaker)) this.stickySpeaker = HOST_ID;
   }

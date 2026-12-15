@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterCard } from "./catalog.js";
-import { characterCards } from "./catalog.js";
+import { characterCards, isAgentCard } from "./catalog.js";
 import { boundCastNote, findCharacter, HOST_ID, personaLayer, pickSpeaker } from "./participants.js";
 
 const card = (id: string, name: string, desk = "Desk", body = ""): CharacterCard => ({
@@ -102,6 +102,8 @@ describe("boundCastNote", () => {
     const note = boundCastNote(shipped().filter((c) => c.id === "alice"), "Kiro");
     expect(note).toContain("Nobody is on the call yet besides the host");
     expect(note).toContain("Carlton (Finance desk)");
+    // The bound agent itself never waits to be brought on.
+    expect(note).not.toContain("Kiro (Coding desk)");
   });
 
   it("never asks the agent to be the host or a guest", () => {
@@ -112,13 +114,23 @@ describe("boundCastNote", () => {
 });
 
 describe("bundled cast", () => {
-  it("ships Alice, Adam, Carlton, and Maria with bodies", () => {
+  it("ships Alice, Adam, Carlton, Kiro, and Maria with bodies", () => {
     const cards = characterCards();
-    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "maria"]);
+    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "kiro", "maria"]);
     for (const c of cards) {
       expect(c.name, c.id).toBeTruthy();
       expect(c.body.length, c.id).toBeGreaterThan(40);
     }
+  });
+
+  it("Kiro is an agent card: his own face and Isabella's voice, never a guest", () => {
+    const kiro = characterCards().find((c) => c.id === "kiro")!;
+    expect(kiro.name).toBe("Kiro");
+    expect(kiro.ttsVoice).toBe("bf_isabella");
+    expect(kiro.portraits).toEqual(["/portraits/kiro-1.png", "/portraits/kiro-2.png"]);
+    expect(isAgentCard("kiro")).toBe(true);
+    expect(isAgentCard("alice")).toBe(false);
+    expect(isAgentCard("maria")).toBe(false);
   });
 });
 

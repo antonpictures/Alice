@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { PATHS } from "@companion/db";
+import { AGENT_IDS } from "@companion/shared";
 
 // The bundled cast: one folder per character under services/agent/characters,
 // each holding a CHARACTER.md (frontmatter + behavior body) — the same shape
@@ -59,6 +60,12 @@ export function userCharactersDir(): string {
 /** The host of every call: the one character who is always on it. The wire
  *  contract with the web app, which keeps the same id. */
 export const HOST_ID = "alice";
+
+/** A card whose id is a coding agent's: that agent's own face and voice,
+ *  worn while it is bound to a call (Kiro bound → Kiro's card speaks). Never
+ *  a guest who can be brought on — the agent is not invited, it holds the
+ *  floor. The agent registry is the single source of agent identity. */
+export const isAgentCard = (id: string): boolean => (AGENT_IDS as readonly string[]).includes(id);
 
 export function charactersEnabled(): boolean {
   return process.env.ALICE_CHARACTERS?.trim() !== "0";

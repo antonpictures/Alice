@@ -19,7 +19,7 @@ import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
 import { addressedGuest, boundCastNote, HOST_ID } from "../characters/participants.js";
-import { characterById, characterCards, charactersEnabled, type CharacterCard } from "../characters/catalog.js";
+import { characterById, characterCards, charactersEnabled, isAgentCard, type CharacterCard } from "../characters/catalog.js";
 import { assistantName } from "../prompt.js";
 import { looksPasted, rememberedName } from "../memory/notes.js";
 import { echoGate } from "./nativeSay.js";
@@ -240,7 +240,9 @@ export class LiveSession {
       // set() keeps the turn loop as the single source of truth and pushes
       // the new roster to the app, so her word and the chips agree at once.
       callRoster: {
-        cast: () => characterCards().map((c) => ({ id: c.id, name: c.name, desk: c.desk, description: c.description })),
+        // Agent cards are not guests to invite (Kiro is bound or he is not
+        // here at all), so the roster tool never matches them.
+        cast: () => characterCards().filter((c) => !isAgentCard(c.id)).map((c) => ({ id: c.id, name: c.name, desk: c.desk, description: c.description })),
         participants: () => this.runner.participantIds(),
         set: (ids) => {
           const before = new Set(this.runner.participantIds());
@@ -1142,7 +1144,7 @@ export class LiveSession {
    *  turn IS their first reply. */
   private autoJoinAddressed(text: string): void {
     if (this.agent || !charactersEnabled()) return;
-    const guest = addressedGuest(characterCards(), this.runner.participantIds(), text);
+    const guest = addressedGuest(characterCards().filter((c) => !isAgentCard(c.id)), this.runner.participantIds(), text);
     if (!guest) return;
     this.runner.setParticipants([...this.runner.participantIds(), guest.id]);
     if (this.greetNewcomer?.id === guest.id) this.greetNewcomer = null;

@@ -1,4 +1,4 @@
-import { characterCards, HOST_ID, type CharacterCard } from "./catalog.js";
+import { characterCards, HOST_ID, isAgentCard, type CharacterCard } from "./catalog.js";
 export { HOST_ID };
 
 // Who speaks next on a multi-character call, and what persona layer the
@@ -163,10 +163,12 @@ export function addressedGuest<T extends { id: string; name: string }>(
  * note from memory and answers "I'm just a computer" instead of inviting them.
  * Empty when the session has no call roster (chat, Flow, a worker).
  */
-/** The cast off the call right now: who bring_character may bring on. */
+/** The cast off the call right now: who bring_character may bring on.
+ *  Agent cards never wait here — a bound agent holds the floor itself, it
+ *  is not brought on. */
 function waitingCast(onCall: readonly CharacterCard[]): CharacterCard[] {
   const on = new Set(onCall.map((c) => c.id));
-  return characterCards().filter((c) => c.id !== HOST_ID && !on.has(c.id));
+  return characterCards().filter((c) => c.id !== HOST_ID && !on.has(c.id) && !isAgentCard(c.id));
 }
 
 export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[]): string {

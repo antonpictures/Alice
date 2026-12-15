@@ -954,10 +954,18 @@ export function useLiveSession(chatId: string) {
     turnStartedAt.current = Date.now();
     turnOpen.current = true;
     textBuf.current = "";
+    // A bound coding agent with its own card (Kiro) answers as that
+    // character: their face holds the orb and their voice speaks the reply —
+    // the same two facts a speaker_changed carries for a guest, set here
+    // because a bound agent never sends one. No card: the host's face and
+    // voice, named by the agent's label below.
+    const bound = useLiveStore.getState().boundAgent;
+    const boundCard = bound ? useLiveStore.getState().cast.find((c) => c.id === bound) : undefined;
     // A new turn can belong to anyone: the last guest's face and chip must not
     // hang over it until the next speaker_changed lands — or never, if this one
-    // does not announce (a coding agent, a server turn). Start on the host.
-    set({ userCaption: "", userPartial: false, agentCaption: "", activeSpeaker: HOST_ID });
+    // does not announce (a coding agent without a card, a server turn). Start
+    // on the bound agent's card when there is one, else the host.
+    set({ userCaption: "", userPartial: false, agentCaption: "", activeSpeaker: boundCard?.id ?? HOST_ID });
     if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
     serverTurn.current = null; // a server turn still open (greeting) ends at the user's line
     resetTranscript(); // new turn → the word reveal starts fresh (don't carry prior spoken text)
@@ -967,9 +975,13 @@ export function useLiveSession(chatId: string) {
     assistantId.current = chatStore.liveUserTurn(chatId, text, wordsAt, speaker, judged, typed && { images: typed.map((i) => `data:${i.mime};base64,${i.data}`) }, ownName, pasted);
     // A bound coding agent answers every turn itself and never sends a speaker
     // change, so the live reply would sit unlabeled until a reload showed the
-    // saved stamp. Name it now, the same label it is persisted under.
-    const bound = useLiveStore.getState().boundAgent;
-    if (bound) chatStore.setSpeakerName(chatId, assistantId.current, agentLabel(bound));
+    // saved stamp. Name it now, the same label it is persisted under, and —
+    // when the agent has a card — speak it in that card's voice: pendingVoice
+    // was cleared as this turn opened, so this lands where onSpeaker would.
+    if (bound) {
+      chatStore.setSpeakerName(chatId, assistantId.current, agentLabel(bound));
+      if (boundCard) engine.current?.setReplyVoice(resolveSpeakerVoice(boundCard.ttsVoice, boundCard.ttsEngine));
+    }
   }, [chatId, set, answerModalByVoice]);
 
   // Typed messages wait their turn: sent once the reply is over and the user is

@@ -145,6 +145,8 @@ test("a solo call with a roster knows the cast by name", async () => {
   const sys = await ask(runner, "bring Carlton on");
   expect(sys).toContain("Cast you can bring on with bring_character");
   expect(sys).toContain("Carlton (Finance desk)");
+  // A bound agent is never cast to bring on: Kiro holds the floor himself.
+  expect(sys).not.toContain("Kiro (Coding desk)");
 });
 
 test("with no roster (chat, Flow) the prompt names nobody", async () => {
