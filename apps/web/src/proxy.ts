@@ -22,7 +22,10 @@ const allowAnon = (): boolean => process.env.ALICE_ALLOW_ANON?.trim() === "1";
  *  models list, voice setup, auth itself. Everything else (settings, memory
  *  inspector, providers/keys, skills) needs a Google session. */
 const ANON_API = ["/api/chats", "/api/history", "/api/characters", "/api/models", "/api/voice", "/api/auth/", "/api/ui-state", "/api/queue", "/api/files"];
-const anonAllowed = (path: string): boolean => path === "/api" || ANON_API.some((p) => path === p || path.startsWith(p));
+// "/" is allowed too: an anonymous visitor lands on the home, and the branch
+// that redirects an anon session to "/" must not send it to a path that then
+// redirects back — that was Safari's "too many redirects".
+const anonAllowed = (path: string): boolean => path === "/" || path === "/api" || ANON_API.some((p) => path === p || path.startsWith(p));
 
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 const READS = ["GET", "HEAD", "OPTIONS"];
