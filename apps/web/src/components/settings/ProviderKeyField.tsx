@@ -23,6 +23,9 @@ export function ProviderKeyField({ kind }: { kind: string }) {
   const row = providers.find((p) => p.kind === kind);
   const info = BUILTIN_PROVIDERS.find((p) => p.id === kind);
   const [key, setKey] = useState("");
+  /** What the provider said when the new key was tried, so a wrong key or a
+   *  blocked region is a line here instead of an empty model list later. */
+  const [checked, setChecked] = useState<{ ok: boolean; note: string } | null>(null);
   const pendingKey = row ? `key:${row.id}` : "";
   const removing = usePendingDeletes((s) => s.keys.has(pendingKey));
   const hasKey = !!row?.hasKey && !removing;
@@ -33,7 +36,18 @@ export function ProviderKeyField({ kind }: { kind: string }) {
   ]);
   // A key pasted while the old one waits out its Undo replaces it; the pending
   // clear must not land afterwards and wipe the new one.
-  const save = useMutation({ mutationFn: () => { if (pendingKey) cancelDelete(pendingKey); return api.setProviderKey(kind, key.trim()); }, onSuccess: () => { setKey(""); void refresh(); } });
+  const save = useMutation({ mutationFn: () => { if (pendingKey) cancelDelete(pendingKey); return api.setProviderKey(kind, key.trim()); }, onSuccess: () => {
+    setKey("");
+    setChecked(null);
+    void refresh();
+    // Prove the key on the spot: the provider's own model list is the cheapest
+    // real request, and its refusal names the problem (wrong key, no
+    // entitlement, blocked region) instead of leaving an empty picker behind.
+    void api.models(kind).then(
+      (list) => setChecked({ ok: true, note: list.length ? `${list.length} model${list.length === 1 ? "" : "s"} reachable with this key.` : "The key was accepted, but the provider lists no models." }),
+      (e: unknown) => setChecked({ ok: false, note: String((e as Error)?.message ?? e).slice(0, 300) }),
+    );
+  } });
   const remove = () => {
     const id = row!.id;
     deferDelete(`key:${id}`, `${info?.name ?? kind} key removed`, async () => { await api.removeProviderKey(id); await refresh(); },
@@ -65,6 +79,7 @@ export function ProviderKeyField({ kind }: { kind: string }) {
         )}
       </div>
       {save.isError && <div role="alert"><StatusDot tone="danger">{(save.error as Error).message}</StatusDot></div>}
+      {checked && <div role="status"><StatusDot tone={checked.ok ? "success" : "danger"}>{checked.note}</StatusDot></div>}
     </div>
   );
 }
