@@ -79,8 +79,14 @@ export default function SignIn() {
         </div>
         <div ref={btnRef} className="flex min-h-11 items-center justify-center" aria-busy={busy} />
         {error && <p role="alert" className="text-label text-destructive-text">{error}</p>}
+        {/* Never a wall: the site serves anonymous visitors too. Google is
+            kept for the people it works for (and for the owner), but nobody
+            has to sign in to talk. */}
+        <a href="/" className="text-label text-muted-strong underline-offset-4 hover:underline">
+          Continue without signing in
+        </a>
         <p className="text-caption leading-relaxed text-faint">
-          Sign in with Google to talk. Your voice and conversations stay on this machine.
+          Sign in with Google to keep your calls across devices, or continue without signing in.
         </p>
         <p className="text-caption text-faint">built by #SIFTA</p>
       </div>
