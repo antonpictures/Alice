@@ -182,6 +182,7 @@ export const liveServerMsgSchema = z.discriminatedUnion("t", [
   // authoritative participant ids, host first. The mirror of the client's
   // set_participants — drives the bar's chips without a reload.
   z.object({ t: z.literal("participants_changed"), ids: z.array(z.string().max(40)).max(8) }),
+  z.object({ t: z.literal("line_changed"), lineId: z.string().max(40), name: z.string().max(60), operator: z.string().max(40) }),
   // Authoritative result of a bind: the agent + folder this session is ACTUALLY
   // using and whether the coding agent is running. Sent after every applyBind so
   // the client can reconcile its optimistic chips — a folder shown in the top bar
@@ -302,6 +303,9 @@ export const liveClientMsgSchema = z.discriminatedUnion("t", [
   // ids it knows; an unnamed turn answers as the last addressed character.
   // Built-in brain only — a bound coding agent keeps the whole call.
   z.object({ t: z.literal("set_participants"), participants: z.array(z.string().max(40)).max(8) }),
+  // The inference channel this call runs on. Every character is served by it;
+  // the operator (the line's lead) chairs the call.
+  z.object({ t: z.literal("set_line"), lineId: z.string().max(40) }),
   // A completed Flow utterance, with the metadata the desktop captured as the
   // user spoke it. Approval answers reuse `permission_response`.
   z.object({ t: z.literal("flow_text"), text: z.string(), context: flowContextSchema.optional(), lang: languageSchema.optional(), turn: turnIdSchema.optional(), wordsAt: z.array(z.number()).optional(), speaker: z.string().max(40).optional(), quiet: z.boolean().optional(), aside: z.boolean().optional() }),

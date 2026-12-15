@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import type { SseEvent, MessageBlock, LiveServerMsg } from "@companion/shared";
-import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, cleanDisplayName, resolveAgentModel, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
+import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, cleanDisplayName, lineById, resolveAgentModel, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
 import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore, chatOwner, turnsLeft, spendTurn, LOCAL_OWNER } from "@companion/db";
 import { historyKeep, KEEP_MS } from "@companion/flow-store/shared";
 import type { Message } from "@companion/harness";
@@ -32,7 +32,7 @@ import { isClosedPipe } from "../agents/acp-agent.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
 import { emitFact, type AgentFactProps } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent, type PermissionOutcome } from "../telemetry/facts.js";
-import { resolveLive } from "../providers.js";
+import { callLines, defaultLineId, resolveLive } from "../providers.js";
 import { log } from "../log.js";
 import { cancelledText, sentAside } from "../turn.js";
 import { REASONING_OPEN } from "../memory/recall.js";
@@ -317,6 +317,11 @@ export class LiveSession {
     ws.on("error", (e) => { log.error("live", "socket error:", e); this.dispose("socket error"); });
     this.armCameraInvite();
     hearReminders(this.hear);
+    // The call's line, announced once so the chip and the lead agree from the
+    // first frame: every character is served by it.
+    const line = lineById(callLines(), defaultLineId());
+    this.runner.setLine(line.id);
+    this.send({ t: "line_changed", lineId: line.id, name: line.name, operator: line.operator });
   }
 
   start(): Promise<void> { return (this.startup = this.boot()); }
@@ -454,6 +459,14 @@ export class LiveSession {
       // way — a guest brought on answers turns addressed to them via the
       // built-in runner (castRouteFor). Only the greeting waits for the host
       // brain to hold the floor (noteNewcomer stays silent while bound).
+      // The call LINE: the inference channel every character on this call runs
+      // on. The operator (the line's lead) is what the caller hears first.
+      case "set_line": {
+        const line = lineById(callLines(), msg.lineId);
+        this.runner.setLine(line.id);
+        if (!this.closed) this.send({ t: "line_changed", lineId: line.id, name: line.name, operator: line.operator });
+        return;
+      }
       case "set_participants": {
         // The app's Add button (or a tap on a chip) changes the roster the
         // same way her own tool does: a guest joining greets the room here too.

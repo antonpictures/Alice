@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { listVoiceProfiles } from "@companion/db";
 import { characterById, characterCards, charactersEnabled, writeCharacter } from "./catalog.js";
-import { hostedBrains } from "../providers.js";
+import { callLines, hostedBrains } from "../providers.js";
 import { isHostedProfile } from "../capabilities/groups.js";
 
 // The bundled cast over REST, behind the agent's shared-secret gate like
@@ -37,7 +37,14 @@ const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) =>
 };
 
 characterRoutes.get("/", (c) =>
-  c.json({ enabled: charactersEnabled(), characters: charactersEnabled() ? characterCards().map((card) => wire(card)) : [] }),
+  c.json({
+    enabled: charactersEnabled(),
+    characters: charactersEnabled() ? characterCards().map((card) => wire(card)) : [],
+    // The call lines this deployment offers: each is one inference channel for
+    // a whole call. hasBrain = a provider answers it directly (a CLI line is
+    // answered by its bound agent instead).
+    lines: callLines().map((l) => ({ id: l.id, name: l.name, operator: l.operator, hasBrain: !!(l.provider && l.model) })),
+  }),
 );
 
 characterRoutes.get("/:id", (c) => {

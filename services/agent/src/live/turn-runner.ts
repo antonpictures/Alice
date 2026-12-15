@@ -8,7 +8,7 @@ import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js
 import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
-import { hostedBrainFor, hostedBrains, liveReady, liveReasoning, resolveLive, resolveLiveFor, type ResolvedLive } from "../providers.js";
+import { callLines, defaultLineId, liveReady, liveReasoning, resolveLive, resolveLiveFor, type ResolvedLive } from "../providers.js";
 import { paidModelRefusal } from "./freeLane.js";
 import { prepareToolImages, readPictures, takesImages } from "../tool-images.js";
 import { busLatest, busPublish, senseBlock } from "../bus.js";
@@ -19,6 +19,7 @@ import { assistantName } from "../prompt.js";
 import { characterById, charactersEnabled, isInviteableCard } from "../characters/catalog.js";
 import { castNote, HOST_ID, personaLayer, pickSpeaker } from "../characters/participants.js";
 import { isHostedProfile } from "../capabilities/groups.js";
+import { lineById } from "@companion/shared";
 import { readCharacterMemory } from "../characters/memory.js";
 import { rememberedName, ownerNameFrom, rememberOwnerName } from "../memory/notes.js";
 import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN } from "../memory/recall.js";
@@ -357,6 +358,9 @@ export class LiveTurnRunner {
   /** The coding agent bound to this call, if any: its card holds the floor
    *  itself, so it never also sits in the runner's roster as a character. */
   private boundAgentId: string | null = null;
+  /** The call line this conversation runs on (inference channel for every
+   *  character). Null: the owner's default line. */
+  private lineId: string | null = null;
   /** Stable id sent to providers that route per conversation (OpenCode Go). */
   private readonly brainSessionId: string;
 
@@ -383,6 +387,9 @@ export class LiveTurnRunner {
     this.participants = [HOST_ID, ...known.filter((id) => id !== HOST_ID)];
     if (!this.participants.includes(this.stickySpeaker)) this.stickySpeaker = HOST_ID;
   }
+
+  /** Switch the call's line: every character's next turn runs on it. */
+  setLine(id: string | null): void { this.lineId = id; }
 
   /** Which coding agent is bound right now (null when none): that agent's
    *  card leaves the roster, and everyone else may be brought back on. */
@@ -742,23 +749,15 @@ export class LiveTurnRunner {
     // (sticky + announcement) at the persona layer below, exactly as before.
     const turnCards = charactersEnabled() ? this.participants.map((id) => characterById(id)).filter((c) => c !== undefined) : [];
     const turnSpeakerId = charactersEnabled() ? (forced ?? pickSpeaker(userText, turnCards, this.stickySpeaker, assistantName())) : HOST_ID;
-    if (charactersEnabled() && !this.modelOverride && this.participants.includes(turnSpeakerId)) {
-      const card = characterById(turnSpeakerId);
-      // The website's owner-set map wins on the hosted profile (Settings →
-      // Website): what each character answers on for visitors.
-      const hosted = isHostedProfile() ? hostedBrainFor(turnSpeakerId) : null;
-      const chosen = hosted ?? (card?.brainProvider || card?.brainModel
-        ? card.brainProvider && card.brainModel ? resolveLiveFor(card.brainProvider, card.brainModel) : null
-        : null);
-      if (hosted || card?.brainProvider || card?.brainModel) {
-        if (!liveReady(chosen)) {
-          const label = card?.name ?? turnSpeakerId;
-          const where = (hosted ? hostedBrains()[turnSpeakerId] : undefined) ?? { provider: card?.brainProvider, model: card?.brainModel };
-          await emit({ type: "error", message: `${label} runs on ${where.provider ?? "?"}/${where.model ?? "?"}, but that brain isn't available here. Add its API key in Settings, or ask someone else.`, code: "no_key" });
-          finish();
-          return;
-        }
-        live = chosen!;
+    // The call LINE is the inference channel for the whole call: every
+    // character on it is served by the same provider, and only the operator
+    // (the line's lead) differs in name. On the website the line decides; a
+    // CLI-agent line carries no provider, so the bound agent stays the brain.
+    if (isHostedProfile() && !this.modelOverride) {
+      const line = lineById(callLines(), this.lineId ?? defaultLineId());
+      const brain = line.provider && line.model ? resolveLiveFor(line.provider, line.model) : null;
+      if (brain && liveReady(brain)) {
+        live = brain;
         ({ provider, model, apiKey, effort, reasoningOff } = live);
       }
     }

@@ -7,6 +7,7 @@ export * from "./agent-models";
 export * from "./sse-events";
 export * from "./live-events";
 export * from "./live-models";
+export * from "./call-lines";
 export * from "./error-class";
 export * from "./telemetry-schema";
 export * from "./telemetry";

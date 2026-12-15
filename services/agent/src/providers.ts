@@ -6,6 +6,7 @@ import {
   BUILTIN_PROVIDERS, envKeyFor, isReasoningModel, resolveApiMode, withSettings,
   type ChatRequest, type ProviderInfo, type Effort,
 } from "@companion/harness";
+import { lineById, parseCallLines, type CallLine } from "@companion/shared";
 
 // Provider-neutral resolution. Keys live in the DB `providers` table (kind =
 // harness provider id) or fall back to the provider's declared env vars.
@@ -113,6 +114,18 @@ export interface HostedBrain {
   /** The site's face and voice for this character, overriding the card's:
    *  a portrait URL (e.g. /portraits/x.png) and a cloned voice profile id. */
   portrait?: string; ttsVoice?: string;
+}
+
+/** The call lines the website offers (Settings → Website), seeds included. */
+export function callLines(): CallLine[] {
+  return parseCallLines(getSetting("callLines"));
+}
+
+/** The line a call runs on when none was picked for it. */
+export function defaultLineId(): string {
+  const lines = callLines();
+  const saved = getSetting("callLine")?.trim();
+  return lineById(lines, saved).id;
 }
 
 export function hostedBrains(): Record<string, HostedBrain> {
