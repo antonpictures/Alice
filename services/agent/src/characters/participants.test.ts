@@ -100,7 +100,6 @@ describe("boundCastNote", () => {
     const note = boundCastNote(on, "Kiro");
     expect(note).toContain("answering this call yourself as Kiro");
     expect(note).toContain("On the call now: Carlton (Finance desk)");
-    expect(note).toContain("Adam (Markets desk)");
     expect(note).toContain("Maria (Family desk)");
     expect(note).toContain("bring_character");
     expect(note).toContain("never look them up in WhatsApp");
@@ -123,9 +122,9 @@ describe("boundCastNote", () => {
 });
 
 describe("bundled cast", () => {
-  it("ships Alice, Adam, Carlton, Kiro, Maria, and OpenCode with bodies", () => {
+  it("ships Alice, Carlton, GitHub, Kiro, Maria, and OpenCode with bodies", () => {
     const cards = characterCards();
-    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "kiro", "maria", "opencode"]);
+    expect(cards.map((c) => c.id)).toEqual(["alice", "carlton", "copilot", "kiro", "maria", "opencode"]);
     for (const c of cards) {
       expect(c.name, c.id).toBeTruthy();
       expect(c.body.length, c.id).toBeGreaterThan(40);
@@ -145,14 +144,33 @@ describe("bundled cast", () => {
     expect(isAgentCard("opencode")).toBe(true);
   });
 
-  it("Kiro is an agent card: his own face and Isabella's voice, never a guest", () => {
+  it("Kiro Carlton is an agent card: Carlton's face and voice, never a guest", () => {
     const kiro = characterCards().find((c) => c.id === "kiro")!;
-    expect(kiro.name).toBe("Kiro");
-    expect(kiro.ttsVoice).toBe("bf_isabella");
-    expect(kiro.portraits).toEqual(["/portraits/kiro-1.png", "/portraits/kiro-2.png"]);
+    expect(kiro.name).toBe("Kiro Carlton");
+    expect(kiro.ttsVoice).toBe("8705a7b7-4032-4067-bdd6-e270bdf18183");
+    expect(kiro.portraits).toEqual([
+      "/portraits/carlton-1.jpeg",
+      "/portraits/carlton-2.jpeg",
+      "/portraits/carlton-3.jpeg",
+      "/portraits/carlton-4.jpeg",
+    ]);
     expect(isAgentCard("kiro")).toBe(true);
     expect(isAgentCard("alice")).toBe(false);
     expect(isAgentCard("maria")).toBe(false);
+  });
+
+  it("GitHub is an agent card with a face and a stock voice, never a guest", () => {
+    const gh = characterCards().find((c) => c.id === "copilot")!;
+    expect(gh.name).toBe("GitHub");
+    expect(gh.ttsVoice).toBe("am_michael");
+    expect(gh.ttsEngine).toBeUndefined(); // a stock voice plays in every engine
+    expect(gh.portraits).toEqual([
+      "/portraits/adam-1.png",
+      "/portraits/adam-2.png",
+      "/portraits/adam-3.png",
+      "/portraits/adam-4.jpg",
+    ]);
+    expect(isAgentCard("copilot")).toBe(true);
   });
 });
 
