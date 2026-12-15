@@ -124,9 +124,9 @@ describe("boundCastNote", () => {
 });
 
 describe("bundled cast", () => {
-  it("ships Alice, Carlton, Codex, GitHub, Kiro, Maria, and OpenCode with bodies", () => {
+  it("ships Alice, Carlton, Codex, GitHub, Hermes, Kiro, Maria, and OpenCode with bodies", () => {
     const cards = characterCards();
-    expect(cards.map((c) => c.id)).toEqual(["alice", "carlton", "codex", "copilot", "kiro", "maria", "opencode"]);
+    expect(cards.map((c) => c.id)).toEqual(["alice", "carlton", "codex", "copilot", "hermes", "kiro", "maria", "opencode"]);
     for (const c of cards) {
       expect(c.name, c.id).toBeTruthy();
       expect(c.body.length, c.id).toBeGreaterThan(40);
