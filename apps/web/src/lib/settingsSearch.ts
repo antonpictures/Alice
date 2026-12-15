@@ -3,16 +3,16 @@
 
 import { CURATED_LANGUAGES, STT_FAMILIES, TTS_FAMILIES, type EngineFamilyInfo } from "./live/pipelineConfig";
 
-export type SettingsTabId = "general" | "chat" | "flow" | "dictate" | "models" | "agents" | "capabilities" | "memory" | "voice" | "engine" | "privacy" | "about";
+export type SettingsTabId = "general" | "chat" | "flow" | "models" | "agents" | "capabilities" | "memory" | "voice" | "engine" | "privacy" | "about";
 
 /** The subtabs of Capabilities. Each was, or could have been, a tab of its own. */
 export const CAPABILITY_TABS = ["tools", "skills", "connectors"] as const;
 export type CapabilityTab = (typeof CAPABILITY_TABS)[number];
 
-export const SETTINGS_TABS: readonly string[] = ["general", "chat", "flow", "dictate", "models", "agents", "capabilities", "memory", "voice", "engine", "privacy", "about"] satisfies SettingsTabId[];
+export const SETTINGS_TABS: readonly string[] = ["general", "chat", "flow", "models", "agents", "capabilities", "memory", "voice", "engine", "privacy", "about"] satisfies SettingsTabId[];
 // Tabs that were merged away. A deep link or anything persisted with an old id
 // still lands on the tab that holds its content now.
-const LEGACY_TABS: Record<string, SettingsTabId> = { pipeline: "engine", voices: "voice", tools: "capabilities", skills: "capabilities", connectors: "capabilities" };
+const LEGACY_TABS: Record<string, SettingsTabId> = { pipeline: "engine", voices: "voice", tools: "capabilities", skills: "capabilities", connectors: "capabilities", dictate: "general" };
 
 export function resolveSettingsTab(id: string | null | undefined): SettingsTabId | null {
   if (!id) return null;
@@ -64,17 +64,6 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Push to talk key", keywords: "ptt hold key fn globe right ctrl control hotkey shortcut change rebind altgr", tab: "general", anchor: "set-general-ptt-key", desktop: true },
   { label: "Typing at cursor", keywords: "how text goes in paste type it out typing insertion insert clipboard put back restore timing modifier dictate flow", tab: "general", anchor: "set-general-typing" },
   { label: "Put my clipboard back", keywords: "restore clipboard keep pasted text paste copy", tab: "general", anchor: "set-general-clipboard" },
-  { label: "Dictate on or off", keywords: "dictation turn on off enable disable voice typing speech to text", tab: "dictate", anchor: "set-dictate-status", reveal: "set-dictate-basics", desktop: true },
-  { label: "Dictation cleanup", keywords: "punctuation capitals fillers um uh backtrack scratch that actually correction lists numbers digits", tab: "dictate", anchor: "set-dictate-cleanup", reveal: "set-dictate-basics" },
-  { label: "AI polish", keywords: "dictate rewrite polish grammar tone natural casual formal professional brain", tab: "dictate", anchor: "set-dictate-polish", reveal: "set-dictate-basics" },
-  { label: "Who answers for AI polish and edits", keywords: "dictate brain agent model api key coding agent its own different override same as flow commands edit by voice", tab: "dictate", anchor: "set-dictate-brain", reveal: "set-dictate-basics" },
-  { label: "Hearing in Dictate", keywords: "hear stt its own different override same as chat", tab: "dictate", anchor: "set-dictate-speech", reveal: "set-dictate-basics" },
-  { label: "Dictionary", keywords: "dictate words names jargon spelling custom vocabulary terms", tab: "dictate", anchor: "set-dictate-dictionary", reveal: "set-dictate-words" },
-  { label: "Snippets", keywords: "dictate text expansion shortcut phrase trigger template address signature", tab: "dictate", anchor: "set-dictate-snippets", reveal: "set-dictate-words" },
-  { label: "Edit by voice", keywords: "dictate command mode selection selected text rewrite change make formal translate ai", tab: "dictate", anchor: "set-dictate-edit", reveal: "set-dictate-commands" },
-  { label: "Spoken commands", keywords: "dictate press enter return new line paragraph undo that stop dictating voice commands", tab: "dictate", anchor: "set-dictate-spoken", reveal: "set-dictate-commands" },
-  { label: "Dictate history", keywords: "dictations past transcripts recent keep retention days clear all delete", tab: "dictate", anchor: "set-dictate-history", reveal: "set-dictate-basics" },
-  { label: "Dictate's shared settings", keywords: "typing language speech engine linked", tab: "dictate", anchor: "set-dictate-shared", reveal: "set-dictate-basics" },
 
   { label: "Who answers you", keywords: "default brain who thinks api key coding agent claude code codex cursor new chats flow dictate", tab: "models", anchor: "set-models-default" },
   { label: "Provider & API key", keywords: "byok key openai anthropic paste remove default", tab: "models", anchor: "set-models-provider" },

@@ -192,7 +192,7 @@ function Commands({ config, save }: { config: FlowConfig; save: Save }) {
             detail={editReady ? "Say the change, like “make this formal”" : "Until then, what you say is typed over the selection"}
             info="Select text in any app, open Dictate and say what to change, like “make this formal” or “translate to Spanish”. The orb shows Editing selection, and the selection is rewritten in place. It is read through the system's accessibility API only, never copied, so apps that don't share their selection that way, and Wayland, get your words typed instead." />
           <LinkRow label="Who answers" value={<AnswerSummary brain={settings ? dictateBrain(config, settings) : null} />}
-            onGo={() => go("dictate", "set-dictate-brain", "set-dictate-basics")} />
+            onGo={() => go("general", "set-dictate-brain", "set-dictate-basics")} />
         </ListGroup>
       </Section>
 

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { animate, motion, stagger } from "motion/react";
-import { ChevronLeft, Settings2, SlidersHorizontal, Waves, AudioWaveform, Cpu, Bot, MessageSquare, Info, Search, Link2, ShieldCheck, Blocks, Brain, Mic } from "lucide-react";
+import { ChevronLeft, Settings2, SlidersHorizontal, Waves, AudioWaveform, Cpu, Bot, MessageSquare, Info, Search, Link2, ShieldCheck, Blocks, Brain } from "lucide-react";
 import { useUi } from "@/lib/uiStore";
 import { useOnboarding } from "@/lib/prefs";
 import { featureUsed } from "@/lib/featureUse";
@@ -12,7 +12,6 @@ import { ModelsSettings } from "./ModelsSettings";
 import { VoiceSettings } from "./VoiceSettings";
 import { PipelineSettings } from "./PipelineSettings";
 import { ChatSettings } from "./ChatSettings";
-import { DictateSettings } from "./DictateSettings";
 import { SettingsNav, type SettingsGo } from "./nav";
 import { Chip, Input, Tooltip, groupLabel } from "@/components/ui";
 import { AgentsRecheck, AgentsSettings } from "./AgentsSettings";
@@ -36,7 +35,6 @@ const SECTIONS = [
   { id: "general", label: "General", sub: "Look, how you talk, keys", desc: "Look, startup, how you talk and typing.", icon: Settings2, Comp: GeneralSettings },
   { id: "chat", label: "Chat", sub: "Who answers, history", desc: modeCopy("chat").tagline, icon: MessageSquare, Comp: ChatSettings, group: "Modes" },
   { id: "flow", label: "Flow", sub: "Trigger, who answers", desc: modeCopy("flow").tagline, icon: Waves, Comp: FlowSettings, group: "Modes" },
-  { id: "dictate", label: "Dictate", sub: "Cleanup, words, edits", desc: modeCopy("dictate").tagline, icon: Mic, Comp: DictateSettings, group: "Modes" },
   { id: "models", label: "Models", sub: "Who answers, API key", desc: "Who answers you, and the model your own key runs.", icon: SlidersHorizontal, Comp: ModelsSettings, group: "Intelligence", shared: true },
   { id: "agents", label: "Agents", sub: "Install, sign in", desc: "Coding agents that can think for Chat, Flow and Dictate.", icon: Bot, Comp: AgentsSettings, Action: AgentsRecheck, group: "Intelligence", shared: true, wide: true },
   { id: "capabilities", label: "Capabilities", sub: "Tools, skills, connectors", desc: "What whoever answers can use, your API key's model and coding agents alike.", icon: Blocks, Comp: CapabilitiesSettings, group: "Intelligence", shared: true, wide: true },

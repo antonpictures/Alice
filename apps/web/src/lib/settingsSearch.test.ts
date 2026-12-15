@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CAPABILITY_TABS, capabilityReveal, capabilityTab, resolveSettingsTab, searchSettings, SETTINGS_INDEX, type SettingsEntry } from "./settingsSearch";
+import { CAPABILITY_TABS, capabilityReveal, capabilityTab, resolveSettingsTab, searchSettings, SETTINGS_INDEX, SETTINGS_TABS, type SettingsEntry } from "./settingsSearch";
 
 const label = (t: string) => t[0]!.toUpperCase() + t.slice(1);
 const find = (q: string, desktop = true, index?: SettingsEntry[]) => searchSettings(q, label, desktop, index).map((e) => e.label);
@@ -40,16 +40,18 @@ describe("settings search", () => {
 
   it("finds the pronunciation dictionary by what people call it", () => {
     for (const q of ["pronunciation", "mispronounced", "respell"]) expect(find(q)).toEqual(["Pronunciation"]);
-    // Dictate's dictionary is the other one.
-    expect(find("dictionary")).toEqual(["Dictionary", "Pronunciation"]);
+    // Pronunciation is the one dictionary a visitor can search for now.
+    expect(find("dictionary")).toEqual(["Pronunciation"]);
   });
 
-  it("a Dictate row opens its subtab first", () => {
-    for (const e of SETTINGS_INDEX.filter((x) => x.tab === "dictate")) expect(e.reveal).toMatch(/^set-dictate-(basics|words|commands)$/);
+  it("no row targets a tab that is not shown", () => {
+    for (const e of SETTINGS_INDEX) expect(SETTINGS_TABS).toContain(e.tab);
+    // Dictate is not offered, so an old link lands on General instead of nowhere.
+    expect(resolveSettingsTab("dictate")).toBe("general");
   });
 
   it("finds who answers by the words the screens use, every place it is set ahead of the rest", () => {
-    expect(new Set(find("who answers").slice(0, 4))).toEqual(new Set(["Who answers you", "Who answers for AI polish and edits", "Who answers in Chat", "Who answers in Flow"]));
+    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers you", "Who answers in Chat", "Who answers in Flow"]));
     for (const q of ["coding agent", "api key"]) expect(find(q)).toContain("Who answers you");
     expect(find("brain")).toEqual(expect.arrayContaining(["Who answers you", "Who answers in Flow"]));
   });
@@ -132,7 +134,7 @@ describe("settings search", () => {
   });
 
   it("a row inside a speech engine stage has its own anchor and opens its stage first", () => {
-    const staged = SETTINGS_INDEX.filter((e) => e.reveal && e.tab !== "capabilities" && e.tab !== "dictate");
+    const staged = SETTINGS_INDEX.filter((e) => e.reveal && e.tab !== "capabilities");
     expect(staged.map((e) => e.label)).toEqual(expect.arrayContaining(["Voiceprint", "Side talk"]));
     for (const e of staged) {
       expect(e.tab).toBe("engine");
