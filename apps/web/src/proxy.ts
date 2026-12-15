@@ -70,7 +70,11 @@ export function proxy(req: Request) {
   if (hostedRun() && !loopback) {
     // Public door: sign-in itself, then verified sessions — or, where the
     // deployment allows it, a minted anonymous visitor (no wall, no Google).
-    const open = path === "/signin" || path.startsWith("/api/auth/");
+    // Public static files (the VAD wasm/js, portraits, sounds, fonts) are not
+    // pages: a visitor with no session must fetch them or the voice engine
+    // gets the sign-in page as JavaScript ("text/html is not a valid MIME type").
+    const asset = !path.startsWith("/api/") && /\.[a-z0-9]{2,5}$/i.test(path);
+    const open = path === "/signin" || path.startsWith("/api/auth/") || asset;
     if (!open) {
       const id = verifySession(sessionFromCookieHeader(req.headers.get("cookie")));
       if (id) {
