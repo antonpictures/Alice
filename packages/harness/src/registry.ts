@@ -223,7 +223,7 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   // theirs — the app shows our own name for the character's model).
   "opencode-zen": ["iceman-free", "deepseek-v4.1-flash-free", "glm-5.3-flash"],
   // The 30B MoE leads (better answers, still fast); the 4B and the vision model follow.
-  nvidia: ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-bolt-e4b"],
+  nvidia: ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"],
 }
 
 /** Where a local Ollama listens unless the `ollamaBaseUrl` setting says otherwise. */

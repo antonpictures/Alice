@@ -27,9 +27,9 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
     { model: "iceman-contributor-free", label: "OpenCode Cleopatra Free", note: "free and unlimited on Go, text only", vision: false, default: true },
   ],
   nvidia: [
-    { model: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Jensen's Girlfriend Free", note: "30B MoE (3B active): better answers, still fast", vision: false, default: true },
+    { model: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Jensen's Girlfriend Free", note: "30B MoE (3B active), reasoning model: better answers, still fast", vision: false, default: true },
     { model: "nvidia/nemotron-3.5-super-vl-120b-a12b", label: "Jensen's Girlfriend VL", note: "120B MoE, sees images, heavier on credits", vision: true },
-    { model: "nvidia/nemotron-3.5-bolt-e4b", label: "Nemotron Bolt 4B", note: "smallest and fastest; struggles on hard tasks", vision: false },
+    { model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", label: "Jensen's Girlfriend Nano", note: "30B MoE, reasoning-lean", vision: false },
   ],
   "opencode-zen": [
     { model: "iceman-free", label: "OpenCode Cleopatra Free", note: "Zen's free stealth model, text only", vision: false, default: true },
