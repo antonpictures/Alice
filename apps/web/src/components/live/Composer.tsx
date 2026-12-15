@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Check, CornerDownLeft, Paperclip, X } from "lucide-react";
 import { agentLabel } from "@companion/shared";
 import { useLiveStore } from "@/lib/live/liveStore";
+import { primeBrowserVoice } from "@/lib/live/browserVoice";
 import { api } from "@/lib/api";
 import { featureUsed } from "@/lib/featureUse";
 import { acceptFiles, composeMessage, filterCommands, isPastedText, promoteCommand, slashQuery, withSkills, type Command } from "@/lib/live/composer";
@@ -125,6 +126,8 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
   const message = composeMessage(command, text, images.length);
   const send = () => {
     if (!message || reading) return;
+    // A real gesture, so iOS lets her voice answer later (browserVoice.ts).
+    primeBrowserVoice();
     const st = useLiveStore.getState();
     st.set({ typedQueue: [...st.typedQueue, { id: crypto.randomUUID(), text: message, images: images.map(({ data, mime }) => ({ data, mime })), ...(pasted ? { pasted } : {}) }] });
     setText(""); setCommand(null); setImages([]); setNote(""); setForced(false); setSent(true); setPasted(false);

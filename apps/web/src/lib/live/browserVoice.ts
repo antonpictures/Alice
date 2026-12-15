@@ -27,6 +27,21 @@ export function browserVoiceAvailable(synth: BrowserSynth | null = synthNow()): 
   return !!synth;
 }
 
+/** iOS only speaks what a USER GESTURE asked for: a speak() fired later, when
+ *  the reply arrives, is silently dropped. Called once from a tap/keypress
+ *  (sending, starting the call), it speaks an empty utterance so every later
+ *  reply is allowed. Idempotent; a no-op where the gesture rule does not exist. */
+let primed = false;
+export function primeBrowserVoice(synth: BrowserSynth | null = synthNow()): void {
+  if (primed || !synth) return;
+  primed = true;
+  try {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    synth.speak(u);
+  } catch { /* no gesture rule here: nothing to prime */ }
+}
+
 /** An OS voice for `lang` (English fallback): a local one first, so a call
  *  with no network still talks. Null = let the synth pick its default. */
 export function pickBrowserVoice(synth: BrowserSynth, lang: LanguageCode = "en"): SpeechSynthesisVoice | null {
