@@ -487,3 +487,20 @@ test("a voice parenthetical is dropped even with no speaker known", () => {
   expect(said).not.toContain("warm tone");
   expect(said).toContain("Hello there.");
 });
+
+// Seen in a call: Carlton, asked to ask himself a question, stepped outside
+// his own skin — "What do you want to ask Carlton about?"
+test("the speaker asking to be asked says \"ask me\", not their own name", async () => {
+  const { createReplyGuard } = await import("./nativeSay.ts");
+  for (const make of [
+    () => new ReplyGuard({ openers: [], userText: "ask Carlton", speakerName: "Carlton" }),
+    () => createReplyGuard({ openers: [], userText: "ask Carlton", speakerName: "Carlton" }),
+  ]) {
+    const g = make();
+    const said = g.push("Yeah, I can do that. What do you want to ask Carlton about?") + g.endStep();
+    expect(said.trim()).toBe("Yeah, I can do that. What do you want to ask me about?");
+  }
+  // The host naming a guest is untouched.
+  const host = createReplyGuard({ openers: [], userText: "ask Carlton", speakerName: "Alice" });
+  expect((host.push("Ask Carlton about prices.") + host.endStep()).trim()).toBe("Ask Carlton about prices.");
+});

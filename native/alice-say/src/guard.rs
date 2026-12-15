@@ -1357,26 +1357,31 @@ impl ReplyGuard {
             .map(str::trim)
             .filter(|n| !n.is_empty())
         {
+            // "ask Carlton" in Carlton's own mouth is still third person:
+            // the speaker asking to be asked says "ask me", first person or not.
+            let rewrite = |text: &str, pat: String, suffix: &str| -> String {
+                let Ok(re) = fancy_regex::Regex::new(&pat) else { return text.to_string() };
+                let mut rewritten = String::with_capacity(text.len());
+                let mut last = 0usize;
+                for caps in re.captures_iter(text) {
+                    let Ok(caps) = caps else { continue };
+                    let m = caps.get(0).unwrap();
+                    let verb = caps.get(1).unwrap().as_str();
+                    rewritten.push_str(&text[last..m.start()]);
+                    rewritten.push_str(verb);
+                    rewritten.push_str(suffix);
+                    last = m.end();
+                }
+                rewritten.push_str(&text[last..]);
+                rewritten
+            };
+            let esc = escape_regex_literal(name);
+            out = rewrite(&out, format!(r"(?i)\b(ask|tell) {}\b", esc), " me");
             let first_person = out
                 .split(|c: char| !(c.is_alphanumeric() || c == '\''))
                 .any(|w| matches!(w.to_lowercase().as_str(), "i" | "i'm" | "i've" | "my" | "me"));
             if first_person {
-                let pat = format!(r"(?i)\b(speak|talk|chat) with {}\b", escape_regex_literal(name));
-                if let Ok(re) = fancy_regex::Regex::new(&pat) {
-                    let mut rewritten = String::with_capacity(out.len());
-                    let mut last = 0usize;
-                    for caps in re.captures_iter(&out) {
-                        let Ok(caps) = caps else { continue };
-                        let m = caps.get(0).unwrap();
-                        let verb = caps.get(1).unwrap().as_str();
-                        rewritten.push_str(&out[last..m.start()]);
-                        rewritten.push_str(verb);
-                        rewritten.push_str(" with me");
-                        last = m.end();
-                    }
-                    rewritten.push_str(&out[last..]);
-                    out = rewritten;
-                }
+                out = rewrite(&out, format!(r"(?i)\b(speak|talk|chat) with {}\b", esc), " with me");
             }
         }
         let cleaned = collapse_spaces(&out);
@@ -1509,6 +1514,23 @@ mod tests {
             g.end_step()
         );
         assert!(said.contains("speak with Maria"), "{said}");
+        // Seen in a call: Carlton stepped outside his own skin — "What do
+        // you want to ask Carlton about?" — said BY Carlton.
+        let mut o = opts(vec![]);
+        o.speaker_name = Some("Carlton".to_string());
+        let mut g = ReplyGuard::new(o);
+        let said = format!(
+            "{}{}",
+            g.push("Yeah, I can do that. What do you want to ask Carlton about?"),
+            g.end_step()
+        );
+        assert_eq!(said.trim(), "Yeah, I can do that. What do you want to ask me about?");
+        // The host naming a guest stands.
+        let mut o = opts(vec![]);
+        o.speaker_name = Some("Alice".to_string());
+        let mut g = ReplyGuard::new(o);
+        let said = format!("{}{}", g.push("Ask Carlton about prices."), g.end_step());
+        assert_eq!(said.trim(), "Ask Carlton about prices.");
     }
 
     #[test]

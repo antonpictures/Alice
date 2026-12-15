@@ -819,9 +819,14 @@ export class ReplyGuard {
   private scrubSelfStage(sentence: string): string {
     let s = sentence.replace(/\s*\([^)]*\b(?:voice|tone|accent|delivery)\b[^)]*\)/gi, "");
     const name = this.opts.speakerName?.trim();
-    if (name && /\b(i|i'?m|i'?ve|my|me)\b/i.test(s)) {
+    if (name) {
       const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      s = s.replace(new RegExp(`\\b(speak|talk|chat) with ${esc}\\b`, "gi"), "$1 with me");
+      // "ask Carlton" in Carlton's own mouth is still third person: the
+      // speaker asking to be asked says "ask me", first person or not.
+      s = s.replace(new RegExp(`\\b(ask|tell) ${esc}\\b`, "gi"), "$1 me");
+      if (/\b(i|i'?m|i'?ve|my|me)\b/i.test(s)) {
+        s = s.replace(new RegExp(`\\b(speak|talk|chat) with ${esc}\\b`, "gi"), "$1 with me");
+      }
     }
     // Keep the stream's separator space: flushSentence splits it off as the
     // trail, so a sentence scrubbed at its head must not eat the join.
