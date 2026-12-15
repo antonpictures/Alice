@@ -116,16 +116,20 @@ export function TopBar() {
       isNonMacDesktop ? "pr-window-controls" : "pr-3",
       isDesktop && "[-webkit-app-region:drag]")}>
       <div className="flex min-w-0 items-center gap-1">
-        <Tooltip label="History" keys="H" className={noDrag}>
-          <Button variant="ghost" icon size="sm" onClick={toggleHistory} aria-label="Toggle history">
-            <PanelLeft />
-          </Button>
-        </Tooltip>
+        {/* History is the owner's shelf of conversations. A visitor has their
+            own thread, not a library — so the door is the app's. */}
+        {!isHosted() && (
+          <Tooltip label="History" keys="H" className={noDrag}>
+            <Button variant="ghost" icon size="sm" onClick={toggleHistory} aria-label="Toggle history">
+              <PanelLeft />
+            </Button>
+          </Tooltip>
+        )}
         <div className="flex min-w-0 items-center gap-2 px-2">
           <OpenLiveOrb size={26} />
           <span className="truncate text-callout font-semibold tracking-tight">{assistantName}</span>
         </div>
-        <ThreadPill className={cn("hidden md:flex", noDrag)} />
+        {!isHosted() && <ThreadPill className={cn("hidden md:flex", noDrag)} />}
       </div>
       <div className={cn("flex min-w-0 items-center justify-center gap-1.5 @max-4xl/top:[&_[data-chip-label]]:sr-only", noDrag)}>
         <WorkspacePill />
@@ -134,8 +138,9 @@ export function TopBar() {
         {!isHosted() && <div className="min-w-0"><AgentSelect /></div>}
         <AgentBar />
         <ApiBar />
-        <UsageChip />
-        <LatencyChip />
+        {/* Tokens and latency are the owner's instruments, not a visitor's. */}
+        {!isHosted() && <UsageChip />}
+        {!isHosted() && <LatencyChip />}
       </div>
       <div className={cn("flex items-center gap-1 justify-self-end", noDrag)}>
         <Tooltip label="Settings" keys={SETTINGS_KEYS}><Button variant="ghost" icon size="sm" onClick={openSettings} aria-label="Settings"><Settings2 /></Button></Tooltip>
