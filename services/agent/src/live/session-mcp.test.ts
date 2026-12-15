@@ -243,16 +243,6 @@ test("a resumed session replays OpenLive's tools as it showed them live", async 
   ws.emit("close");
 }, 20_000);
 
-test("Claude Code calls OpenLive's tools without asking first", async () => {
-  const prompts = await stubAgent("claude-code");
-  const { ws, say, done, started } = connect("call-claude", "claude-code");
-  await started;
-  say({ t: "user_text", text: "Hi." });
-  await done();
-  expect(prompts().at(-1)!.meta.claudeCode.options.allowedTools).toEqual(["mcp__openlive"]);
-  ws.emit("close");
-}, 20_000);
-
 test("the built-in brain shows the same chip for a bridge tool", async () => {
   // A local OpenAI Responses stub, reached as the keyless Ollama provider: it
   // opens a link, then says it did.

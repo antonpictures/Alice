@@ -23,7 +23,6 @@ test("every agent id has a complete registry entry", () => {
 });
 
 test("the npx adapter PINS are intact (byte-identical)", () => {
-  assert.equal(adapterCommand("claude-code"), "npx -y @agentclientprotocol/claude-agent-acp@0.100.0");
   assert.equal(adapterCommand("codex"), "npx -y @agentclientprotocol/codex-acp@2.5.0");
 });
 
@@ -123,14 +122,14 @@ test("copilot and kiro cred patterns match real stores and reject signed-out one
 test("helpers: isAgentId / agentLabel", () => {
   assert.ok(isAgentId("codex"));
   assert.ok(!isAgentId("emacs"));
-  assert.equal(agentLabel("claude-code"), "Claude Code");
+  assert.equal(agentLabel("codex"), "Codex");
   assert.equal(agentLabel(null), "Your API key");
   assert.equal(agentLabel("nope"), "Your API key");
 });
 
 test("an agent's --version output reads as its version alone", () => {
   assert.equal(agentVersion("GitHub Copilot CLI 1.0.91.\nRun 'copilot --help' for usage."), "1.0.91");
-  assert.equal(agentVersion("2.1.288 (Claude Code)\n"), "2.1.288");
+  assert.equal(agentVersion("2.1.288 (Codex)\n"), "2.1.288");
   assert.equal(agentVersion("codex-cli 0.157.1"), "0.157.1");
   assert.equal(agentVersion("1.18.33\r\n"), "1.18.33");
   assert.equal(agentVersion("hermes v2.0.0-beta.3."), "2.0.0-beta.3");

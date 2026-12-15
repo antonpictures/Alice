@@ -29,13 +29,13 @@ describe("the result marker", () => {
 describe("running an agent action", () => {
   it("reports the closed result and the install step, and keeps the log out of both", async () => {
     vi.stubGlobal("fetch", stream("$ npm install -g @secret/tool /Users/someone/x\nadded 3 packages\n\n[exit 0]\n[result ok]\n"));
-    await useAgentActions.getState().run("claude-code", "install");
+    await useAgentActions.getState().run("codex", "install");
     expect(track.mock.calls).toEqual([
-      ["agent_action_result", { agent_id: "claude-code", action: "install", result: "ok", duration_s: 0 }],
+      ["agent_action_result", { agent_id: "codex", action: "install", result: "ok", duration_s: 0 }],
       ["onboarding_step", { step: "first_agent_install_ok" }],
     ]);
     expect(JSON.stringify(track.mock.calls)).not.toMatch(/secret|someone|npm/);
-    const run = useAgentActions.getState().runs["claude-code"]!;
+    const run = useAgentActions.getState().runs["codex"]!;
     expect(run).toMatchObject({ running: false, result: "ok" });
     expect(run.log).toContain("added 3 packages");
     expect(run.log).not.toContain("[result");

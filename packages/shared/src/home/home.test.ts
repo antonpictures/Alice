@@ -115,7 +115,7 @@ function oldDataDir(dir: string) {
   put(join(dir, "connectors.json"), [
     { id: "c-gh", name: "GitHub", slug: "github", source: "manual", createdAt: "2026-01-01", enabled: true, disabledTools: [], spawnConsent: true,
       transport: { type: "stdio", command: "npx", args: ["gh"], env: { LOG: "1" }, secretEnv: { GITHUB_TOKEN: encrypt(key, "ghp_plain") } }, tools: [{ name: "t", description: "", inputSchema: {}, readOnly: true }], toolsAt: 1 },
-    { id: "c-lin", name: "GitHub", slug: "github_2", source: "claude-code", createdAt: "2026-01-02", enabled: false, disabledTools: ["x"], spawnConsent: true,
+    { id: "c-lin", name: "GitHub", slug: "github_2", source: "codex", createdAt: "2026-01-02", enabled: false, disabledTools: ["x"], spawnConsent: true,
       transport: { type: "http", url: "https://mcp.example/mcp", headers: { Authorization: encrypt(key, "Bearer plain") } },
       oauth: { latest: "https://as", issuers: { "https://as": { tokens: encrypt(key, '{"access_token":"at_plain"}') } } } },
   ]);
@@ -147,7 +147,7 @@ function expectNewLayout(home: string, key: Buffer) {
   const doc = json(P.mcp);
   expect(Object.keys(doc.mcpServers)).toEqual(["GitHub", "GitHub (2)"]);
   expect(doc.mcpServers.GitHub).toMatchObject({ command: "npx", args: ["gh"], env: { LOG: "1", GITHUB_TOKEN: "${secret:GITHUB_TOKEN}" }, openlive: { id: "c-gh", slug: "github", spawnConsent: runsFingerprint("npx", ["gh"]) } });
-  expect(doc.mcpServers["GitHub (2)"]).toMatchObject({ type: "http", url: "https://mcp.example/mcp", headers: { Authorization: "${secret:Authorization}" }, openlive: { id: "c-lin", enabled: false, source: "claude-code", disabledTools: ["x"] } });
+  expect(doc.mcpServers["GitHub (2)"]).toMatchObject({ type: "http", url: "https://mcp.example/mcp", headers: { Authorization: "${secret:Authorization}" }, openlive: { id: "c-lin", enabled: false, source: "codex", disabledTools: ["x"] } });
   const rows = readMcp(readFileSync(P.mcp, "utf8"), json(P.connectorSecrets), (v: string) => encrypt(key, v)).rows;
   expect(rows.map((r) => [r.id, r.spawnConsent])).toEqual([["c-gh", true], ["c-lin", true]]);
   const [gh, lin] = rows;

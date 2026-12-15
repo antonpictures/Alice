@@ -9,7 +9,7 @@ let dir: string;
 
 const FIXTURE = {
   chats: [
-    { id: "c1", title: "First", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z", agentId: "claude-code", cwd: "/tmp/p", agentSessionId: "s-1" },
+    { id: "c1", title: "First", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z", agentId: "codex", cwd: "/tmp/p", agentSessionId: "s-1" },
     { id: "c2", title: "Second", createdAt: "2026-01-03T00:00:00.000Z" },
   ],
   messages: [
@@ -50,7 +50,7 @@ describe("sqlite chat store + JSON migration", () => {
     const chats = q.listChats();
     expect(chats.map((c) => c.id)).toEqual(["c2", "c1"]); // updatedAt DESC: c2(01-03) > c1(01-02)
     const c1 = chats.find((c) => c.id === "c1")!;
-    expect(c1).toMatchObject({ title: "First", agentId: "claude-code", cwd: "/tmp/p", agentSessionId: "s-1", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z" });
+    expect(c1).toMatchObject({ title: "First", agentId: "codex", cwd: "/tmp/p", agentSessionId: "s-1", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z" });
 
     const msgs = q.listMessages("c1");
     expect(msgs.map((m) => m.id)).toEqual(["m1", "m2", "m3"]); // array order preserved incl. equal timestamps
@@ -104,11 +104,11 @@ describe("sqlite chat store + JSON migration", () => {
   it("setChatContext drops the old agent's session id only when the caller says the agent changed", async () => {
     const q = await freshDb();
     const chat = await q.createChat(undefined, "Repoint");
-    await q.setChatContext(chat.id, "claude-code", "/tmp/a", false);
+    await q.setChatContext(chat.id, "codex", "/tmp/a", false);
     await q.setChatAgentSession(chat.id, "sess-a");
 
-    await q.setChatContext(chat.id, "claude-code", "/tmp/b", false);
-    expect(q.listChats()[0]!).toMatchObject({ agentId: "claude-code", cwd: "/tmp/b", agentSessionId: "sess-a" });
+    await q.setChatContext(chat.id, "codex", "/tmp/b", false);
+    expect(q.listChats()[0]!).toMatchObject({ agentId: "codex", cwd: "/tmp/b", agentSessionId: "sess-a" });
 
     await q.setChatContext(chat.id, "codex", "/tmp/b", true);
     const [row] = q.listChats();

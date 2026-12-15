@@ -745,8 +745,8 @@ describe("what the header records", () => {
     const live = () => ({ provider: { id: "anthropic" }, model: "opus", apiKey: "k", effort: "high" }) as never;
     const off = cfg({ override: false, kind: "acp", agentId: "codex", agentModel: "gpt-5.6-luna" });
     expect(brainMeta(off, live, {})).toEqual({ kind: "api", id: "anthropic", model: "opus", effort: "high" });
-    expect(brainMeta(cfg({ override: false }), live, { defaultAgent: "claude-code", defaultAgentModel: "haiku" }))
-      .toEqual({ kind: "acp", id: "claude-code", model: "haiku", effort: "" });
+    expect(brainMeta(cfg({ override: false }), live, { defaultAgent: "codex", defaultAgentModel: "haiku" }))
+      .toEqual({ kind: "acp", id: "codex", model: "haiku", effort: "" });
   });
 
   it("names what Chat resolved in API mode, without borrowing the agent's fields", () => {

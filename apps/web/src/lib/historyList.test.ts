@@ -70,7 +70,7 @@ describe("flattenHistory + groupHistory", () => {
 describe("folderSessions", () => {
   it("collects each folder's deletable chats and leaves out the folderless and sqlite-backed ones", () => {
     const rows = flattenHistory([
-      { cwd: "/a", chats: [chat("x", at(27)), chat("c", at(26), { source: "external", agentId: "claude-code" }), chat("o", at(25), { source: "external", agentId: "opencode" })] },
+      { cwd: "/a", chats: [chat("x", at(27)), chat("c", at(26), { source: "external", agentId: "codex" }), chat("o", at(25), { source: "external", agentId: "opencode" })] },
       { cwd: "/b", chats: [chat("y", at(27))] },
       { cwd: "", chats: [chat("w", at(26))] },
     ]);

@@ -6,7 +6,7 @@
 // Pure serializable data: NO node imports (the browser bundles this). Node-only
 // helpers (credential probing, PATH widening, terminal launch) live in ./node.
 
-export const AGENT_IDS = ["claude-code", "codex", "cursor", "opencode", "hermes", "copilot", "kiro", "pi"] as const;
+export const AGENT_IDS = ["codex", "cursor", "opencode", "hermes", "copilot", "kiro", "pi"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
 /** How to tell — read-only, without spawning the agent — whether it's signed in. */
@@ -118,36 +118,6 @@ const CODEX_NO_TOOLS = {
 // system-prompt append, read against 0.100.0's source); codex-acp so a release
 // can't change the call under the user. Bump both deliberately.
 export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
-  "claude-code": {
-    id: "claude-code",
-    label: "Claude Code",
-    brand: { color: "#D97757" },
-    logoSrc: "/agents/claude.svg",
-    adapter: { command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.100.0"] },
-    bins: ["claude"],
-    install: { npm: "@anthropic-ai/claude-code" },
-    uninstall: { npm: "@anthropic-ai/claude-code" },
-    login: "claude auth login",
-    logout: "claude auth logout",
-    sessionsDir: "~/.claude",
-    sessionParser: "claude-jsonl",
-    externalDeletable: true,
-    credProbe: {
-      kind: "anyOf",
-      probes: [
-        { kind: "keychain", service: "Claude Code-credentials" }, // macOS
-        { kind: "file", path: "~/.claude/.credentials.json" },    // Linux/Windows
-      ],
-    },
-    acp: {
-      resumeAcrossRestart: true,
-      preamble: "systemPrompt",
-      mcp: "native", // claude reads the project's .mcp.json itself
-      terminal: true,
-      env: { CLAUDE_CODE_ENTRYPOINT: "claude-vscode" },
-    },
-    startHint: "Make sure Claude Code is installed and signed in (run `claude`).",
-  },
   "codex": {
     id: "codex",
     label: "Codex",
@@ -203,7 +173,7 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
   },
   "opencode": {
     id: "opencode",
-    label: "OpenCode",
+    label: "OpenCode Cleopatra Free",
     brand: {},
     logoSrc: "/agents/opencode.svg",
     adapter: { command: "opencode", args: ["acp"] },
@@ -325,7 +295,7 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
   },
   "kiro": {
     id: "kiro",
-    label: "Kiro",
+    label: "Kiro Carlton Free",
     brand: {},
     logoSrc: "/agents/kiro.svg",
     // Plain `kiro-cli acp` is the V2 engine (V3 is opt-in via --agent-engine=v3 and

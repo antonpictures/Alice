@@ -26,7 +26,7 @@ OpenLive can share anonymous usage data with the project: which features get use
 
 Every field is one of four things: a label from a fixed list on this page, true or false, a number with a cap, or an app version. There is no free text field, so a sentence you said or typed cannot end up in an event. The app checks each event against this list before it stores it, and drops anything that does not match.
 
-The provider or coding agent you picked goes out as a fixed id such as `anthropic` or `claude-code`. The model is never named: a session reports only its family, such as `sonnet`, from the [list below](#model-families).
+The provider or coding agent you picked goes out as a fixed id such as `anthropic` or `codex`. The model is never named: a session reports only its family, such as `sonnet`, from the [list below](#model-families).
 
 ## When sending starts
 
@@ -771,7 +771,7 @@ The Values cells link here for the long lists.
 
 ### Coding agent ids
 
-`claude-code`, `codex`, `cursor`, `opencode`, `hermes`, `copilot`, `kiro`, `pi`
+`codex`, `cursor`, `opencode`, `hermes`, `copilot`, `kiro`, `pi`
 
 ### Model families
 

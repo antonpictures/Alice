@@ -131,8 +131,8 @@ test("a new Flow follows Chat: both overrides start off", () => {
 test("the frozen v6 fixture keeps its coding agent and leaves the wait for the renderer to decide", () => {
   const cfg = parseFlowConfig(CONFIG_V6_FIXTURE);
   expect(cfg.version).toBe(FLOW_CONFIG_VERSION);
-  expect(cfg.brain).toEqual({ override: true, kind: "acp", agentId: "claude-code", agentModel: "haiku", agentEffort: "" });
-  expect(flowBrain(cfg, {})).toEqual({ kind: "acp", agentId: "claude-code", agentModel: "haiku", agentEffort: "" });
+  expect(cfg.brain).toEqual({ override: true, kind: "acp", agentId: "codex", agentModel: "haiku", agentEffort: "" });
+  expect(flowBrain(cfg, {})).toEqual({ kind: "acp", agentId: "codex", agentModel: "haiku", agentEffort: "" });
   expect(cfg.voice.turnOverride).toBeNull();
   // Undecided counts as on, so the Flow it came from keeps waiting as it did.
   expect(flowTurn(cfg)).toEqual({ threshold: 0.65, holdMs: 6000, redemptionMs: 800 });
@@ -153,7 +153,7 @@ test("the default is the API key until settings name a coding agent, and an unkn
 });
 
 test("the default round-trips through its settings, and the API key clears the agent's", () => {
-  const agent = { kind: "acp" as const, agentId: "claude-code", agentModel: "haiku", agentEffort: "low" };
+  const agent = { kind: "acp" as const, agentId: "codex", agentModel: "haiku", agentEffort: "low" };
   expect(defaultBrain(defaultBrainSettings(agent))).toEqual(agent);
   expect(defaultBrainSettings({ ...agent, kind: "api" })).toEqual({ defaultAgent: "", defaultAgentModel: "", defaultAgentEffort: "" });
 });
@@ -165,8 +165,8 @@ test("Flow follows the default until it has its own, whichever the default is", 
   // Its own API key stays the API key when the default is a coding agent.
   const ownApi = parseFlowConfig({ brain: { override: true, kind: "api" } });
   expect(flowBrain(ownApi, codex).kind).toBe("api");
-  const ownAgent = parseFlowConfig({ brain: { override: true, kind: "acp", agentId: "claude-code" } });
-  expect(flowBrain(ownAgent, {})).toMatchObject({ kind: "acp", agentId: "claude-code" });
+  const ownAgent = parseFlowConfig({ brain: { override: true, kind: "acp", agentId: "codex" } });
+  expect(flowBrain(ownAgent, {})).toMatchObject({ kind: "acp", agentId: "codex" });
 });
 
 test("a Flow that ran on the API key with a coding agent left unused in its file still does, under an unset default", () => {
@@ -291,8 +291,8 @@ test("Dictate's extras keep only well-formed words and snippets, and a bad tone 
 test("Dictate thinks with Flow's brain until it is given its own", () => {
   const flowOwn = parseFlowConfig({ brain: { override: true, kind: "acp", agentId: "codex" } });
   expect(dictateBrain(flowOwn, {})).toEqual(flowBrain(flowOwn, {}));
-  const own = parseFlowConfig({ dictate: { brain: { override: true, kind: "acp", agentId: "claude-code" } } });
-  expect(dictateBrain(own, {})).toEqual({ kind: "acp", agentId: "claude-code", agentModel: "", agentEffort: "" });
+  const own = parseFlowConfig({ dictate: { brain: { override: true, kind: "acp", agentId: "codex" } } });
+  expect(dictateBrain(own, {})).toEqual({ kind: "acp", agentId: "codex", agentModel: "", agentEffort: "" });
 });
 
 /** Runs `fn` as if on `platform`, which the parse reads for the keys it allows. */

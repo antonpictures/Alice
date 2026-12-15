@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { AgentSupervisor } from "./supervisor.ts";
 import { limits } from "../telemetry/limits.ts";
 
-const agent = (over: object) => ({ id: "claude-code" as const, start: async () => {}, seed: () => {}, runTurn: async () => {}, dispose: async () => {}, ...over });
+const agent = (over: object) => ({ id: "codex" as const, start: async () => {}, seed: () => {}, runTurn: async () => {}, dispose: async () => {}, ...over });
 const collect = () => { const events: any[] = []; return { events, emit: (e: any) => { events.push(e); } }; };
 const noAsk = async () => "deny"; // the supervisor's askPermission arg — unused in these turns
 
@@ -120,7 +120,7 @@ test("a crash is reported as recovered when the restart took, and the notice car
   const { events, emit } = collect();
   await sup.runTurn({ text: "hi", frames: [] }, emit, new AbortController().signal);
   assert.deepEqual(events.filter((e) => e.type === "error").map((e) => e.code), ["agent_crashed"]);
-  assert.deepEqual(brainErrors(sent), [{ surface: "call", brain_kind: "acp", brain_id: "claude-code", class: "agent_crashed", http_class: "none", recovered: true }]);
+  assert.deepEqual(brainErrors(sent), [{ surface: "call", brain_kind: "acp", brain_id: "codex", class: "agent_crashed", http_class: "none", recovered: true }]);
   assert.equal(restarts(sent), 1);
   assert.deepEqual(sent.filter((m) => m.scope === "call" && m.props.errors).length, 1);
 }));

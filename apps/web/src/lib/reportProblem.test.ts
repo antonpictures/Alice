@@ -21,12 +21,12 @@ describe("report a problem", () => {
 
   it("fills the environment from closed fields", () => {
     noteLastFailure("mic_failed");
-    const url = reportProblemUrl({ appVersion: "0.2.0", osName: "macOS", osMajor: "15", brainId: "claude-code" });
+    const url = reportProblemUrl({ appVersion: "0.2.0", osName: "macOS", osMajor: "15", brainId: "codex" });
     expect(url.startsWith("https://github.com/katipally/openlive/issues/new?labels=bug&body=")).toBe(true);
     expect(environment(url)).toBe([
       "- OS and version: macOS 15",
       "- OpenLive version: 0.2.0",
-      "- Model provider: claude-code",
+      "- Model provider: codex",
       "- Last failure: mic_failed",
     ].join("\n"));
   });

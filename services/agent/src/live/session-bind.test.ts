@@ -57,7 +57,7 @@ test("re-pointing a chat at another agent forgets the old agent's ACP session, r
   await bind("kept-chat", null);
   expect(getSetting("acpSession:kept-chat")).toBe("sess-a");
 
-  await setSetting("bind:moved-chat", "claude-code");
+  await setSetting("bind:moved-chat", "codex");
   await setSetting("acpSession:moved-chat", "sess-a");
   await bind("moved-chat", null);
   expect(getSetting("acpSession:moved-chat")).toBe("");

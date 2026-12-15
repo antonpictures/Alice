@@ -29,7 +29,7 @@ const PROVIDER_IDS = [
   "anthropic", "openai", "minimax", "ollama", "ollama-cloud", "groq", "openrouter", "deepseek",
   "mistral", "xai", "google", "together", "fireworks", "cerebras", "perplexity", "opencode-go", "opencode-zen", "nvidia",
 ] as const;
-const AGENT_IDS = ["claude-code", "codex", "cursor", "opencode", "hermes", "copilot", "kiro", "pi"] as const;
+const AGENT_IDS = ["codex", "cursor", "opencode", "hermes", "copilot", "kiro", "pi"] as const;
 const BRAIN_IDS = [...PROVIDER_IDS, ...AGENT_IDS] as const;
 /** The family a model belongs to, never its id or version. The first one an id contains; `other` for the rest. */
 const MODEL_FAMILIES = [

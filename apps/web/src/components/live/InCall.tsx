@@ -29,6 +29,7 @@ import { ParticipantsBar } from "./ParticipantsBar";
 import { AgentSelect } from "./AgentControls";
 import { isHosted } from "@/lib/hosted";
 import { HOST_ID } from "@/lib/characters";
+import { isPhoneBrowser } from "@/lib/phone";
 import { isTextTarget } from "@/lib/live/keyTargets";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { cn } from "@/lib/cn";
@@ -153,7 +154,7 @@ export function InCall(props: InCallProps) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const overlay = bodyW - panelW < STAGE_MIN;
+  const overlay = bodyW - panelW < STAGE_MIN && !isPhoneBrowser();
 
   // The orb takes the room its box has, up to that box's own design size (rem),
   // so a short or zoomed window shrinks it instead of letting it collide with the
@@ -196,6 +197,59 @@ export function InCall(props: InCallProps) {
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toggleMute, toggleCamera, toggleScreen, toggleBlur, toggleHistory]);
+
+  // One dock, two homes: the desktop instance lives in the stage, the phone
+  // instance under the composer. Same controls, one call.
+  const renderDock = (tour: boolean) => (
+          <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+          {/* Status pill (caption) while sharing, above the control bar
+              so toggling a screen/camera share never resizes the bar itself.
+              The face lives in the floating cluster now, not here. */}
+          {sharing && (
+            <div className="flex max-w-full items-center gap-2 rounded-full border border-hairline px-3 py-1.5 shadow-pop surface-float">
+              <Caption phase={phase} pill />
+              <HoldToSend sendNow={sendNow} compact />
+            </div>
+          )}
+
+          {/* contextual hints — above the control bar, quiet, at most two chips */}
+          <HintChips className="w-full empty:hidden" />
+
+          {/* The dock: one capsule of equal controls, glass under the glass look and
+              solid in flat. A stable width regardless of sharing. */}
+          {/* Two rows, so a full call bar never crowds: who is on the call
+              (and Add) above, the controls below. */}
+          <div data-tour={tour ? "controls" : undefined} role="toolbar" aria-label="Call controls"
+            className="flex max-w-full flex-col items-center gap-1.5 rounded-xl border border-hairline p-1.5 shadow-pop surface-float">
+            <div className="flex max-w-full items-center gap-1.5">
+              <ParticipantsBar />
+              {/* The call line is switchable mid-call on the website too: who
+                  answers this thread, not a new conversation. */}
+              {isHosted() && <AgentSelect up />}
+            </div>
+            <div className="flex max-w-full items-center gap-1.5">
+            {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
+            {textOnly && browserListenAvailable() && (
+              <IconBtn on={listening} label={listening ? "Listening\u2026 let go to send" : "Hold to talk"} onClick={() => {}}
+                onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
+                icon={listening ? MicOff : Mic} />
+            )}
+            {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}
+            {!textOnly && (<>
+            {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
+            <ControlWithMenu on={!muted} icon={muted ? MicOff : Mic} danger={muted} label={muted ? "Unmute" : "Mute"} keys="M" onClick={toggleMute}
+              devices={mics} activeId={micId} onPick={setMic} kind="Microphone" />
+            <ControlWithMenu on={cameraOn} icon={cameraOn ? Video : VideoOff} label={cameraOn ? "Turn camera off" : "Turn camera on"} keys="C" onClick={() => void toggleCamera()}
+              devices={cams} activeId={camId} onPick={setCam} kind="Camera" />
+            {BACKGROUND_BLUR_ENABLED && <IconBtn on={blurBg} label={blurBg ? "Blur background: on" : "Blur background: off"} keys="B" onClick={toggleBlur} icon={WandSparkles} />}
+            <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
+            <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
+            </>)}
+            <EndCallButton onEnd={handleEnd} />
+            </div>
+          </div>
+          </div>
+  );
 
   return (
     <div ref={root} data-covering="stage" className="fixed inset-0 z-stage flex flex-col bg-background">
@@ -240,60 +294,12 @@ export function InCall(props: InCallProps) {
             </Tooltip>
           )}
 
-          {/* Stacked in flow above the bottom edge, so whatever is shown (the sharing
-              pill, hints) takes its own height and nothing can lie over the dock. */}
-          <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
-          {/* Status pill (caption) while sharing, above the control bar
-              so toggling a screen/camera share never resizes the bar itself.
-              The face lives in the floating cluster now, not here. */}
-          {sharing && (
-            <div className="flex max-w-full items-center gap-2 rounded-full border border-hairline px-3 py-1.5 shadow-pop surface-float">
-              <Caption phase={phase} pill />
-              <HoldToSend sendNow={sendNow} compact />
-            </div>
-          )}
-
-          {/* contextual hints — above the control bar, quiet, at most two chips */}
-          <HintChips className="w-full empty:hidden" />
-
-          {/* The dock: one capsule of equal controls, glass under the glass look and
-              solid in flat. A stable width regardless of sharing. */}
-          {/* Two rows, so a full call bar never crowds: who is on the call
-              (and Add) above, the controls below. */}
-          <div data-tour="controls" role="toolbar" aria-label="Call controls"
-            className="flex max-w-full flex-col items-center gap-1.5 rounded-xl border border-hairline p-1.5 shadow-pop surface-float">
-            <div className="flex max-w-full items-center gap-1.5">
-              <ParticipantsBar />
-              {/* The call line is switchable mid-call on the website too: who
-                  answers this thread, not a new conversation. */}
-              {isHosted() && <AgentSelect up />}
-            </div>
-            <div className="flex max-w-full items-center gap-1.5">
-            {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
-            {textOnly && browserListenAvailable() && (
-              <IconBtn on={listening} label={listening ? "Listening\u2026 let go to send" : "Hold to talk"} onClick={() => {}}
-                onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
-                icon={listening ? MicOff : Mic} />
-            )}
-            {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}
-            {!textOnly && (<>
-            {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
-            <ControlWithMenu on={!muted} icon={muted ? MicOff : Mic} danger={muted} label={muted ? "Unmute" : "Mute"} keys="M" onClick={toggleMute}
-              devices={mics} activeId={micId} onPick={setMic} kind="Microphone" />
-            <ControlWithMenu on={cameraOn} icon={cameraOn ? Video : VideoOff} label={cameraOn ? "Turn camera off" : "Turn camera on"} keys="C" onClick={() => void toggleCamera()}
-              devices={cams} activeId={camId} onPick={setCam} kind="Camera" />
-            {BACKGROUND_BLUR_ENABLED && <IconBtn on={blurBg} label={blurBg ? "Blur background: on" : "Blur background: off"} keys="B" onClick={toggleBlur} icon={WandSparkles} />}
-            <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
-            <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
-            </>)}
-            <EndCallButton onEnd={handleEnd} />
-            </div>
-          </div>
-          </div>
+          <div className="[display:contents] max-sm:hidden">{renderDock(true)}</div>
         </main>
 
         {/* transcript sidebar — resizable + collapsible */}
         <TranscriptPanel open={panelOpen} chatId={chatId} width={Math.min(panelW, bodyW)} overlay={overlay} onResize={setPanelW} onClose={() => setPanelOpen(false)} onSendAside={sendAside} onNotForYou={notForYou} />
+        <div className="hidden max-sm:block shrink-0 border-t border-hairline bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">{renderDock(false)}</div>
       </div>
 
       <SpotlightTour id="call" steps={[

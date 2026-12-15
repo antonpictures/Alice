@@ -33,17 +33,17 @@ describe("a new skill", () => {
 
 describe("import picks", () => {
   const sources: SkillImportSource[] = [
-    { source: "claude-code", label: "Claude Code", path: "/h/.claude/skills", found: true, problems: [], skills: [
+    { source: "codex", label: "Codex", path: "/h/.codex/skills", found: true, problems: [], skills: [
       { name: "pdf", description: "", warnings: [] }, { name: "notes", description: "", warnings: [], duplicateOf: "your OpenLive skills" },
     ] },
     { source: "agents", label: "Shared", path: "/h/.agents/skills", found: true, problems: [], skills: [{ name: "pdf", description: "", warnings: [], duplicateOf: "Claude Code" }] },
   ];
   it("starts with everything but duplicates checked", () => {
-    expect([...initialPicks(sources)]).toEqual([pickKey("claude-code", "pdf")]);
+    expect([...initialPicks(sources)]).toEqual([pickKey("codex", "pdf")]);
   });
   it("sends one pick per name, the first listed", () => {
-    const all = new Set([pickKey("claude-code", "pdf"), pickKey("agents", "pdf"), pickKey("claude-code", "notes")]);
-    expect(pickedItems(sources, all)).toEqual([{ source: "claude-code", name: "pdf" }, { source: "claude-code", name: "notes" }]);
+    const all = new Set([pickKey("codex", "pdf"), pickKey("agents", "pdf"), pickKey("codex", "notes")]);
+    expect(pickedItems(sources, all)).toEqual([{ source: "codex", name: "pdf" }, { source: "codex", name: "notes" }]);
   });
 });
 

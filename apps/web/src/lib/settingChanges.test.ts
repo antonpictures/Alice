@@ -44,9 +44,9 @@ describe("serverChanges", () => {
   });
 
   it("reports a coding agent's model as changed, never the model, and not a reset by picking another agent", () => {
-    expect(serverChanges({ defaultAgent: "claude-code" }, { defaultAgent: "claude-code", defaultAgentModel: "claude-secret" }))
-      .toEqual([{ setting: "agent_model", value: "changed", subject: "claude-code" }]);
-    expect(serverChanges({ defaultAgent: "claude-code", defaultAgentModel: "m" }, { defaultAgent: "codex", defaultAgentModel: "" }))
+    expect(serverChanges({ defaultAgent: "codex" }, { defaultAgent: "codex", defaultAgentModel: "codex-secret" }))
+      .toEqual([{ setting: "agent_model", value: "changed", subject: "codex" }]);
+    expect(serverChanges({ defaultAgent: "cursor", defaultAgentModel: "m" }, { defaultAgent: "codex", defaultAgentModel: "" }))
       .toEqual([{ setting: "default_brain", value: "acp", subject: "codex" }]);
     expect(serverChanges({ defaultAgentModel: "m" }, { defaultAgentModel: "" })).toEqual([]);
   });
@@ -119,9 +119,9 @@ describe("flowChanges", () => {
   });
 
   it("reports a model change of Flow's or Dictate's own coding agent, and none for a default they follow", () => {
-    const own = (agentModel: string) => ({ override: true, kind: "acp" as const, agentId: "claude-code", agentModel, agentEffort: "" });
+    const own = (agentModel: string) => ({ override: true, kind: "acp" as const, agentId: "codex", agentModel, agentEffort: "" });
     const base = flow((c) => { c.brain = own("a"); c.dictate.brain = own("a"); });
-    const change = [{ setting: "agent_model", value: "changed", subject: "claude-code" }];
+    const change = [{ setting: "agent_model", value: "changed", subject: "codex" }];
     expect(flowChanges(base, flow((c) => { c.brain = own("b"); c.dictate.brain = own("a"); }))).toEqual(change);
     expect(flowChanges(base, flow((c) => { c.brain = own("a"); c.dictate.brain = own("b"); }))).toEqual(change);
     expect(flowChanges(DEFAULT_FLOW_CONFIG, flow((c) => { c.brain.agentModel = "b"; c.dictate.brain.agentModel = "b"; }))).toEqual([]);
@@ -325,13 +325,13 @@ describe("the reporter", () => {
 
 describe("savedDefaultModel", () => {
   it("is the default agent's saved model, and nobody else's", () => {
-    seedServerSettings({ defaultAgent: "claude", defaultAgentModel: "haiku" });
-    expect(savedDefaultModel("claude")).toBe("haiku");
-    expect(savedDefaultModel("codex")).toBeUndefined();
+    seedServerSettings({ defaultAgent: "codex", defaultAgentModel: "haiku" });
+    expect(savedDefaultModel("codex")).toBe("haiku");
+    expect(savedDefaultModel("cursor")).toBeUndefined();
   });
 
   it("is nothing when no model is saved", () => {
-    seedServerSettings({ defaultAgent: "claude", defaultAgentModel: "" });
-    expect(savedDefaultModel("claude")).toBeUndefined();
+    seedServerSettings({ defaultAgent: "codex", defaultAgentModel: "" });
+    expect(savedDefaultModel("codex")).toBeUndefined();
   });
 });

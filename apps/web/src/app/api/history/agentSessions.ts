@@ -246,7 +246,7 @@ export function deleteExternalSession(agentId: string, id: string): boolean {
     const dir = join(homedir(), ".cursor", "acp-sessions", id);
     return existsSync(dir) && rm(dir);
   }
-  if (agentId === "claude-code") {
+  if (agentId === "codex") {
     const root = join(homedir(), ".claude", "projects");
     for (const proj of safeReaddir(root)) {
       const f = join(root, proj, `${id}.jsonl`);

@@ -29,14 +29,14 @@ describe("folding a Flow record", () => {
     agg.fact("agent_flow", { brain_kind: "acp", brain_id: "codex", turns: 1, tool_calls: 2, t_see: 1, ttft_ms: 400, turn_ms: 2100 });
     agg.fact("flow_owner", { opened_by: "gesture", stops: 1, ready: "ok", ready_ms: 240 });
     await tick(30_000);
-    agg.fact("agent_flow", { turns: 2, tool_calls: 1, t_insert: 1, brain_id: "claude-code", ttft_ms: 600, turn_ms: 1900 });
+    agg.fact("agent_flow", { turns: 2, tool_calls: 1, t_insert: 1, brain_id: "codex", ttft_ms: 600, turn_ms: 1900 });
     agg.closeFlow("orb_button");
     expect(emitted).toHaveLength(0);
     await tick(GRACE_MS);
     expect(emitted).toHaveLength(1);
     expect(emitted[0]!.name).toBe("flow_session");
     expect(last()).toEqual({
-      brain_kind: "acp", brain_id: "claude-code", turns: 3, tool_calls: 3, t_see: 1, t_insert: 1, acted: true,
+      brain_kind: "acp", brain_id: "codex", turns: 3, tool_calls: 3, t_see: 1, t_insert: 1, acted: true,
       opened_by: "gesture", stops: 1, ready: "ok", ready_ms: 240,
       ttft_ms_p50: 400, ttft_ms_p95: 600, turn_ms_p50: 1900,
       duration_s: 30, ended_by: "orb_button",

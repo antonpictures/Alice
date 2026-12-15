@@ -4,7 +4,7 @@
 export const CONFIG_V6_FIXTURE: unknown = Object.freeze({
   version: 6,
   insertion: { method: "paste", modifierHoldMs: 100, clipboardQuietMs: 200, clipboardTimeoutMs: 8000 },
-  brain: { kind: "acp", agentId: "claude-code", agentModel: "haiku", agentEffort: "" },
+  brain: { kind: "acp", agentId: "codex", agentModel: "haiku", agentEffort: "" },
   voice: {
     speakReplies: true,
     autoQuiet: { meetingApps: true, micContention: true, systemDnd: true, apps: [] },

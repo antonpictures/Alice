@@ -53,7 +53,7 @@ describe("facts", () => {
   });
 
   it("accept the per-turn and per-event props the sessions send", () => {
-    const flow = { brain_kind: "acp", brain_id: "claude-code", turns: 1, quiet_turns: 1, steered: 1, consent: true, agent_start_ms: 0, ttft_ms: 420, turn_ms: 3100, agent_tools: 3, agent_tools_failed: 1, agent_restarts: 1 };
+    const flow = { brain_kind: "acp", brain_id: "codex", turns: 1, quiet_turns: 1, steered: 1, consent: true, agent_start_ms: 0, ttft_ms: 420, turn_ms: 3100, agent_tools: 3, agent_tools_failed: 1, agent_restarts: 1 };
     const call = { brain_kind: "api", brain_id: "ollama-cloud", turns: 1, lang: "ko", agent_start_ms: 1830, ttft_ms: 120, turn_ms: 900, interrupted: 1, camera_used: true, screen_used: true, elicitations: 1, resumed: "fell_back", errors: 1, agent_tools: 2 };
     (process as unknown as { parentPort: { postMessage(m: unknown): void } }).parentPort.postMessage({ openlive: "telemetry", v: 1, kind: "fact", scope: "flow", props: flow });
     (process as unknown as { parentPort: { postMessage(m: unknown): void } }).parentPort.postMessage({ openlive: "telemetry", v: 1, kind: "fact", scope: "call", props: call });
