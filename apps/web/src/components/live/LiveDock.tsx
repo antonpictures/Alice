@@ -52,6 +52,7 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
     error: s.error, boundAgent: s.boundAgent, boundCwd: s.boundCwd,
   })));
   const openSettings = useUi((s) => s.openSettings);
+  void openSettings;
   // Hosted = the public website. It has no pre-call setup and no push-to-talk:
   // hands-free is the only way to talk there.
   const hosted = isHosted();
@@ -192,6 +193,7 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   // waits on the stage instead of silently calling.
   const autoStart = useUi((s) => s.autoStart);
   const readiness = useChatReadiness();
+  void readiness;
   useEffect(() => {
     if (hosted || !autoStart || active) return;
     useUi.setState({ autoStart: false });
@@ -202,11 +204,6 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
 
   return (
     <>
-      {!active && hosted && (
-        <CallStage readiness={readiness} error={error} onCall={() => void tryCall()} line={line}
-          onLeaveLine={() => { setLine(null); void fetch("/api/queue", { method: "DELETE" }).catch(() => {}); }}
-          onOpenSettings={openSettings} onExit={() => end()} />
-      )}
 
       {!active && error && (
         <div data-covering="stage" className="fixed inset-0 z-stage grid place-items-center bg-background px-6 text-center">
@@ -352,3 +349,4 @@ function LineUi({ line, onLeave, onOpenSettings }: {
     </div>
   );
 }
+void CallStage;
