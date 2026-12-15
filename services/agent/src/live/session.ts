@@ -1062,8 +1062,8 @@ export class LiveSession {
   private async speakAllowanceNote(emit: Emit): Promise<void> {
     const anon = this.identity.kind === "anon";
     const said = anon
-      ? "That's the day's free sample — sign in with Google and you get 200 turns a day, connect your own model key in Settings for unlimited, or come back tomorrow and we'll pick up where we left off."
-      : "That's the day's 200 turns on the house — connect your own model key in Settings for unlimited, or come back tomorrow and we'll pick up where we left off.";
+      ? "That's the day's free sample — sign in with Google and you get 200 turns a day, connect your own model key in Settings for unlimited, download me to run on your own machine, or come back tomorrow and we'll pick up where we left off."
+      : "That's the day's 200 turns on the house — connect your own model key in Settings for unlimited, download me to run on your own machine, or come back tomorrow and we'll pick up where we left off.";
     await emit({ type: "text_delta", text: said });
   }
 

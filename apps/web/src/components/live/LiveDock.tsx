@@ -19,6 +19,7 @@ import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
 import { keyName } from "@/lib/dictate/hotkey";
 import { desktopPlatform } from "@/lib/platform";
 import { isHosted } from "@/lib/hosted";
+import { downloadUrl } from "@/lib/download";
 import { useUi } from "@/lib/uiStore";
 import { api } from "@/lib/api";
 import { chatStore } from "@/lib/chatStore";
@@ -345,7 +346,8 @@ function LineUi({ line, onLeave, onOpenSettings }: {
       </div>
       <div className="flex w-full flex-col gap-2">
         <Button variant="secondary" onClick={onOpenSettings}>Connect your own model key — skip the line</Button>
-        <p className="text-caption text-faint">Your key, your bill, your calls — Settings → Models. Or run it yourself: the desktop app runs the whole paper on your own machine (downloads coming).</p>
+        <Button variant="ghost" onClick={() => window.open(downloadUrl(), "_blank", "noopener")}>Or run it yourself — get the app</Button>
+        <p className="text-caption text-faint">Your key, your bill, your calls — Settings → Models. The desktop app runs the whole paper on your own machine, and you keep the parts you build.</p>
       </div>
       <button type="button" onClick={onLeave} className="text-label text-faint underline-offset-4 hover:underline">
         Leave the line
