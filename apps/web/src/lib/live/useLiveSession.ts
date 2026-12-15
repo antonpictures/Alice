@@ -14,6 +14,7 @@ import { deviceOptions } from "./devices";
 import { VoiceEngine, type EnginePhase } from "./voiceEngine";
 import { loadPipelineConfig } from "./pipelineConfig";
 import { resolveSpeakerVoice } from "./voiceEngine";
+import { familyInfo } from "./pipelineConfig";
 import { placeTurn } from "./turnRoute";
 import { browserVoiceAvailable, speakBrowserReply, stopBrowserVoice } from "./browserVoice";
 import { labelJudgment } from "./addressee";
@@ -377,7 +378,23 @@ export function useLiveSession(chatId: string) {
         // the card names one (a guest's clone plays whatever the user's engine
         // is), a stock id only the user's engine family lists, else the user's
         // own configured voice instead of breaking audio.
-        engine.current?.setReplyVoice(resolveSpeakerVoice(voice, speakerEngine));
+        // A clone profile only speaks where the clone engine runs (the
+        // desktop app). On the website it is not speakable, so a male card
+        // speaks in a stock male voice and a female card in a stock female one
+        // instead of going silent — never the visitor's own voice for a guest.
+        const card = useLiveStore.getState().cast.find((c) => c.id === id);
+        let v = voice, e = speakerEngine;
+        if (e === "clone" && voice) {
+          const { tts } = loadPipelineConfig();
+          const fam = familyInfo("tts", tts.family);
+          if (!fam?.voices?.some((x: { id: string }) => x.id === voice)) {
+            const male = /\bmale\b/i.test(card?.voice ?? "") && !/\bfemale\b/i.test(card?.voice ?? "");
+            const stock = male ? ["am_michael", "am_eric", "am_liam", "bm_george", "bm_lewis"] : ["af_bella", "af_sarah", "bf_emma", "bf_isabella", "af_heart"];
+            const pick = stock.find((x: string) => fam?.voices?.some((y: { id: string }) => y.id === x));
+            if (pick) { v = pick; e = undefined; } else { v = undefined; e = undefined; }
+          }
+        }
+        engine.current?.setReplyVoice(resolveSpeakerVoice(v, e));
       },
       // The server brought someone onto the call (her tool): take the roster
       // as authoritative, keeping the speaker only if they are still on it.
