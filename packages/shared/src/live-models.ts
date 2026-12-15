@@ -24,7 +24,11 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
     { model: "MiniMax-M3", label: "M3", note: "1M context, multimodal", vision: true },
   ],
   "opencode-go": [
-    { model: "iceman-contributor-free", label: "OpenCode Cleopatra Free", note: "free limited-time contributor model, text only", vision: false, default: true },
+    { model: "iceman-contributor-free", label: "OpenCode Cleopatra Free", note: "free and unlimited on Go, text only", vision: false, default: true },
+  ],
+  "opencode-zen": [
+    { model: "iceman-free", label: "OpenCode Cleopatra Free", note: "Zen's free stealth model, text only", vision: false, default: true },
+    { model: "deepseek-v4.1-flash-free", label: "DeepSeek V4.1 Flash Free", note: "free on Zen, fast", vision: false },
   ],
 };
 

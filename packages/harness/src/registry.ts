@@ -149,14 +149,26 @@ export const BUILTIN_PROVIDERS: BuiltinProvider[] = [
   {
     // OpenCode Go: subscription coding models over one OpenAI-compatible
     // inference endpoint. A character may name it as its own brain (OpenCode
-    // on Iceman Contributor Free). The Go API asks clients to identify
-    // themselves and to send a stable per-conversation session id.
+    // on Iceman Contributor Free — free and unlimited on Go). The Go API asks
+    // clients to identify themselves and to send a stable conversation id.
     id: "opencode-go",
     name: "OpenCode Go",
     protocol: "openai-chat",
     baseURL: "https://opencode.ai/inference/go/openai/v1",
-    envKeys: ["OPENCODE_API_KEY", "OPENCODE_GO_API_KEY"],
+    envKeys: ["OPENCODE_GO_API_KEY"],
     catalogId: "opencode-go",
+    quirks: { userAgent: "imperial-daily/1.0", sessionHeader: true },
+  },
+  {
+    // OpenCode Console (Zen): pay-as-you-go and the team's free models, the
+    // endpoint the console itself tells you to use from any OpenAI-compatible
+    // app. Its own key; a Go key is a different entitlement.
+    id: "opencode-zen",
+    name: "OpenCode Zen",
+    protocol: "openai-chat",
+    baseURL: "https://opencode.ai/inference/openai/v1",
+    envKeys: ["OPENCODE_API_KEY"],
+    catalogId: "opencode",
     quirks: { userAgent: "imperial-daily/1.0", sessionHeader: true },
   },
 ]
@@ -196,6 +208,9 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   cerebras: ["gemma-4-31b", "zai-glm-4.7", "gpt-oss-120b"],
   perplexity: ["sonar", "sonar-pro", "sonar-reasoning"],
   "opencode-go": ["iceman-contributor-free"],
+  // Zen's free chat models (they need the OpenCode console key; the ids are
+  // theirs — the app shows our own name for the character's model).
+  "opencode-zen": ["iceman-free", "deepseek-v4.1-flash-free", "glm-5.3-flash"],
 }
 
 /** Where a local Ollama listens unless the `ollamaBaseUrl` setting says otherwise. */
