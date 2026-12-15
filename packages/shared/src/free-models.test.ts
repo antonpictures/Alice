@@ -1,0 +1,32 @@
+// Free-only lanes: OpenCode Go and Zen cost nothing on their free rows and real
+// money on the rest, so the app offers only the free ones and refuses a paid
+// model before a request is made. These tests hold that line.
+import { expect, test } from "vitest";
+import { FREE_MODELS, freeModelsFor, isFreeModel, modelLabel } from "@companion/shared";
+
+test("only the free Go rows are allowed, and each has a name of ours", () => {
+  expect(freeModelsFor("opencode-go")).toEqual([
+    "iceman-contributor-free", "beam-contributor", "muse-ember-1.1-free", "subq-savant-1.4-free",
+  ]);
+  for (const id of FREE_MODELS["opencode-go"]!) expect(modelLabel(id, id)).not.toBe(id);
+  expect(isFreeModel("opencode-go", "iceman-contributor-free")).toBe(true);
+  // Paid rows are refused by id, whatever the allowance or balance says.
+  for (const paid of ["kimi-k3", "claude-haiku-5-5", "gpt-6-luna", "deepseek-v4.1-flash-1214", "hy4-flash"]) {
+    expect(isFreeModel("opencode-go", paid), paid).toBe(false);
+  }
+});
+
+test("Zen's free list is its own, and every name is ours", () => {
+  const zen = freeModelsFor("opencode-zen")!;
+  expect(zen).toContain("iceman-free");
+  expect(zen).not.toContain("gemini-4-argon");
+  expect(isFreeModel("opencode-zen", "deepseek-v4.1-flash-free")).toBe(true);
+  expect(isFreeModel("opencode-zen", "deepseek-v4.1-flash")).toBe(false);
+});
+
+test("every other provider is unrestricted, so nothing else changed", () => {
+  expect(freeModelsFor("anthropic")).toBeNull();
+  expect(isFreeModel("anthropic", "claude-opus-5-5")).toBe(true);
+  expect(isFreeModel("ollama", "qwen3.5:0.8b")).toBe(true);
+  expect(modelLabel("qwen3.5:0.8b", "Qwen 3.5")).toBe("Qwen 3.5");
+});

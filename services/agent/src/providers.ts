@@ -99,6 +99,8 @@ export function resolveLiveFor(providerId: string, model: string): ResolvedLive 
 
 /** Whether a resolved brain can actually take a turn: a model is named, and
  *  it is keyless or a key is at hand. */
+/** Whether a resolved brain can actually take a turn: a model is named, and
+ *  it is keyless or a key is at hand. */
 export function liveReady(live: ResolvedLive | null): boolean {
   return !!live?.model && (!!live.apiKey || !!live.provider.keyless);
 }

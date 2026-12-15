@@ -9,6 +9,7 @@ import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
 import { hostedBrainFor, hostedBrains, liveReady, liveReasoning, resolveLive, resolveLiveFor, type ResolvedLive } from "../providers.js";
+import { paidModelRefusal } from "./freeLane.js";
 import { prepareToolImages, readPictures, takesImages } from "../tool-images.js";
 import { busLatest, busPublish, senseBlock } from "../bus.js";
 import { trimImages } from "../flow/retention.js";
@@ -763,6 +764,10 @@ export class LiveTurnRunner {
     }
     if (!model) { await emit({ type: "error", message: "No model selected. Open Settings and pick a provider + model.", code: "no_model" }); finish(); return; }
     if (!apiKey && !provider.keyless) { await emit({ type: "error", message: `No API key for ${provider.name}. Add one in Settings.`, code: "no_key" }); finish(); return; }
+    // Free-only providers never spend: a paid model saved by an older build is
+    // refused here, before a request can cost anything.
+    const paid = paidModelRefusal(live);
+    if (paid) { await emit({ type: "error", message: paid, code: "no_model" }); finish(); return; }
     // A webcam/screen mix-up the owner calls out is corrected for the rest of
     // the call, not just this turn: her own earlier wrong description stays
     // in the history and would otherwise be re-read as fact. The memo's

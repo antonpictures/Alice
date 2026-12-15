@@ -37,6 +37,48 @@ export function liveRecsFor(providerId: string): LiveModelRec[] {
   return LIVE_MODEL_RECS[providerId] ?? [];
 }
 
+/** The only OpenCode models this app may spend on: the ones that cost nothing.
+ *  Go's four free contributor rows are unlimited; Zen's free rows are its own
+ *  list. Anything else is refused before a request is made, so a topped-up
+ *  balance or a generous allowance can never be spent by accident. */
+export const FREE_MODELS: Record<string, readonly string[]> = {
+  "opencode-go": ["iceman-contributor-free", "beam-contributor", "muse-ember-1.1-free", "subq-savant-1.4-free"],
+  "opencode-zen": [
+    "iceman-free", "big-pickle", "tidepool-alpha-free", "flint-v1.1-free", "hy4-flash-free",
+    "mimo-v2.6-flash-free", "nemotron-3.5-lightning-free", "nemotron-3.5-super-vl-free",
+    "muse-ember-1.1-free", "subq-savant-1.4-free", "deepseek-v4.1-flash-free", "jev-1.13-free",
+  ],
+};
+
+/** The name our app shows for a model where the vendor's own name is not the
+ *  one we use: OpenCode's stealth models are "OpenCode Cleopatra Free" to the
+ *  people who talk to them. Everything else keeps the provider's name. */
+export const MODEL_LABELS: Record<string, string> = {
+  "iceman-contributor-free": "OpenCode Cleopatra Free",
+  "iceman-free": "OpenCode Cleopatra Free",
+  "beam-contributor": "OpenCode Beam Free",
+  "muse-ember-1.1-free": "OpenCode Muse Free",
+  "subq-savant-1.4-free": "OpenCode Savant Free",
+  "deepseek-v4.1-flash-free": "OpenCode DeepSeek Free",
+};
+
+/** The free model list for a provider, or null when it has no free-only rule. */
+export function freeModelsFor(providerId: string): readonly string[] | null {
+  return FREE_MODELS[providerId] ?? null;
+}
+
+/** Whether a model may be used here: true for every provider without a free
+ *  list, and for a listed free model on one that has it. */
+export function isFreeModel(providerId: string, model: string): boolean {
+  const list = FREE_MODELS[providerId];
+  return !list || list.includes(model);
+}
+
+/** The name to show for a model id, in our words when we have one. */
+export function modelLabel(model: string, fallback: string): string {
+  return MODEL_LABELS[model] ?? fallback;
+}
+
 /** Best-effort hint of whether a model takes image input — used only for the
  *  picker's vision badge. NOT a gate: frames are attached regardless and the
  *  provider surfaces a real error if it genuinely can't take them (never faked).

@@ -29,8 +29,8 @@ describe("resolveLive", () => {
   });
 
   it("resolves a character's own brain by provider + model, key and all", () => {
-    const saved = process.env.OPENCODE_API_KEY;
-    process.env.OPENCODE_API_KEY = "test-go-key";
+    const saved = process.env.OPENCODE_GO_API_KEY;
+    process.env.OPENCODE_GO_API_KEY = "test-go-key";
     try {
       const live = resolveLiveFor("opencode-go", "iceman-contributor-free");
       expect(live?.provider.id).toBe("opencode-go");
@@ -38,10 +38,10 @@ describe("resolveLive", () => {
       expect(live?.model).toBe("iceman-contributor-free");
       expect(live?.apiKey).toBe("test-go-key");
       expect(liveReady(live)).toBe(true);
-      delete process.env.OPENCODE_API_KEY;
+      delete process.env.OPENCODE_GO_API_KEY;
       expect(liveReady(resolveLiveFor("opencode-go", "iceman-contributor-free"))).toBe(false);
     } finally {
-      if (saved === undefined) delete process.env.OPENCODE_API_KEY; else process.env.OPENCODE_API_KEY = saved;
+      if (saved === undefined) delete process.env.OPENCODE_GO_API_KEY; else process.env.OPENCODE_API_KEY = saved;
     }
     // Unknown provider or no model named: no brain, never a guess.
     expect(resolveLiveFor("no-such-provider", "m")).toBeNull();
