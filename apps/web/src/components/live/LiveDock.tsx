@@ -175,14 +175,15 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
     return () => { clearInterval(t); void fetch("/api/queue", { method: "DELETE" }).catch(() => {}); };
   }, [line, active, start]);
 
-  // Hosted: New Call is the click, so the call starts itself. The first time,
-  // start() loads the voice models with progress; after that it is instant.
+  // One screen: opening the stage IS the call — no lobby, no Ready-to-call wait
+  // on any profile. The first time, start() loads the voice models with
+  // progress; after that it is instant.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!hosted || active || autoStarted.current) return;
+    if (active || autoStarted.current) return;
     autoStarted.current = true;
     void tryCall();
-  }, [hosted, active, tryCall]);
+  }, [active, tryCall]);
 
   // Dialed (the phone home, History, the tray): start at once, always. Anything
   // the call still needs — a key, a download, a sign-in, a refused mic — is named
@@ -201,17 +202,13 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
 
   return (
     <>
-      {!active && !hosted && (
-        <CallStage readiness={readiness} error={error} onCall={() => void start()}
-          onOpenSettings={openSettings} onExit={() => end()} />
-      )}
       {!active && hosted && (
         <CallStage readiness={readiness} error={error} onCall={() => void tryCall()} line={line}
           onLeaveLine={() => { setLine(null); void fetch("/api/queue", { method: "DELETE" }).catch(() => {}); }}
           onOpenSettings={openSettings} onExit={() => end()} />
       )}
 
-      {!active && hosted && error && (
+      {!active && error && (
         <div data-covering="stage" className="fixed inset-0 z-stage grid place-items-center bg-background px-6 text-center">
           <div className="flex max-w-sm flex-col items-center gap-4">
             <p role="alert" className="text-body leading-relaxed text-muted-strong">{error}</p>
