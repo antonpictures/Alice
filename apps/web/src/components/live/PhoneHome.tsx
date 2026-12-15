@@ -20,6 +20,7 @@ import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { AgentSelect } from "./AgentControls";
 import { CallRow } from "./CallRow";
 import { DeviceSelect } from "./LiveStage";
+import { isPhoneBrowser } from "@/lib/phone";
 import { Button, Input, Segmented, Tooltip, groupLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -126,7 +127,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
 
           {/* The one thing a call still needs, said here rather than on a screen of
               its own. Pressing it fixes it; hovering says why it is needed. */}
-          {!readiness.loading && readiness.gap ? (
+          {!readiness.loading && readiness.gap && !(isPhoneBrowser() && readiness.gap === "models") ? (
             <Tooltip label={readiness.tip} className="min-w-0 flex-1">
               <button type="button" data-tour="chat-status" onClick={readiness.fix}
                 className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-left text-label text-arc-text transition hover:bg-arc-soft">
@@ -135,7 +136,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
               </button>
             </Tooltip>
           ) : (
-            !readiness.loading && <span data-tour="chat-status" className="ml-auto pr-1 text-caption text-faint">Ready to call</span>
+            !readiness.loading && (!isPhoneBrowser() || readiness.gap !== "models") && <span data-tour="chat-status" className="ml-auto pr-1 text-caption text-faint">Ready to call</span>
           )}
         </div>
 

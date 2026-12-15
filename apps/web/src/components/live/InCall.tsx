@@ -7,7 +7,7 @@ import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
 import { browserVoiceAvailable, primeBrowserVoice, stopBrowserVoice } from "@/lib/live/browserVoice";
-import { browserListenAvailable, listenOnce } from "@/lib/live/browserListen";
+import { browserListenAvailable, holdToTalk } from "@/lib/live/browserListen";
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { captionWindow } from "@/lib/live/voiceText";
 import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/lib/live/models";
@@ -105,23 +105,37 @@ export function InCall(props: InCallProps) {
   };
 
   // Transcript sidebar: resizable width + open/closed, both remembered.
-  // Listening in a text call, through the browser's own recognizer: the words
-  // you say go into the thread exactly as if typed.
+  // Push-to-talk in a light call, through the browser's own recognizer: hold
+  // the mic, speak, release and the words go into the thread as a message.
+  // Phones and browsers that cannot run the neural voice get this; a full voice
+  // call keeps its real mute control instead.
   const [listening, setListening] = useState(false);
-  const stopListen = useRef<(() => void) | null>(null);
-  const toggleListen = () => {
-    if (listening) { stopListen.current?.(); stopListen.current = null; setListening(false); return; }
-    // This tap is the gesture: unlock the OS voice now, so her reply to the
-    // recognized words can be spoken later (iOS drops speech no tap asked for).
+  const hold = useRef<{ finish: () => void; abort: () => void } | null>(null);
+  const heardFinal = useRef(false);
+  const sendHeard = (t: string) => {
+    const text = t.trim();
+    if (!text) return;
+    const st = useLiveStore.getState();
+    st.set({ typedQueue: [...st.typedQueue, { id: crypto.randomUUID(), text, images: [] }] });
+  };
+  const holdStart = () => {
+    if (listening) return;
+    // This press is the gesture: unlock the OS voice so the reply can be spoken.
     primeBrowserVoice();
-    const stop = listenOnce((t, final) => {
+    heardFinal.current = false;
+    const h = holdToTalk((t, final) => {
       if (!t) return;
-      if (!final) return;
-      const st = useLiveStore.getState();
-      st.set({ typedQueue: [...st.typedQueue, { id: crypto.randomUUID(), text: t, images: [] }] });
-      stopListen.current?.(); stopListen.current = null; setListening(false);
+      if (final) { heardFinal.current = true; sendHeard(t); }
     });
-    if (stop) { stopListen.current = stop; setListening(true); }
+    if (!h) return;
+    hold.current = h;
+    setListening(true);
+  };
+  const holdEnd = () => {
+    if (!listening) return;
+    hold.current?.finish(); // lets the recognizer settle its final words
+    hold.current = null;
+    setListening(false);
   };
   const panelOpen = useUi((s) => s.transcriptOpen);
   const setPanelOpen = (v: boolean | ((open: boolean) => boolean)) =>
@@ -256,7 +270,11 @@ export function InCall(props: InCallProps) {
             </div>
             <div className="flex max-w-full items-center gap-1.5">
             {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}
-            {textOnly && browserListenAvailable() && <IconBtn on={listening} label={listening ? "Listening\u2026 tap to stop" : "Talk: tap and speak"} onClick={toggleListen} icon={listening ? MicOff : Mic} />}
+            {textOnly && browserListenAvailable() && (
+              <IconBtn on={listening} label={listening ? "Listening\u2026 let go to send" : "Hold to talk"} onClick={() => {}}
+                onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
+                icon={listening ? MicOff : Mic} />
+            )}
             {textOnly && browserVoiceAvailable() && <IconBtn on={browserVoice} label={browserVoice ? "Browser voice: on" : "Browser voice: off"} onClick={() => { useLiveStore.getState().set({ browserVoice: !browserVoice }); if (browserVoice) stopBrowserVoice(); }} icon={browserVoice ? Volume2 : VolumeX} />}
             {!textOnly && (<>
             {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
@@ -384,10 +402,15 @@ function HoldToTalk({ down, up }: { down: () => void; up: () => void }) {
   );
 }
 
-function IconBtn({ on, label, keys, onClick, icon: Icon, danger }: { on: boolean; label: string; keys?: string; onClick: () => void; icon: typeof Mic; danger?: boolean }) {
+function IconBtn({ on, label, keys, onClick, icon: Icon, danger, onPointerDown, onPointerUp, onPointerLeave, onPointerCancel }: {
+  on: boolean; label: string; keys?: string; onClick: () => void; icon: typeof Mic; danger?: boolean;
+  onPointerDown?: () => void; onPointerUp?: () => void; onPointerLeave?: () => void; onPointerCancel?: () => void;
+}) {
   return (
     <Tooltip label={label} keys={keys}>
       <Button variant="ghost" icon size="lg" onClick={onClick} aria-label={label} aria-pressed={on}
+        {...(onPointerDown && { onPointerDown })} {...(onPointerUp && { onPointerUp })}
+        {...(onPointerLeave && { onPointerLeave })} {...(onPointerCancel && { onPointerCancel })}
         className={cn(danger ? "bg-destructive/10 text-danger enabled:hover:text-danger" : on && "bg-foreground/10 text-foreground")}>
         <Swap id={Icon.displayName ?? String(on)}><Icon /></Swap>
       </Button>

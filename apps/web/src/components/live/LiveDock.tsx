@@ -20,7 +20,7 @@ import { keyName } from "@/lib/dictate/hotkey";
 import { desktopPlatform } from "@/lib/platform";
 import { isHosted } from "@/lib/hosted";
 import { downloadUrl } from "@/lib/download";
-import { browserVoiceAvailable } from "@/lib/live/browserVoice";
+import { isPhoneBrowser } from "@/lib/phone";
 import { useUi } from "@/lib/uiStore";
 import { api } from "@/lib/api";
 import { chatStore } from "@/lib/chatStore";
@@ -150,11 +150,10 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   // always dial straight through.
   const [line, setLine] = useState<{ position: number; turnsLeft: number | null } | null>(null);
   const tryCall = useCallback(async () => {
-    // iPhone Safari cannot run the on-device voice stack reliably (its wasm
-    // worker dies after the 296 MB download). Give it the instant path instead:
-    // the same conversation, typed, with the OS voice speaking her replies.
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    if (ios && browserVoiceAvailable()) { startTextOnly(); return; }
+    // A phone browser gets the light call: the on-device voice stack cannot
+    // start reliably there (Safari's wasm worker dies after the 296 MB
+    // download). Same conversation, typed, OS voice speaking, push-to-talk in.
+    if (isPhoneBrowser()) { startTextOnly(); return; }
     if (!hosted) { start(); return; }
     try {
       const q = await fetch("/api/queue", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
