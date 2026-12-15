@@ -93,15 +93,6 @@ export default function Home() {
     });
   }, []);
 
-  // The website opens straight into the call: no home, no Call button, no
-  // recents list — one screen, the conversation with Alice.
-  useEffect(() => {
-    if (!isHosted()) return;
-    const ui = useUi.getState();
-    ui.setLiveOpen(true);
-    ui.setAutoStart(true);
-  }, []);
-
   // The tray turns Dictate on and off with this window out of the loop; main says so here.
   const qc = useQueryClient();
   useEffect(() => flowBridge()?.onSettingsChanged?.(() => void qc.invalidateQueries({ queryKey: ["flow-config"] })), [qc]);

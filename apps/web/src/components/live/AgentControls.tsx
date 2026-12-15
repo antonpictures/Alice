@@ -81,7 +81,9 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
   const { agents, missing, loaded } = useTalkTo(boundAgent, mounted);
   const choice = useApiModeChoice();
   const hosted = isHosted();
-  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? "In use: Alice of SIFTA Free" : API_KEY;
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled: mounted });
+  const freeName = (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
+  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? freeName : API_KEY;
   const pick = (id: AgentId | null) => { if (activeChatId) setConversationBind(activeChatId, id); requestClose(); };
 
   return (
@@ -98,8 +100,8 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
         <div ref={menuRef} role="menu" aria-label="Who answers" className={cn("openlive-scroll absolute left-0 z-overlay max-h-[min(24rem,60vh)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto text-left", up ? "bottom-full mb-1.5" : "mt-1.5", menuPanel)}>
           <div role="group" aria-label={API_KEY}>
             <p aria-hidden className={cn("px-2.5 pb-1 pt-1.5", groupLabel)}>{API_KEY}</p>
-            <Item checked={!boundAgent} onClick={() => pick(null)} icon={<OpenLiveOrb size={16} />} name={choice.loading ? "\u2026" : choice.providerName}
-              detail={choice.loading ? undefined : choice.usable ? `Ready \u00b7 ${choice.model}` : "No key yet"} />
+            <Item checked={!boundAgent} onClick={() => pick(null)} icon={<OpenLiveOrb size={16} />} name={choice.loading ? "\u2026" : hosted ? freeName : choice.providerName}
+              detail={hosted ? "Free \u00b7 provided by us" : choice.loading ? undefined : choice.usable ? `Ready \u00b7 ${choice.model}` : "No key yet"} />
             {/* Every provider with a key, right here: switching inference mid-call
                 is one tap, not a trip to Settings. The ordered list puts the ones
                 that can run first so nothing has to be scrolled past. */}

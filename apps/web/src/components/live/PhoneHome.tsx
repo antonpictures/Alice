@@ -6,7 +6,6 @@ import { MessagesSquare, Mic, PanelLeft, Phone, Search, Settings2, Video } from 
 import type { HistoryChat } from "@companion/shared";
 import { api } from "@/lib/api";
 import { SETTINGS_KEYS } from "@/lib/platform";
-import { isHosted } from "@/lib/hosted";
 import { useUi } from "@/lib/uiStore";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useDevices } from "@/lib/live/devices";
@@ -149,11 +148,12 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
           <div className="min-w-0 flex-[1_1_8rem]">
             <DeviceSelect icon={Video} opts={cams} value={camId ?? ""} onChange={(id) => useLiveStore.setState({ camId: id })} />
           </div>
-          {!isHosted() && (
-            <span className="flex shrink-0 items-center" data-tour="talk-to">
-              <AgentSelect up pending={defaultPending} />
-            </span>
-          )}
+          {/* The call-line picker: who answers this call — Alice of SIFTA Free,
+              or a coding-agent line (Hermes, OpenCode, Codex, Cursor…). On the
+              website too: a visitor picks their line; the site only shows ours. */}
+          <span className="flex shrink-0 items-center" data-tour="talk-to">
+            <AgentSelect up pending={defaultPending} />
+          </span>
           <Tooltip label={check ? "Close the camera and the mic level" : "Try the camera and the mic level, without calling"}>
             <Button variant="ghost" size="sm" onClick={() => setCheck((v) => !v)} aria-pressed={check}>
               {check ? "Hide" : "Test"}
