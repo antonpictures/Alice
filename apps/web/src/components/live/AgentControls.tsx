@@ -2,9 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { AntIcon } from "@/components/AntIcon";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentLabel, isAgentId } from "@companion/shared";
 import { api, type AgentStatus } from "@/lib/api";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { toast } from "@/lib/toast";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { agentState, API_KEY, CODING_AGENT } from "@/components/settings/WhoAnswers";
 import { useLiveStore } from "@/lib/live/liveStore";
@@ -45,17 +48,35 @@ function useTalkTo(boundAgent: AgentId | null, enabled = true) {
 }
 
 /** Top-bar selector: what THIS conversation talks to: your API key or a coding
- *  agent (Claude Code / Codex / Cursor). Persisted per conversation. `up`
- *  opens the menu above, for a selector low on the screen. `pending` while the
- *  default it shows is still being read, so it never says the API key meanwhile. */
-export function AgentSelect({ up = false, pending = false }: { up?: boolean; pending?: boolean }) {
+ *  agent (Claude Code / Codex / Cursor). Persisted per conversation. The menu
+ *  flips above the trigger when there is no room below — a selector low on the
+ *  screen (the lobby's) used to open off the bottom edge and be unreachable.
+ *  `pending` while the default it shows is still being read, so it never says
+ *  the API key meanwhile. */
+export function AgentSelect({ pending = false }: { up?: boolean; pending?: boolean }) {
   const activeChatId = useUi((s) => s.activeChatId);
   const boundAgent = useLiveStore((s) => s.boundAgent);
   const openSettingsTab = useUi((s) => s.openSettingsTab);
+  const qc = useQueryClient();
+  const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
+  const saveChoice = useMutation({
+    mutationFn: (b: Record<string, string>) => api.updateSettings(b),
+    // A provider and its model are one choice: clearing liveModel lets that
+    // provider's recommended model apply instead of a stale id from the old one.
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["models"] }); },
+    onError: () => toast("Couldn’t save that choice. Try again."),
+  });
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const noDrag = useNoDrag();
   const { open, mounted, requestClose, toggle } = useMenu(ref, menuRef);
+  const [up, setUp] = useState(false);
+  // Where it opens from, not a guess: below when there is room, above otherwise.
+  useEffect(() => {
+    if (!mounted) return;
+    const r = ref.current?.getBoundingClientRect();
+    if (r) setUp(window.innerHeight - r.bottom < 280 && r.top > window.innerHeight - r.bottom);
+  }, [mounted]);
   // The probe runs the person's login shell, so it waits for the menu to open.
   const { agents, missing, loaded } = useTalkTo(boundAgent, mounted);
   const choice = useApiModeChoice();
@@ -79,6 +100,22 @@ export function AgentSelect({ up = false, pending = false }: { up?: boolean; pen
             <p aria-hidden className={cn("px-2.5 pb-1 pt-1.5", groupLabel)}>{API_KEY}</p>
             <Item checked={!boundAgent} onClick={() => pick(null)} icon={<OpenLiveOrb size={16} />} name={choice.loading ? "\u2026" : choice.providerName}
               detail={choice.loading ? undefined : choice.usable ? `Ready \u00b7 ${choice.model}` : "No key yet"} />
+            {/* Every provider with a key, right here: switching inference mid-call
+                is one tap, not a trip to Settings. The ordered list puts the ones
+                that can run first so nothing has to be scrolled past. */}
+            {providers.filter((p) => p.hasKey).map((p) => {
+              const info = BUILTIN_PROVIDERS.find((b) => b.id === p.kind);
+              const on = !boundAgent && p.kind === choice.providerId;
+              return (
+                <Item key={p.id} checked={on} icon={<AntIcon className="size-4 text-muted-foreground" />} name={info?.name ?? p.kind}
+                  detail={on ? "In use" : "Switch to this key"}
+                  onClick={() => { saveChoice.mutate({ liveProviderId: p.kind, liveModel: "" }); requestClose(); }} />
+              );
+            })}
+            <button type="button" role="menuitem" onClick={() => { requestClose(); openSettingsTab("models"); }} className={cn(menuItem, "text-caption text-muted-foreground")}>
+              <span className="min-w-0 flex-1">Add or replace a key</span>
+              <span className="shrink-0 font-medium text-link-foreground">Settings &rsaquo;</span>
+            </button>
           </div>
           <div role="group" aria-label={CODING_AGENT}>
             <p aria-hidden className={cn("px-2.5 pb-1 pt-3", groupLabel)}>{CODING_AGENT}</p>

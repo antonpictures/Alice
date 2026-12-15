@@ -222,8 +222,8 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   // Zen's free chat models (they need the OpenCode console key; the ids are
   // theirs — the app shows our own name for the character's model).
   "opencode-zen": ["iceman-free", "deepseek-v4.1-flash-free", "glm-5.3-flash"],
-  // Smallest first: the free developer credits go furthest on the 4B row.
-  nvidia: ["nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"],
+  // The 30B MoE leads (better answers, still fast); the 4B and the vision model follow.
+  nvidia: ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-bolt-e4b"],
 }
 
 /** Where a local Ollama listens unless the `ollamaBaseUrl` setting says otherwise. */
