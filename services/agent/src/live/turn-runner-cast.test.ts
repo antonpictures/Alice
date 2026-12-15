@@ -10,9 +10,10 @@ import { LiveTurnRunner } from "./turn-runner.ts";
 process.env.ALICE_BUS_SOCK = "/nonexistent/alice-bus-test.sock";
 
 const asked: ChatRequest[] = [];
+const askedProviders: { id?: string }[] = [];
 vi.mock("@companion/harness", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@companion/harness")>()),
-  streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); return req; },
+  streamProvider: (p: { id?: string }, _k: unknown, req: ChatRequest) => { asked.push(structuredClone(req)); askedProviders.push(p); return req; },
 }));
 // One-shot: the model streams its reasoning outward in crumbs, the way a
 // local model meeting a persona question did in the wild ("The" / " user is
@@ -33,6 +34,10 @@ vi.mock("../turn.js", async (importOriginal) => ({
 }));
 vi.mock("../providers.js", () => ({
   resolveLive: () => ({ provider: { keyless: true, protocol: "anthropic" }, model: "m", apiKey: null }),
+  resolveLiveFor: (providerId: string, model: string) => providerId === "opencode-go" && model === "iceman-contributor-free"
+    ? { provider: { id: "opencode-go", name: "OpenCode Go", protocol: "openai-chat", baseURL: "https://opencode.ai/inference/go/openai/v1" }, model, apiKey: "test-go-key" }
+    : null,
+  liveReady: (live: { model?: string; apiKey?: string | null; provider?: { keyless?: boolean } } | null) => !!live?.model && (!!live.apiKey || !!live.provider?.keyless),
   liveReasoning: () => ({}),
 }));
 vi.mock("../prompt.js", async (importOriginal) => ({
@@ -57,6 +62,7 @@ const look = new ToolSet([{ name: "look", description: "", parameters: { type: "
 
 async function ask(runner: LiveTurnRunner, text: string): Promise<string> {
   asked.length = 0;
+  askedProviders.length = 0;
   await runner.runTurn(text, [], () => {}, new AbortController().signal);
   const sys = asked[0]?.messages[0];
   return sys && "text" in sys && typeof sys.text === "string" ? sys.text : "";
@@ -80,6 +86,25 @@ test("a named guest answers in character; unnamed turns stick to her", async () 
   const sticky = await ask(runner, "and the second figure?");
   expect(sticky).toContain("answering this one reply as Maria");
   expect(speakers).toEqual(["maria", "maria"]);
+});
+
+test("a character with its own brain answers on it; the host stays on the configured brain", async () => {
+  const speakers: string[] = [];
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
+  runner.setParticipants(["alice", "opencode"]);
+  const oc = await ask(runner, "OpenCode, say hello");
+  expect(oc).toContain("answering this one reply as OpenCode");
+  expect(askedProviders[0]?.id).toBe("opencode-go");
+  expect(asked[0]?.model).toBe("iceman-contributor-free");
+  expect(asked[0]?.sessionId).toBeTruthy();
+  const host = await ask(runner, "Alice, back to you");
+  expect(host).not.toContain("answering this one reply as OpenCode");
+  expect(askedProviders[0]?.id).not.toBe("opencode-go");
+  expect(asked[0]?.model).toBe("m");
+  expect(speakers).toEqual(["opencode", "alice"]);
+  // Bound, her card leaves the roster: the agent holds the floor itself.
+  runner.setBoundAgentId("opencode");
+  expect(runner.participantIds()).toEqual(["alice"]);
 });
 
 test("the host chairs with a roster note; removing guests restores solo", async () => {
@@ -145,8 +170,10 @@ test("a solo call with a roster knows the cast by name", async () => {
   const sys = await ask(runner, "bring Carlton on");
   expect(sys).toContain("Cast you can bring on with bring_character");
   expect(sys).toContain("Carlton (Finance desk)");
-  // A bound agent is never cast to bring on: Kiro holds the floor himself.
+  // An agent without a brain of its own is never cast to bring on (Kiro is
+  // bound or absent); OpenCode carries Iceman, so she waits to be invited.
   expect(sys).not.toContain("Kiro (Coding desk)");
+  expect(sys).toContain("OpenCode (Coding desk)");
 });
 
 test("with no roster (chat, Flow) the prompt names nobody", async () => {

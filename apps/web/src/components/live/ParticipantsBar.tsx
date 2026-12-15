@@ -15,12 +15,13 @@ import { Button, Tooltip, menuItem, menuLabel, menuPanel, useMenu } from "@/comp
  *  the cast facts with its turn and may bring guests on itself; a guest
  *  greets and speaks in their own voice when the host holds the floor. An
  *  agent with its own card leads the row while bound — its face and voice,
- *  lit while it speaks (Kiro) — and is never offered in the Add menu.
- *  `dock` puts the row inside the call control bar (compact chips, divider
- *  after); `hero` is the standalone row under the orb/caption. */
+ *  lit while it speaks (Kiro) — and joins the Add menu only when it carries
+ *  a brain of its own (OpenCode on Iceman). `dock` puts the row inside the
+ *  call control bar (compact chips, divider after); `hero` is the standalone
+ *  row under the orb/caption. */
 /** The host is always on the call, so her chip shows even before the cast list
  *  has loaded (a slow or failed fetch must never make the row vanish). */
-type BarPerson = { id: string; name: string; desk: string; portrait?: string };
+type BarPerson = { id: string; name: string; desk: string; portrait?: string; brainProvider?: string; brainModel?: string };
 
 export function ParticipantsBar() {
   const { cast, castEnabled, participants, activeSpeaker, boundAgent, assistantName } = useLiveStore(useShallow((s) => ({
@@ -34,9 +35,9 @@ export function ParticipantsBar() {
   const host: BarPerson = byId.get(HOST_ID) ?? { id: HOST_ID, name: assistantName || "Alice", desk: "Host" };
   const onCall: BarPerson[] = participants.map((id) => (id === HOST_ID ? host : byId.get(id))).filter((c): c is BarPerson => c !== undefined);
   if (!onCall.some((c) => c.id === HOST_ID)) onCall.unshift(host);
-  // Agent cards are never guests to add (Kiro holds the floor himself while
-  // bound; unbound he is not on the call at all).
-  const waiting = castEnabled ? cast.filter((c) => !participants.includes(c.id) && !isAgentId(c.id)) : [];
+  // Guests to add, plus an agent character carrying its own brain (OpenCode
+  // on Iceman) — except the agent bound right now, whose card leads the row.
+  const waiting = castEnabled ? cast.filter((c) => !participants.includes(c.id) && (!isAgentId(c.id) || (!!c.brainProvider && !!c.brainModel && boundAgent !== c.id))) : [];
   /** The bound agent's own card, leading the row while it holds the floor. */
   const boundCard = boundAgent ? byId.get(boundAgent) : undefined;
 

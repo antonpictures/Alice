@@ -224,6 +224,12 @@ export interface CharacterWire {
    *  (a same-origin image URL, e.g. /portraits/carlton.png). Absent for the
    *  host and anyone without a face yet — the drawn face shows instead. */
   portrait?: string;
+  /** This character's own brain: a harness provider id + model its turns run
+   *  on through the built-in runner. Absent: the call's configured brain. */
+  brainProvider?: string;
+  brainModel?: string;
+  /** Who the face/voice belongs to, for credits. */
+  credit?: string;
   body?: string;
 }
 export type AgentOptionWire = { id: string; label: string; category: string; values: { id: string; name: string }[]; currentId: string | null };

@@ -1,4 +1,4 @@
-import { characterCards, HOST_ID, isAgentCard, type CharacterCard } from "./catalog.js";
+import { characterCards, HOST_ID, isAgentCard, isInviteableCard, type CharacterCard } from "./catalog.js";
 export { HOST_ID };
 
 // Who speaks next on a multi-character call, and what persona layer the
@@ -160,6 +160,10 @@ export function addressedGuest<T extends { id: string; name: string }>(
 ): T | undefined {
   const mention = findCharacterInText(cards, text);
   if (!mention || mention.card.id === HOST_ID) return undefined;
+  // An agent character joins only on its exact name: "open" is a verb every
+  // day ("open the docs"), not an address to OpenCode — a prefix hear would
+  // steal those turns for a character nobody called.
+  if (isAgentCard(mention.card.id) && mention.score !== 0) return undefined;
   if (onCallIds.includes(mention.card.id)) return undefined;
   const asks = /[?]|^|\b(?:what|how|much|price|when|why|tell|explain)\b/i.test(text);
   const atFront = mention.at <= 40;
@@ -173,16 +177,17 @@ export function addressedGuest<T extends { id: string; name: string }>(
  * Empty when the session has no call roster (chat, Flow, a worker).
  */
 /** The cast off the call right now: who bring_character may bring on.
- *  Agent cards never wait here — a bound agent holds the floor itself, it
- *  is not brought on. */
-function waitingCast(onCall: readonly CharacterCard[]): CharacterCard[] {
+ *  Agent characters wait here only with a brain of their own to answer with;
+ *  `excludeId` is the agent bound right now — it holds the floor itself, so
+ *  it is never also waiting to be invited. */
+function waitingCast(onCall: readonly CharacterCard[], excludeId?: string): CharacterCard[] {
   const on = new Set(onCall.map((c) => c.id));
-  return characterCards().filter((c) => c.id !== HOST_ID && !on.has(c.id) && !isAgentCard(c.id));
+  return characterCards().filter((c) => c.id !== HOST_ID && c.id !== excludeId && !on.has(c.id) && isInviteableCard(c));
 }
 
-export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[]): string {
+export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[], excludeId?: string): string {
   if (!hasRoster) return "";
-  const waiting = waitingCast(onCall);
+  const waiting = waitingCast(onCall, excludeId);
   if (!waiting.length) return "";
   return `\n\n---\nCast you can bring on with bring_character: ${waiting.map((c) => `${c.name} (${c.desk} desk)`).join(", ")}. A guest is a voice and a face in the orb, not a video feed.`;
 }
@@ -194,9 +199,9 @@ export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[]): 
  * person in WhatsApp or contacts. Factual only: who is on, who waits, and
  * that a guest holds their own turns.
  */
-export function boundCastNote(onCall: readonly CharacterCard[], label: string): string {
+export function boundCastNote(onCall: readonly CharacterCard[], label: string, boundId?: string): string {
   const guests = onCall.filter((c) => c.id !== HOST_ID);
-  const waiting = waitingCast(onCall);
+  const waiting = waitingCast(onCall, boundId);
   if (!guests.length && !waiting.length) return "";
   const names = (cs: readonly CharacterCard[]) => cs.map((c) => `${c.name} (${c.desk} desk)`).join(", ");
   return [

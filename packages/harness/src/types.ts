@@ -70,6 +70,9 @@ export interface ChatRequest {
   /** "none" keeps the tools defined (history may hold tool calls) but forbids
    *  calling one, so the model must answer in text. */
   toolChoice?: "none"
+  /** Stable conversation id for providers that route/cache per session
+   *  (OpenCode Go: sent as `x-opencode-session` when the provider asks). */
+  sessionId?: string
 }
 
 /** Provider wire protocol — selects the adapter. Three adapters:
@@ -90,6 +93,10 @@ export interface ProviderQuirks {
   noThinking?: boolean
   /** also send `Authorization: Bearer <key>` (Anthropic-compat providers that want it) */
   bearerAuth?: boolean
+  /** identify this client with a `User-Agent` instead of the HTTP library's */
+  userAgent?: string
+  /** send the request's stable `sessionId` as `x-opencode-session` */
+  sessionHeader?: boolean
 }
 
 /** A configured provider the user can connect to. */

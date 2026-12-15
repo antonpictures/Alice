@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterCard } from "./catalog.js";
-import { characterCards, isAgentCard } from "./catalog.js";
-import { boundCastNote, findCharacter, HOST_ID, mentionedSpeaker, personaLayer, pickSpeaker } from "./participants.js";
+import { characterCards, hasOwnBrain, isAgentCard, isInviteableCard } from "./catalog.js";
+import { boundCastNote, castNote, findCharacter, HOST_ID, mentionedSpeaker, personaLayer, pickSpeaker } from "./participants.js";
 
 const card = (id: string, name: string, desk = "Desk", body = ""): CharacterCard => ({
   id, name, description: "", desk, voice: "", ttsVoice: "", greeting: "", body,
@@ -112,6 +112,8 @@ describe("boundCastNote", () => {
     expect(note).toContain("Carlton (Finance desk)");
     // The bound agent itself never waits to be brought on.
     expect(note).not.toContain("Kiro (Coding desk)");
+    // An agent character with a brain of its own does wait to be invited.
+    expect(note).toContain("OpenCode (Coding desk)");
   });
 
   it("never asks the agent to be the host or a guest", () => {
@@ -131,7 +133,7 @@ describe("bundled cast", () => {
     }
   });
 
-  it("OpenCode is an agent card: Cleopatra's face and Emma's voice, never a guest", () => {
+  it("OpenCode is an agent card with her own brain: Cleopatra's face, Emma's voice, Iceman", () => {
     const oc = characterCards().find((c) => c.id === "opencode")!;
     expect(oc.name).toBe("OpenCode");
     expect(oc.ttsVoice).toBe("bf_emma");
@@ -142,6 +144,16 @@ describe("bundled cast", () => {
       "/portraits/opencode-4.png",
     ]);
     expect(isAgentCard("opencode")).toBe(true);
+    // Her own brain makes her inviteable as a character, with credit named.
+    expect(oc.brainProvider).toBe("opencode-go");
+    expect(oc.brainModel).toBe("iceman-contributor-free");
+    expect(oc.credit).toContain("Tiffany Rothman");
+    expect(hasOwnBrain(oc)).toBe(true);
+    expect(isInviteableCard(oc)).toBe(true);
+    // On a solo call she waits in the cast note; bound, she never does.
+    const solo = characterCards().filter((c) => c.id === "alice");
+    expect(castNote(true, solo)).toContain("OpenCode (Coding desk)");
+    expect(boundCastNote(solo, "OpenCode", "opencode")).not.toContain("OpenCode (Coding desk)");
   });
 
   it("Kiro Carlton is an agent card: Carlton's face and voice, never a guest", () => {
@@ -155,6 +167,8 @@ describe("bundled cast", () => {
       "/portraits/carlton-4.jpeg",
     ]);
     expect(isAgentCard("kiro")).toBe(true);
+    expect(hasOwnBrain(kiro)).toBe(false); // bound-only: no brain of his own yet
+    expect(isInviteableCard(kiro)).toBe(false);
     expect(isAgentCard("alice")).toBe(false);
     expect(isAgentCard("maria")).toBe(false);
   });
@@ -171,6 +185,7 @@ describe("bundled cast", () => {
       "/portraits/adam-4.jpg",
     ]);
     expect(isAgentCard("copilot")).toBe(true);
+    expect(isInviteableCard(gh)).toBe(false); // bound-only until he carries a brain
   });
 });
 
@@ -227,5 +242,9 @@ describe("heard names (speech to text)", () => {
     expect(addressedGuest(full, [HOST_ID], "bring Carlton on")?.id).toBe("carlton");
     expect(addressedGuest(full, [HOST_ID, "carlton"], "Carlton, what is the price?")).toBeUndefined();
     expect(addressedGuest(full, [HOST_ID], "I was telling Alice about Carlton yesterday")).toBeUndefined();
+    // An agent character joins only on its exact name — "open" is a verb.
+    const withOc = [...full, card("opencode", "OpenCode", "Coding")];
+    expect(addressedGuest(withOc, [HOST_ID], "Open the docs please.")).toBeUndefined();
+    expect(addressedGuest(withOc, [HOST_ID], "OpenCode, what is the price of Bitcoin?")?.id).toBe("opencode");
   });
 });

@@ -30,6 +30,13 @@ export interface CharacterCard {
   /** A smile ladder for the same face, soft → brightest. The orb picks the
    *  frame the moment calls for and cross-fades between neighbours. */
   portraits?: string[];
+  /** The harness provider id this character's own brain runs on. Absent: the
+   *  call's configured brain answers in this character's persona. */
+  brainProvider?: string;
+  /** The model id on `brainProvider`. Meaningful only with it. */
+  brainModel?: string;
+  /** Who the face/voice belongs to, for the credits the app can show. */
+  credit?: string;
   /** The behavior instructions the persona layer speaks for this character. */
   body: string;
 }
@@ -62,10 +69,20 @@ export function userCharactersDir(): string {
 export const HOST_ID = "alice";
 
 /** A card whose id is a coding agent's: that agent's own face and voice,
- *  worn while it is bound to a call (Kiro bound → Kiro's card speaks). Never
- *  a guest who can be brought on — the agent is not invited, it holds the
- *  floor. The agent registry is the single source of agent identity. */
+ *  worn while it is bound to a call (Kiro bound → Kiro's card speaks). The
+ *  agent registry is the single source of agent identity. */
 export const isAgentCard = (id: string): boolean => (AGENT_IDS as readonly string[]).includes(id);
+
+/** A character carrying its own brain: a provider + model pair its turns run
+ *  on through the built-in runner, instead of the call's configured brain. */
+export const hasOwnBrain = (card: Pick<CharacterCard, "brainProvider" | "brainModel">): boolean =>
+  !!card.brainProvider && !!card.brainModel;
+
+/** Who may be brought onto a call as a participant: every guest, plus an
+ *  agent character only when it carries its own brain to answer with. An
+ *  agent without one is there only while its CLI is bound — never invited. */
+export const isInviteableCard = (card: CharacterCard): boolean =>
+  !isAgentCard(card.id) || hasOwnBrain(card);
 
 export function charactersEnabled(): boolean {
   return process.env.ALICE_CHARACTERS?.trim() !== "0";
@@ -93,6 +110,9 @@ function parseCard(id: string, text: string): CharacterCard | null {
     portraits: Array.isArray(f.portraits)
       ? f.portraits.map((p) => str(p)).filter(Boolean)
       : str(f.portraits) ? [str(f.portraits)] : undefined,
+    brainProvider: str(f.brainProvider) || undefined,
+    brainModel: str(f.brainModel) || undefined,
+    credit: str(f.credit) || undefined,
     body: text.slice(m[0].length).trim(),
   };
 }
@@ -151,7 +171,8 @@ export const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
  *  that will be read back. Throws on an invalid or duplicate id. */
 export function writeCharacter(id: string, field: {
   name: string; desk: string; description: string; voice: string;
-  ttsVoice?: string; ttsEngine?: string; greeting: string; portrait?: string; body: string;
+  ttsVoice?: string; ttsEngine?: string; greeting: string; portrait?: string;
+  brainProvider?: string; brainModel?: string; credit?: string; body: string;
 }, dir: string = bundledCharactersDir()): CharacterCard {
   if (!CHARACTER_ID.test(id)) throw new Error("id must be lowercase letters, digits and dashes");
   const existsIn = (d: string) => existsSync(join(d, id, "CHARACTER.md"));
@@ -169,6 +190,9 @@ export function writeCharacter(id: string, field: {
     ...(field.ttsEngine ? [`ttsEngine: ${quoted(field.ttsEngine)}`] : []),
     `greeting: ${quoted(field.greeting)}`,
     ...(field.portrait ? [`portrait: ${quoted(field.portrait)}`] : []),
+    ...(field.brainProvider ? [`brainProvider: ${quoted(field.brainProvider)}`] : []),
+    ...(field.brainModel ? [`brainModel: ${quoted(field.brainModel)}`] : []),
+    ...(field.credit ? [`credit: ${quoted(field.credit)}`] : []),
     "---",
     "",
     field.body.trim(),

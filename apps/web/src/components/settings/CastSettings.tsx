@@ -19,7 +19,7 @@ export function CastSettings() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", desk: "", description: "", voice: "", greeting: "", body: "", id: "", ttsVoice: "", portrait: "" });
+  const [form, setForm] = useState({ name: "", desk: "", description: "", voice: "", greeting: "", body: "", id: "", ttsVoice: "", portrait: "", brainProvider: "", brainModel: "", credit: "" });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const id = form.id.trim() ? slug(form.id) : slug(form.name);
@@ -35,7 +35,7 @@ export function CastSettings() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`);
       toast(`${form.name.trim()} joined the cast.`);
-      setForm({ name: "", desk: "", description: "", voice: "", greeting: "", body: "", id: "", ttsVoice: "", portrait: "" });
+      setForm({ name: "", desk: "", description: "", voice: "", greeting: "", body: "", id: "", ttsVoice: "", portrait: "", brainProvider: "", brainModel: "", credit: "" });
       setOpen(false);
       await qc.invalidateQueries({ queryKey: ["characters"] });
     } catch (e) {
@@ -77,6 +77,15 @@ export function CastSettings() {
             <label className={field + " sm:col-span-2"}>Portrait (optional)
               <Input value={form.portrait} onChange={set("portrait")} placeholder="/portraits/carlton.png" maxLength={240} />
             </label>
+            <label className={field}>Brain provider (optional)
+              <Input value={form.brainProvider} onChange={set("brainProvider")} placeholder="opencode-go" maxLength={80} />
+            </label>
+            <label className={field}>Brain model (optional)
+              <Input value={form.brainModel} onChange={set("brainModel")} placeholder="iceman-contributor-free" maxLength={120} />
+            </label>
+            <label className={field + " sm:col-span-2"}>Credit (optional)
+              <Input value={form.credit} onChange={set("credit")} placeholder="Cleopatra portrait — Tiffany Rothman" maxLength={240} />
+            </label>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="primary" size="sm" disabled={!canSave} onClick={() => void save()}>{busy ? "Saving…" : "Add to cast"}</Button>
@@ -88,7 +97,7 @@ export function CastSettings() {
       {!q.isLoading && !q.isError && (
         <ListGroup>
           {cast.map((c) => (
-            <ListRow key={c.id} label={c.name} detail={c.id === HOST_ID ? "Hosts the call" : `${c.desk} desk`} />
+            <ListRow key={c.id} label={c.name} detail={c.id === HOST_ID ? "Hosts the call" : `${c.desk} desk${c.brainProvider && c.brainModel ? ` · brain ${c.brainProvider}/${c.brainModel}` : ""}${c.credit ? ` · ${c.credit}` : ""}`} />
           ))}
         </ListGroup>
       )}

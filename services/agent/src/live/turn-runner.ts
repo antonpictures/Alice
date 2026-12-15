@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { streamProvider, unreachableMessage, type ImagePart, type Message, type ProviderInfo } from "@companion/harness";
 import { brainErrorReason, classifyError, cleanDisplayName, type LanguageCode } from "@companion/shared";
 import type { Approve, Emit, Session } from "../capabilities/types.js";
@@ -8,14 +8,14 @@ import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js
 import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
-import { liveReasoning, resolveLive, type ResolvedLive } from "../providers.js";
+import { liveReady, liveReasoning, resolveLive, resolveLiveFor, type ResolvedLive } from "../providers.js";
 import { prepareToolImages, readPictures, takesImages } from "../tool-images.js";
 import { busLatest, busPublish, senseBlock } from "../bus.js";
 import { trimImages } from "../flow/retention.js";
 import { CARRIED_HEAD, carriedSkills } from "../skills/content.js";
 import { clockNote, mentionsTime } from "../reminders/tools.js";
 import { assistantName } from "../prompt.js";
-import { characterById, charactersEnabled, isAgentCard } from "../characters/catalog.js";
+import { characterById, charactersEnabled, isInviteableCard } from "../characters/catalog.js";
 import { castNote, HOST_ID, personaLayer, pickSpeaker } from "../characters/participants.js";
 import { readCharacterMemory } from "../characters/memory.js";
 import { rememberedName, ownerNameFrom, rememberOwnerName } from "../memory/notes.js";
@@ -352,9 +352,15 @@ export class LiveTurnRunner {
    *  Untouched — one participant — the prompt stays byte-identical to solo. */
   private participants: string[] = [HOST_ID];
   private stickySpeaker: string = HOST_ID;
+  /** The coding agent bound to this call, if any: its card holds the floor
+   *  itself, so it never also sits in the runner's roster as a character. */
+  private boundAgentId: string | null = null;
+  /** Stable id sent to providers that route per conversation (OpenCode Go). */
+  private readonly brainSessionId: string;
 
   constructor(public tools: ToolSet, private session: Session, private opts: { approve: Approve; tally?: ToolTally; chatId?: string; onSpeaker?: (id: string) => void; owner?: string }) {
     this.messages = [this.system];
+    this.brainSessionId = opts.chatId ?? randomUUID();
   }
 
   /** Whose memory, name and prompt context this turn reads and writes.
@@ -368,11 +374,19 @@ export class LiveTurnRunner {
    *  always leads, and a sticky addressee who left falls back to her. */
   setParticipants(ids: readonly string[]): void {
     if (!charactersEnabled()) { this.participants = [HOST_ID]; this.stickySpeaker = HOST_ID; return; }
-    // Agent cards are dropped here too: the roster is guests the host brain
-    // can voice — a bound agent never enters it, whatever sends the ids.
-    const known = ids.filter((id, i) => ids.indexOf(id) === i && characterById(id) && !isAgentCard(id));
+    // Inviteable characters only: guests, plus an agent character carrying
+    // its own brain. The agent bound right now never enters the roster —
+    // it holds the floor itself, whatever sends the ids.
+    const known = ids.filter((id, i) => ids.indexOf(id) === i && id !== this.boundAgentId && (() => { const c = characterById(id); return !!c && isInviteableCard(c); })());
     this.participants = [HOST_ID, ...known.filter((id) => id !== HOST_ID)];
     if (!this.participants.includes(this.stickySpeaker)) this.stickySpeaker = HOST_ID;
+  }
+
+  /** Which coding agent is bound right now (null when none): that agent's
+   *  card leaves the roster, and everyone else may be brought back on. */
+  setBoundAgentId(id: string | null): void {
+    this.boundAgentId = id;
+    if (id) this.setParticipants(this.participants.filter((p) => p !== id));
   }
 
   /** Who is on the call right now, host first — the roster the app shows. */
@@ -483,7 +497,7 @@ export class LiveTurnRunner {
     this.system.text = CHAT.prompt(this.tools.list, lang, this.session.workspace?.(), this.owner);
     try {
       // maxTokens:1 — we only want the prefill (cache write); the output is discarded.
-      const gen = streamProvider(provider, apiKey ?? undefined, { model, messages: this.messages, tools: toolDefs, maxTokens: 1 }, signal);
+      const gen = streamProvider(provider, apiKey ?? undefined, { model, messages: this.messages, tools: toolDefs, maxTokens: 1, sessionId: this.brainSessionId }, signal);
       for await (const ev of gen) { void ev; if (signal.aborted) break; }
     } catch { /* cold first turn is the fallback */ }
   }
@@ -537,7 +551,8 @@ export class LiveTurnRunner {
    *  table sent 14k requests into an 8192 backend, which silently dropped
    *  the front of the prompt. One lookup per call; cached per model. */
   private async contextWindow(provider: ProviderInfo, model: string): Promise<number> {
-    if (this.windowCache?.model === model) return this.windowCache.size;
+    const cacheKey = `${provider.id}/${model}`;
+    if (this.windowCache?.model === cacheKey) return this.windowCache.size;
     const local = !!provider.keyless || provider.id.startsWith("ollama");
     let loadedContext: number | null = null;
     let showParameters: string | null = null;
@@ -568,7 +583,7 @@ export class LiveTurnRunner {
     }
     const v = await harnessContextVerdict(model, 0, local, { loadedContext, showParameters }).catch(() => null);
     const size = v?.window ?? localContextWindow(local);
-    this.windowCache = { model, size };
+    this.windowCache = { model: cacheKey, size };
     return size;
   }
 
@@ -578,10 +593,12 @@ export class LiveTurnRunner {
     // the next ordinary turn.
     const forced = this.forcedSpeaker;
     this.forcedSpeaker = null;
-    const live = this.modelOverride ?? resolveLive();
-    const { provider, model, apiKey, effort, reasoningOff } = live;
-    if (!model) { await emit({ type: "error", message: "No model selected. Open Settings and pick a provider + model.", code: "no_model" }); return; }
-    if (!apiKey && !provider.keyless) { await emit({ type: "error", message: `No API key for ${provider.name}. Add one in Settings.`, code: "no_key" }); return; }
+    // Provisional brain: re-resolved for the turn's speaker below, once the
+    // continuation fold has rewritten the line (a character carrying its own
+    // brain answers on it). The no-model/no-key check waits for that too, so
+    // the code-answered turns above (identity, reactions) need no brain.
+    let live: ResolvedLive = this.modelOverride ?? resolveLive();
+    let { provider, model, apiKey, effort, reasoningOff } = live;
     turnStarted();
     const finish = () => turnEnded();
     // An exact identity question is answered in code, from OpenLive's own
@@ -714,6 +731,30 @@ export class LiveTurnRunner {
     // weigh, an open budget, or reasoning to burn (see reaction.ts).
     const near = !recalling && isNearReaction(userText);
     const act = classifySpeechAct(userText, [...this.messages].reverse().flatMap((m) => (m.role === "assistant" && "text" in m && typeof m.text === "string" ? [m.text] : []))[0] ?? "");
+    // Who this turn belongs to, decided now — after the continuation fold above
+    // rewrote the line — because it also decides which brain answers: a character
+    // carrying its own brain (OpenCode on Iceman) runs on it, unless the
+    // session's local-fallback override has engaged for the rest of the call.
+    // A declared brain that cannot run says so instead of silently answering
+    // in the character's voice from somebody else's model. The pick commits
+    // (sticky + announcement) at the persona layer below, exactly as before.
+    const turnCards = charactersEnabled() ? this.participants.map((id) => characterById(id)).filter((c) => c !== undefined) : [];
+    const turnSpeakerId = charactersEnabled() ? (forced ?? pickSpeaker(userText, turnCards, this.stickySpeaker, assistantName())) : HOST_ID;
+    if (charactersEnabled() && !this.modelOverride && this.participants.includes(turnSpeakerId)) {
+      const card = characterById(turnSpeakerId);
+      if (card && (card.brainProvider || card.brainModel)) {
+        const own = card.brainProvider && card.brainModel ? resolveLiveFor(card.brainProvider, card.brainModel) : null;
+        if (!liveReady(own)) {
+          await emit({ type: "error", message: `${card.name} runs on ${card.brainProvider ?? "?"}/${card.brainModel ?? "?"}, but that brain isn't available here. Add its API key in Settings, or ask someone else.`, code: "no_key" });
+          finish();
+          return;
+        }
+        live = own!;
+        ({ provider, model, apiKey, effort, reasoningOff } = live);
+      }
+    }
+    if (!model) { await emit({ type: "error", message: "No model selected. Open Settings and pick a provider + model.", code: "no_model" }); finish(); return; }
+    if (!apiKey && !provider.keyless) { await emit({ type: "error", message: `No API key for ${provider.name}. Add one in Settings.`, code: "no_key" }); finish(); return; }
     // A webcam/screen mix-up the owner calls out is corrected for the rest of
     // the call, not just this turn: her own earlier wrong description stays
     // in the history and would otherwise be re-read as fact. The memo's
@@ -1049,8 +1090,8 @@ export class LiveTurnRunner {
     // ("speak with Maria", said by Maria). Undefined with characters off.
     let speakerNameForGuard: string | undefined;
     if (charactersEnabled()) {
-      const cards = this.participants.map((id) => characterById(id)).filter((c) => c !== undefined);
-      const speaker = forced ?? pickSpeaker(userText, cards, this.stickySpeaker, assistantName());
+      const cards = turnCards;
+      const speaker = turnSpeakerId;
       this.stickySpeaker = speaker;
       speakerNameForGuard = speaker === HOST_ID ? assistantName() : characterById(speaker)?.name;
       this.system.text += personaLayer(speaker, cards, assistantName(), readCharacterMemory(speaker));
@@ -1058,7 +1099,7 @@ export class LiveTurnRunner {
       // Without this a solo call knows "Carlton" only as a note from memory,
       // not as someone she can bring on — and she answers "I'm just a
       // computer" instead of calling the tool the prompt just listed.
-      this.system.text += castNote(!!this.session.callRoster, cards);
+      this.system.text += castNote(!!this.session.callRoster, cards, this.boundAgentId ?? undefined);
       this.opts.onSpeaker?.(speaker);
     }
     // Skill activation hint (opt-in, typed chat only): top matches for this
@@ -1403,7 +1444,7 @@ export class LiveTurnRunner {
         };
         const ask = async (bare: boolean): Promise<Turn> => {
           const once = async (v: typeof viewNow, forceBlind = false) => collectTurn(
-            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), forceBlind ? v : await prepareView(v)), tools: bare || ctxLevel >= 2 || tightTools ? [] : stepTools, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096 }, signal),
+            streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described, forceBlind), forceBlind ? v : await prepareView(v)), tools: bare || ctxLevel >= 2 || tightTools ? [] : stepTools, ...(last && !bare && { toolChoice: "none" as const }), ...reasoning, maxTokens: ctxLevel ? 1024 : 4096, sessionId: this.brainSessionId }, signal),
             track,
           );
           // Were pictures actually sent? Attached images ride on sentNow;
@@ -1490,7 +1531,7 @@ export class LiveTurnRunner {
           guardSaw = false;
           try {
             turn = await collectTurn(
-              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), await prepareView(retryView)), tools: ctxLevel >= 2 ? [] : stepTools, ...reasoning, maxTokens: 1024 }, signal),
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), await prepareView(retryView)), tools: ctxLevel >= 2 ? [] : stepTools, ...reasoning, maxTokens: 1024, sessionId: this.brainSessionId }, signal),
               track,
             );
           } catch { turn = null; }
@@ -1528,7 +1569,7 @@ export class LiveTurnRunner {
           guardSaw = false;
           try {
             turn = await collectTurn(
-              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), await prepareView(retryView)), tools: [], ...reasoning, maxTokens: 1024 }, signal),
+              streamProvider(provider, apiKey ?? undefined, { model, messages: withView(await prepareToolImages(sentNow, live, this.described), await prepareView(retryView)), tools: [], ...reasoning, maxTokens: 1024, sessionId: this.brainSessionId }, signal),
               track,
             );
           } catch { turn = null; }

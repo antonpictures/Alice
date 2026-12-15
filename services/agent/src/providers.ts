@@ -86,3 +86,19 @@ export function resolveLive(): ResolvedLive {
   const { provider, model, effort, reasoningOff } = resolveApiMode(getAllSettings(), listProviders(), (p) => !!envKeyFor(p));
   return { provider, model, apiKey: getProviderKey(provider.id), effort, reasoningOff };
 }
+
+/** One named provider + model, resolved the same way `resolveLive` resolves
+ *  the configured pair: a character's own brain. Null when the provider is
+ *  not a known builtin or no model was named. */
+export function resolveLiveFor(providerId: string, model: string): ResolvedLive | null {
+  const provider = providerInfo(providerId.trim());
+  const m = model.trim();
+  if (!provider || !m) return null;
+  return { provider, model: m, apiKey: getProviderKey(provider.id) };
+}
+
+/** Whether a resolved brain can actually take a turn: a model is named, and
+ *  it is keyless or a key is at hand. */
+export function liveReady(live: ResolvedLive | null): boolean {
+  return !!live?.model && (!!live.apiKey || !!live.provider.keyless);
+}

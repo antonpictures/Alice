@@ -2,7 +2,7 @@ import { liveRecsFor } from "@companion/shared"
 import { EFFORTS, type Effort, type ProviderInfo } from "./types"
 
 /**
- * The built-in providers (15 at last count — see BUILTIN_PROVIDERS below).
+ * The built-in providers (16 at last count — see BUILTIN_PROVIDERS below).
  * Three wire dialects cover all of them: Anthropic /messages (Claude, and
  * MiniMax via its Anthropic-compat endpoint, with quirks), OpenAI Responses,
  * and OpenAI Chat Completions. `catalogId` maps to the models.dev key.
@@ -146,6 +146,19 @@ export const BUILTIN_PROVIDERS: BuiltinProvider[] = [
     envKeys: ["PERPLEXITY_API_KEY"],
     catalogId: "perplexity",
   },
+  {
+    // OpenCode Go: subscription coding models over one OpenAI-compatible
+    // inference endpoint. A character may name it as its own brain (OpenCode
+    // on Iceman Contributor Free). The Go API asks clients to identify
+    // themselves and to send a stable per-conversation session id.
+    id: "opencode-go",
+    name: "OpenCode Go",
+    protocol: "openai-chat",
+    baseURL: "https://opencode.ai/inference/go/openai/v1",
+    envKeys: ["OPENCODE_API_KEY", "OPENCODE_GO_API_KEY"],
+    catalogId: "opencode-go",
+    quirks: { userAgent: "imperial-daily/1.0", sessionHeader: true },
+  },
 ]
 
 /** A sane default model id for a provider when the user hasn't picked one — the
@@ -182,6 +195,7 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   fireworks: ["accounts/fireworks/models/llama-v3p3-70b-instruct", "accounts/fireworks/models/deepseek-v3"],
   cerebras: ["gemma-4-31b", "zai-glm-4.7", "gpt-oss-120b"],
   perplexity: ["sonar", "sonar-pro", "sonar-reasoning"],
+  "opencode-go": ["iceman-contributor-free"],
 }
 
 /** Where a local Ollama listens unless the `ollamaBaseUrl` setting says otherwise. */

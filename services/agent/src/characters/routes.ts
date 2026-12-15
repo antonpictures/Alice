@@ -19,6 +19,9 @@ const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) =>
   greeting: c.greeting,
   ...(c.portrait ? { portrait: c.portrait } : {}),
   ...(c.portraits?.length ? { portraits: c.portraits } : {}),
+  ...(c.brainProvider ? { brainProvider: c.brainProvider } : {}),
+  ...(c.brainModel ? { brainModel: c.brainModel } : {}),
+  ...(c.credit ? { credit: c.credit } : {}),
   ...(withBody ? { body: c.body } : {}),
 });
 
@@ -60,6 +63,9 @@ characterRoutes.post("/", async (c) => {
       ...(ttsVoice && { ttsVoice }),
       ...(ttsVoice && (isClone || str("ttsEngine")) && { ttsEngine: isClone ? "clone" : str("ttsEngine") }),
       ...(str("portrait") && { portrait: str("portrait") }),
+      ...(str("brainProvider") && { brainProvider: str("brainProvider").slice(0, 80) }),
+      ...(str("brainModel") && { brainModel: str("brainModel").slice(0, 120) }),
+      ...(str("credit") && { credit: str("credit").slice(0, 240) }),
     });
     return c.json({ character: wire(card, true) }, 201);
   } catch (e) {

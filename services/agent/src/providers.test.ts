@@ -6,7 +6,7 @@ import { join } from "node:path";
 process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-prov-"));
 
 const { setSetting } = await import("@companion/db");
-const { liveReasoning, providerInfo, resolveLive } = await import("./providers");
+const { liveReady, liveReasoning, providerInfo, resolveLive, resolveLiveFor } = await import("./providers");
 
 // A local provider is keyless — picking it must not fall through to a keyed
 // default the user never chose (issue #13: Ollama → "No API key for Anthropic").
@@ -26,6 +26,26 @@ describe("resolveLive", () => {
     expect(resolveLive().provider.baseURL).toBe("http://nas.local:11434/v1");
     await setSetting("ollamaBaseUrl", "");
     expect(resolveLive().provider.baseURL).toBe("http://localhost:11434/v1");
+  });
+
+  it("resolves a character's own brain by provider + model, key and all", () => {
+    const saved = process.env.OPENCODE_API_KEY;
+    process.env.OPENCODE_API_KEY = "test-go-key";
+    try {
+      const live = resolveLiveFor("opencode-go", "iceman-contributor-free");
+      expect(live?.provider.id).toBe("opencode-go");
+      expect(live?.provider.baseURL).toBe("https://opencode.ai/inference/go/openai/v1");
+      expect(live?.model).toBe("iceman-contributor-free");
+      expect(live?.apiKey).toBe("test-go-key");
+      expect(liveReady(live)).toBe(true);
+      delete process.env.OPENCODE_API_KEY;
+      expect(liveReady(resolveLiveFor("opencode-go", "iceman-contributor-free"))).toBe(false);
+    } finally {
+      if (saved === undefined) delete process.env.OPENCODE_API_KEY; else process.env.OPENCODE_API_KEY = saved;
+    }
+    // Unknown provider or no model named: no brain, never a guess.
+    expect(resolveLiveFor("no-such-provider", "m")).toBeNull();
+    expect(resolveLiveFor("opencode-go", "  ")).toBeNull();
   });
 
   it("keeps the chosen provider when it has no key, rather than answering from another", async () => {

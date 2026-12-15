@@ -23,6 +23,9 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
     { model: "MiniMax-M2.5-highspeed", label: "M2.5 highspeed", note: "fast, strong tool use", vision: true, default: true },
     { model: "MiniMax-M3", label: "M3", note: "1M context, multimodal", vision: true },
   ],
+  "opencode-go": [
+    { model: "iceman-contributor-free", label: "Iceman Contributor Free", note: "free limited-time contributor model, text only", vision: false, default: true },
+  ],
 };
 
 /** Recommended live models for a provider (empty if none curated). */

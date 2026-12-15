@@ -19,7 +19,7 @@ import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
 import { addressedGuest, boundCastNote, HOST_ID, mentionedSpeaker } from "../characters/participants.js";
-import { characterById, characterCards, charactersEnabled, isAgentCard, type CharacterCard } from "../characters/catalog.js";
+import { characterById, characterCards, charactersEnabled, isInviteableCard, type CharacterCard } from "../characters/catalog.js";
 import { assistantName } from "../prompt.js";
 import { looksPasted, rememberedName } from "../memory/notes.js";
 import { echoGate } from "./nativeSay.js";
@@ -252,9 +252,10 @@ export class LiveSession {
       // set() keeps the turn loop as the single source of truth and pushes
       // the new roster to the app, so her word and the chips agree at once.
       callRoster: {
-        // Agent cards are not guests to invite (Kiro is bound or he is not
-        // here at all), so the roster tool never matches them.
-        cast: () => characterCards().filter((c) => !isAgentCard(c.id)).map((c) => ({ id: c.id, name: c.name, desk: c.desk, description: c.description })),
+        // Inviteable characters only: guests, plus an agent character with
+        // a brain of its own — except the agent bound right now, which
+        // holds the floor itself and is never also invited.
+        cast: () => characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId).map((c) => ({ id: c.id, name: c.name, desk: c.desk, description: c.description })),
         participants: () => this.runner.participantIds(),
         set: (ids) => {
           const before = new Set(this.runner.participantIds());
@@ -630,6 +631,7 @@ export class LiveSession {
           ? boundCastNote(
               this.runner.participantIds().map((id) => characterById(id)).filter((c): c is CharacterCard => c !== undefined),
               this.boundId ? agentLabel(this.boundId) : "the coding agent",
+              this.boundId ?? undefined,
             )
           : "";
         const heard = this.pendingCastReply;
@@ -896,6 +898,7 @@ export class LiveSession {
     this.agentAc?.abort();
     void this.agent?.dispose();
     this.agent = null; this.agentReady = null; this.lastMeta = null; this.boundId = id; this.boundCwd = effectiveCwd; this.agentStartMs = 0; this.resumed = undefined;
+    this.runner.setBoundAgentId(id);
     // A bind change resets the cast to the host alone: guests belong to the
     // built-in brain's call, and a coding agent holds its own conversation.
     this.runner.setParticipants([HOST_ID]);
@@ -1195,7 +1198,7 @@ export class LiveSession {
    *  stays with the bound agent. */
   private castRouteFor(text: string): string | undefined {
     const onCall = this.runner.participantIds();
-    const guest = addressedGuest(characterCards().filter((c) => !isAgentCard(c.id)), onCall, text);
+    const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId), onCall, text);
     if (guest) {
       this.runner.setParticipants([...onCall, guest.id]);
       if (this.greetNewcomer?.id === guest.id) this.greetNewcomer = null;
@@ -1212,7 +1215,7 @@ export class LiveSession {
 
   private autoJoinAddressed(text: string): void {
     if (this.agent || !charactersEnabled()) return;
-    const guest = addressedGuest(characterCards().filter((c) => !isAgentCard(c.id)), this.runner.participantIds(), text);
+    const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId), this.runner.participantIds(), text);
     if (!guest) return;
     this.runner.setParticipants([...this.runner.participantIds(), guest.id]);
     if (this.greetNewcomer?.id === guest.id) this.greetNewcomer = null;
