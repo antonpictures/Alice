@@ -187,6 +187,9 @@ export class LiveSession {
    *  /, working folder is the default start — for bound agents too. */
   private readonly wholeComputer = !["0", "false"].includes(process.env.ALICE_FULL_COMPUTER?.trim().toLowerCase() ?? "");
   private bindEpoch = 0;                      // guards applyBind against re-entrant/overlapping binds
+  /** Whether this bind has applied the agent card's own model (Codex on
+   *  Luna). Reset per bind; applied once the agent is up and knows its list. */
+  private agentModelApplied = false;
   private expectReplay = false;               // this chat was empty when a resume began → persist recovered turns
   private frameChain: Promise<unknown> = Promise.resolve(); // serialize concurrent `look` frame grabs
   private cameraOn = false;
@@ -603,6 +606,14 @@ export class LiveSession {
         await spendTurn(this.identity.id).catch((e) => log.warn("live", "quota spend:", e));
       }
       await this.agentReady?.catch(() => {}); // wait out the ACP handshake on the first turn
+      // The card's own model, once the agent is up and has listed what it
+      // offers (Codex on the smallest Luna, as "Sam Altman Free"). One try per
+      // bind; an agent that does not offer it keeps its own default.
+      if (!this.agentModelApplied && this.boundId) {
+        this.agentModelApplied = true;
+        const want = characterById(this.boundId)?.agentModel;
+        if (want) void this.agent?.setModel?.(want).catch(() => {});
+      }
       await this.cutSaved;
       if (this.chatId && getSetting(`agentCut:${this.chatId}`)) await setSetting(`agentCut:${this.chatId}`, "");
       // A typed "/name" loads that OpenLive skill for the turn, unless the bound
@@ -930,6 +941,7 @@ export class LiveSession {
     this.agentAc?.abort();
     void this.agent?.dispose();
     this.agent = null; this.agentReady = null; this.lastMeta = null; this.boundId = id; this.boundCwd = effectiveCwd; this.agentStartMs = 0; this.resumed = undefined;
+    this.agentModelApplied = false;
     this.runner.setBoundAgentId(id);
     // A bind change resets the cast to the host alone: guests belong to the
     // built-in brain's call, and a coding agent holds its own conversation.

@@ -35,6 +35,10 @@ export interface CharacterCard {
   brainProvider?: string;
   /** The model id on `brainProvider`. Meaningful only with it. */
   brainModel?: string;
+  /** The provider's own model id this agent character should run on when it is
+   *  bound (e.g. Codex on `gpt-5.6-luna`), applied once the agent is up if it
+   *  offers that model. Absent: whatever the agent last used. */
+  agentModel?: string;
   /** Who the face/voice belongs to, for the credits the app can show. */
   credit?: string;
   /** The behavior instructions the persona layer speaks for this character. */
@@ -112,6 +116,7 @@ function parseCard(id: string, text: string): CharacterCard | null {
       : str(f.portraits) ? [str(f.portraits)] : undefined,
     brainProvider: str(f.brainProvider) || undefined,
     brainModel: str(f.brainModel) || undefined,
+    agentModel: str(f.agentModel) || undefined,
     credit: str(f.credit) || undefined,
     body: text.slice(m[0].length).trim(),
   };
@@ -172,7 +177,7 @@ export const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export function writeCharacter(id: string, field: {
   name: string; desk: string; description: string; voice: string;
   ttsVoice?: string; ttsEngine?: string; greeting: string; portrait?: string;
-  brainProvider?: string; brainModel?: string; credit?: string; body: string;
+  brainProvider?: string; brainModel?: string; agentModel?: string; credit?: string; body: string;
 }, dir: string = bundledCharactersDir()): CharacterCard {
   if (!CHARACTER_ID.test(id)) throw new Error("id must be lowercase letters, digits and dashes");
   const existsIn = (d: string) => existsSync(join(d, id, "CHARACTER.md"));
@@ -191,6 +196,7 @@ export function writeCharacter(id: string, field: {
     `greeting: ${quoted(field.greeting)}`,
     ...(field.portrait ? [`portrait: ${quoted(field.portrait)}`] : []),
     ...(field.brainProvider ? [`brainProvider: ${quoted(field.brainProvider)}`] : []),
+    ...(field.agentModel ? [`agentModel: ${quoted(field.agentModel)}`] : []),
     ...(field.brainModel ? [`brainModel: ${quoted(field.brainModel)}`] : []),
     ...(field.credit ? [`credit: ${quoted(field.credit)}`] : []),
     "---",

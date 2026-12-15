@@ -21,6 +21,7 @@ const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) =>
   ...(c.portraits?.length ? { portraits: c.portraits } : {}),
   ...(c.brainProvider ? { brainProvider: c.brainProvider } : {}),
   ...(c.brainModel ? { brainModel: c.brainModel } : {}),
+  ...(c.agentModel ? { agentModel: c.agentModel } : {}),
   ...(c.credit ? { credit: c.credit } : {}),
   ...(withBody ? { body: c.body } : {}),
 });

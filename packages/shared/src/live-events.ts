@@ -228,6 +228,8 @@ export interface CharacterWire {
    *  on through the built-in runner. Absent: the call's configured brain. */
   brainProvider?: string;
   brainModel?: string;
+  /** The agent's own model id this character runs on when bound. */
+  agentModel?: string;
   /** Who the face/voice belongs to, for credits. */
   credit?: string;
   body?: string;

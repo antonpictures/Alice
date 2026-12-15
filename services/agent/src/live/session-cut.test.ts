@@ -275,7 +275,7 @@ test("a coding agent keeps its own memory of a reply, so its next turn says what
   a.say({ t: "user_text", text: "Count to three." });
   await a.done(1);
   a.say({ t: "cancel", spoken: "One." });
-  expect(lastReply("cut-agent")).toEqual([{ type: "text", text: "One.", speakerName: "Codex" }]);
+  expect(lastReply("cut-agent")).toEqual([{ type: "text", text: "One.", speakerName: "Sam Altman Free" }]);
   a.say({ t: "user_text", text: "Go on." });
   await a.done(2);
   expect(prompts()[0]).not.toContain("cut you off");
