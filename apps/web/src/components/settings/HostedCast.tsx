@@ -15,10 +15,10 @@ import { QueryState } from "./common";
 // read by the agent only in the hosted profile — the desktop app's own
 // Settings are untouched. SIFTA stays the fallback for a character with no row.
 
-type Row = { provider: string; model: string; label: string };
+type Row = { provider: string; model: string; label: string; portrait: string; ttsVoice: string };
 type Map = Record<string, Row>;
 
-const empty = (): Row => ({ provider: "", model: "", label: "" });
+const empty = (): Row => ({ provider: "", model: "", label: "", portrait: "", ttsVoice: "" });
 
 function parseMap(raw: string | undefined): Map {
   if (!raw) return {};
@@ -29,10 +29,14 @@ function parseMap(raw: string | undefined): Map {
     for (const [id, r] of Object.entries(v as Record<string, unknown>)) {
       if (!r || typeof r !== "object") continue;
       const { provider, model, label } = r as Record<string, unknown>;
+      const portrait = (r as Record<string, unknown>).portrait;
+      const ttsVoice = (r as Record<string, unknown>).ttsVoice;
       out[id] = {
         provider: typeof provider === "string" ? provider : "",
         model: typeof model === "string" ? model : "",
         label: typeof label === "string" ? label : "",
+        portrait: typeof portrait === "string" ? portrait : "",
+        ttsVoice: typeof ttsVoice === "string" ? ttsVoice : "",
       };
     }
     return out;
@@ -89,6 +93,10 @@ export function HostedCast() {
   });
 
   const characters = useMemo(() => (cast.data?.characters ?? []).filter((c) => c.id !== "alice" || true), [cast.data]);
+  // Cloned voices made in Settings → Voice: a character on the site can borrow one.
+  const { data: voiceProfiles = [] } = useQuery<{ id: string; name?: string }[]>({
+    queryKey: ["voice-profiles"], queryFn: () => fetch("/api/voice/profiles").then((r) => r.json()),
+  });
   const providers = useMemo(
     () => BUILTIN_PROVIDERS.filter((p) => !p.keyless || p.id === "ollama"),
     [],
@@ -108,8 +116,8 @@ export function HostedCast() {
     // Rows left blank are simply not saved: the character falls back to SIFTA.
     const clean: Map = {};
     for (const [id, r] of Object.entries(draft)) {
-      if (!r.provider.trim() || !r.model.trim()) continue;
-      clean[id] = { provider: r.provider.trim(), model: r.model.trim(), label: r.label.trim() };
+      if (!r.provider.trim() && !r.model.trim() && !r.portrait.trim() && !r.ttsVoice.trim() && !r.label.trim()) continue;
+      clean[id] = { provider: r.provider.trim(), model: r.model.trim(), label: r.label.trim(), portrait: r.portrait.trim(), ttsVoice: r.ttsVoice.trim() };
     }
     save.mutate({ hostedBrains: JSON.stringify(clean) });
   };
@@ -144,6 +152,11 @@ export function HostedCast() {
                   </Select>
                   <ModelSelect providerId={r.provider} value={r.model} onChange={set(c.id, "model")} label={`${c.name}'s model`} />
                   <Input value={r.label} onChange={set(c.id, "label")} placeholder="name visitors see" aria-label={`${c.name}'s model name`} maxLength={80} />
+                  <Input value={r.portrait} onChange={set(c.id, "portrait")} placeholder="face: /portraits/name.png" aria-label={`${c.name}'s portrait URL`} maxLength={240} />
+                  <Select value={r.ttsVoice} onChange={set(c.id, "ttsVoice")} aria-label={`${c.name}'s voice`}>
+                    <option value="">Voice: from the card</option>
+                    {voiceProfiles.map((v) => <option key={v.id} value={v.id}>{v.name || v.id}</option>)}
+                  </Select>
                 </div>
               </ListRow>
             );

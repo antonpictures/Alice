@@ -108,7 +108,12 @@ export function liveReady(live: ResolvedLive | null): boolean {
 /** The website's own cast → brain map (Settings → Website, hosted profile
  *  only): what each character answers on for visitors, and the name the site
  *  shows for that model. Owner-set, never a visitor's. */
-export interface HostedBrain { provider: string; model: string; label?: string }
+export interface HostedBrain {
+  provider: string; model: string; label?: string;
+  /** The site's face and voice for this character, overriding the card's:
+   *  a portrait URL (e.g. /portraits/x.png) and a cloned voice profile id. */
+  portrait?: string; ttsVoice?: string;
+}
 
 export function hostedBrains(): Record<string, HostedBrain> {
   let raw: unknown;
@@ -117,9 +122,18 @@ export function hostedBrains(): Record<string, HostedBrain> {
   const out: Record<string, HostedBrain> = {};
   for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!v || typeof v !== "object") continue;
-    const { provider, model, label } = v as Record<string, unknown>;
-    if (typeof provider !== "string" || typeof model !== "string" || !provider.trim() || !model.trim()) continue;
-    out[id] = { provider: provider.trim(), model: model.trim(), ...(typeof label === "string" && label.trim() ? { label: label.trim() } : {}) };
+    const { provider, model, label, portrait, ttsVoice } = v as Record<string, unknown>;
+    const p = typeof provider === "string" ? provider.trim() : "";
+    const m = typeof model === "string" ? model.trim() : "";
+    const img = typeof portrait === "string" ? portrait.trim() : "";
+    const voice = typeof ttsVoice === "string" ? ttsVoice.trim() : "";
+    if (!p && !m && !img && !voice) continue;
+    out[id] = {
+      provider: p, model: m,
+      ...(typeof label === "string" && label.trim() ? { label: label.trim() } : {}),
+      ...(typeof portrait === "string" && portrait.trim() ? { portrait: portrait.trim() } : {}),
+      ...(typeof ttsVoice === "string" && ttsVoice.trim() ? { ttsVoice: ttsVoice.trim() } : {}),
+    };
   }
   return out;
 }
@@ -128,5 +142,5 @@ export function hostedBrains(): Record<string, HostedBrain> {
  *  brain, so a missing key fails by name instead of quietly borrowing one. */
 export function hostedBrainFor(characterId: string): ResolvedLive | null {
   const b = hostedBrains()[characterId];
-  return b ? resolveLiveFor(b.provider, b.model) : null;
+  return b && b.provider && b.model ? resolveLiveFor(b.provider, b.model) : null;
 }

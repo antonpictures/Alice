@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { listVoiceProfiles } from "@companion/db";
 import { characterById, characterCards, charactersEnabled, writeCharacter } from "./catalog.js";
+import { hostedBrains } from "../providers.js";
+import { isHostedProfile } from "../capabilities/groups.js";
 
 // The bundled cast over REST, behind the agent's shared-secret gate like
 // /skills. The list carries no bodies (the picker needs names and desks);
@@ -8,23 +10,31 @@ import { characterById, characterCards, charactersEnabled, writeCharacter } from
 
 export const characterRoutes = new Hono();
 
-const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) => ({
+const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) => {
+  // On the website the owner's map may give a character its own face and voice
+  // (Settings → Website): those win over the card's, for visitors only.
+  const over = isHostedProfile() ? hostedBrains()[c.id] : undefined;
+  const portrait = over?.portrait || c.portrait;
+  const ttsVoice = over?.ttsVoice || c.ttsVoice;
+  const ttsEngine = over?.ttsVoice ? "clone" : c.ttsEngine;
+  return ({
   id: c.id,
   name: c.name,
   description: c.description,
   desk: c.desk,
   voice: c.voice,
-  ttsVoice: c.ttsVoice,
-  ...(c.ttsEngine ? { ttsEngine: c.ttsEngine } : {}),
+  ttsVoice,
+  ...(ttsEngine ? { ttsEngine } : {}),
   greeting: c.greeting,
-  ...(c.portrait ? { portrait: c.portrait } : {}),
-  ...(c.portraits?.length ? { portraits: c.portraits } : {}),
+  ...(portrait ? { portrait } : {}),
+  ...(c.portraits?.length && !over?.portrait ? { portraits: c.portraits } : {}),
   ...(c.brainProvider ? { brainProvider: c.brainProvider } : {}),
   ...(c.brainModel ? { brainModel: c.brainModel } : {}),
   ...(c.agentModel ? { agentModel: c.agentModel } : {}),
   ...(c.credit ? { credit: c.credit } : {}),
   ...(withBody ? { body: c.body } : {}),
-});
+  });
+};
 
 characterRoutes.get("/", (c) =>
   c.json({ enabled: charactersEnabled(), characters: charactersEnabled() ? characterCards().map((card) => wire(card)) : [] }),
