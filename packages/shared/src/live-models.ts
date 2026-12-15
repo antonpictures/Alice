@@ -26,6 +26,10 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
   "opencode-go": [
     { model: "iceman-contributor-free", label: "OpenCode Cleopatra Free", note: "free and unlimited on Go, text only", vision: false, default: true },
   ],
+  nvidia: [
+    { model: "nvidia/nemotron-3.5-bolt-e4b", label: "Nemotron Bolt 4B", note: "smallest and fastest on NIM, free credits", vision: false, default: true },
+    { model: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Nemotron Lightning", note: "30B MoE, fast and stronger", vision: false },
+  ],
   "opencode-zen": [
     { model: "iceman-free", label: "OpenCode Cleopatra Free", note: "Zen's free stealth model, text only", vision: false, default: true },
     { model: "deepseek-v4.1-flash-free", label: "DeepSeek V4.1 Flash Free", note: "free on Zen, fast", vision: false },

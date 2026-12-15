@@ -2,7 +2,7 @@ import { liveRecsFor } from "@companion/shared"
 import { EFFORTS, type Effort, type ProviderInfo } from "./types"
 
 /**
- * The built-in providers (16 at last count — see BUILTIN_PROVIDERS below).
+ * The built-in providers (17 at last count — see BUILTIN_PROVIDERS below).
  * Three wire dialects cover all of them: Anthropic /messages (Claude, and
  * MiniMax via its Anthropic-compat endpoint, with quirks), OpenAI Responses,
  * and OpenAI Chat Completions. `catalogId` maps to the models.dev key.
@@ -171,6 +171,17 @@ export const BUILTIN_PROVIDERS: BuiltinProvider[] = [
     catalogId: "opencode",
     quirks: { userAgent: "imperial-daily/1.0", sessionHeader: true },
   },
+  {
+    // NVIDIA NIM: the free developer API (no card, credits on signup) over the
+    // same OpenAI-compatible dialect. A character may name it as its brain;
+    // `nvidia/nemotron-3.5-bolt-e4b` is the smallest, fastest row on it.
+    id: "nvidia",
+    name: "NVIDIA NIM",
+    protocol: "openai-chat",
+    baseURL: "https://integrate.api.nvidia.com/v1",
+    envKeys: ["NVIDIA_API_KEY", "NGC_API_KEY"],
+    catalogId: "nvidia",
+  },
 ]
 
 /** A sane default model id for a provider when the user hasn't picked one — the
@@ -211,6 +222,8 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   // Zen's free chat models (they need the OpenCode console key; the ids are
   // theirs — the app shows our own name for the character's model).
   "opencode-zen": ["iceman-free", "deepseek-v4.1-flash-free", "glm-5.3-flash"],
+  // Smallest first: the free developer credits go furthest on the 4B row.
+  nvidia: ["nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"],
 }
 
 /** Where a local Ollama listens unless the `ollamaBaseUrl` setting says otherwise. */
