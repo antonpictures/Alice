@@ -15,6 +15,7 @@ import { aboutSize, voiceModels } from "./weights";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { useApiModeChoice } from "./useApiModeChoice";
 import { useLiveStore } from "./liveStore";
+import { isHosted } from "@/lib/hosted";
 
 // Whether a new call would start, as Chat's home chip, the call stage's banner
 // and Settings > Chat say it, and the one fix for what is missing, in the order
@@ -69,7 +70,9 @@ export function useChatReadiness(): ChatReadiness {
 
   const first: ChatGap | null = defaultPending ? null : agent && row && !row.installed ? "agent_install"
     : agent && row?.credState === "login_required" ? "agent_signin"
-    : !agent && !choice.loading && !choice.usable ? "key" : null;
+    // On the website a visitor never meets a key wall: the site's own free
+    // lane answers, and their own key is an offer in the dropdown, not a gate.
+    : !agent && !choice.loading && !choice.usable && !isHosted() ? "key" : null;
   // The size is asked of the hub only when the download is what the chip would say.
   const { data: plan, isError: planFailed } = useQuery({ queryKey: ["voice-download-plan", engines], queryFn: () => voiceDownloadPlan(true, cfg), enabled: settled && !cached && !first, staleTime: 60_000 });
   const models = voiceModels(settled, cached, plan, planFailed);

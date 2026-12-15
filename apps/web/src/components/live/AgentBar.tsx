@@ -132,19 +132,55 @@ export function AgentBar() {
  *  (free, ours), or the person's own API key once they pasted one in Settings.
  *  What runs is what the site offers; there is nothing to pick. */
 function HostedOffer() {
+  const qc = useQueryClient();
+  const openSettingsTab = useUi((s) => s.openSettingsTab);
   const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { open, mounted, requestClose, toggle } = useMenu(ref, menuRef);
   const own = providers.find((p) => p.hasKey);
   const ownName = own ? BUILTIN_PROVIDERS.find((p) => p.id === own.kind)?.name ?? own.kind : null;
   const freeName = (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
+  const save = useMutation({
+    mutationFn: (b: Record<string, string>) => api.updateSettings(b),
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["models"] }); },
+    onError: () => toast("Couldn\u2019t save that choice. Try again."),
+  });
+  const pick = (id: string) => {
+    requestClose();
+    if (id === "key") { openSettingsTab("general", { anchor: "set-general-inference" }); return; }
+    if (own) save.mutate({ liveProviderId: "ollama", liveModel: "", liveEffort: "auto" });
+  };
   return (
-    <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
-      <Tooltip label={ownName ? `Your own key: ${ownName}` : `${freeName}.`} className="flex max-w-full">
-        <span className={cn(pill, "min-w-0")}>
+    <div ref={ref} className={cn("relative min-w-0", noDrag)}>
+      <Tooltip label="Who answers on this website" className="flex max-w-full">
+        <button type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={open}
+          aria-label={`Who answers: ${ownName ?? freeName}`} className={cn(pill, "min-w-0")}>
           <AntIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span data-chip-label className="min-w-0 truncate">{ownName ?? freeName}</span>
-        </span>
+          <ChevronDown aria-hidden className={cn("size-3 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
+        </button>
       </Tooltip>
+      {mounted && (
+        <div ref={menuRef} role="menu" aria-label="Who answers" className={cn("absolute right-0 z-overlay mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden", menuPanel)}>
+          <div className={menuLabel}>Who answers</div>
+          <button type="button" role="menuitemradio" aria-checked={!ownName} onClick={() => pick("free")} className={menuItem}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-label text-foreground">{freeName}</span>
+              <span className="block truncate text-caption text-muted-foreground">Free · provided by us</span>
+            </span>
+            {!ownName && <MenuCheck />}
+          </button>
+          <button type="button" role="menuitemradio" aria-checked={!!ownName} onClick={() => pick("key")} className={menuItem}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-label text-foreground">Enter your API key</span>
+              <span className="block truncate text-caption text-muted-foreground">{ownName ? `Using ${ownName} · change in Settings` : "Use your own key · Settings"}</span>
+            </span>
+            {!!ownName && <MenuCheck />}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
