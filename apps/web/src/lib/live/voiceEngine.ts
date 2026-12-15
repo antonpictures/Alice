@@ -140,7 +140,7 @@ const ANNOUNCE_POLL_MS = 200;
 type Job = { text: string; epoch: number; chars: number; sec: number };
 
 /** The TTS settings one reply is spoken with, the pronunciation dictionary compiled once for it. */
-type ReplyVoice = { engine: string; family: string; voice: string; speed: number; lang: LanguageCode; lexicon: Lexicon | null };
+type ReplyVoice = { engine: string; family: string; voice: string; speed: number; lang: LanguageCode; lexicon: Lexicon | null; guest?: boolean };
 /** A voice picked for one reply: a voice id, and the engine that speaks it
  *  when it is not the user's own (a guest's cloned voice). */
 export type ReplyVoiceSel = { voice: string; engine?: string };
@@ -149,7 +149,7 @@ const voiceNow = (speedFactor = 1, sel?: ReplyVoiceSel | null): ReplyVoice => {
   // A named engine the app knows routes the reply to it (a guest's clone);
   // anything else stays on the user's own engine.
   const engine = sel?.engine && variantInfo(sel.engine) ? sel.engine : tts.variant;
-  return { engine, family: tts.family, voice: sel?.voice || tts.voice, speed: tts.speed * speedFactor, lang: language, lexicon: compileLexicon(pronunciations, language) };
+  return { engine, family: tts.family, voice: sel?.voice || tts.voice, speed: tts.speed * speedFactor, lang: language, lexicon: compileLexicon(pronunciations, language), ...(sel && { guest: true }) };
 };
 
 /**
@@ -807,7 +807,7 @@ export class VoiceEngine {
     const out: { audio: Float32Array; rate: number }[] = [];
     for (const w of LISTENING[v.lang]) {
       try {
-        const { audio, sampleRate } = await tts(w, { engine: v.engine, voice: v.voice, speed: v.speed, lang: v.lang });
+        const { audio, sampleRate } = await tts(w, { engine: v.engine, voice: v.voice, speed: v.speed, lang: v.lang, ...(v.guest && { guest: true }) });
         out.push({ audio: audio.map((x) => x * CUE_GAIN), rate: sampleRate });
       } catch { /* a voice that cannot say it gets no cue */ }
     }
@@ -846,7 +846,7 @@ export class VoiceEngine {
     if (this.stalls.has(ck)) c = this.stalls.get(ck)!;
     else {
       try {
-        const { audio, sampleRate } = await tts(line, { engine: v.engine, voice: v.voice, speed: v.speed, lang: v.lang });
+        const { audio, sampleRate } = await tts(line, { engine: v.engine, voice: v.voice, speed: v.speed, lang: v.lang, ...(v.guest && { guest: true }) });
         c = { audio: audio.map((x) => x * 0.75), rate: sampleRate };
       } catch { c = null; }
       this.stalls.set(ck, c);
@@ -1383,7 +1383,7 @@ export class VoiceEngine {
           const pieceNo = pieces++, askedAt = Date.now();
           const start = said.indexOf(piece, end), heard: Float32Array[] = [], before = samples;
           end = start + piece.length;
-          await ttsStream(piece, { engine: v.engine, voice: v.voice, speed: v.speed, lang: v.lang }, (audio, sampleRate, source) => {
+          await ttsStream(piece, { engine: v.engine, voice: v.voice, speed: v.speed, lang: v.lang, ...(v.guest && { guest: true }) }, (audio, sampleRate, source) => {
             if (this.epoch !== epoch) return;
             samples += audio.length; rate = sampleRate;
             job.sec = Math.max(0, job.sec - audio.length / sampleRate);

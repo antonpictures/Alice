@@ -65,32 +65,32 @@ async function ask(runner: LiveTurnRunner, text: string): Promise<string> {
 test("solo call: prompt is untouched; the host is announced for the transcript stamp", async () => {
   const speakers: string[] = [];
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
-  expect(await ask(runner, "Nicole, check that number.")).toBe("SYSTEM");
+  expect(await ask(runner, "Maria, check that number.")).toBe("SYSTEM");
   expect(speakers).toEqual(["alice"]);
 });
 
 test("a named guest answers in character; unnamed turns stick to her", async () => {
   const speakers: string[] = [];
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
-  runner.setParticipants(["alice", "nicole", "bogus-id"]);
-  const nicole = await ask(runner, "Nicole, check that number.");
-  expect(nicole).toContain("SYSTEM");
-  expect(nicole).toContain("answering this one reply as Nicole");
-  expect(nicole).toContain("Checked:");
+  runner.setParticipants(["alice", "maria", "bogus-id"]);
+  const maria = await ask(runner, "Maria, check that number.");
+  expect(maria).toContain("SYSTEM");
+  expect(maria).toContain("answering this one reply as Maria");
+  expect(maria).toContain("mother of the creator");
   const sticky = await ask(runner, "and the second figure?");
-  expect(sticky).toContain("answering this one reply as Nicole");
-  expect(speakers).toEqual(["nicole", "nicole"]);
+  expect(sticky).toContain("answering this one reply as Maria");
+  expect(speakers).toEqual(["maria", "maria"]);
 });
 
 test("the host chairs with a roster note; removing guests restores solo", async () => {
   const speakers: string[] = [];
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
-  runner.setParticipants(["alice", "nicole"]);
+  runner.setParticipants(["alice", "maria"]);
   const host = await ask(runner, "Alice, back to you");
-  expect(host).toContain("Also on this call: Nicole (Research desk)");
-  expect(host).not.toContain("answering this one reply as Nicole");
+  expect(host).toContain("Also on this call: Maria (Family desk)");
+  expect(host).not.toContain("answering this one reply as Maria");
   runner.setParticipants(["alice"]);
-  expect(await ask(runner, "Nicole, check that number.")).toBe("SYSTEM");
+  expect(await ask(runner, "Maria, check that number.")).toBe("SYSTEM");
   expect(speakers).toEqual(["alice", "alice"]);
 });
 
@@ -118,29 +118,29 @@ test("reasoning streamed in crumbs is swallowed whole, never spoken or stored", 
 test("a forced speaker answers whatever the words say, once", async () => {
   const speakers: string[] = [];
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
-  runner.setParticipants(["alice", "nicole"]);
-  runner.speakNextAs("nicole");
+  runner.setParticipants(["alice", "maria"]);
+  runner.speakNextAs("maria");
   const forced = await ask(runner, "thanks all, moving on");
-  expect(forced).toContain("answering this one reply as Nicole");
+  expect(forced).toContain("answering this one reply as Maria");
   // One-shot: the next unnamed turn falls back to the sticky addressee.
   const after = await ask(runner, "and then?");
-  expect(after).toContain("answering this one reply as Nicole");
-  expect(speakers).toEqual(["nicole", "nicole"]);
+  expect(after).toContain("answering this one reply as Maria");
+  expect(speakers).toEqual(["maria", "maria"]);
 });
 
 test("forcing the host chairs instead of answering for the guest", async () => {
   const speakers: string[] = [];
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
-  runner.setParticipants(["alice", "nicole"]);
+  runner.setParticipants(["alice", "maria"]);
   runner.speakNextAs("alice");
-  const host = await ask(runner, "welcome Nicole");
+  const host = await ask(runner, "welcome Maria");
   expect(host).toContain("Also on this call");
-  expect(host).not.toContain("answering this one reply as Nicole");
+  expect(host).not.toContain("answering this one reply as Maria");
   expect(speakers).toEqual(["alice"]);
 });
 
 test("a solo call with a roster knows the cast by name", async () => {
-  const roster = { cast: () => [], participants: () => ["alice"], set: () => {}, frozen: () => false };
+  const roster = { cast: () => [], participants: () => ["alice"], set: () => {} };
   const runner = new LiveTurnRunner(look, { callRoster: roster } as never, { approve: allowAll });
   const sys = await ask(runner, "bring Carlton on");
   expect(sys).toContain("Cast you can bring on with bring_character");

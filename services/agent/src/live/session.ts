@@ -18,8 +18,8 @@ import { MCP_SERVER_NAME, serveMcp } from "../capabilities/mcp.js";
 import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
-import { addressedGuest, HOST_ID } from "../characters/participants.js";
-import { characterById, characterCards, charactersEnabled } from "../characters/catalog.js";
+import { addressedGuest, boundCastNote, HOST_ID } from "../characters/participants.js";
+import { characterById, characterCards, charactersEnabled, type CharacterCard } from "../characters/catalog.js";
 import { assistantName } from "../prompt.js";
 import { looksPasted, rememberedName } from "../memory/notes.js";
 import { echoGate } from "./nativeSay.js";
@@ -248,7 +248,9 @@ export class LiveSession {
           if (!this.closed) this.send({ t: "participants_changed", ids: this.runner.participantIds() });
           this.noteNewcomer(before);
         },
-        frozen: () => !!this.agent,
+        // No floor check here: a bound coding agent may change the roster
+        // too. noteNewcomer holds the greeting while the agent has the
+        // floor, so nobody is greeted over its turn.
       },
       ...(device && { device: bridgedDevice((arg) => this.bridge("flow_device", arg, DEVICE_TIMEOUT_MS), async () => (globalShareSources().includes("camera") ? this.requestFrame("camera") : null)) }),
       ...(device && computer.available() && { computer }),
@@ -582,7 +584,16 @@ export class LiveSession {
         said += "\n\n[The shared screen is on but not sending a picture right now. If seeing it matters, ask them to re-share it.]";
       }
       if (this.agent) {
-        await this.agent.runTurn({ text: withReplyLanguage(said, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
+        // The bound agent answers as itself, never as the host — but it gets
+        // the call's cast facts with the turn, or "bring Maria on" becomes a
+        // search for a real person in WhatsApp. Facts only, no persona.
+        const cast = charactersEnabled()
+          ? boundCastNote(
+              this.runner.participantIds().map((id) => characterById(id)).filter((c): c is CharacterCard => c !== undefined),
+              this.boundId ? agentLabel(this.boundId) : "the coding agent",
+            )
+          : "";
+        await this.agent.runTurn({ text: withReplyLanguage(said + cast, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
         await gate.flush();
       } else if (this.boundId) {
         // A coding agent is bound but not running (no folder yet, or its start

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterCard } from "./catalog.js";
 import { characterCards } from "./catalog.js";
-import { findCharacter, HOST_ID, personaLayer, pickSpeaker } from "./participants.js";
+import { boundCastNote, findCharacter, HOST_ID, personaLayer, pickSpeaker } from "./participants.js";
 
 const card = (id: string, name: string, desk = "Desk", body = ""): CharacterCard => ({
   id, name, description: "", desk, voice: "", ttsVoice: "", greeting: "", body,
@@ -84,10 +84,37 @@ describe("personaLayer", () => {
   });
 });
 
+describe("boundCastNote", () => {
+  const shipped = () => characterCards();
+  it("names who is on and who waits, as facts for the bound agent", () => {
+    const on = shipped().filter((c) => c.id === "alice" || c.id === "carlton");
+    const note = boundCastNote(on, "Kiro");
+    expect(note).toContain("answering this call yourself as Kiro");
+    expect(note).toContain("On the call now: Carlton (Finance desk)");
+    expect(note).toContain("Adam (Markets desk)");
+    expect(note).toContain("Maria (Family desk)");
+    expect(note).toContain("bring_character");
+    expect(note).toContain("never look them up in WhatsApp");
+    expect(note).toContain("do not answer for a guest");
+  });
+
+  it("says nobody is on yet on a solo call, with the whole cast waiting", () => {
+    const note = boundCastNote(shipped().filter((c) => c.id === "alice"), "Kiro");
+    expect(note).toContain("Nobody is on the call yet besides the host");
+    expect(note).toContain("Carlton (Finance desk)");
+  });
+
+  it("never asks the agent to be the host or a guest", () => {
+    const note = boundCastNote(shipped(), "Kiro");
+    expect(note).not.toContain("You are Alice");
+    expect(note).not.toContain("answering this one reply as");
+  });
+});
+
 describe("bundled cast", () => {
-  it("ships Alice, Adam, Carlton, and Nicole with bodies", () => {
+  it("ships Alice, Adam, Carlton, and Maria with bodies", () => {
     const cards = characterCards();
-    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "nicole"]);
+    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "maria"]);
     for (const c of cards) {
       expect(c.name, c.id).toBeTruthy();
       expect(c.body.length, c.id).toBeGreaterThan(40);

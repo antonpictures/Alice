@@ -358,14 +358,22 @@ describe("cloned voice", () => {
     expect(posted.some((m) => m.type === "tts")).toBe(false);
   });
 
-  it("a deleted profile switches the call to the browser voice once", async () => {
+  it("a deleted profile rests the clone, then falls back to the browser voice once", async () => {
     const fetch = vi.fn(async () => Response.json({ error: "profile-missing" }, { status: 404 }));
     vi.stubGlobal("fetch", fetch);
     await models.tts("One.", { engine: "clone", voice: "p1", lang: "en" });
     await models.tts("Two.", { engine: "clone", voice: "p1", lang: "en" });
+    // One try, then the voice rests instead of hammering a profile that is gone.
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(posted.filter((m) => m.type === "tts").map((m) => m.engine)).toEqual(["kokoro", "kokoro"]);
-    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("a guest whose clone fails keeps their own name: no host voice, no audio", async () => {
+    const fetch = vi.fn(async () => Response.json({ error: "agent busy" }, { status: 502 }));
+    vi.stubGlobal("fetch", fetch);
+    const out = await models.tts("Guest line.", { engine: "clone", voice: "p2", lang: "en", guest: true });
+    expect(out.audio.length).toBe(0);
+    expect(posted.filter((m) => m.type === "tts")).toEqual([]); // never the host's voice
   });
 });
 

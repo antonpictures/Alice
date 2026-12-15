@@ -392,7 +392,7 @@ export async function modelsCachedSettled(voice = true, cfg?: PipelineConfig): P
 
 /** A new call gives a failed native engine another chance, and asks again about a download it was refused. */
 export function resetNativeFallbacks() {
-  sttFallback = null; ttsFallback = null; cloneFailed = false; noVoiceToasted = false; hungSentences = 0; copiesLoading = null;
+  sttFallback = null; ttsFallback = null; cloneRestUntil = 0; noVoiceToasted = false; hungSentences = 0; copiesLoading = null;
   declined.clear();
   if (ask?.state !== "downloading") setAsk(null);
 }
@@ -510,7 +510,7 @@ export function warmNativeEngines() {
       .then((r) => r.arrayBuffer()).catch(() => {});
   };
   if (isNativeTts(t.variant)) { if (t.variant !== ttsFallback) warm({ engine: t.variant, voice: t.voice || undefined, text: "Hi." }); }
-  else if (t.family === "clone") { if (t.voice && !cloneFailed) warm({ profileId: t.voice, text: "Hi." }); }
+  else if (t.family === "clone") { if (t.voice && Date.now() >= cloneRestUntil) warm({ profileId: t.voice, text: "Hi." }); }
   else void agentCopy(t.variant).then((copy) => copy && warm({ engine: copy, voice: t.voice || undefined, text: "Hi." }));
 }
 
@@ -667,10 +667,12 @@ export async function stt(audio: Float32Array, signal?: AbortSignal, strict = fa
 // Cloned-voice synthesis runs in the LOCAL agent service (ZipVoice via
 // sherpa-onnx), reached through the same-origin /api/voice proxy. A one-off
 // failure is tried again in the same voice; one that would repeat (no model, the
-// profile gone, no agent) switches the session to the browser voice for the
-// language, with one toast, until the next call.
-let cloneFailed = false;
+// profile gone, no agent) rests that voice for a short while and is tried again
+// after it, so one hiccup never silences a guest for the whole call.
+let cloneRestUntil = 0;
+const CLONE_REST_MS = 20_000;
 async function cloneTts(text: string, voice: string, speed?: number): Promise<{ audio: Float32Array; sampleRate: number } | null> {
+  if (Date.now() < cloneRestUntil) return null;
   for (let attempt = 1; ; attempt++) {
     warmedAt.set("clone", Date.now());
     try {
@@ -681,12 +683,12 @@ async function cloneTts(text: string, voice: string, speed?: number): Promise<{ 
       });
       if (!res.ok) throw await httpError(res);
       const buf = await res.arrayBuffer();
+      cloneRestUntil = 0; // it works again: the rest is over
       return { audio: new Float32Array(buf), sampleRate: Number(res.headers.get("x-sample-rate")) || 24000 };
     } catch (e) {
       if (failureIsLasting(e)) {
-        log.error("tts", "clone synth failed, using the browser voice for this call:", e);
-        cloneFailed = true;
-        toast("Cloned voice unavailable, using a built-in voice. Check Settings → Voice.");
+        log.error("tts", "clone synth failed, resting that voice for a moment:", e);
+        cloneRestUntil = Date.now() + CLONE_REST_MS;
         return null;
       }
       if (attempt < TTS_ATTEMPTS) { log.warn("tts", "clone synth failed, trying again:", e); continue; }
@@ -699,7 +701,11 @@ async function cloneTts(text: string, voice: string, speed?: number): Promise<{ 
 /** `engine` is a variant id (a browser engine's is its family's). `strict`
  *  refuses a voice not downloaded instead of asking and keeping the current
  *  one: a preview, not a call. */
-type TtsOpts = { engine?: string; voice?: string; speed?: number; lang?: LanguageCode; strict?: boolean };
+type TtsOpts = { engine?: string; voice?: string; speed?: number; lang?: LanguageCode; strict?: boolean;
+  /** The voice was picked for this reply by its speaker (a guest's own clone),
+   *  not by the user's settings. A failing guest voice is never replaced by the
+   *  host's: the guest would speak in the host's voice under their own name. */
+  guest?: boolean };
 
 /** What really produced a piece of audio: `engine` is the one that ran, which is not `opts.engine`
  *  when `fallback` (a stand-in after a failure or an unspoken language). */
@@ -751,10 +757,10 @@ export async function ttsStream(text: string, opts: TtsOpts | undefined, onChunk
   // the streaming path below never saw it, so a guest's reply streamed in the
   // host's voice instead of their own. One piece, through the same clone route
   // `tts()` uses.
-  if (opts?.engine === "clone" && opts.voice && !cloneFailed) {
+  if (opts?.engine === "clone" && opts.voice) {
     // A one-off failure (the sentence goes unspoken) is an ending, not a
     // reason to fall through and speak it twice or in another voice.
-    const cloned = await cloneTts(text, opts.voice, opts.speed);
+    const cloned = Date.now() < cloneRestUntil ? null : await cloneTts(text, opts.voice, opts.speed);
     if (cloned) onChunk(cloned.audio, cloned.sampleRate, { route: "clone", engine: "clone", fallback: false });
     return;
   }
@@ -844,9 +850,12 @@ export async function tts(text: string, opts?: TtsOpts): Promise<{ audio: Float3
     opts = standIn;
     fallback = true;
   }
-  if (opts?.engine === "clone" && opts.voice && !cloneFailed) {
-    const cloned = await cloneTts(text, opts.voice, opts.speed);
-    if (cloned || !cloneFailed) return cloned ? { ...cloned, source: { route: "clone", engine: "clone", fallback: false } } : { audio: new Float32Array(0), sampleRate: 24000 };
+  if (opts?.engine === "clone" && opts.voice) {
+    const cloned = Date.now() < cloneRestUntil ? null : await cloneTts(text, opts.voice, opts.speed);
+    if (cloned) return { ...cloned, source: { route: "clone", engine: "clone", fallback: false } };
+    // A guest keeps their own voice or stays quiet; never the host's voice
+    // wearing the guest's name.
+    if (opts.guest) return { audio: new Float32Array(0), sampleRate: 24000 };
   }
   if (opts?.engine === "clone") {
     const standIn = browserStandIn(opts);

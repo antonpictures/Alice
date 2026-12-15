@@ -163,12 +163,38 @@ export function addressedGuest<T extends { id: string; name: string }>(
  * note from memory and answers "I'm just a computer" instead of inviting them.
  * Empty when the session has no call roster (chat, Flow, a worker).
  */
+/** The cast off the call right now: who bring_character may bring on. */
+function waitingCast(onCall: readonly CharacterCard[]): CharacterCard[] {
+  const on = new Set(onCall.map((c) => c.id));
+  return characterCards().filter((c) => c.id !== HOST_ID && !on.has(c.id));
+}
+
 export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[]): string {
   if (!hasRoster) return "";
-  const on = new Set(onCall.map((c) => c.id));
-  const waiting = characterCards().filter((c) => c.id !== HOST_ID && !on.has(c.id));
+  const waiting = waitingCast(onCall);
   if (!waiting.length) return "";
   return `\n\n---\nCast you can bring on with bring_character: ${waiting.map((c) => `${c.name} (${c.desk} desk)`).join(", ")}. A guest is a voice and a face in the orb, not a video feed.`;
+}
+
+/**
+ * The cast facts a bound coding agent gets with its turn. The agent answers
+ * as itself — never as the host or a guest — but without this it does not
+ * know the cast exists, and "bring Maria on" becomes a search for a real
+ * person in WhatsApp or contacts. Factual only: who is on, who waits, and
+ * that a guest holds their own turns.
+ */
+export function boundCastNote(onCall: readonly CharacterCard[], label: string): string {
+  const guests = onCall.filter((c) => c.id !== HOST_ID);
+  const waiting = waitingCast(onCall);
+  if (!guests.length && !waiting.length) return "";
+  const names = (cs: readonly CharacterCard[]) => cs.map((c) => `${c.name} (${c.desk} desk)`).join(", ");
+  return [
+    "",
+    "",
+    `[Call cast — facts for this turn: you are answering this call yourself as ${label}. ${
+      guests.length ? `On the call now: ${names(guests)}.` : "Nobody is on the call yet besides the host."
+    }${waiting.length ? ` Waiting in the cast, to be brought on with bring_character: ${names(waiting)}.` : ""} Cast members are characters in this app — a voice and a face — never real people: never look them up in WhatsApp, contacts or the web. A guest speaks in their own voice on their own turns; do not answer for a guest — if a turn is addressed to one, say so in a word and hand back.]`,
+  ].join("\n");
 }
 
 /**

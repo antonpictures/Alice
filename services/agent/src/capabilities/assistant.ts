@@ -197,7 +197,7 @@ const look: Tool<Record<string, never>, null> = {
 const bringCharacter: Tool<{ name: string; action?: "add" | "remove" }, null> = {
   name: "bring_character",
   group: "assistant",
-  description: "Change who is on the call: ADD a colleague from the cast ('bring Carlton on', 'get Nicole in here') or REMOVE one ('take Carlton off', 'kick Carlton off the call'). Matches first names loosely. The roster on screen updates itself. This touches the call roster ONLY — never the web, never research.",
+  description: "Change who is on the call: ADD a colleague from the cast ('bring Carlton on', 'get Maria in here') or REMOVE one ('take Carlton off', 'kick Carlton off the call'). Matches first names loosely. The roster on screen updates itself. This touches the call roster ONLY — never the web, never research.",
   parameters: params({
     name: z.string().describe("Who — a first name like Carlton"),
     action: z.enum(["add", "remove"]).optional().describe("add (default) brings them on the call; remove takes them off it"),
@@ -207,14 +207,13 @@ const bringCharacter: Tool<{ name: string; action?: "add" | "remove" }, null> = 
     "`bring_character` is the call roster and nothing else. Searching the web, finding out about a person or a company, a price, a fact, a lookup of 'who is X' — that is `delegate`, never this tool. A name mentioned in a web lookup is not a request to change who is on the call.",
     "When someone joins, greet them briefly in your own voice and carry on; when someone leaves, say so in a few words and stay on topic.",
   ],
-  // Calls only, and only while the built-in brain has the floor: a bound
-  // coding agent holds the whole call, so the tool is not offered at all —
-  // no wasted call and no refusal to explain.
-  available: (s) => !!s.callRoster && !s.callRoster.frozen(),
+  // Calls only. Whoever holds the floor may change the roster — built-in
+  // brain or bound coding agent: the chips update at once, and a guest
+  // greets and speaks in their own voice when the host holds the floor.
+  available: (s) => !!s.callRoster,
   async execute(args, ctx) {
     const roster = ctx.callRoster;
     if (!roster) return text("No call roster here.");
-    if (roster.frozen()) return text("A coding agent is holding this call, so I can't change who's on it. Take it off first, then ask again.");
     if (!charactersEnabled()) return text("Characters are off, so it's just me on this call.");
     const q = String(args.name ?? "").trim();
     const removing = args.action === "remove";

@@ -915,9 +915,6 @@ export class LiveTurnRunner {
     // conversation full of earlier screen descriptions is exactly where a
     // phantom "I can see the Instagram page" comes from — with no frame in
     // hand the model answers from words and memory, never from sight.
-    // A turn about seeing something, with nothing visual sent: say so, on
-    // this request only. A conversation full of earlier screen descriptions is
-    // exactly where a phantom "I can see the Instagram page" comes from.
     if (!recalling && !view && !imgs?.length && !activeSources.length && asksToSee(userText)) {
       const liveNow = frames.filter((f) => f.source !== "attachment");
       const hasScreen = liveNow.some((f) => f.source === "screen");

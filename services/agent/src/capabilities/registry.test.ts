@@ -15,7 +15,7 @@ const names = (profile: typeof CHAT | typeof FLOW, s: Session) => registry.tools
 const DEVICE = [
   "screenshot", "read_screen_text", "wait", "list_windows", "get_window", "camera_frame",
   "click", "double_click", "right_click", "move", "drag", "scroll", "type", "keypress", "mouse_down", "mouse_up",
-  "window_activate", "window_move", "window_resize", "window_minimize", "window_close", "open_app", "open_url", "shell",
+  "window_activate", "window_move", "window_resize", "window_minimize", "window_close", "open_app", "open_url", "point_at", "shell",
 ];
 
 /** OpenLive's own tools every session gets: timers and reminders, finding files, saving a skill and setting connectors up. */
@@ -72,7 +72,7 @@ describe("the registry", () => {
 describe("the machine's tools with the computer-use helper", () => {
   const computer = { call: async () => ({}) } as ComputerPort;
   const HELPER = ["list_apps", "list_windows", "get_app_state", "wait", "read_screen_text", "click", "perform_action", "set_value", "type", "keypress", "scroll", "drag", "move", "mouse_down", "mouse_up"];
-  const KEPT = ["get_window", "camera_frame", "window_activate", "window_move", "window_resize", "window_minimize", "window_close", "open_app", "open_url", "shell"];
+  const KEPT = ["get_window", "camera_frame", "window_activate", "window_move", "window_resize", "window_minimize", "window_close", "open_app", "open_url", "point_at", "shell"];
 
   it("offers one coherent surface: the helper's tools, plus what only ol-input does", () => {
     const flowNames = names(FLOW, { ...flow, computer });

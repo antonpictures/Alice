@@ -65,14 +65,13 @@ describe("bring_character", () => {
     { id: "carlton", name: "Carlton", desk: "Technology", description: "" },
     { id: "nicole", name: "Nicole", desk: "Research", description: "" },
   ];
-  const fakeRoster = (onCall: string[] = ["alice"], frozen = false) => {
+  const fakeRoster = (onCall: string[] = ["alice"]) => {
     let ids = [...onCall];
     return {
       roster: {
         cast: () => castList,
         participants: () => [...ids],
         set: (next: string[]) => { ids = [...next]; },
-        frozen: () => frozen,
       },
       ids: () => ids,
     };
@@ -93,17 +92,16 @@ describe("bring_character", () => {
     expect(await run({ name: "Flicks" }, fakeRoster())).toContain("Carlton (Technology desk)");
   });
 
-  it("refuses when a coding agent holds the call", async () => {
-    const r = fakeRoster(["alice"], true);
-    expect(await run({ name: "Carlton" }, r)).toContain("coding agent is holding this call");
-    expect(r.ids()).toEqual(["alice"]);
-  });
-
-  it("is offered on calls only, and not while a coding agent holds the call", async () => {
+  it("is offered on calls only — whoever holds the floor may change the roster", async () => {
     expect(bring.group).toBe("assistant");
     expect(bring.available?.({} as never)).toBe(false);
     expect(bring.available?.({ callRoster: fakeRoster().roster } as never)).toBe(true);
-    expect(bring.available?.({ callRoster: fakeRoster(["alice"], true).roster } as never)).toBe(false);
+    // A bound coding agent changes the roster too (the Kiro case): the tool
+    // is offered and brings the guest on; only the greeting waits.
+    const r = fakeRoster();
+    expect(await run({ name: "Maria" }, fakeRoster())).toContain("I don't have a Maria on the cast"); // not in this fake cast
+    expect(await run({ name: "Carlton" }, r)).toContain("Carlton is joining");
+    expect(r.ids()).toEqual(["alice", "carlton"]);
   });
 
   it("takes a guest off the call, and says so when they are not on it", async () => {
@@ -121,12 +119,6 @@ describe("bring_character", () => {
     // No action means add — the shape every earlier call used.
     expect(await run({ name: "Nicole" }, r)).toContain("Nicole is joining");
     expect(r.ids()).toEqual(["alice", "carlton", "nicole"]);
-  });
-
-  it("refuses a removal when a coding agent holds the call", async () => {
-    const r = fakeRoster(["alice", "carlton"], true);
-    expect(await run({ name: "Carlton", action: "remove" }, r)).toContain("coding agent is holding this call");
-    expect(r.ids()).toEqual(["alice", "carlton"]);
   });
 
   it("says what it is for, so a lookup is not routed here", () => {

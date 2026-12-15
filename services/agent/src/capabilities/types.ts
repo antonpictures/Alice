@@ -94,8 +94,6 @@ export interface CallRoster {
   /** Replace the roster (unknown ids dropped, host always leads) and push it
    *  to the app, so the chips update without a reload. */
   set(ids: string[]): void;
-  /** A bound coding agent holds the whole call: the roster is frozen. */
-  frozen(): boolean;
 }
 
 /**
