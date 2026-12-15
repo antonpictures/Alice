@@ -114,13 +114,26 @@ describe("boundCastNote", () => {
 });
 
 describe("bundled cast", () => {
-  it("ships Alice, Adam, Carlton, Kiro, and Maria with bodies", () => {
+  it("ships Alice, Adam, Carlton, Kiro, Maria, and OpenCode with bodies", () => {
     const cards = characterCards();
-    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "kiro", "maria"]);
+    expect(cards.map((c) => c.id)).toEqual(["adam", "alice", "carlton", "kiro", "maria", "opencode"]);
     for (const c of cards) {
       expect(c.name, c.id).toBeTruthy();
       expect(c.body.length, c.id).toBeGreaterThan(40);
     }
+  });
+
+  it("OpenCode is an agent card: Cleopatra's face and Emma's voice, never a guest", () => {
+    const oc = characterCards().find((c) => c.id === "opencode")!;
+    expect(oc.name).toBe("OpenCode");
+    expect(oc.ttsVoice).toBe("bf_emma");
+    expect(oc.portraits).toEqual([
+      "/portraits/opencode-1.png",
+      "/portraits/opencode-2.png",
+      "/portraits/opencode-3.png",
+      "/portraits/opencode-4.png",
+    ]);
+    expect(isAgentCard("opencode")).toBe(true);
   });
 
   it("Kiro is an agent card: his own face and Isabella's voice, never a guest", () => {

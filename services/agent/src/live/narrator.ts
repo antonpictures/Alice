@@ -127,6 +127,11 @@ export function dedupeParagraphs(text: string): string {
 export function createCommentaryGate(inner: Emit, signal: AbortSignal): { emit: Emit; flush: () => Promise<void> } {
   let sawTool = false;
   let buf = "";
+  /** A planning-classified opening held back instead of dropped: if the turn
+   *  never calls a tool, it WAS the whole reply (Kiro answering conversationally
+   *  with "I need to…" — silently swallowed before this buffer existed). A tool
+   *  arriving discards it as pre-tool narration, as before. */
+  let planBuf = "";
   /** The unclassified opening, held until it is long enough to judge. */
   let head = "";
   let opening: "unknown" | "speech" | "planning" = "unknown";
@@ -150,14 +155,14 @@ export function createCommentaryGate(inner: Emit, signal: AbortSignal): { emit: 
     head = "";
     if (verdict === "hold" || !text) return;
     opening = verdict;
-    if (verdict === "planning") return;                  // dropped whole
+    if (verdict === "planning") { planBuf += text; return; } // held, not dropped — see planBuf
     await inner({ type: "text_delta", text } as SseEvent);
   };
   return {
     emit: async (e) => {
       if (e.type === "text_delta") {
         if (sawTool) { buf += e.text; return; }          // mid/late reply — hold until classified
-        if (opening === "planning") return;              // the agent's plan — never voiced or saved
+        if (opening === "planning") { if (!sawTool) planBuf += e.text; return; } // held — see planBuf
         if (opening === "speech") return void (await inner(e));
         head += e.text;
         const verdict = judge();
@@ -165,18 +170,27 @@ export function createCommentaryGate(inner: Emit, signal: AbortSignal): { emit: 
         opening = verdict;
         const held = head;
         head = "";
-        if (verdict === "planning") return;              // dropped whole, like the built-in brain's leak
+        if (verdict === "planning") { planBuf += held; return; } // held — see planBuf
         return void (await inner({ ...e, text: held } as SseEvent));
       }
       if (e.type === "tool_start" || e.type === "acp_tool_call") {
         await releaseHead();                             // text before this tool was commentary
         await flushBufAs("reasoning_delta");
+        planBuf = "";                                    // pre-tool plan narration: unspoken, by design
         sawTool = true;
       }
       await inner(e);
     },
     flush: async () => {
       await releaseHead();
+      // No tool ever arrived: the held planning opening was the whole reply
+      // (a conversational turn the classifier took for a plan) — voice it
+      // as the answer instead of leaving the turn silent.
+      if (!sawTool && planBuf.trim()) {
+        const text = dedupeParagraphs(planBuf);
+        planBuf = "";
+        if (!signal.aborted) await inner({ type: "text_delta", text } as SseEvent);
+      }
       await flushBufAs("text_delta"); // whatever's left after the last tool = the answer
     },
   };

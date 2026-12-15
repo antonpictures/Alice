@@ -125,7 +125,7 @@ export function TopBar() {
           <OpenLiveOrb size={26} />
           <span className="truncate text-callout font-semibold tracking-tight">{assistantName}</span>
         </div>
-        <ThreadPill className="hidden md:flex" />
+        <ThreadPill className={cn("hidden md:flex", noDrag)} />
       </div>
       <div className={cn("flex min-w-0 items-center justify-center gap-1.5 @max-4xl/top:[&_[data-chip-label]]:sr-only", noDrag)}>
         <WorkspacePill />

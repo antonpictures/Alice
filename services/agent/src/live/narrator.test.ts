@@ -125,6 +125,26 @@ test("gate: an agent's planning narration is never voiced or saved", async () =>
   expect(of("reasoning_delta")).toEqual([]);
 });
 
+test("gate: a planning-shaped opening with no tool anywhere IS the answer (Kiro's silent turns)", async () => {
+  const { gate, of } = gateHarness();
+  await gate.emit({ type: "text_delta", text: "I need to think about that one for a moment, honestly." });
+  await gate.emit({ type: "text_delta", text: " Short answer: no, not today." });
+  await gate.flush();
+  expect(of("text_delta")).toEqual(["I need to think about that one for a moment, honestly. Short answer: no, not today."]);
+  expect(of("reasoning_delta")).toEqual([]);
+});
+
+test("gate: a planning-opening reply with no tools is spoken at flush, not swallowed", async () => {
+  // Kiro answering conversationally ("I need to…") reads as planning to the
+  // classifier; with no tool following, that text IS the whole reply.
+  const { gate, of } = gateHarness();
+  await gate.emit({ type: "text_delta", text: "I need to tell you something first. " });
+  await gate.emit({ type: "text_delta", text: "I'm here and listening." });
+  await gate.flush();
+  expect(of("text_delta")).toEqual(["I need to tell you something first. I'm here and listening."]);
+  expect(of("reasoning_delta")).toEqual([]);
+});
+
 test("gate: a repeated paragraph in the final answer is spoken once", async () => {
   const { gate, of } = gateHarness();
   await gate.emit({ type: "tool_start", id: "1", tool: "read" });
