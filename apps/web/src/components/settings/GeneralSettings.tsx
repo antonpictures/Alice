@@ -322,8 +322,8 @@ function AccountRow() {
   );
 }
 
-/** Hosted only: what answers your calls. SIFTA's own inference is the offer
- *  (free, on SIFTA's computer); your own provider key is the alternative, set up
+/** Hosted only: what answers your calls. Alice of SIFTA is the offer (free,
+ *  ours); your own provider key is the alternative, set up
  *  here in one place: pick the provider, paste the key, the site does the rest.
  *  No model menu: what the site offers is what runs. */
 function HostedInference() {
@@ -347,7 +347,7 @@ function HostedInference() {
   return (
     <Section id="set-general-inference" title="Inference" desc="Who answers your calls on this website.">
       <ListGroup>
-        <ListRow label="SIFTA" detail={sifta ? "In use: free, runs on SIFTA's computer" : "Free, runs on SIFTA's computer"}>
+        <ListRow label="Alice of SIFTA — free" detail={sifta ? "In use: free, ours" : "Free, ours"}>
           {sifta ? <StatusDot tone="success">In use</StatusDot> : <Button size="sm" onClick={() => save.mutate({ liveProviderId: "ollama" })}>Use</Button>}
         </ListRow>
         <ListRow label="Your own API" detail="Pick your provider and paste its key. The site sets it up.">

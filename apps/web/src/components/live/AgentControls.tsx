@@ -60,7 +60,7 @@ export function AgentSelect({ up = false, pending = false }: { up?: boolean; pen
   const { agents, missing, loaded } = useTalkTo(boundAgent, mounted);
   const choice = useApiModeChoice();
   const hosted = isHosted();
-  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? "In use: free, runs on SIFTA Datacenter" : API_KEY;
+  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? "In use: Alice of SIFTA — free" : API_KEY;
   const pick = (id: AgentId | null) => { if (activeChatId) setConversationBind(activeChatId, id); requestClose(); };
 
   return (

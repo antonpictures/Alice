@@ -1665,11 +1665,17 @@ export class LiveTurnRunner {
       }
       const raw = String(e?.message ?? e);
       const code = classifyError(e);
+      // On the website a dead provider is a dead end unless the free lane is
+      // named: a visitor reads "quota exhausted" as our app breaking, not as a
+      // character stepping aside. Point at Alice of SIFTA — free, ours.
+      const freeLane = isHostedProfile()
+        ? ` Switch ${speakerNameForGuard || "this call"} to Alice of SIFTA — free, or bring your own key in Settings.`
+        : "";
       const msg = code === "unreachable" ? unreachableMessage(provider)
         : code === "quota"
-        ? `${provider.name}: API quota exhausted — add billing, or pick a different model in Settings.`
+        ? `${provider.name}: API quota exhausted — add billing, or pick a different model in Settings.${freeLane}`
         : code === "auth"
-          ? `${provider.name} rejected the API key — update it in Settings.`
+          ? `${provider.name} rejected the API key — update it in Settings.${freeLane}`
           : `Live model error: ${raw}`;
       await emit({ type: "error", message: msg, code });
     } finally {

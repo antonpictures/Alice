@@ -75,7 +75,7 @@ export function HostedCast() {
   };
 
   return (
-    <Section id="set-general-website" title="Website" desc="What each character answers on, on your public site. A character left blank falls back to SIFTA."
+    <Section id="set-general-website" title="Website" desc="What each character answers on, on your public site. A character left blank falls back to Alice of SIFTA — free."
       action={<Button size="sm" variant="primary" disabled={!dirty || save.isPending} onClick={persist}>{save.isPending ? "Saving…" : "Save"}</Button>}>
       <QueryState loading={cast.isLoading || settings.isLoading} error={cast.isError ? cast.error : settings.isError ? settings.error : null}
         retrying={cast.isFetching} onRetry={() => { void cast.refetch(); void settings.refetch(); }} what="load the cast" />
@@ -87,7 +87,7 @@ export function HostedCast() {
               <ListRow key={c.id} label={c.name} detail={`${c.desk} desk`}>
                 <div className="grid w-full min-w-0 gap-2 sm:grid-cols-3">
                   <Select value={r.provider} onChange={set(c.id, "provider")} aria-label={`${c.name}'s provider`}>
-                    <option value="">SIFTA (default)</option>
+                    <option value="">Alice of SIFTA — free (default)</option>
                     {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
                   <Input value={r.model} onChange={set(c.id, "model")} placeholder="model id" aria-label={`${c.name}'s model`} maxLength={120} />

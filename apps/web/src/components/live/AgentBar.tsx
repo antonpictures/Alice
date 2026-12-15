@@ -128,20 +128,19 @@ export function AgentBar() {
   );
 }
 
-/** The website's offer, in place of the model and effort menus: SIFTA's own
- *  inference (free, on SIFTA's computer), or the person's own API key once they
- *  pasted one in Settings. What runs is what the site offers; there is nothing
- *  to pick. */
+/** The website's offer, in place of the model and effort menus: Alice of SIFTA
+ *  (free, ours), or the person's own API key once they pasted one in Settings.
+ *  What runs is what the site offers; there is nothing to pick. */
 function HostedOffer() {
   const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const own = providers.find((p) => p.hasKey);
   const ownName = own ? BUILTIN_PROVIDERS.find((p) => p.id === own.kind)?.name ?? own.kind : null;
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
-      <Tooltip label={ownName ? `Your own key: ${ownName}` : "Free: the model runs on SIFTA's computer."} className="flex max-w-full">
+      <Tooltip label={ownName ? `Your own key: ${ownName}` : "Alice of SIFTA — free."} className="flex max-w-full">
         <span className={cn(pill, "min-w-0")}>
           <AntIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span data-chip-label className="min-w-0 truncate">{ownName ?? "SIFTA"}</span>
+          <span data-chip-label className="min-w-0 truncate">{ownName ?? "Alice of SIFTA — free"}</span>
         </span>
       </Tooltip>
     </div>
