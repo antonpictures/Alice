@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 // Provider + model are chosen live in Settings; nothing hardcoded. Live effort
 // defaults to "auto" (lowest the model supports → smoothest voice).
 const DEFAULTS = { liveEffort: "auto", assistantName: DEFAULT_ASSISTANT_NAME };
-const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "agentCwd", "workspaceRoot", "customInstructions", "assistantName", "displayName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro", "showReasoning"];
+const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "agentCwd", "workspaceRoot", "customInstructions", "assistantName", "displayName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro", "showReasoning", "hostedBrains", "siteFreeName"];
 
 /** Alice's default working folder (~/Documents/Alice). Reported, never created
  *  here: the agent creates it on first use. `workspaceRootDefault` rides along
@@ -109,6 +109,8 @@ export async function PUT(req: Request) {
       await setSetting(k, v.trim() ? absoluteFolder(v) : "");
       continue;
     }
+    if (k === "hostedBrains" && v.length > 16_000) return NextResponse.json({ error: "That website map is too large." }, { status: 400 });
+    if (k === "siteFreeName" && v.length > 60) return NextResponse.json({ error: "That name is too long." }, { status: 400 });
     // Names the distro every agent is launched in: only one wsl.exe lists, and never an option-looking name.
     if (k === "wslDistro" && v.trim() && (v.trim().startsWith("-") || !(await listWslDistros()).includes(v.trim()))) {
       return NextResponse.json({ error: `Rejected unknown WSL distro for ${k}` }, { status: 400 });
