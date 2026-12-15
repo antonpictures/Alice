@@ -19,7 +19,7 @@ import { Section } from "./Section";
 import { OneLine, QueryState, StatusDot } from "./common";
 import { HowYouTalk } from "./HowYouTalk";
 import { ProviderKeyField } from "./ProviderKeyField";
-import { HostedCast } from "./HostedCast";
+import { HostedCast, siteFreeName } from "./HostedCast";
 
 const THEMES = [
   { id: "system", label: "System", icon: Monitor },
@@ -332,6 +332,7 @@ function HostedInference() {
   const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const own = providers.find((p) => p.hasKey);
   const sifta = ((settings as Record<string, string> | undefined)?.liveProviderId || "ollama") === "ollama";
+  const freeName = siteFreeName(settings as Record<string, string> | undefined);
   const [pick, setPick] = useState("openai");
   const save = useMutation({
     mutationFn: (patch: Record<string, string>) => api.updateSettings(patch),
@@ -347,7 +348,7 @@ function HostedInference() {
   return (
     <Section id="set-general-inference" title="Inference" desc="Who answers your calls on this website.">
       <ListGroup>
-        <ListRow label="Alice of SIFTA Free" detail={sifta ? "In use: free, ours" : "Free, ours"}>
+        <ListRow label={freeName} detail={sifta ? "In use: free, ours" : "Free, ours"}>
           {sifta ? <StatusDot tone="success">In use</StatusDot> : <Button size="sm" onClick={() => save.mutate({ liveProviderId: "ollama" })}>Use</Button>}
         </ListRow>
         <ListRow label="Your own API" detail="Pick your provider and paste its key. The site sets it up.">

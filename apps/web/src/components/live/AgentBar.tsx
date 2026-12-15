@@ -133,14 +133,16 @@ export function AgentBar() {
  *  What runs is what the site offers; there is nothing to pick. */
 function HostedOffer() {
   const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const own = providers.find((p) => p.hasKey);
   const ownName = own ? BUILTIN_PROVIDERS.find((p) => p.id === own.kind)?.name ?? own.kind : null;
+  const freeName = (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
-      <Tooltip label={ownName ? `Your own key: ${ownName}` : "Alice of SIFTA Free."} className="flex max-w-full">
+      <Tooltip label={ownName ? `Your own key: ${ownName}` : `${freeName}.`} className="flex max-w-full">
         <span className={cn(pill, "min-w-0")}>
           <AntIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span data-chip-label className="min-w-0 truncate">{ownName ?? "Alice of SIFTA Free"}</span>
+          <span data-chip-label className="min-w-0 truncate">{ownName ?? freeName}</span>
         </span>
       </Tooltip>
     </div>

@@ -39,6 +39,12 @@ function parseMap(raw: string | undefined): Map {
   } catch { return {}; }
 }
 
+/** The name the site gives its own free lane, in the owner's words. Unset:
+ *  "Alice of SIFTA Free". Read wherever a visitor sees what answers them. */
+export function siteFreeName(settings: Record<string, string> | undefined): string {
+  return (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
+}
+
 export function HostedCast() {
   const qc = useQueryClient();
   const cast = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
@@ -60,6 +66,13 @@ export function HostedCast() {
     () => BUILTIN_PROVIDERS.filter((p) => !p.keyless || p.id === "ollama"),
     [],
   );
+  const freeName = siteFreeName(settings.data as Record<string, string> | undefined);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const saveName = useMutation({
+    mutationFn: (value: string) => api.updateSettings({ siteFreeName: value.trim() }),
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); setNameDraft(null); toast("Name saved."); },
+    onError: () => toast("Couldn't save that. Try again.", "error"),
+  });
   const set = (id: string, k: keyof Row) => (e: { target: { value: string } }) =>
     setDraft((m) => ({ ...m, [id]: { ...(m[id] ?? empty()), [k]: e.target.value } }));
 
@@ -77,13 +90,18 @@ export function HostedCast() {
   return (
     <Section id="set-general-website" title="Website" desc="What each character answers on, on your public site. A character left blank falls back to Alice of SIFTA Free."
       action={<Button size="sm" variant="primary" disabled={!dirty || save.isPending} onClick={persist}>{save.isPending ? "Saving…" : "Save"}</Button>}>
-      {/* What a visitor may choose, in one line: it is the site's rule, not a
-          per-character setting, so it is stated once here. */}
-      <p className="mb-3 text-caption text-muted-foreground">
-        A visitor on the site chooses between <span className="text-muted-strong">Alice of SIFTA Free</span> (ours)
-        and <span className="text-muted-strong">their own API key</span> — never your models or your keys.
-        Each character below answers on the brain you set, and its third field is the name the site shows for it.
-      </p>
+      {/* The free lane a visitor may choose, and its name. This is the one
+          string the whole site shows for it. */}
+      <ListGroup className="mb-3">
+        <ListRow label="The site's free lane" detail="Ours. A visitor may choose it, or bring their own key — never your models.">
+          <div className="flex w-full min-w-0 gap-2">
+            <Input value={nameDraft ?? freeName} onChange={(e) => setNameDraft(e.target.value)} aria-label="The free lane's name" maxLength={60} className="min-w-0 flex-1" />
+            <Button size="sm" variant="primary" disabled={nameDraft === null || !nameDraft.trim() || saveName.isPending} onClick={() => saveName.mutate(nameDraft ?? freeName)}>
+              {saveName.isPending ? "Saving…" : "Rename"}
+            </Button>
+          </div>
+        </ListRow>
+      </ListGroup>
       <QueryState loading={cast.isLoading || settings.isLoading} error={cast.isError ? cast.error : settings.isError ? settings.error : null}
         retrying={cast.isFetching} onRetry={() => { void cast.refetch(); void settings.refetch(); }} what="load the cast" />
       {!cast.isLoading && !cast.isError && (
