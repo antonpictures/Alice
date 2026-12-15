@@ -431,14 +431,6 @@ export class LiveSession {
         return;
       }
       case "bind": {
-        // The website offers no coding agents at all: they are the app's, where
-        // the machine and the CLIs are the owner's. A visitor's bind is refused
-        // here, whatever the client believes its menu offers.
-        if (isHostedProfile()) {
-          this.send({ t: "sse", event: { type: "error", message: "Coding agents aren't offered on the website — talk to Alice, or use the app.", code: "agent_start_failed" }, turn: this.replyTurn });
-          this.send({ t: "bound_state", agentId: null, cwd: this.boundCwd, agentActive: false });
-          return;
-        }
         if (this.identity.kind === "anon" && msg.agentId) {
           // Anonymous visitors hold no coding agents (machine access stays
           // with the owner): refuse here, where the bind would otherwise start.

@@ -474,18 +474,3 @@ test("a wordless agent turn says so instead of drawing an empty bubble", async (
   a.ws.emit("close");
 }, 30_000);
 
-test("the website refuses a coding agent outright", async () => {
-  process.env.OPENLIVE_PROFILE = "hosted";
-  try {
-    const a = connect("hosted-bind");
-    await a.started;
-    a.say({ t: "bind", agentId: "claude-code", cwd: work });
-    await a.until(() => a.ws.sent.some((m) => m.t === "sse" && m.event?.type === "error"));
-    const err = a.ws.sent.find((m) => m.t === "sse" && m.event?.type === "error");
-    expect(String(err?.event?.message)).toMatch(/Coding agents aren't offered on the website/);
-    expect(a.ws.sent.some((m) => m.t === "bound_state" && m.agentId)).toBe(false);
-    a.ws.emit("close");
-  } finally {
-    delete process.env.OPENLIVE_PROFILE;
-  }
-}, 20_000);
