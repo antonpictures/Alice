@@ -62,6 +62,14 @@ export function HostedCast() {
   const { data: voiceProfiles = [] } = useQuery<{ id: string; name?: string }[]>({
     queryKey: ["voice-profiles"], queryFn: () => fetch("/api/voice/profiles").then((r) => r.json()),
   });
+  // Stock voices for the visitor's own engine: the fallback when a clone
+  // profile is not speakable on the website (no clone engine there).
+  const { data: pipelineCfg } = useQuery({ queryKey: ["pipeline-config"], queryFn: () => fetch("/api/pipeline-config").then((r) => r.json()).catch(() => null), staleTime: 60_000 });
+  const stockVoices: { id: string; name: string }[] = (pipelineCfg as { tts?: { family?: string } } | null)?.tts?.family
+    ? [{ id: "am_michael", name: "Michael (stock)" }, { id: "am_eric", name: "Eric (stock)" },
+       { id: "am_liam", name: "Liam (stock)" }, { id: "bm_george", name: "George (stock)" },
+       { id: "bf_emma", name: "Emma (stock)" }, { id: "af_bella", name: "Bella (stock)" }]
+    : [];
   const providers = useMemo(() => BUILTIN_PROVIDERS.filter((p) => !p.keyless || p.id === "ollama"), []);
   const characters = cast.data?.characters ?? [];
   const linesDirty = JSON.stringify(lines) !== JSON.stringify(savedLines);
@@ -112,7 +120,8 @@ export function HostedCast() {
                     <Input value={r.portrait} onChange={setCast(c.id, "portrait")} placeholder="face: /portraits/name.png" aria-label={`${c.name}'s portrait URL`} maxLength={240} />
                     <Select value={r.ttsVoice} onChange={setCast(c.id, "ttsVoice")} aria-label={`${c.name}'s voice`}>
                       <option value="">Voice: from the card</option>
-                      {voiceProfiles.map((v) => <option key={v.id} value={v.id}>{v.name || v.id}</option>)}
+                      {stockVoices.length ? <optgroup label="Stock voices (always speak)">{stockVoices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup> : null}
+                      {voiceProfiles.length ? <optgroup label="Cloned voices (desktop only)">{voiceProfiles.map((v) => <option key={v.id} value={v.id}>{v.name || v.id}</option>)}</optgroup> : null}
                     </Select>
                   </div>
                 </ListRow>

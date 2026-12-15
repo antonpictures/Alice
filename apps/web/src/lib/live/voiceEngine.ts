@@ -160,7 +160,18 @@ const voiceNow = (speedFactor = 1, sel?: ReplyVoiceSel | null): ReplyVoice => {
  */
 export function resolveSpeakerVoice(voice: string | undefined, engine: string | undefined): ReplyVoiceSel | null {
   if (!voice) return null;
-  if (engine) return variantInfo(engine) ? { voice, engine } : null;
+  if (engine) {
+    // A clone profile only speaks on the engine that holds it (the desktop
+    // agent's ZipVoice). On the website there is no clone engine, so a profile
+    // id is not speakable: fall back to the user's own voice instead of
+    // producing silence.
+    if (engine === "clone") {
+      const { tts } = loadPipelineConfig();
+      const family = familyInfo("tts", tts.family);
+      if (!family?.voices?.some((v) => v.id === voice)) return null;
+    }
+    return variantInfo(engine) ? { voice, engine } : null;
+  }
   const { tts } = loadPipelineConfig();
   const family = familyInfo("tts", tts.family);
   return family?.voices?.some((v) => v.id === voice) ? { voice } : null;
