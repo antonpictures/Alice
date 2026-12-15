@@ -29,7 +29,6 @@ import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
 import { hostedBy } from "../agents/mcp-config.js";
 import { isClosedPipe } from "../agents/acp-agent.js";
-import { isHostedProfile } from "../capabilities/groups.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
 import { emitFact, type AgentFactProps } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent, type PermissionOutcome } from "../telemetry/facts.js";
