@@ -135,7 +135,7 @@ export const api = {
   removeSkill: (name: string) => fetch(`/api/skills/skill/${encodeURIComponent(name)}`, { method: "DELETE" }).then(j),
   revealSkills: () => fetch("/api/skills/reveal", { method: "POST" }).then(j<{ path: string }>),
   /** The bundled cast a call can bring in (Alice + her desks), picker rows only. */
-  characters: () => fetch("/api/characters").then(j<{ enabled: boolean; characters: CharacterWire[] }>),
+  characters: () => fetch("/api/characters").then(j<{ enabled: boolean; characters: CharacterWire[]; lines?: { id: string; name: string; operator: string; hasBrain: boolean }[] }>),
   skillImports: () => fetch("/api/skills/import").then(j<{ sources: SkillImportSource[] }>).then((r) => r.sources),
   importSkills: (items: { source: string; name: string }[]) =>
     fetch("/api/skills/import", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ items }) })

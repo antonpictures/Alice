@@ -90,11 +90,15 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
   return (
     // The setup panel's shape, the same inset on every side: docked beside the
     // stage, or floating over it when the window is too narrow for both.
-    <aside ref={asideRef} aria-label="Activity" style={{ width }}
+    // Width is a CSS variable so a narrow screen can take the full width back:
+    // there the panel is the bottom half of a split (call above, chat below),
+    // never a floating sheet over the whole call.
+    <aside ref={asideRef} aria-label="Activity" style={{ "--panel-w": `${width}px` } as React.CSSProperties}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { e.preventDefault(); composer.current?.addFiles(Array.from(e.dataTransfer.files)); }}
-      className={cn(sidePanel(overlay), "max-w-[calc(100%-1.5rem)] shrink-0 overflow-hidden",
-        overlay ? "absolute inset-y-3 right-3 z-30" : "relative my-3 mr-3")}>
+      className={cn(sidePanel(overlay), "w-[var(--panel-w)] max-w-[calc(100%-1.5rem)] shrink-0 overflow-hidden",
+        overlay ? "absolute inset-y-3 right-3 z-30" : "relative my-3 mr-3",
+        "max-sm:static max-sm:inset-auto max-sm:z-auto max-sm:my-0 max-sm:mr-0 max-sm:h-[48%] max-sm:min-h-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-t max-sm:border-hairline")}>
       <Tooltip label="Drag to resize" className="absolute inset-y-0 left-0 z-10 w-2">
         <div onPointerDown={startResize} className="w-full cursor-col-resize" />
       </Tooltip>

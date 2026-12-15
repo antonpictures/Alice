@@ -87,7 +87,7 @@ export function LiveDock({ chatId, onExit }: { chatId: string; onExit: () => voi
   // The bundled cast (Alice + her desks) for the call's participant picker.
   const { data: castData } = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
   useEffect(() => {
-    if (castData) useLiveStore.setState({ cast: castData.characters, castEnabled: castData.enabled });
+    if (castData) useLiveStore.setState({ cast: castData.characters, castEnabled: castData.enabled, ...(castData.lines ? { lines: castData.lines } : {}) });
   }, [castData]);
   // Names for the transcript: yours (generated once as "Imperial Daily #n"
   // and saved, until you rename yourself) and hers (Settings → General).

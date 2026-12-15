@@ -50,6 +50,7 @@ export interface LiveHandlers {
   /** The server changed the call roster (a character was brought on): the
    *  authoritative participant ids, host first. */
   onParticipants?: (ids: string[]) => void;
+  onLineChanged?: (line: { lineId: string; name: string; operator: string }) => void;
   onError?: (message: string, code?: ErrorClass) => void;
   /** A timer or reminder went off, outside any turn. */
   onReminder?: (title: string, body: string) => void;
@@ -168,6 +169,7 @@ export class LiveClient {
         case "agent_meta": return this.h.onAgentMeta?.(m);
         case "bound_state": return this.h.onBoundState?.(m.agentId, m.cwd, m.agentActive, m.healed === true);
         case "speaker_changed": return this.h.onSpeaker?.(m.id, m.voice, m.engine);
+        case "line_changed": return this.h.onLineChanged?.({ lineId: m.lineId, name: m.name, operator: m.operator });
         case "participants_changed": return Array.isArray(m.ids) ? this.h.onParticipants?.(m.ids.filter((id: unknown) => typeof id === "string")) : undefined;
         case "reload_history": return this.h.onReloadHistory?.();
         case "error": return this.h.onError?.(m.message, m.code);
@@ -208,6 +210,7 @@ export class LiveClient {
   /** Who is on the call, by character id (host first). Ephemeral like control:
    *  the picker re-sends on (re)connect, so a drop never strands a stale cast. */
   setParticipants(participants: string[]) { this.sendJson({ t: "set_participants", participants }); }
+  setLine(lineId: string) { this.sendJson({ t: "set_line", lineId }); }
   frameResponse(reqId: string, failed?: boolean) { this.sendJson({ t: "frame_response", reqId, ...(failed ? { failed } : {}) }); }
   toolBridgeResult(reqId: string, output: string) { this.sendJson({ t: "tool_bridge_result", reqId, output }); }
   /** Bind this conversation to a coding agent (null = provider brain) + project folder.

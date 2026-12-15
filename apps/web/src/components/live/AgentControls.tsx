@@ -87,7 +87,12 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
   const hosted = isHosted();
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled: mounted });
   const freeName = (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
-  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? freeName : API_KEY;
+  // The call line this thread runs on: every character is served by it.
+  const lines = useLiveStore((s) => s.lines);
+  const activeLine = useLiveStore((s) => s.activeLine);
+  const sendLine = useLiveStore((s) => s.sendLine);
+  const currentLine = lines?.find((l) => l.id === activeLine)?.name;
+  const label = pending ? "\u2026" : boundAgent ? agentLabel(boundAgent) : hosted ? (currentLine ?? freeName) : API_KEY;
   const pick = (id: AgentId | null) => { if (activeChatId) setConversationBind(activeChatId, id); requestClose(); };
 
   return (
@@ -102,6 +107,18 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
       </button>
       {mounted && (
         <div ref={menuRef} role="menu" aria-label="Who answers" className={cn("openlive-scroll absolute left-0 z-overlay max-h-[min(24rem,60vh)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto text-left", up ? "bottom-full mb-1.5" : "mt-1.5", menuPanel)}>
+          {/* The call lines: one inference channel per call, for every character
+              on it. Picking a line is the whole switch. */}
+          {!!lines?.length && (
+            <div role="group" aria-label="Call line">
+              <p aria-hidden className={cn("px-2.5 pb-1 pt-1.5", groupLabel)}>Call line</p>
+              {lines.map((l) => (
+                <Item key={l.id} checked={l.id === activeLine} onClick={() => { sendLine?.(l.id); requestClose(); }}
+                  icon={<AntIcon className="size-4 text-muted-foreground" />} name={l.name}
+                  detail={l.hasBrain ? "Our inference" : "Its agent answers"} />
+              ))}
+            </div>
+          )}
           <div role="group" aria-label={API_KEY}>
             <p aria-hidden className={cn("px-2.5 pb-1 pt-1.5", groupLabel)}>{API_KEY}</p>
             <Item checked={!boundAgent} onClick={() => pick(null)} icon={<OpenLiveOrb size={16} />} name={choice.loading ? "\u2026" : hosted ? freeName : choice.providerName}

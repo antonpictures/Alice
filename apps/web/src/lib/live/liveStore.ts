@@ -61,6 +61,10 @@ interface LiveState {
   assistantName: string;
   /** Tell the server who is on the call — installed by useLiveSession while live. */
   sendParticipants?: (ids: string[]) => void;
+  /** The call lines the site offers, and the one this thread runs on. */
+  lines?: { id: string; name: string; operator: string; hasBrain: boolean }[];
+  activeLine?: string;
+  sendLine?: (id: string) => void;
   todos: { text: string; done: boolean }[]; // the agent's working plan/checklist (ACP plan / update_todos)
   usage: { contextTokens: number; outputTokens?: number; contextSize?: number; costUsd: number } | null; // latest turn usage
   // Live output of client-hosted ACP terminals, keyed by terminalId. Tail-capped;

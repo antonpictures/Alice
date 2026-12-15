@@ -168,7 +168,7 @@ export function InCall(props: InCallProps) {
     <div ref={root} data-covering="stage" className="fixed inset-0 z-stage flex flex-col bg-background">
       <TopBar />
 
-      <div ref={body} className="relative flex min-h-0 flex-1">
+      <div ref={body} className="relative flex min-h-0 flex-1 max-sm:flex-col">
         {/* stage — orb hero, floating tiles, control bar */}
         {/* The stage is a size container, so its secondary lines can give way to the
             orb by the stage's own height (not the window's) at any zoom. */}
