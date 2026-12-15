@@ -1663,6 +1663,13 @@ export class LiveTurnRunner {
         if (partial.trim()) this.messages.push({ role: "assistant", text: partial.trim() });
         return;
       }
+      // OpenCode's own lanes have their own vocabulary: Go pauses when its
+      // allowance is spent and the balance is $0, which reads as a broken app
+      // unless it is named (and it is not the same as a bad key).
+      const opencode = provider.id === "opencode-go" || provider.id === "opencode-zen";
+      const opencodeHint = opencode
+        ? " OpenCode Go's allowance is used up and the balance is $0, so its paid models pause until it renews or you add balance (opencode.ai/console). Its free models keep working."
+        : "";
       const raw = String(e?.message ?? e);
       const code = classifyError(e);
       // On the website a dead provider is a dead end unless the free lane is
@@ -1673,7 +1680,7 @@ export class LiveTurnRunner {
         : "";
       const msg = code === "unreachable" ? unreachableMessage(provider)
         : code === "quota"
-        ? `${provider.name}: API quota exhausted — add billing, or pick a different model in Settings.${freeLane}`
+        ? `${provider.name}: API quota exhausted — add billing, or pick a different model in Settings.${opencodeHint}${freeLane}`
         : code === "auth"
           ? `${provider.name} rejected the API key — update it in Settings.${freeLane}`
           : `Live model error: ${raw}`;
