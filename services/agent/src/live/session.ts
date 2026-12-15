@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import type { SseEvent, MessageBlock, LiveServerMsg } from "@companion/shared";
-import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, cleanDisplayName, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
+import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, cleanDisplayName, resolveAgentModel, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
 import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore, chatOwner, turnsLeft, spendTurn, LOCAL_OWNER } from "@companion/db";
 import { historyKeep, KEEP_MS } from "@companion/flow-store/shared";
 import type { Message } from "@companion/harness";
@@ -597,14 +597,10 @@ export class LiveSession {
         await spendTurn(this.identity.id).catch((e) => log.warn("live", "quota spend:", e));
       }
       await this.agentReady?.catch(() => {}); // wait out the ACP handshake on the first turn
-      // The card's own model, once the agent is up and has listed what it
-      // offers (Codex on the smallest Luna, as "Sam Altman Free"). One try per
-      // bind; an agent that does not offer it keeps its own default.
-      if (!this.agentModelApplied && this.boundId) {
-        this.agentModelApplied = true;
-        const want = characterById(this.boundId)?.agentModel;
-        if (want) void this.agent?.setModel?.(want).catch(() => {});
-      }
+      // The card's own model (Codex on 5.6 Luna): applied once the agent has
+      // listed its models; this is the second chance if the first turn beats
+      // the meta. See applyCardAgentModel.
+      this.applyCardAgentModel();
       await this.cutSaved;
       if (this.chatId && getSetting(`agentCut:${this.chatId}`)) await setSetting(`agentCut:${this.chatId}`, "");
       // A typed "/name" loads that OpenLive skill for the turn, unless the bound
@@ -959,7 +955,7 @@ export class LiveSession {
     }));
     if (epoch !== this.bindEpoch || this.closed) return;
     const agent = createBoundAgent(this.chatId, (q, o, toolCallId) => this.askPermission(q, o, toolCallId), {
-      onMeta: (meta) => { this.lastMeta = meta; if (!this.closed) this.send({ t: "agent_meta", ...meta }); },
+      onMeta: (meta) => { this.lastMeta = meta; if (!this.closed) this.send({ t: "agent_meta", ...meta }); this.applyCardAgentModel(); },
       // Recovered transcript from a session/load — persist + tell the client to reload.
       onReplay: (msgs) => this.ingestReplay(msgs),
       askElicitation: (req) => this.askElicitation(req),
@@ -1231,6 +1227,27 @@ export class LiveSession {
    *  host included — as this turn's speaker through the built-in runner.
    *  Returns the speaker's display name when routed, undefined when the turn
    *  stays with the bound agent. */
+  /** The card's own model for a bound agent (Codex on the smallest Luna, as
+   *  "Codex Altman Free"). Called when the agent's model list arrives AND on the
+   *  first turn — whichever comes second: calling setModel before session/new
+   *  has landed is a silent no-op, which left Codex on its default 6 Luna. One
+   *  try per bind; an agent that does not offer the model keeps its own default. */
+  private applyCardAgentModel(): void {
+    if (this.agentModelApplied || !this.boundId) return;
+    const want = characterById(this.boundId)?.agentModel;
+    if (!want) { this.agentModelApplied = true; return; }
+    const models = this.lastMeta?.models ?? [];
+    if (!models.length) return; // the list is not in yet; onMeta calls again
+    const hit = resolveAgentModel(want, models);
+    if (!hit) {
+      this.agentModelApplied = true;
+      log.debug("live", `card model ${want} not offered by ${this.boundId}; keeping its default`);
+      return;
+    }
+    this.agentModelApplied = true;
+    if (hit !== this.lastMeta?.currentModelId) void this.agent?.setModel?.(hit).catch(() => {});
+  }
+
   private castRouteFor(text: string): string | undefined {
     const onCall = this.runner.participantIds();
     const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId), onCall, text);
