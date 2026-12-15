@@ -19,7 +19,6 @@ import { PERMISSION_CANCELLED } from "./types.js";
 import { TerminalManager } from "./terminal-manager.js";
 import { killTree, track } from "./proc.js";
 import { hostedBy, readProjectMcpServers, type McpServerWire } from "./mcp-config.js";
-import { piBridge, type PiBridge } from "./pi-bridge.js";
 import { log } from "../log.js";
 import { emitEvent } from "../telemetry/emit.js";
 import { frameLabel, frameOrderNote, frameSources, orderedLiveFrames, viewSources } from "../live/turn-runner.js";
@@ -209,7 +208,6 @@ export class AcpAgent implements Agent {
   private legacyModels = false;  // models arrived as session state (`models`), set with session/set_model
   private hosted: McpServerWire[] = []; // the servers OpenLive hosts that this agent can actually reach
   private wsl = false; // running inside WSL (the `wslDistro` setting)
-  private bridge: PiBridge | null = null; // hosted servers handed to pi past its adapter
   private booleanIds = new Set<string>(); // config options set with a typed boolean, not a value id
   private caps: AgentCapabilities = {};
   // A message chunk the agent does not attribute to any message is a session
@@ -283,9 +281,6 @@ export class AcpAgent implements Agent {
     // The distro opens its own paths and the Windows drives; a folder on another distro or a network share it cannot, and a Windows launch would not find the CLI.
     const folder = host ? toWslPath(cfg.cwd, host.distro) : cfg.cwd;
     if (folder === null) throw new ClassedError(`${labelFor(this.id)} runs in WSL (${distro}), which can't open ${cfg.cwd}. Pick a folder on a Windows drive or inside ${distro}.`, "agent_no_folder");
-    const http = (this.opts.mcpServers ?? []).filter((s): s is PiBridge["servers"][number] => "type" in s && s.type === "http");
-    // pi's launcher is a Windows .cmd, which pi inside WSL cannot run: there it goes without OpenLive's tools.
-    if (AGENT_REGISTRY[this.id].acp.mcpBridge === "piExtension" && http.length && !distro) this.bridge = piBridge(http);
     const toolless = this.opts.toolless ? toollessLaunch(this.id, distro) : { args: [], env: {} };
     if (!host && !commandOnPath(cfg.command, path)) throw startFailure(this.id, "not_installed", { command: cfg.command });
     if (!host) {
@@ -320,7 +315,6 @@ export class AcpAgent implements Agent {
         // sessions show in /resume and are genuinely shared both ways
         // (verified 2026-09-27 against claude 2.1.283 / adapter 0.81.2).
         ...(AGENT_REGISTRY[this.id].acp.env ?? {}),
-        ...this.bridge?.env,
         ...toolless.env,
         // wsl.exe passes on only the variables WSLENV names.
         ...wslEnv(host ? Object.keys(agentEnv) : []),
@@ -336,8 +330,6 @@ export class AcpAgent implements Agent {
     });
     this.child = child;
     track(child);
-    const bridge = this.bridge;
-    if (bridge) child.once("close", () => bridge.dispose()); // a failed start or a crash leaves no token behind
     let stderr = "";
     child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString().replace(/\0/g, "")).slice(-2000); }); // wsl.exe's own messages can still be UTF-16
 
@@ -424,11 +416,10 @@ export class AcpAgent implements Agent {
     const quirks = AGENT_REGISTRY[this.id].acp;
     // An agent that says outright it takes no http MCP never sees the hosted servers,
     // and the preamble stops promising their tools. One that stays silent keeps them:
-    // Hermes accepts http without advertising it. Pi's adapter says it takes none, so
-    // its servers went in through the bridge instead.
+    // Hermes accepts http without advertising it.
     // Hosted servers listen on Windows' 127.0.0.1, which a WSL2 agent reaches only under mirrored networking.
     const asked = this.wsl && !wslMirrored() ? [] : this.opts.mcpServers ?? [];
-    this.hosted = this.bridge?.servers ?? asked.filter((s) => !("type" in s) || this.caps.mcpCapabilities?.[s.type] !== false);
+    this.hosted = asked.filter((s) => !("type" in s) || this.caps.mcpCapabilities?.[s.type] !== false);
     if (this.hosted.length < asked.length) log.warn(`agent:${this.id}`, "it accepts no MCP over http, so OpenLive's tools are not attached");
     // Claude gets the voice context through its system prompt (buildClaudeMeta), so the
     // first user message stays clean; everyone else gets the PREAMBLE prepended.
@@ -441,7 +432,7 @@ export class AcpAgent implements Agent {
     // the project's file, so a native-MCP agent cannot double-register them.
     // Typed so request() keeps its typed overload (McpServerWire alone drops it to unknown).
     const mcpServers: McpServer[] = [
-      ...(this.bridge ? [] : this.hosted),
+      ...this.hosted,
       ...(quirks.mcp === "passthrough" && !this.opts.toolless ? readProjectMcpServers(cwd, init) : []),
     ];
 
@@ -1032,7 +1023,6 @@ export class AcpAgent implements Agent {
     // Kill the adapter's whole process tree (npx → node → acp binary) so
     // grandchildren don't leak — POSIX process group / Windows taskkill /T.
     if (child) killTree(child);
-    this.bridge?.dispose();
   }
 }
 

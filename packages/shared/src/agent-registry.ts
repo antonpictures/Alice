@@ -6,7 +6,7 @@
 // Pure serializable data: NO node imports (the browser bundles this). Node-only
 // helpers (credential probing, PATH widening, terminal launch) live in ./node.
 
-export const AGENT_IDS = ["codex", "cursor", "opencode", "hermes", "copilot", "kiro", "pi"] as const;
+export const AGENT_IDS = ["codex", "cursor", "opencode", "hermes", "copilot", "kiro"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
 /** How to tell — read-only, without spawning the agent — whether it's signed in. */
@@ -83,7 +83,6 @@ export interface AgentDef {
     terminal: boolean;
     /** The adapter drops session mcpServers, so OpenLive's own servers reach the agent
      *  another way. `piExtension`: a per-session pi extension (see pi-bridge.ts). */
-    mcpBridge?: "piExtension";
     /** Extra env for the adapter process (e.g. Claude's entrypoint marker that
      *  files sessions where `claude --resume` finds them — verified 2026-07-15
      *  against claude 2.1.198 / adapter 0.59.0). */
@@ -327,40 +326,6 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
     },
     acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "passthrough", terminal: true },
     startHint: "Make sure Kiro CLI is installed and signed in (run `kiro-cli login`).",
-  },
-  "pi": {
-    id: "pi",
-    label: "Pi",
-    brand: {},
-    logoSrc: "/agents/pi.svg",
-    // Pi has no ACP of its own: pi-acp (svkozak, MIT, listed in the ACP registry)
-    // spawns `pi --mode rpc` and bridges it, so `pi` must be on PATH too, 0.99 or newer
-    // for OpenLive's tools. Pinned like the other npx adapters. The adapter drops
-    // mcpServers, so OpenLive's tools reach pi through its own extension (mcpBridge).
-    adapter: { command: "npx", args: ["-y", "pi-acp@0.0.34"] },
-    bins: ["pi"],
-    install: { npm: "@earendil-works/pi-coding-agent" },
-    uninstall: { npm: "@earendil-works/pi-coding-agent" },
-    // No login subcommand: pi's `/login` runs inside its TUI.
-    login: "pi",
-    sessionsDir: "~/.pi/agent/sessions",
-    sessionParser: "none",
-    externalDeletable: false,
-    credProbe: {
-      kind: "anyOf",
-      probes: [
-        { kind: "json", path: "~/.pi/agent/auth.json", rule: "nonEmptyObject" },
-        { kind: "file", path: "~/.pi/agent/models.json" }, // a custom or local endpoint needs no login
-      ],
-    },
-    // pi reads its own ~/.pi/agent/mcp.json and .pi/mcp.json, which the adapter ignores
-    // in the wire, so passing .mcp.json would only be dropped.
-    // Pi's first turn is slow by construction: pi-rpc ingests a ~20k-token
-    // prompt (its full tool/skill context) before the first token — measured
-    // 29s for a three-word reply against a warm local model, over the 30s
-    // default watchdog once ACP overhead lands. Give it room to answer.
-    acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "native", terminal: false, mcpBridge: "piExtension", timeouts: { firstOutputMs: 120_000, stallMs: 180_000 } },
-    startHint: "Make sure Pi 0.99 or newer is installed (npm i -g @earendil-works/pi-coding-agent) and has a provider (run `pi`, then /login).",
   },
 };
 

@@ -6,7 +6,7 @@ describe("a brain that needs no key", () => {
   const row = (over: Partial<AgentStatus>) => ({ id: "codex", label: "Codex", installed: true, credState: "ready", hidden: false, ...over }) as AgentStatus;
 
   it("is the first coding agent that is installed, signed in and shown", () => {
-    const rows = [row({ id: "cursor", installed: false }), row({ id: "pi", credState: "login_required" }), row({ id: "pi", hidden: true }), row({ id: "kiro" }), row({ id: "codex" })];
+    const rows = [row({ id: "cursor", installed: false }), row({ id: "codex", credState: "login_required" }), row({ id: "codex", hidden: true }), row({ id: "kiro" }), row({ id: "copilot" })];
     expect(readyAgent(rows)?.id).toBe("kiro");
   });
 

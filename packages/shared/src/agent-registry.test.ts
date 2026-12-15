@@ -81,29 +81,23 @@ test("only file-backed session stores are externally deletable", () => {
   }
 });
 
-test("copilot, kiro and pi start through their documented ACP entry points", () => {
+test("copilot and kiro start through their documented ACP entry points", () => {
   assert.equal(adapterCommand("copilot"), "copilot --acp");
   assert.equal(adapterCommand("kiro"), "kiro-cli acp");
-  // pi has no ACP of its own: the pinned pi-acp adapter bridges `pi --mode rpc`, so
-  // the installed-check is for pi itself.
-  assert.equal(adapterCommand("pi"), "npx -y pi-acp@0.0.34");
-  assert.deepEqual(AGENT_REGISTRY.pi.bins, ["pi"]);
   assert.deepEqual(AGENT_REGISTRY.copilot.bins, ["copilot"]);
   assert.deepEqual(AGENT_REGISTRY.kiro.bins, ["kiro-cli"]);
 });
 
 test("npm-installed new agents use their real packages; kiro uses its official installer", () => {
   assert.equal(AGENT_REGISTRY.copilot.install?.npm, "@github/copilot");
-  assert.equal(AGENT_REGISTRY.pi.install?.npm, "@earendil-works/pi-coding-agent");
   for (const shell of [AGENT_REGISTRY.kiro.install?.posixShell, AGENT_REGISTRY.kiro.install?.winShell]) {
     assert.match(String(shell), /cli\.kiro\.dev\/install/);
   }
   assert.equal(AGENT_REGISTRY.kiro.uninstall, undefined, "no documented headless uninstaller");
 });
 
-test("copilot reads .mcp.json itself, and pi's adapter takes no client terminal", () => {
+test("copilot reads .mcp.json itself", () => {
   assert.equal(AGENT_REGISTRY.copilot.acp.mcp, "native");
-  assert.equal(AGENT_REGISTRY.pi.acp.terminal, false);
 });
 
 test("copilot and kiro cred patterns match real stores and reject signed-out ones", () => {

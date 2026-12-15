@@ -35,7 +35,7 @@ describe("startMessage", () => {
   });
 
   it("points a missing binary at Settings, and a missing npx at Node.js", () => {
-    expect(startMessage("pi", "not_installed", { command: "pi" })).toBe("Pi isn't installed. Install it from Settings → Agents, then retry.");
+    expect(startMessage("codex", "not_installed", { command: "codex" })).toBe("Codex isn't installed. Install it from Settings → Agents, then retry.");
     expect(startMessage("codex", "not_installed", { command: "npx" })).toContain("Node.js");
   });
 
@@ -44,17 +44,17 @@ describe("startMessage", () => {
   });
 
   it("keeps the exit code and the agent's last words for an unexplained exit", () => {
-    expect(startMessage("opencode", "exited", { code: 3, tail: "— boom" })).toMatch(/^OpenCode exited before connecting \(code 3\)\..*— boom$/);
+    expect(startMessage("opencode", "exited", { code: 3, tail: "— boom" })).toMatch(/^OpenCode Cleopatra Free exited before connecting \(code 3\)\..*— boom$/);
   });
 });
 
 describe("startFailure", () => {
   it("carries the reason, and the timeout its own class", () => {
-    const e = startFailure("pi", "timeout", { seconds: 1 });
+    const e = startFailure("codex", "timeout", { seconds: 1 });
     expect(e).toBeInstanceOf(AgentStartError);
     expect(startReasonOf(e)).toBe("timeout");
     expect(e.errorClass).toBe("agent_start_timeout");
-    expect(startFailure("pi", "auth_needed").errorClass).toBe("agent_start_failed");
+    expect(startFailure("codex", "auth_needed").errorClass).toBe("agent_start_failed");
     expect(startReasonOf(new Error("x"))).toBeUndefined();
   });
 
