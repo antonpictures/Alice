@@ -258,6 +258,13 @@ export function cameraFaceFact(faces: readonly { feature?: number[] }[], ownerPr
 export const directNameQuestion = (text: string): boolean =>
   /^\s*(?:what(?:'s|\s+is)\s+my\s+name|who\s+am\s+i|do\s+you\s+know\s+my\s+name|my\s+name)\s*[?.!]?\s*$/i.test(text);
 
+/** "Who are you / who made you / what lab / what model" — answered in code,
+ *  from the character's own identity, so a small model never answers from its
+ *  training prior ("I'm from Google DeepMind"). */
+export const identityQuestion = (text: string): boolean =>
+  /\b(?:who\s+(?:are\s+you|made|built|created|developed|invented|trained)\s+you|what\s+(?:are\s+you|is\s+your\s+(?:name|model|version|company|lab)|lab|model|version|company)|are\s+you\s+(?:from|made\s+by|built\s+by|developed\s+by)|your\s+(?:creator|maker|origin|developer|company|maker)|who(?:'s|\s+is)\s+(?:your\s+)?(?:creator|maker|developer|company)|what\s+powers\s+you)\b/i.test(text)
+  && /\?/.test(text);
+
 /** Each step streams its text on its own, so "On it." and the next step's "No
  *  workspace…" would run together wherever the turn is stored as one text. */
 export const stepGap = (before: string, next: string): string =>
@@ -613,15 +620,6 @@ export class LiveTurnRunner {
     // An exact identity question is answered in code, from OpenLive's own
     // memory. Vision cannot know a name, and leaving it to the model made it
     // answer "what is my name?" by describing the person on camera again.
-    const name = rememberedName(this.owner);
-    if (directNameQuestion(userText) && name) {
-      const answer = `You're ${name}.`;
-      this.messages.push({ role: "user", text: userText });
-      await emit({ type: "text_delta", text: answer });
-      this.messages.push({ role: "assistant", text: answer });
-      finish();
-      return;
-    }
     // "Remember my face" is a WRITE, not a sentence in an answer. Do it here,
     // from a real description we already have, and only then allow the claim.
     let faceWritten = false;
@@ -642,7 +640,7 @@ export class LiveTurnRunner {
           ]).catch(() => null);
           if (!signal.aborted && faces?.[0]?.feature?.length) {
             upsertPerson(
-              { name: name ?? "Owner", slug: "owner", kind: "owner", prints: [{ feature: faces[0].feature, chatId: this.opts.chatId, at: new Date().toISOString() }] },
+              { name: "Owner", slug: "owner", kind: "owner", prints: [{ feature: faces[0].feature, chatId: this.opts.chatId, at: new Date().toISOString() }] },
               { chatId: this.opts.chatId },
             );
           }
@@ -748,7 +746,7 @@ export class LiveTurnRunner {
     // in the character's voice from somebody else's model. The pick commits
     // (sticky + announcement) at the persona layer below, exactly as before.
     const turnCards = charactersEnabled() ? this.participants.map((id) => characterById(id)).filter((c) => c !== undefined) : [];
-    const turnSpeakerId = charactersEnabled() ? (forced ?? pickSpeaker(userText, turnCards, this.stickySpeaker, assistantName())) : HOST_ID;
+    const turnSpeakerId: string = charactersEnabled() ? ((forced ?? pickSpeaker(userText, turnCards, this.stickySpeaker, assistantName())) ?? HOST_ID) : HOST_ID;
     // The call LINE is the inference channel for the whole call: every
     // character on it is served by the same provider, and only the operator
     // (the line's lead) differs in name. On the website the line decides; a
@@ -804,6 +802,23 @@ export class LiveTurnRunner {
     // a real error (never a faked "I can see"). Tell the model which source it is.
     // Ordinary turns get a compact cross-thread header; recall turns get the
     // specific evidence instead. The user's own words stay first.
+    // "Who are you / who made you / what lab / what model" is answered from
+    // the character's own identity — never from the model's training prior,
+    // which is how a local model ended up claiming Google DeepMind.
+    if (charactersEnabled() && identityQuestion(userText)) {
+      const speaker = turnSpeakerId ?? HOST_ID;
+      const card = characterById(speaker);
+      const who = speaker === HOST_ID ? assistantName() : (card?.name ?? assistantName());
+      const desk = speaker === HOST_ID ? "Editor-in-chief" : (card?.desk ?? "Coding desk");
+      const answer = speaker === HOST_ID
+        ? `I'm ${who}, made by SIFTA — not a lab's model and not anyone else on this call.`
+        : `I'm ${who}, the ${desk} desk here — not a model, and not Alice or anyone else.`;
+      this.messages.push({ role: "user", text: userText });
+      await emit({ type: "text_delta", text: answer });
+      this.messages.push({ role: "assistant", text: answer });
+      finish();
+      return;
+    }
     let text = recalling ? `${userText}\n\n${recalledText}` : `${userText}${lean ? "" : memoryHeader(10, this.owner)}`;
     // Provenance: a pasted block is content to work on, never the speaker's
     // statement; overheard audio (another voice, not the owner) is not a
@@ -1112,6 +1127,7 @@ export class LiveTurnRunner {
       // not as someone she can bring on — and she answers "I'm just a
       // computer" instead of calling the tool the prompt just listed.
       this.system.text += castNote(!!this.session.callRoster, cards, this.boundAgentId ?? undefined);
+      void turnSpeakerId;
       this.opts.onSpeaker?.(speaker);
     }
     // Skill activation hint (opt-in, typed chat only): top matches for this
@@ -1149,6 +1165,10 @@ export class LiveTurnRunner {
     // direction, the echoed clock, and everything past the voice budget.
     let partial = "";
     let before = "";
+    // A reply that opens by echoing the user's own line, or repeats the last
+    // thing said, is a tic: it is swallowed whole and the turn ends with
+    // nothing said, so the empty-turn guard names it instead of speaking it.
+    let echoed = false;
     let stepLeak = false;
     /** A step's first words, held only while they could still become a
      *  reasoning opener: streamed in crumbs ("The" / " user is asking…"),
@@ -1189,6 +1209,7 @@ export class LiveTurnRunner {
       onMood: (mood) => { void emit({ type: "mood", mood }); },
     });
     const track: Emit = (e) => {
+      if (echoed) return;
       if (e.type !== "text_delta") return emit(e);
       // A small local model can emit its reasoning into the spoken channel.
       // Detect it at the start of a step and swallow it: never say it aloud,
@@ -1198,9 +1219,19 @@ export class LiveTurnRunner {
       if (!partial) {
         head += e.text;
         const t = head.trimStart();
+        const bare = t.replace(/^[*_#>\s]+/, "");
+        // Echo of the user's own line ("George Anton: What's up?") and an
+        // immediate repeat of the last reply are never spoken.
+        if (bare.length >= 4) {
+          const userFirst = (rememberedName(this.owner) ?? "").trim().split(/\s+/)[0] ?? "";
+          if (userFirst && new RegExp(`^${userFirst.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:：]`, "i").test(bare)) { echoed = true; head = ""; return; }
+          if (lastAssistantText && typeof (lastAssistantText as { text?: unknown }).text === "string") {
+            const last = String((lastAssistantText as { text: string }).text).trim();
+            if (last.length >= 8 && bare.length <= last.length + 5 && last.startsWith(bare.slice(0, Math.min(40, bare.length)))) { echoed = true; head = ""; return; }
+          }
+        }
         // The opener may be dressed for the eye ("**Thinking Process:**",
         // "## Thinking"): classify the words, not the markdown.
-        const bare = t.replace(/^[*_#>\s]+/, "");
         if (REASONING_OPEN.test(t) || REASONING_OPEN.test(bare)) { stepLeak = true; head = ""; return; }
         // Still a possible reasoning opener prefix ("The" / " user is…"), or
         // nothing but decoration so far: hold for the next crumb. Anything
