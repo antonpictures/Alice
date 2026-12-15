@@ -113,7 +113,7 @@ export function TranscriptPanel({ open, chatId, width, overlay, onResize, onClos
           {/* From the top while it is short, as a chat reads; once it overflows,
               the pin above keeps it at the latest. */}
           <div ref={feed} className="flex flex-col gap-turn px-5 pb-4 pt-1">
-            {empty && <p className="text-label text-muted-foreground">Your conversation will appear here. Talk, or type below.</p>}
+            {empty && <p className="text-label text-muted-foreground"><span className="font-medium text-foreground">CHAT HERE</span> — your conversation appears here. Talk, or type below.</p>}
             {msgs.map((m, i) => (
               <Message key={m.id} msg={m} fresh={i >= firstCount} streaming={m.role === "assistant" && !m.done && i === msgs.length - 1} onSendAside={onSendAside} onNotForYou={onNotForYou} />
             ))}

@@ -58,7 +58,24 @@ const config: NextConfig = {
   turbopack: { root: join(import.meta.dirname, "..", "..") },
   outputFileTracingRoot: join(import.meta.dirname, "..", ".."),
   async headers() {
-    return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: CSP }] }];
+    // Cross-origin isolation is what lets onnxruntime-web run its threaded wasm
+    // build on every browser (iPhone Safari included): without it there is no
+    // SharedArrayBuffer, and the voice engine downloads its models and then
+    // cannot start. same-origin-allow-popups keeps Google sign-in's popup
+    // working; require-corp is satisfied because every asset we load is ours.
+    // The desktop app already has what it needs (Electron), so isolation is
+    // added on the hosted site only: there the browser is a visitor's, and
+    // iPhone Safari refuses the threaded wasm without it.
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: CSP },
+        ...(HOSTED ? [
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+        ] : []),
+      ],
+    }];
   },
 };
 

@@ -673,6 +673,9 @@ export function useLiveSession(chatId: string) {
     // re-reading the saved picks at Start raced it: a pick saved under another chatId
     // clobbered the store with "", the change-effect re-bound with no folder, and
     // the agent silently fell back — folder chip full, session empty.
+    // A new call starts on the face, not on the transcript: the drawer is
+    // opened on purpose (its CHAT HERE hint says so), never by default.
+    useUi.setState({ transcriptOpen: false });
     set({ error: undefined, phase: "connecting", active: true, textOnly: false, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", permission: null, participants: ["alice"], activeSpeaker: "alice" });
     // Unlock audio NOW, synchronously inside the click gesture. iOS Safari blocks
     // AudioContext playback that starts after an await, so priming here (before the
