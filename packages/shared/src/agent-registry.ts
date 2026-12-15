@@ -6,7 +6,7 @@
 // Pure serializable data: NO node imports (the browser bundles this). Node-only
 // helpers (credential probing, PATH widening, terminal launch) live in ./node.
 
-export const AGENT_IDS = ["claude-code", "codex", "cursor", "opencode", "hermes", "gemini", "copilot", "kiro", "pi"] as const;
+export const AGENT_IDS = ["claude-code", "codex", "cursor", "opencode", "hermes", "copilot", "kiro", "pi"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
 /** How to tell — read-only, without spawning the agent — whether it's signed in. */
@@ -295,40 +295,6 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
     },
     acp: { resumeAcrossRestart: true, preamble: "firstMessage", mcp: "passthrough", terminal: true },
     startHint: "Hermes has no model provider selected. Run `hermes setup` (the Finish setup button in Settings → Agents) and pick a provider.",
-  },
-  "gemini": {
-    id: "gemini",
-    label: "Gemini CLI",
-    brand: {},
-    logoSrc: "/agents/gemini.svg",
-    // `--acp` replaced `--experimental-acp` in 0.33.0 (2026-03-11); verified 2026-10-01
-    // against 0.37.1 locally (initialize: loadSession, http + sse MCP, no session/list
-    // or session/resume) and 0.62.0 in the ACP registry. The model list rides the
-    // legacy `models` session state, not config options.
-    adapter: { command: "gemini", args: ["--acp"] },
-    bins: ["gemini"],
-    install: { npm: "@google/gemini-cli" },
-    uninstall: { npm: "@google/gemini-cli" },
-    // No login subcommand: sign-in is the TUI's first-run auth picker.
-    login: "gemini",
-    sessionsDir: "~/.gemini",
-    sessionParser: "none",
-    externalDeletable: false,
-    credProbe: {
-      kind: "anyOf",
-      probes: [
-        { kind: "file", path: "~/.gemini/oauth_creds.json" },
-        { kind: "fileMatch", path: "~/.gemini/settings.json", pattern: "\"selectedType\"\\s*:\\s*\"[^\"]+\"" },
-        { kind: "fileMatch", path: "~/.gemini/.env", pattern: "^(export\\s+)?(GEMINI|GOOGLE)_API_KEY=.+" },
-      ],
-    },
-    acp: {
-      resumeAcrossRestart: true, preamble: "firstMessage", mcp: "passthrough", terminal: true,
-      // Its policy engine's `*` matches every tool, built-in or MCP, and a deny
-      // takes the tool out of the model's view (docs/reference/policy-engine.md, 0.37.1).
-      toolless: { policyToml: '[[rule]]\ntoolName = "*"\ndecision = "deny"\npriority = 999\n' },
-    },
-    startHint: "Make sure Gemini CLI 0.33 or newer is installed and signed in (run `gemini` once and pick how to sign in).",
   },
   "copilot": {
     id: "copilot",

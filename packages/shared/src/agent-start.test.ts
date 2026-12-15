@@ -31,18 +31,12 @@ describe("startMessage", () => {
   it("names the real sign-in command per agent", () => {
     expect(startMessage("opencode", "auth_needed")).toContain("`opencode auth login`");
     expect(startMessage("hermes", "auth_needed")).toContain("`hermes setup`");
-    expect(startMessage("gemini", "auth_needed")).toContain("`gemini`");
+    expect(startMessage("kiro", "auth_needed")).toContain("`kiro-cli login");
   });
 
   it("points a missing binary at Settings, and a missing npx at Node.js", () => {
-    expect(startMessage("gemini", "not_installed", { command: "gemini" })).toBe("Gemini CLI isn't installed. Install it from Settings → Agents, then retry.");
+    expect(startMessage("pi", "not_installed", { command: "pi" })).toBe("Pi isn't installed. Install it from Settings → Agents, then retry.");
     expect(startMessage("codex", "not_installed", { command: "npx" })).toContain("Node.js");
-  });
-
-  it("tells a personal Gemini account to use an API key", () => {
-    const m = startMessage("gemini", "personal_account");
-    expect(m).toContain("GEMINI_API_KEY");
-    expect(m).toContain("aistudio.google.com/apikey");
   });
 
   it("says how long a timeout waited", () => {
@@ -56,11 +50,11 @@ describe("startMessage", () => {
 
 describe("startFailure", () => {
   it("carries the reason, and the timeout its own class", () => {
-    const e = startFailure("gemini", "timeout", { seconds: 1 });
+    const e = startFailure("pi", "timeout", { seconds: 1 });
     expect(e).toBeInstanceOf(AgentStartError);
     expect(startReasonOf(e)).toBe("timeout");
     expect(e.errorClass).toBe("agent_start_timeout");
-    expect(startFailure("gemini", "auth_needed").errorClass).toBe("agent_start_failed");
+    expect(startFailure("pi", "auth_needed").errorClass).toBe("agent_start_failed");
     expect(startReasonOf(new Error("x"))).toBeUndefined();
   });
 

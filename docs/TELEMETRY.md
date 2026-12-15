@@ -771,7 +771,7 @@ The Values cells link here for the long lists.
 
 ### Coding agent ids
 
-`claude-code`, `codex`, `cursor`, `opencode`, `hermes`, `gemini`, `copilot`, `kiro`, `pi`
+`claude-code`, `codex`, `cursor`, `opencode`, `hermes`, `copilot`, `kiro`, `pi`
 
 ### Model families
 

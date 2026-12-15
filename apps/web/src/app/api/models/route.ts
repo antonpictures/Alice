@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { listProviders, getProviderApiKey, getSetting } from "@companion/db";
 import { BUILTIN_PROVIDERS, envKeyFor, fetchModels, withSettings } from "@companion/harness";
-import { freeModelsFor, modelLabel } from "@companion/shared";
+import { freeModelsFor, isFreeModel, modelLabel } from "@companion/shared";
 import { classifyModelsError } from "@/lib/modelsError";
 
 export const runtime = "nodejs";
@@ -33,13 +33,13 @@ export async function GET(req: Request) {
     // with no key at all, a 401 is expected and the pickers already ask for one.
     // A local server's list is only guesses when it cannot be reached, so say why.
     if (failure && (failure.reason === "key_rejected" ? !!key : !models.length || provider.keyless)) return NextResponse.json(failure, { status: failure.status });
-    // A free-only provider (OpenCode Go/Zen) lists only its free rows, under
-    // our names: a paid model is never offered, so it can never be spent on by
-    // accident. The rest of the catalog is not an option here.
+    // A free-only provider lists only its free rows, under our names: a paid
+    // model is never offered, so it can never be spent on by accident. OpenCode
+    // names them in a list; OpenRouter marks them with a `:free` suffix.
     const free = freeModelsFor(provider.id);
     const shown = free
       ? free.map((id) => models.find((m) => m.id === id) ?? { id, name: id, contextWindow: undefined, maxOutput: undefined, reasoning: undefined, vision: false, cost: undefined })
-      : models;
+      : models.filter((m) => isFreeModel(provider.id, m.id));
     return NextResponse.json(
       shown.map((m) => ({
         id: m.id,
