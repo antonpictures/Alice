@@ -123,10 +123,10 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
             <p aria-hidden className={cn("px-2.5 pb-1 pt-1.5", groupLabel)}>{API_KEY}</p>
             <Item checked={!boundAgent} onClick={() => pick(null)} icon={<OpenLiveOrb size={16} />} name={choice.loading ? "\u2026" : hosted ? freeName : choice.providerName}
               detail={hosted ? "Free \u00b7 provided by us" : choice.loading ? undefined : choice.usable ? `Ready \u00b7 ${choice.model}` : "No key yet"} />
-            {/* Every provider with a key, right here: switching inference mid-call
-                is one tap, not a trip to Settings. The ordered list puts the ones
-                that can run first so nothing has to be scrolled past. */}
-            {providers.filter((p) => p.hasKey).map((p) => {
+            {/* Every *other* provider with a key, right here: switching inference mid-call
+                is one tap, not a trip to Settings. The settings provider is already
+                shown as the row above, so it is not repeated. */}
+            {providers.filter((p) => p.hasKey && p.kind !== choice.providerId).map((p) => {
               const info = BUILTIN_PROVIDERS.find((b) => b.id === p.kind);
               const on = !boundAgent && p.kind === choice.providerId;
               return (
