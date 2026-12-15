@@ -56,10 +56,10 @@ export class CameraCapture {
     this.canvas = document.createElement("canvas");
   }
 
-  async start(deviceId?: string, facingMode: "user" | "environment" = "environment") {
+  async start(deviceId?: string, facingMode: "user" | "environment" = "user") {
     const video: MediaTrackConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
     if (deviceId) video.deviceId = { exact: deviceId };
-    else video.facingMode = facingMode; // phones: default to the rear camera
+    else video.facingMode = facingMode; // phones: the front camera, so the AI can see the face
     this.sampleSize = 640;
     this.screenMode = false;
     this.blurBg = false;

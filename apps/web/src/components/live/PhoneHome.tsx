@@ -19,7 +19,7 @@ import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { AgentSelect } from "./AgentControls";
 import { CallRow } from "./CallRow";
-import { CameraPreview, DeviceSelect, MicMeter } from "./LiveStage";
+import { DeviceSelect } from "./LiveStage";
 import { Button, Input, Segmented, Tooltip, groupLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -37,7 +37,6 @@ const PAGE = 60;
 
 /** Granting access renames the devices, and useDevices re-reads them on the
  *  browser's devicechange, so the previews have nothing to do here. */
-const granted = () => {};
 
 export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   version: string | null;
@@ -62,7 +61,6 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   // The camera and the meter only open when asked: a home screen that lights the
   // camera at launch is a home screen nobody trusts. Granting access also names
   // the devices (a label is empty until then), and `useDevices` re-reads them.
-  const [check, setCheck] = useState(false);
 
   const { data: workspaces = [], isLoading, error } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history() });
 
@@ -154,24 +152,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
           <span className="flex shrink-0 items-center" data-tour="talk-to">
             <AgentSelect up pending={defaultPending} />
           </span>
-          <Tooltip label={check ? "Close the camera and the mic level" : "Try the camera and the mic level, without calling"}>
-            <Button variant="ghost" size="sm" onClick={() => setCheck((v) => !v)} aria-pressed={check}>
-              {check ? "Hide" : "Test"}
-            </Button>
-          </Tooltip>
         </div>
-
-        {check && (
-          <div className="animate-fade-in mt-2 flex items-center gap-3 border-t border-hairline px-1 pt-2">
-            <div className="w-28 shrink-0">
-              <CameraPreview camId={camId} onGranted={granted} />
-            </div>
-            <div className="flex min-w-0 max-w-64 flex-1 flex-col gap-2">
-              <span className="text-micro text-faint">Microphone level</span>
-              <MicMeter micId={micId} onGranted={granted} />
-            </div>
-          </div>
-        )}
       </section>
 
       {/* Recents: every call, the way a phone lists them. New Call is the row
