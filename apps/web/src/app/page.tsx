@@ -71,7 +71,9 @@ export default function Home() {
   // appears only when there is a choice to explain.
   const switchModes = useSwitchModes();
   // Before paint, so the chip never renders the old bind beside a default that has loaded.
-  useLayoutEffect(() => { if (!liveOpen && defaultAgent !== undefined) useLiveStore.getState().set({ boundAgent: defaultAgent }); }, [liveOpen, defaultAgent]);
+  // The website starts on Alice: a coding agent there is bound by name (and is the
+  // owner's alone), never inherited from the desktop default.
+  useLayoutEffect(() => { if (!liveOpen && defaultAgent !== undefined) useLiveStore.getState().set({ boundAgent: isHosted() ? null : defaultAgent }); }, [liveOpen, defaultAgent]);
 
   // Warm the on-device voice models in the background as soon as the app loads, so
   // opening Live doesn't stall on "Preparing…". Only when the weights are already
