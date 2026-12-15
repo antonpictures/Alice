@@ -23,6 +23,9 @@ export interface CharacterCard {
   /** Engine that speaks `ttsVoice` (a clone profile needs the clone engine).
    *  Absent: the voice is a stock id for the user's own engine. */
   ttsEngine?: string;
+  /** Where the clone plays: "browser" (stock, any browser) or "server" (the
+   *  hosted agent synthesizes the clone and streams audio — Path A). */
+  ttsMode?: "browser" | "server";
   greeting: string;
   /** Same-origin portrait URL (e.g. /portraits/carlton.png) from the card's
    *  frontmatter, or undefined when the character has no face yet. */

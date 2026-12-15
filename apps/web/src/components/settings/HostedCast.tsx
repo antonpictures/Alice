@@ -18,10 +18,10 @@ import { QueryState } from "./common";
 // Owner-set, stored as JSON settings, read by the agent in the hosted profile
 // only, so the desktop app's own Settings are untouched.
 
-type Row = { portrait: string; ttsVoice: string };
+type Row = { portrait: string; ttsVoice: string; ttsMode: "browser" | "server" };
 type Map = Record<string, Row>;
 
-const emptyRow = (): Row => ({ portrait: "", ttsVoice: "" });
+const emptyRow = (): Row => ({ portrait: "", ttsVoice: "", ttsMode: "browser" });
 
 function parseCast(raw: string | undefined): Map {
   if (!raw) return {};
@@ -33,6 +33,7 @@ function parseCast(raw: string | undefined): Map {
       out[id] = {
         portrait: typeof r.portrait === "string" ? r.portrait : "",
         ttsVoice: typeof r.ttsVoice === "string" ? r.ttsVoice : "",
+        ttsMode: r.ttsMode === "server" ? "server" : "browser",
       };
     }
     return out;
@@ -118,7 +119,11 @@ export function HostedCast() {
                 <ListRow key={c.id} label={c.name} detail={`${c.desk} desk`}>
                   <div className="grid w-full min-w-0 gap-2 sm:grid-cols-2">
                     <Input value={r.portrait} onChange={setCast(c.id, "portrait")} placeholder="face: /portraits/name.png" aria-label={`${c.name}'s portrait URL`} maxLength={240} />
-                    <Select value={r.ttsVoice} onChange={setCast(c.id, "ttsVoice")} aria-label={`${c.name}'s voice`}>
+                    <Select value={r.ttsMode} onChange={setCast(c.id, "ttsMode")} aria-label={`${c.name}'s voice engine`}>
+                    <option value="browser">Browser (stock, any browser)</option>
+                    <option value="server">Server (cloned voice, our machine)</option>
+                  </Select>
+                  <Select value={r.ttsVoice} onChange={setCast(c.id, "ttsVoice")} aria-label={`${c.name}'s voice`}>
                       <option value="">Voice: from the card</option>
                       {stockVoices.length ? <optgroup label="Stock voices (always speak)">{stockVoices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup> : null}
                       {voiceProfiles.length ? <optgroup label="Cloned voices (desktop only)">{voiceProfiles.map((v) => <option key={v.id} value={v.id}>{v.name || v.id}</option>)}</optgroup> : null}

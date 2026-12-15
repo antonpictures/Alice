@@ -218,6 +218,10 @@ export interface CharacterWire {
   /** Engine that speaks this card's voice (a clone profile needs "clone").
    *  Absent: a stock voice id for the user's own engine. */
   ttsEngine?: string;
+  /** How this seat is spoken on the website: "browser" (stock voice, free,
+   *  any browser — the default) or "server" (the desktop agent synthesizes
+   *  the card's cloned voice and streams it as audio — Path A for Carlton). */
+  ttsMode?: "browser" | "server";
   /** A smile ladder for the portrait, soft → brightest: the orb picks the
    *  frame the moment calls for. */
   portraits?: string[];

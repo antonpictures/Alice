@@ -17,6 +17,7 @@ const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) =>
   const portrait = over?.portrait || c.portrait;
   const ttsVoice = over?.ttsVoice || c.ttsVoice;
   const ttsEngine = over?.ttsVoice ? "clone" : c.ttsEngine;
+  const ttsMode = over?.ttsMode || c.ttsMode;
   return ({
   id: c.id,
   name: c.name,
