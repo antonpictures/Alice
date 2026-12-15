@@ -29,6 +29,7 @@ import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
 import { hostedBy } from "../agents/mcp-config.js";
 import { isClosedPipe } from "../agents/acp-agent.js";
+import { isHostedProfile } from "../capabilities/groups.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
 import { emitFact, type AgentFactProps } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent, type PermissionOutcome } from "../telemetry/facts.js";
@@ -427,6 +428,14 @@ export class LiveSession {
         return;
       }
       case "bind": {
+        // The website offers no coding agents at all: they are the app's, where
+        // the machine and the CLIs are the owner's. A visitor's bind is refused
+        // here, whatever the client believes its menu offers.
+        if (isHostedProfile()) {
+          this.send({ t: "sse", event: { type: "error", message: "Coding agents aren't offered on the website — talk to Alice, or use the app.", code: "agent_start_failed" }, turn: this.replyTurn });
+          this.send({ t: "bound_state", agentId: null, cwd: this.boundCwd, agentActive: false });
+          return;
+        }
         if (this.identity.kind === "anon" && msg.agentId) {
           // Anonymous visitors hold no coding agents (machine access stays
           // with the owner): refuse here, where the bind would otherwise start.

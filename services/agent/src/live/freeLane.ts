@@ -13,5 +13,5 @@ export function paidModelRefusal(live: ResolvedLive | null): string {
   if (!live) return "";
   const free = freeModelsFor(live.provider.id);
   if (!free || free.includes(live.model)) return "";
-  return `${live.provider.name} is set to free models only, and ${live.model} is a paid one. Pick ${free.map((id) => modelLabel(id, id)).join(", ")} in Settings, or switch the call to Alice of SIFTA — free.`;
+  return `${live.provider.name} is set to free models only, and ${live.model} is a paid one. Pick ${free.map((id) => modelLabel(id, id)).join(", ")} in Settings, or switch the call to Alice of SIFTA Free.`;
 }

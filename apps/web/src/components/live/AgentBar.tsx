@@ -137,10 +137,10 @@ function HostedOffer() {
   const ownName = own ? BUILTIN_PROVIDERS.find((p) => p.id === own.kind)?.name ?? own.kind : null;
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
-      <Tooltip label={ownName ? `Your own key: ${ownName}` : "Alice of SIFTA — free."} className="flex max-w-full">
+      <Tooltip label={ownName ? `Your own key: ${ownName}` : "Alice of SIFTA Free."} className="flex max-w-full">
         <span className={cn(pill, "min-w-0")}>
           <AntIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span data-chip-label className="min-w-0 truncate">{ownName ?? "Alice of SIFTA — free"}</span>
+          <span data-chip-label className="min-w-0 truncate">{ownName ?? "Alice of SIFTA Free"}</span>
         </span>
       </Tooltip>
     </div>

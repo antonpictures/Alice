@@ -347,7 +347,7 @@ function HostedInference() {
   return (
     <Section id="set-general-inference" title="Inference" desc="Who answers your calls on this website.">
       <ListGroup>
-        <ListRow label="Alice of SIFTA — free" detail={sifta ? "In use: free, ours" : "Free, ours"}>
+        <ListRow label="Alice of SIFTA Free" detail={sifta ? "In use: free, ours" : "Free, ours"}>
           {sifta ? <StatusDot tone="success">In use</StatusDot> : <Button size="sm" onClick={() => save.mutate({ liveProviderId: "ollama" })}>Use</Button>}
         </ListRow>
         <ListRow label="Your own API" detail="Pick your provider and paste its key. The site sets it up.">

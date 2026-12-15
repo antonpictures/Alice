@@ -1681,7 +1681,7 @@ export class LiveTurnRunner {
       // named: a visitor reads "quota exhausted" as our app breaking, not as a
       // character stepping aside. Point at Alice of SIFTA — free, ours.
       const freeLane = isHostedProfile()
-        ? ` Switch ${speakerNameForGuard || "this call"} to Alice of SIFTA — free, or bring your own key in Settings.`
+        ? ` Switch ${speakerNameForGuard || "this call"} to Alice of SIFTA Free, or bring your own key in Settings.`
         : "";
       const msg = code === "unreachable" ? unreachableMessage(provider)
         : code === "quota"

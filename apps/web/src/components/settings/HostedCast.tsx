@@ -75,8 +75,15 @@ export function HostedCast() {
   };
 
   return (
-    <Section id="set-general-website" title="Website" desc="What each character answers on, on your public site. A character left blank falls back to Alice of SIFTA — free."
+    <Section id="set-general-website" title="Website" desc="What each character answers on, on your public site. A character left blank falls back to Alice of SIFTA Free."
       action={<Button size="sm" variant="primary" disabled={!dirty || save.isPending} onClick={persist}>{save.isPending ? "Saving…" : "Save"}</Button>}>
+      {/* What a visitor may choose, in one line: it is the site's rule, not a
+          per-character setting, so it is stated once here. */}
+      <p className="mb-3 text-caption text-muted-foreground">
+        A visitor on the site chooses between <span className="text-muted-strong">Alice of SIFTA Free</span> (ours)
+        and <span className="text-muted-strong">their own API key</span> — never your models or your keys.
+        Each character below answers on the brain you set, and its third field is the name the site shows for it.
+      </p>
       <QueryState loading={cast.isLoading || settings.isLoading} error={cast.isError ? cast.error : settings.isError ? settings.error : null}
         retrying={cast.isFetching} onRetry={() => { void cast.refetch(); void settings.refetch(); }} what="load the cast" />
       {!cast.isLoading && !cast.isError && (
@@ -87,7 +94,7 @@ export function HostedCast() {
               <ListRow key={c.id} label={c.name} detail={`${c.desk} desk`}>
                 <div className="grid w-full min-w-0 gap-2 sm:grid-cols-3">
                   <Select value={r.provider} onChange={set(c.id, "provider")} aria-label={`${c.name}'s provider`}>
-                    <option value="">Alice of SIFTA — free (default)</option>
+                    <option value="">Alice of SIFTA Free (default)</option>
                     {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
                   <Input value={r.model} onChange={set(c.id, "model")} placeholder="model id" aria-label={`${c.name}'s model`} maxLength={120} />
