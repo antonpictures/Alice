@@ -207,7 +207,7 @@ export function boundCastNote(onCall: readonly CharacterCard[], label: string, b
   return [
     "",
     "",
-    `[Call cast — facts for this turn: you are answering this call yourself as ${label}. ${
+    `[Call cast — facts for this turn: you are answering this call yourself as ${label} — say that name, plainly, when asked who you are; it is the name this call knows you by. ${
       guests.length ? `On the call now: ${names(guests)}.` : "Nobody is on the call yet besides the host."
     }${waiting.length ? ` Waiting in the cast, to be brought on with bring_character: ${names(waiting)}.` : ""} Cast members are characters in this app — a voice and a face — never real people: never look them up in WhatsApp, contacts or the web. A guest speaks in their own voice on their own turns; do not answer for a guest — if a turn is addressed to one, say so in a word and hand back.]`,
   ].join("\n");

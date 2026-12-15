@@ -650,7 +650,7 @@ export class LiveSession {
         const cast = charactersEnabled()
           ? boundCastNote(
               this.runner.participantIds().map((id) => characterById(id)).filter((c): c is CharacterCard => c !== undefined),
-              this.boundId ? agentLabel(this.boundId) : "the coding agent",
+              this.boundId ? characterById(this.boundId)?.name ?? agentLabel(this.boundId) : "the coding agent",
               this.boundId ?? undefined,
             )
           : "";
