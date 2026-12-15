@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { chatExists, getSetting, readUiState } from "@companion/db";
 import { cleanAssistantName } from "@companion/shared";
@@ -23,8 +23,19 @@ export function generateMetadata(): Metadata {
   return {
     title: cleanAssistantName(getSetting("assistantName")),
     description: "Alice, built by SIFTA: the superintelligence you can call. Hears you, remembers you, answers out loud. Bring your own model or talk to your coding agents — the whole voice loop runs on your device.",
+    // iPhone: installable to the home screen and full-screen like an app.
+    appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: cleanAssistantName(getSetting("assistantName")) },
   };
 }
+
+// iPhone-compatible: real device width, no zoom-on-rotate surprise, and
+// viewport-fit=cover so safe-area insets reach the CSS (notch, home indicator).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0b0b0f",
+};
 
 /** What ui.json remembers, minus an open chat that has since been deleted:
  *  the window comes back to the home instead. */

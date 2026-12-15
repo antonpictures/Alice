@@ -101,7 +101,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   const groups = sort === "date" ? groupHistory(shown, now) : [{ label: "", rows: shown }];
 
   return (
-    <div ref={root} onKeyDown={walk} className="mx-auto flex min-h-dvh w-full max-w-[36rem] flex-col px-5 pb-4 pt-12">
+    <div ref={root} onKeyDown={walk} className="mx-auto flex min-h-dvh w-full max-w-[36rem] flex-col px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))]">
       {/* The mark and the name are a title bar: this home is a list, not a greeting. */}
       <header className="flex items-center gap-3 pb-6">
         <OpenLiveMark size={36} />
