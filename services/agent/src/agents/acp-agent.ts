@@ -11,7 +11,7 @@ import {
   AGENT_REGISTRY, AgentStartError, agentLabel as labelFor, capRawJson, capToolContent, ClassedError, mergeToolCall, resolveAgentModel, startFailure, startReason, toolKindSchema,
   type MessageBlock, type ToolCallDelta, type ToolCallState, type ToolContent, type ToolKind, type ToolLocation,
 } from "@companion/shared";
-import { commandOnPath, toWslPath, WSL_UTF8, widenedPath, wslEnv, wslHostFor, wslLaunch, wslMirrored } from "@companion/shared/node";
+import { commandOnPath, launcherTarget, resolveOnPath, toWslPath, WSL_UTF8, widenedPath, wslEnv, wslHostFor, wslLaunch, wslMirrored } from "@companion/shared/node";
 import { layout, resolveHome } from "@companion/shared/home";
 import type { Emit } from "../capabilities/types.js";
 import type { Agent, AgentCommand, AgentId, AgentMeta, AgentSession, AskPermission, ReplayMessage, TurnInput } from "./types.js";
@@ -288,6 +288,19 @@ export class AcpAgent implements Agent {
     if (AGENT_REGISTRY[this.id].acp.mcpBridge === "piExtension" && http.length && !distro) this.bridge = piBridge(http);
     const toolless = this.opts.toolless ? toollessLaunch(this.id, distro) : { args: [], env: {} };
     if (!host && !commandOnPath(cfg.command, path)) throw startFailure(this.id, "not_installed", { command: cfg.command });
+    if (!host) {
+      // A launcher that points at a payload which no longer exists passes the
+      // PATH check and then exits instantly with a bare code — Hermes's case
+      // when its git checkout under ~/.hermes is gone. Name the real problem.
+      const bin = resolveOnPath(cfg.command, path);
+      const target = bin ? launcherTarget(bin) : null;
+      if (target && !existsSync(target)) {
+        throw startFailure(this.id, "not_installed", {
+          command: cfg.command,
+          tail: `Its launcher points at ${target}, which no longer exists — the install is incomplete. Reinstall it from Settings → Agents.`,
+        });
+      }
+    }
     const agentEnv = { ...AGENT_REGISTRY[this.id].acp.env, ...toolless.env };
     const launch = host ? wslLaunch(host, cfg.command, [...cfg.args, ...toolless.args], folder) : { command: cfg.command, args: [...cfg.args, ...toolless.args] };
     const child = spawn(launch.command, launch.args, {

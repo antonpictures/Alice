@@ -66,6 +66,32 @@ export function commandOnPath(cmd: string, path: string): boolean {
   return dirs.some((d) => exts.some((e) => existsSync(join(d, cmd + e))));
 }
 
+/** The absolute path `cmd` resolves to on this PATH, or null. Same rules as
+ *  `commandOnPath`, which is only a boolean. */
+export function resolveOnPath(cmd: string, path: string): string | null {
+  const exts = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")] : [""];
+  const dirs = /[\\/]/.test(cmd) ? [""] : path.split(delimiter);
+  for (const d of dirs) for (const e of exts) {
+    const at = join(d, cmd + e);
+    if (existsSync(at)) return at;
+  }
+  return null;
+}
+
+/** The absolute target a launcher script execs, when the file at `script` is one;
+ *  null for a real binary or a script with no single absolute exec target.
+ *  Hermes (and any installer that drops a shim on PATH and keeps the payload
+ *  elsewhere) resolves through `exec /abs/path "$@"`, so a deleted payload makes
+ *  the launcher exit instantly with a code and no clue why. */
+export function launcherTarget(script: string): string | null {
+  let head = "";
+  try { head = readFileSync(script, "utf8").slice(0, 4096); } catch { return null; }
+  if (!head.startsWith("#!")) return null;
+  const m = /(?:^|\n)\s*exec\s+(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(head);
+  const target = m?.[1] ?? m?.[2] ?? m?.[3] ?? "";
+  return target.startsWith("/") ? target : null;
+}
+
 export type CredState = "ready" | "login_required" | "unknown";
 
 /** Evaluate a registry credential probe — read-only, best-effort, never throws.

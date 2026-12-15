@@ -22,3 +22,11 @@ test("the free rows pass, and every other provider is untouched", () => {
   expect(paidModelRefusal(live("ollama", "qwen3.5:0.8b"))).toBe("");
   expect(paidModelRefusal(null)).toBe("");
 });
+
+test("OpenRouter's free rows are allowed by suffix; a paid twin is refused", () => {
+  expect(paidModelRefusal(live("openrouter", "nvidia/nemotron-3.5-super-vl:free"))).toBe("");
+  expect(paidModelRefusal(live("openrouter", "upstage/solar-mini-4-5:free"))).toBe("");
+  const paid = paidModelRefusal(live("openrouter", "nvidia/nemotron-3.5-super-vl"));
+  expect(paid).toContain("free models only");
+  expect(paid).toContain(":free");
+});

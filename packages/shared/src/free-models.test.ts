@@ -2,7 +2,7 @@
 // money on the rest, so the app offers only the free ones and refuses a paid
 // model before a request is made. These tests hold that line.
 import { expect, test } from "vitest";
-import { FREE_MODELS, freeModelsFor, isFreeModel, modelLabel } from "@companion/shared";
+import { FREE_MODELS, FREE_SUFFIX, freeModelsFor, isFreeModel, modelLabel } from "@companion/shared";
 
 test("only the free Go rows are allowed, and each has a name of ours", () => {
   expect(freeModelsFor("opencode-go")).toEqual([
@@ -29,4 +29,17 @@ test("every other provider is unrestricted, so nothing else changed", () => {
   expect(isFreeModel("anthropic", "claude-opus-5-5")).toBe(true);
   expect(isFreeModel("ollama", "qwen3.5:0.8b")).toBe(true);
   expect(modelLabel("qwen3.5:0.8b", "Qwen 3.5")).toBe("Qwen 3.5");
+});
+
+test("OpenRouter's free rows are a suffix rule, so the catalog can change under it", () => {
+  expect(FREE_SUFFIX.openrouter).toBe(":free");
+  for (const id of [
+    "upstage/solar-mini-4-5:free", "nvidia/nemotron-3.5-super-vl:free", "z-ai/glm-5.3:free",
+    "meta/muse-ember-1.1:free", "scaledown/toolcall:free",
+  ]) expect(isFreeModel("openrouter", id), id).toBe(true);
+  // The paid twins of the same models are refused.
+  for (const id of ["nvidia/nemotron-3.5-super-vl", "z-ai/glm-5.3", "openai/gpt-6-sol"]) {
+    expect(isFreeModel("openrouter", id), id).toBe(false);
+  }
+  expect(freeModelsFor("openrouter")).toBeNull(); // a rule, not a frozen list
 });

@@ -62,14 +62,21 @@ export const MODEL_LABELS: Record<string, string> = {
   "deepseek-v4.1-flash-free": "OpenCode DeepSeek Free",
 };
 
+/** Providers whose free rows are named by a suffix, so the rule cannot drift
+ *  when the catalog changes: OpenRouter marks every free model `:free`. */
+export const FREE_SUFFIX: Record<string, string> = { openrouter: ":free" };
+
 /** The free model list for a provider, or null when it has no free-only rule. */
 export function freeModelsFor(providerId: string): readonly string[] | null {
+  if (FREE_SUFFIX[providerId]) return null; // a rule, not a list
   return FREE_MODELS[providerId] ?? null;
 }
 
 /** Whether a model may be used here: true for every provider without a free
- *  list, and for a listed free model on one that has it. */
+ *  rule, and for a free model on one that has it. */
 export function isFreeModel(providerId: string, model: string): boolean {
+  const suffix = FREE_SUFFIX[providerId];
+  if (suffix) return model.endsWith(suffix);
   const list = FREE_MODELS[providerId];
   return !list || list.includes(model);
 }
