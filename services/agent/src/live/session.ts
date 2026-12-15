@@ -23,6 +23,7 @@ import { characterById, characterCards, charactersEnabled, isAgentCard, type Cha
 import { assistantName } from "../prompt.js";
 import { looksPasted, rememberedName } from "../memory/notes.js";
 import { echoGate } from "./nativeSay.js";
+import { isContinuation } from "./reaction.js";
 import { isExistingDir, resolveWorkspaceRoot } from "./workspace.js";
 import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
@@ -41,6 +42,9 @@ import { CAMERA_INVITE_MAX_MS, CAMERA_INVITE_MIN_MS, CAMERA_INVITE_PROMPT, CAMER
 type Frame = { data: string; mime: string; phash?: string; motion?: boolean };
 type TurnFrame = Frame & { source: "camera" | "screen" | "attachment" };
 const HISTORY_TURNS = 20; // recent messages to rehydrate on reconnect
+/** How long a short fragment still reads as the tail of the line before it
+ *  ("…the price of Bitcoin?" → "today."). Long after that it is a new question. */
+const CONTINUATION_WINDOW_MS = 120_000;
 const BRIDGE_TIMEOUT_MS = 5_000;
 /** Tools whose work shows on its own: the worker's searches, and the checklist. */
 const OWN_UI = new Set(["delegate", "update_todos"]);
@@ -164,6 +168,11 @@ export class LiveSession {
   /** A cast member's routed reply, waiting to be told to the bound agent on
    *  its next turn (its ACP context never sees the built-in brain's turns). */
   private pendingCastReply: { name: string; text: string } | null = null;
+  /** The last full line the person asked this call, for a short continuation
+   *  ("today.") that belongs to it. The built-in runner folds continuations
+   *  into its own history; a bound coding agent never does, so the call keeps
+   *  the line here for its turns. */
+  private lastAsk: { text: string; at: number } | null = null;
   private bargeSpoken: string | null = null; // on barge-in, the text the client actually SPOKE
   private cutSaved: Promise<unknown> = Promise.resolve(); // the last cut written for a coding agent
   // The client's number for the utterance the running turn answers, echoed on its
@@ -512,6 +521,19 @@ export class LiveSession {
     await this.startup.catch(() => {});
 
     let said = aside ? sentAside(text) : text;
+    // A short continuation ("today.") is the tail of the line before it, not a
+    // question of its own. The built-in runner folds it into that line from its
+    // own history; a bound coding agent has a separate context, so the fold
+    // happens here — "the price of Bitcoin?" then "today." reached the agent as
+    // a lone "today." and the earlier line dropped out of what the answer leaned
+    // on. Only the agent's copy is folded: the runner would otherwise see the
+    // joined line and the original one twice.
+    const continues = !proactive && !aside && !text.trimStart().startsWith("/") && isContinuation(text)
+      ? this.lastAsk && Date.now() - this.lastAsk.at < CONTINUATION_WINDOW_MS ? this.lastAsk.text : ""
+      : "";
+    if (!proactive && !aside && !isContinuation(text) && text.trim() && !text.trimStart().startsWith("/")) {
+      this.lastAsk = { text, at: Date.now() };
+    }
     // Set only when this turn is routed to a named character (below).
     let castRouted = false;
     let routedName: string | undefined;
@@ -613,7 +635,7 @@ export class LiveSession {
         const heard = this.pendingCastReply;
         this.pendingCastReply = null;
         const heardNote = heard ? `\n\n[Since your last turn, ${heard.name} answered a turn addressed to ${heard.name} in their own voice: "${heard.text}"]` : "";
-        await this.agent.runTurn({ text: withReplyLanguage(said + cast + heardNote, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
+        await this.agent.runTurn({ text: withReplyLanguage((continues ? `${continues} ${said}` : said) + cast + heardNote, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
         await gate.flush();
       } else if (this.boundId && !castRouted) {
         // A coding agent is bound but not running (no folder yet, or its start

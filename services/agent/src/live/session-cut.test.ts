@@ -432,3 +432,29 @@ test("a turn addressed to a guest is answered by that guest while a coding agent
   expect(a.ws.sent.some((m) => m.t === "participants_changed" && m.ids?.includes("carlton"))).toBe(true);
   a.ws.emit("close");
 }, 20_000);
+
+test("a short continuation reaches a bound agent with the line it continues", async () => {
+  const { prompts, bindAgent } = await stubAgent("Around ninety thousand.");
+  const a = connect("continuation-agent");
+  bindAgent(a.say);
+  await a.started;
+  a.say({ t: "user_text", text: "What is the price of Bitcoin?" });
+  await a.done(1);
+  // The follow-up is a tail, not a question: the agent must see the line it
+  // continues or it answers a bare "today.".
+  a.say({ t: "user_text", text: "today." });
+  await a.done(2);
+  expect(prompts().at(-1)).toContain("What is the price of Bitcoin?");
+  expect(prompts().at(-1)).toContain("today.");
+  a.ws.emit("close");
+
+  // With nothing before it in this call, the same fragment is sent as said.
+  const alone = connect("continuation-alone");
+  bindAgent(alone.say);
+  await alone.started;
+  alone.say({ t: "user_text", text: "tonight." });
+  await alone.done(1);
+  expect(prompts().at(-1)).toContain("tonight.");
+  expect(prompts().at(-1)).not.toContain("Bitcoin");
+  alone.ws.emit("close");
+}, 30_000);
