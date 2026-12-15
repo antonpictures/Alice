@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterCard } from "./catalog.js";
 import { characterCards, isAgentCard } from "./catalog.js";
-import { boundCastNote, findCharacter, HOST_ID, personaLayer, pickSpeaker } from "./participants.js";
+import { boundCastNote, findCharacter, HOST_ID, mentionedSpeaker, personaLayer, pickSpeaker } from "./participants.js";
 
 const card = (id: string, name: string, desk = "Desk", body = ""): CharacterCard => ({
   id, name, description: "", desk, voice: "", ttsVoice: "", greeting: "", body,
@@ -21,6 +21,15 @@ describe("pickSpeaker", () => {
   it("earliest mention wins when two are named", () => {
     expect(pickSpeaker("Adam, ask Nicole later", cast, HOST_ID, "Alice")).toBe("adam");
     expect(pickSpeaker("ask Nicole, then Adam", cast, HOST_ID, "Alice")).toBe("nicole");
+  });
+
+  it("mentionedSpeaker names only who was actually addressed (the bound-agent route)", () => {
+    expect(mentionedSpeaker("Nicole, check that number.", cast, "Alice")).toBe("nicole");
+    expect(mentionedSpeaker("Alice, what time is it?", cast, "Alice")).toBe(HOST_ID);
+    expect(mentionedSpeaker("Nora, your call", cast, "Nora")).toBe(HOST_ID);
+    expect(mentionedSpeaker("Nikole, your take?", cast, "Alice")).toBe("nicole"); // fuzzy-heard
+    expect(mentionedSpeaker("and what about the second one?", cast, "Alice")).toBeUndefined();
+    expect(mentionedSpeaker("Flicks, your take?", cast, "Alice")).toBeUndefined();
   });
 
   it("unnamed turns stay with the sticky speaker", () => {

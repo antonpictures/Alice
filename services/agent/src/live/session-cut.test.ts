@@ -404,3 +404,31 @@ test("a sentence sent on from side talk reaches either brain marked as maybe for
     expect(listMessages(chat).find((m) => m.role === "user")!.content).toEqual([{ type: "text", text: "Hey Sam, grab the mail.", speakerName: "Imperial Daily" }]);
   }
 }, 20_000);
+
+test("a turn addressed to a guest is answered by that guest while a coding agent is bound; the agent hears of it next turn", async () => {
+  const { prompts, bindAgent } = await stubAgent("Agent answer text.");
+  const a = connect("cast-route");
+  bindAgent(a.say);
+  await a.started;
+  const count = () => { try { return prompts().length; } catch { return 0; } };
+  const before = count();
+  a.say({ t: "set_participants", participants: ["alice", "maria"] });
+  a.say({ t: "user_text", text: "Maria, how is your leg?" });
+  await a.done(1);
+  // Maria answered through the built-in runner (stub Ollama), not the agent.
+  expect(count()).toBe(before);
+  expect(lastReply("cast-route")).toEqual([{ type: "text", text: "One. Two. Three.", speakerName: "Maria" }]);
+  // The next agent-addressed turn tells the agent what Maria said.
+  a.say({ t: "user_text", text: "Codex, fix the bug please." });
+  await a.done(2);
+  expect(count()).toBe(before + 1);
+  expect(prompts().at(-1)).toContain("Maria answered a turn addressed to Maria");
+  expect(prompts().at(-1)).toContain("One. Two. Three.");
+  // Auto-join: an addressed off-call guest joins and answers in one turn.
+  a.say({ t: "user_text", text: "Carlton, what is the price of Ethereum?" });
+  await a.done(3);
+  expect(count()).toBe(before + 1);
+  expect(lastReply("cast-route")?.[0]).toMatchObject({ speakerName: "Carlton" });
+  expect(a.ws.sent.some((m) => m.t === "participants_changed" && m.ids?.includes("carlton"))).toBe(true);
+  a.ws.emit("close");
+}, 20_000);

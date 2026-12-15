@@ -18,7 +18,7 @@ import { MCP_SERVER_NAME, serveMcp } from "../capabilities/mcp.js";
 import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
-import { addressedGuest, boundCastNote, HOST_ID } from "../characters/participants.js";
+import { addressedGuest, boundCastNote, HOST_ID, mentionedSpeaker } from "../characters/participants.js";
 import { characterById, characterCards, charactersEnabled, isAgentCard, type CharacterCard } from "../characters/catalog.js";
 import { assistantName } from "../prompt.js";
 import { looksPasted, rememberedName } from "../memory/notes.js";
@@ -161,6 +161,9 @@ export class LiveSession {
    *  speaker pick; the host's current name for a solo call). Stamped onto
    *  the persisted reply so the transcript survives reloads with names. */
   private turnSpeakerName = "";
+  /** A cast member's routed reply, waiting to be told to the bound agent on
+   *  its next turn (its ACP context never sees the built-in brain's turns). */
+  private pendingCastReply: { name: string; text: string } | null = null;
   private bargeSpoken: string | null = null; // on barge-in, the text the client actually SPOKE
   private cutSaved: Promise<unknown> = Promise.resolve(); // the last cut written for a coding agent
   // The client's number for the utterance the running turn answers, echoed on its
@@ -434,16 +437,16 @@ export class LiveSession {
       case "set_model": { this.agent?.setModel?.(msg.modelId)?.catch((e) => log.error("live", "set_model:", e)); return; }
       case "set_mode": { this.agent?.setMode?.(msg.modeId)?.catch((e) => log.error("live", "set_mode:", e)); return; }
       case "set_option": { this.agent?.setOption?.(msg.optionId, msg.valueId)?.catch((e) => log.error("live", "set_option:", e)); return; }
-      // Characters on the call: the built-in brain only (a bound coding agent
-      // holds the whole conversation; guests would be costumes on it).
+      // Characters on the call, bound agent or not: the roster is real either
+      // way — a guest brought on answers turns addressed to them via the
+      // built-in runner (castRouteFor). Only the greeting waits for the host
+      // brain to hold the floor (noteNewcomer stays silent while bound).
       case "set_participants": {
         // The app's Add button (or a tap on a chip) changes the roster the
         // same way her own tool does: a guest joining greets the room here too.
-        if (!this.agent) {
-          const before = new Set(this.runner.participantIds());
-          this.runner.setParticipants(msg.participants);
-          if (this.noteNewcomer(before)) this.maybeGreetNewcomer();
-        }
+        const before = new Set(this.runner.participantIds());
+        this.runner.setParticipants(msg.participants);
+        if (this.noteNewcomer(before)) this.maybeGreetNewcomer();
         return;
       }
     }
@@ -509,6 +512,9 @@ export class LiveSession {
     await this.startup.catch(() => {});
 
     let said = aside ? sentAside(text) : text;
+    // Set only when this turn is routed to a named character (below).
+    let castRouted = false;
+    let routedName: string | undefined;
     const blocks: MessageBlock[] = [];
     const hosted = new Set<string>();
     const foldCtx = newFoldCtx();
@@ -585,7 +591,16 @@ export class LiveSession {
       if (this.screenOn && !frames.some((f) => f.source === "screen")) {
         said += "\n\n[The shared screen is on but not sending a picture right now. If seeing it matters, ask them to re-share it.]";
       }
-      if (this.agent) {
+      // Cast-addressed turn while a coding agent holds the call: the named
+      // character (a guest, or Alice herself) answers in their own persona
+      // through the built-in runner — the agent never answers FOR a guest.
+      // Unnamed turns stay with the agent, which is told on its next turn
+      // what was answered in its absence (pendingCastReply).
+      if (this.agent && charactersEnabled() && !proactive && !aside && !skill && !text.trimStart().startsWith("/")) {
+        routedName = this.castRouteFor(text);
+        castRouted = routedName !== undefined;
+      }
+      if (this.agent && !castRouted) {
         // The bound agent answers as itself, never as the host — but it gets
         // the call's cast facts with the turn, or "bring Maria on" becomes a
         // search for a real person in WhatsApp. Facts only, no persona.
@@ -595,9 +610,12 @@ export class LiveSession {
               this.boundId ? agentLabel(this.boundId) : "the coding agent",
             )
           : "";
-        await this.agent.runTurn({ text: withReplyLanguage(said + cast, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
+        const heard = this.pendingCastReply;
+        this.pendingCastReply = null;
+        const heardNote = heard ? `\n\n[Since your last turn, ${heard.name} answered a turn addressed to ${heard.name} in their own voice: "${heard.text}"]` : "";
+        await this.agent.runTurn({ text: withReplyLanguage(said + cast + heardNote, lang), frames, ...(!aside && !skill && text.trimStart().startsWith("/") && { command: text }) }, hideHosted(gate.emit, hosted), ac.signal);
         await gate.flush();
-      } else if (this.boundId) {
+      } else if (this.boundId && !castRouted) {
         // A coding agent is bound but not running (no folder yet, or its start
         // failed). NEVER answer with the built-in brain as if it were the agent —
         // that silently swaps who the user is talking to. Say what's wrong instead.
@@ -638,7 +656,7 @@ export class LiveSession {
       this.cancelPendingPermissions();
       this.toolEmit = () => {};
       for (const id of ac.signal.aborted ? hosted : []) this.deadHosted.add(id);
-      const byRunner = !this.agent && !this.boundId;
+      const byRunner = castRouted || (!this.agent && !this.boundId);
       // On barge-in, persist only what was actually SPOKEN.
       if (ac.signal.aborted && this.bargeSpoken != null) {
         truncateSpokenText(blocks, this.bargeSpoken);
@@ -648,6 +666,11 @@ export class LiveSession {
       this.bargeSpoken = null;
       scrubControlTokens(blocks);
       this.lastSpoken = blocks.filter((b) => b.type === "text").map((b) => b.text).join(" ");
+      // A routed cast reply is news to the bound agent: queue it for its
+      // next turn (its ACP thread never sees the built-in brain's turns).
+      if (castRouted && routedName && this.lastSpoken.trim()) {
+        this.pendingCastReply = { name: routedName, text: this.lastSpoken.trim().slice(0, 280) };
+      }
       // Snapshot live terminal output into its tool calls + settle unfinished
       // statuses (pending/in_progress → canceled) before the turn is persisted.
       finalizeToolBlocks(blocks, foldCtx);
@@ -665,7 +688,7 @@ export class LiveSession {
         // on the spoken lines, so the transcript keeps names after reload.
         // Characters off leaves older turns exactly as they were saved.
         if (charactersEnabled()) {
-          const stamp = this.agent && this.boundId ? agentLabel(this.boundId) : this.turnSpeakerName;
+          const stamp = !castRouted && this.agent && this.boundId ? agentLabel(this.boundId) : this.turnSpeakerName;
           if (stamp) for (const b of blocks) if (b.type === "text" && !b.speakerName) b.speakerName = stamp;
         }
         const saved = await addMessage(this.chatId, "assistant", blocks, true /* live */).catch((e) => { log.error("live", "persist assistant turn:", e); return null; });
@@ -1142,6 +1165,29 @@ export class LiveSession {
    *  Bitcoin?"). Join them now and make this turn theirs, instead of the host
    *  answering from the web in her own voice. No greeting turn follows — this
    *  turn IS their first reply. */
+  /** While a coding agent holds the call, the turn a named character was
+   *  addressed to is theirs: join an addressed off-call guest (the two-step
+   *  case, as autoJoinAddressed does solo) or force the named participant —
+   *  host included — as this turn's speaker through the built-in runner.
+   *  Returns the speaker's display name when routed, undefined when the turn
+   *  stays with the bound agent. */
+  private castRouteFor(text: string): string | undefined {
+    const onCall = this.runner.participantIds();
+    const guest = addressedGuest(characterCards().filter((c) => !isAgentCard(c.id)), onCall, text);
+    if (guest) {
+      this.runner.setParticipants([...onCall, guest.id]);
+      if (this.greetNewcomer?.id === guest.id) this.greetNewcomer = null;
+      if (!this.closed) this.send({ t: "participants_changed", ids: this.runner.participantIds() });
+      this.runner.speakNextAs(guest.id);
+      return guest.name;
+    }
+    const cards = onCall.map((id) => characterById(id)).filter((c): c is CharacterCard => c !== undefined);
+    const id = mentionedSpeaker(text, cards, assistantName());
+    if (!id) return undefined;
+    this.runner.speakNextAs(id);
+    return id === HOST_ID ? assistantName() : characterById(id)?.name;
+  }
+
   private autoJoinAddressed(text: string): void {
     if (this.agent || !charactersEnabled()) return;
     const guest = addressedGuest(characterCards().filter((c) => !isAgentCard(c.id)), this.runner.participantIds(), text);

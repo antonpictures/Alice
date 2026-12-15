@@ -84,12 +84,11 @@ export function findCharacterInText<T extends { id: string; name: string }>(
  * `hostName` is the host's current display name (Settings → General), so a
  * renamed Alice is addressed by her new name, not her card's.
  */
-export function pickSpeaker(
+export function mentionedSpeaker(
   text: string,
   participants: readonly CharacterCard[],
-  stickyId: string,
   hostName: string,
-): string {
+): string | undefined {
   let best: { id: string; at: number; len: number } | undefined;
   for (const card of participants) {
     const names = card.id === HOST_ID ? [hostName, card.name, card.id] : [card.name, card.id];
@@ -109,7 +108,17 @@ export function pickSpeaker(
     text,
   );
   if (heard && heard.score >= 2) return heard.card.id;
-  return participants.some((c) => c.id === stickyId) ? stickyId : HOST_ID;
+  return undefined;
+}
+
+export function pickSpeaker(
+  text: string,
+  participants: readonly CharacterCard[],
+  stickyId: string,
+  hostName: string,
+): string {
+  return mentionedSpeaker(text, participants, hostName)
+    ?? (participants.some((c) => c.id === stickyId) ? stickyId : HOST_ID);
 }
 
 /**
