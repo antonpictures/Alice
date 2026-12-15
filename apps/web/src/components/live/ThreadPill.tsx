@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
 import { api } from "@/lib/api";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
+import { useLiveStore } from "@/lib/live/liveStore";
 import { setConversationBind } from "@/lib/live/useLiveSession";
 import type { AgentId } from "@/lib/live/liveClient";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";
@@ -34,13 +35,19 @@ export function ThreadPill({ className }: { className?: string }) {
   const title = titleOf(workspaces, activeChatId) ?? "New conversation";
 
   const newChat = () => {
-    const ui = useUi.getState();
-    ui.newConversation();
-    setConversationBind(ui.activeChatId, (defaultAgent ?? null) as AgentId | null);
-    // A new call dials straight in; changing the conversation also ends any
-    // call that was running (the dock is keyed by chat).
-    ui.setAutoStart(true);
-    ui.setLiveOpen(true);
+    // One press, two actions mid-call: hang up FIRST — synchronously, so
+    // the store reads inactive before the new conversation's dock mounts
+    // and its dial can't be eaten by the old call still reading active —
+    // then switch and dial. (Switching alone also ends the call via the
+    // keyed dock's unmount teardown; the explicit hang-up removes the race.
+    // Reading the fresh id matters too: a snapshot taken before
+    // newConversation binds the default agent to the OLD conversation.)
+    useLiveStore.getState().hangUp?.();
+    useUi.getState().newConversation();
+    setConversationBind(useUi.getState().activeChatId, (defaultAgent ?? null) as AgentId | null);
+    // A new call dials straight in.
+    useUi.getState().setAutoStart(true);
+    useUi.getState().setLiveOpen(true);
   };
 
   return (

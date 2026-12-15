@@ -102,6 +102,11 @@ interface LiveState {
   // Cut the reply under way so a queued typed message goes now, as speaking
   // over it would. Installed by useLiveSession while a session is live.
   interruptReply?: () => void;
+  /** End the live call now, synchronously (the store flips inactive before
+   *  returning). Installed by useLiveSession while a session is mounted, so
+   *  a control outside the dock — New Call mid-call — can hang up FIRST and
+   *  switch/dial after, instead of racing the dock's unmount teardown. */
+  hangUp?: () => void;
 }
 
 interface TermBuf { output: string; truncated: boolean; exitCode?: number | null }

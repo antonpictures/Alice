@@ -102,6 +102,9 @@ export default function Home() {
   // inside PhoneHome keeps its own idle motion.
 
   const startNew = (opts?: { dial?: boolean }) => {
+    // Mid-call (the palette's new chat, the home under the stage): hang up
+    // first, synchronously, then switch+dial — see ThreadPill.
+    useLiveStore.getState().hangUp?.();
     newConversation();
     // Carry the home's "Who answers" pick onto the freshly created conversation,
     // the API key too, so a later change of default never moves it.

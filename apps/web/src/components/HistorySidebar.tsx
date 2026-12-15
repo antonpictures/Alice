@@ -7,6 +7,7 @@ import { X, MessagesSquare, Plus, MoreHorizontal, Search, Trash2, EyeOff } from 
 import { api } from "@/lib/api";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
+import { useLiveStore } from "@/lib/live/liveStore";
 import { setConversationBind } from "@/lib/live/useLiveSession";
 import { dialHistoryChat } from "@/lib/live/resumeHistory";
 import { AgentIcon } from "./live/AgentIcon";
@@ -121,6 +122,8 @@ export function HistorySidebar() {
 
   const newChat = () => {
     setOpen(false);
+    // Hang up first (synchronously), then switch+dial — see ThreadPill.
+    useLiveStore.getState().hangUp?.();
     useUi.getState().newConversation();
     setConversationBind(useUi.getState().activeChatId, defaultAgent ?? null);
     // A new conversation dials like a resumed one: straight into the call.

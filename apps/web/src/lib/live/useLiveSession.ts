@@ -897,8 +897,8 @@ export function useLiveSession(chatId: string) {
   // card (rendered deep in the transcript, no prop thread) share the exact same
   // resolution as the overlay.
   useEffect(() => {
-    useLiveStore.setState({ answerPermission, answerElicitation, interruptReply: () => engine.current?.dropReply(), sendParticipants: (ids: string[]) => client.current?.setParticipants(ids) });
-    return () => { useLiveStore.setState({ answerPermission: undefined, answerElicitation: undefined, interruptReply: undefined, sendParticipants: undefined }); };
+    useLiveStore.setState({ answerPermission, answerElicitation, interruptReply: () => engine.current?.dropReply(), sendParticipants: (ids: string[]) => client.current?.setParticipants(ids), hangUp: () => teardownRef.current("switched_chat") });
+    return () => { useLiveStore.setState({ answerPermission: undefined, answerElicitation: undefined, interruptReply: undefined, sendParticipants: undefined, hangUp: undefined }); };
   }, [answerPermission, answerElicitation]);
 
 
