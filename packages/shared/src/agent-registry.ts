@@ -81,8 +81,6 @@ export interface AgentDef {
     mcp: "native" | "passthrough";
     /** Advertise client-hosted terminals to this agent. */
     terminal: boolean;
-    /** The adapter drops session mcpServers, so OpenLive's own servers reach the agent
-     *  another way. `piExtension`: a per-session pi extension (see pi-bridge.ts). */
     /** Extra env for the adapter process (e.g. Claude's entrypoint marker that
      *  files sessions where `claude --resume` finds them — verified 2026-07-15
      *  against claude 2.1.198 / adapter 0.59.0). */
