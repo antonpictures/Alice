@@ -217,9 +217,12 @@ export class AcpAgent implements Agent {
   // every turn, and it was being spoken aloud and saved as if it had said it.
   // Learned rather than assumed: an agent that never stamps a message id must
   // not lose its reply, so unstamped text is held only while it is unknown
-  // whether this agent stamps, and flushed at the end of the turn if it never did.
-  private stampsMessages = false;
+  // whether this agent stamps — judged per TURN — and flushed at the end of the
+  // turn if this turn never stamped. (Per instance it dropped whole replies
+  // from an agent that stamped only sometimes.)
   private neverStamps = false;
+  /** Any chunk in the turn being run now carried a messageId. */
+  private turnStamped = false;
   private unstamped: string[] = [];
   private replaying = false;      // inside a session/load: fold updates into the replay buffer
   private replay: ReplayMessage[] = []; // prior turns recovered from session/load replay
@@ -619,12 +622,15 @@ export class AcpAgent implements Agent {
             if (u.content.type !== "text") return;
             const messageId = (u as { messageId?: string }).messageId;
             if (messageId) {
-              this.stampsMessages = true;
+              this.turnStamped = true;
               this.unstamped.length = 0; // whatever came before this message was not part of it
               await emit({ type: "text_delta", text: u.content.text });
               return;
             }
-            if (this.stampsMessages) return; // a notice from an agent that stamps its replies
+            // Unstamped text in a turn that has already stamped is a session
+            // notice. Judged per turn: an agent that stamped last turn may not
+            // stamp this one, and its reply must not be thrown away.
+            if (this.turnStamped) return;
             if (this.neverStamps) { await emit({ type: "text_delta", text: u.content.text }); return; }
             this.unstamped.push(u.content.text);
             return;
@@ -921,6 +927,11 @@ export class AcpAgent implements Agent {
   private async promptNow(prompt: ContentBlock[], emit: Emit, signal: AbortSignal): Promise<void> {
     if (!this.conn) return;
     this.turnEmit = emit;
+    // Did THIS turn stamp any message? Guards the never-stamps learning to the
+    // turn being judged — an agent that stamped once used to have every later
+    // unstamped turn's reply dropped as a "notice", which rendered as an empty
+    // bubble ("Worked on it · reasoned · 0.3s" and no words).
+    this.turnStamped = false;
     const onAbort = () => {
       void this.conn?.notify(methods.agent.session.cancel, { sessionId: this.sessionId }).catch(() => {});
       // Barge-in kills running commands too — a canceled turn must not leave a
@@ -963,11 +974,12 @@ export class AcpAgent implements Agent {
         throw e; // transport failure / agent died → let the supervisor recycle it
       }
     } finally {
-      // Nothing in this turn was stamped, so this agent does not stamp at all and
-      // the held text was its reply. Say so once and stream it from now on.
+      // Nothing in THIS turn was stamped, so the held text was its reply — even
+      // for an agent that stamped an earlier turn. Say so once and stream it
+      // from now on.
       if (this.unstamped.length) {
         const held = this.unstamped.splice(0).join("");
-        if (!this.stampsMessages) { this.neverStamps = true; await emit({ type: "text_delta", text: held }); }
+        if (!this.turnStamped) { this.neverStamps = true; await emit({ type: "text_delta", text: held }); }
       }
       this.busy = false;
       signal.removeEventListener("abort", onAbort);

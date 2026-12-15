@@ -19,6 +19,7 @@ import { Section } from "./Section";
 import { OneLine, QueryState, StatusDot } from "./common";
 import { HowYouTalk } from "./HowYouTalk";
 import { ProviderKeyField } from "./ProviderKeyField";
+import { HostedCast } from "./HostedCast";
 
 const THEMES = [
   { id: "system", label: "System", icon: Monitor },
@@ -375,6 +376,7 @@ export function GeneralSettings() {
         </Section>
       )}
       {hosted && <HostedInference />}
+      {hosted && <HostedCast />}
       <Section id="set-general-appearance" title="Appearance" desc="Applies everywhere, instantly.">
         <ListGroup>
           <ListRow label="Theme"><ThemePicker /></ListRow>

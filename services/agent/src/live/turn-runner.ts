@@ -8,7 +8,7 @@ import { cancelledText, collectTurn, safeParseArgs, type Turn } from "../turn.js
 import { log } from "../log.js";
 import { gateDraft, gateShadow, harnessGateEnabled } from "../aliceHarness.js";
 import { skillMatchHint } from "../capabilities/actions.js";
-import { liveReady, liveReasoning, resolveLive, resolveLiveFor, type ResolvedLive } from "../providers.js";
+import { hostedBrainFor, hostedBrains, liveReady, liveReasoning, resolveLive, resolveLiveFor, type ResolvedLive } from "../providers.js";
 import { prepareToolImages, readPictures, takesImages } from "../tool-images.js";
 import { busLatest, busPublish, senseBlock } from "../bus.js";
 import { trimImages } from "../flow/retention.js";
@@ -17,6 +17,7 @@ import { clockNote, mentionsTime } from "../reminders/tools.js";
 import { assistantName } from "../prompt.js";
 import { characterById, charactersEnabled, isInviteableCard } from "../characters/catalog.js";
 import { castNote, HOST_ID, personaLayer, pickSpeaker } from "../characters/participants.js";
+import { isHostedProfile } from "../capabilities/groups.js";
 import { readCharacterMemory } from "../characters/memory.js";
 import { rememberedName, ownerNameFrom, rememberOwnerName } from "../memory/notes.js";
 import { directScreenPersonQuestion, isFaceRemember, isRecallQuestion, latestStatedPersonFromDisk, memoryHeader, personRememberTarget, recallBlock, NO_RECALL, REASONING_OPEN } from "../memory/recall.js";
@@ -742,14 +743,21 @@ export class LiveTurnRunner {
     const turnSpeakerId = charactersEnabled() ? (forced ?? pickSpeaker(userText, turnCards, this.stickySpeaker, assistantName())) : HOST_ID;
     if (charactersEnabled() && !this.modelOverride && this.participants.includes(turnSpeakerId)) {
       const card = characterById(turnSpeakerId);
-      if (card && (card.brainProvider || card.brainModel)) {
-        const own = card.brainProvider && card.brainModel ? resolveLiveFor(card.brainProvider, card.brainModel) : null;
-        if (!liveReady(own)) {
-          await emit({ type: "error", message: `${card.name} runs on ${card.brainProvider ?? "?"}/${card.brainModel ?? "?"}, but that brain isn't available here. Add its API key in Settings, or ask someone else.`, code: "no_key" });
+      // The website's owner-set map wins on the hosted profile (Settings →
+      // Website): what each character answers on for visitors.
+      const hosted = isHostedProfile() ? hostedBrainFor(turnSpeakerId) : null;
+      const chosen = hosted ?? (card?.brainProvider || card?.brainModel
+        ? card.brainProvider && card.brainModel ? resolveLiveFor(card.brainProvider, card.brainModel) : null
+        : null);
+      if (hosted || card?.brainProvider || card?.brainModel) {
+        if (!liveReady(chosen)) {
+          const label = card?.name ?? turnSpeakerId;
+          const where = (hosted ? hostedBrains()[turnSpeakerId] : undefined) ?? { provider: card?.brainProvider, model: card?.brainModel };
+          await emit({ type: "error", message: `${label} runs on ${where.provider ?? "?"}/${where.model ?? "?"}, but that brain isn't available here. Add its API key in Settings, or ask someone else.`, code: "no_key" });
           finish();
           return;
         }
-        live = own!;
+        live = chosen!;
         ({ provider, model, apiKey, effort, reasoningOff } = live);
       }
     }

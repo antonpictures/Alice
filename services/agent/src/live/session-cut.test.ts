@@ -458,3 +458,18 @@ test("a short continuation reaches a bound agent with the line it continues", as
   expect(prompts().at(-1)).not.toContain("Bitcoin");
   alone.ws.emit("close");
 }, 30_000);
+
+test("a wordless agent turn says so instead of drawing an empty bubble", async () => {
+  const { bindAgent } = await stubAgent("");
+  const a = connect("silent-agent");
+  bindAgent(a.say);
+  await a.started;
+  a.say({ t: "user_text", text: "It doesn't work anymore." });
+  await a.done(1);
+  const reply = lastReply("silent-agent") ?? [];
+  const text = reply.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join(" ");
+  expect(text).toMatch(/came back with no words|is in .* mode/);
+  // The client got the same line before `done`.
+  expect(a.ws.sent.some((m) => m.event?.type === "text_delta" && /came back with no words|is in .* mode/.test(m.event.text))).toBe(true);
+  a.ws.emit("close");
+}, 30_000);

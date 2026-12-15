@@ -698,6 +698,27 @@ export class LiveSession {
       // Snapshot live terminal output into its tool calls + settle unfinished
       // statuses (pending/in_progress → canceled) before the turn is persisted.
       finalizeToolBlocks(blocks, foldCtx);
+      // A turn that produced no words at all — an agent that returned end_turn
+      // with nothing (out of quota, not signed in, no model picked), a model
+      // that thought and stopped — must not leave an empty bubble with a name
+      // over it. Say what happened in one line, and name the likely fix.
+      if (!proactive && !ac.signal.aborted && !turnErrorSig && !blocks.some((b) => b.type === "text" && b.text.trim())) {
+        const who = this.boundId ? characterById(this.boundId)?.name ?? agentLabel(this.boundId) : "";
+        // A coding agent's own mode can be the reason it said nothing: plan /
+        // ask / chat-only modes plan or ask instead of answering, and the reply
+        // arrives empty. Name the mode, so the fix is one tap in the top bar.
+        const modeId = this.lastMeta?.currentModeId ?? "";
+        const modeName = this.lastMeta?.modes.find((m) => m.id === modeId)?.name ?? modeId;
+        const planning = !!modeName && /plan|ask|chat|review|read|analys/i.test(modeName);
+        const line = who
+          ? planning
+            ? `${who} is in ${modeName} mode, so it ${/ask|chat/i.test(modeName) ? "asks instead of answering" : "plans instead of doing"}. Switch its mode in the top bar, or ask me instead.`
+            : `${who} came back with no words. If that keeps happening, check it's signed in and has a model picked.`
+          : "I don't have an answer for that one. Ask me again?";
+        blocks.push({ type: "text", text: line });
+        this.send({ t: "sse", event: { type: "text_delta", text: line }, turn: this.replyTurn });
+        this.lastSpoken = [this.lastSpoken, line].filter(Boolean).join(" ");
+      }
       const own = blocks.filter((b) => b.type === "acp_tool");
       const ownFailed = own.filter((b) => b.call.status === "failed").length;
       const answered = !ac.signal.aborted && !turnStats.failed;
@@ -712,7 +733,9 @@ export class LiveSession {
         // on the spoken lines, so the transcript keeps names after reload.
         // Characters off leaves older turns exactly as they were saved.
         if (charactersEnabled()) {
-          const stamp = !castRouted && this.agent && this.boundId ? agentLabel(this.boundId) : this.turnSpeakerName;
+          const stamp = !castRouted && this.agent && this.boundId
+            ? characterById(this.boundId)?.name ?? agentLabel(this.boundId)
+            : this.turnSpeakerName;
           if (stamp) for (const b of blocks) if (b.type === "text" && !b.speakerName) b.speakerName = stamp;
         }
         const saved = await addMessage(this.chatId, "assistant", blocks, true /* live */).catch((e) => { log.error("live", "persist assistant turn:", e); return null; });

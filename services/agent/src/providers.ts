@@ -102,3 +102,29 @@ export function resolveLiveFor(providerId: string, model: string): ResolvedLive 
 export function liveReady(live: ResolvedLive | null): boolean {
   return !!live?.model && (!!live.apiKey || !!live.provider.keyless);
 }
+
+/** The website's own cast → brain map (Settings → Website, hosted profile
+ *  only): what each character answers on for visitors, and the name the site
+ *  shows for that model. Owner-set, never a visitor's. */
+export interface HostedBrain { provider: string; model: string; label?: string }
+
+export function hostedBrains(): Record<string, HostedBrain> {
+  let raw: unknown;
+  try { raw = JSON.parse(getSetting("hostedBrains") || "{}"); } catch { return {}; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, HostedBrain> = {};
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== "object") continue;
+    const { provider, model, label } = v as Record<string, unknown>;
+    if (typeof provider !== "string" || typeof model !== "string" || !provider.trim() || !model.trim()) continue;
+    out[id] = { provider: provider.trim(), model: model.trim(), ...(typeof label === "string" && label.trim() ? { label: label.trim() } : {}) };
+  }
+  return out;
+}
+
+/** The brain the website gave this character, if any: resolved like any other
+ *  brain, so a missing key fails by name instead of quietly borrowing one. */
+export function hostedBrainFor(characterId: string): ResolvedLive | null {
+  const b = hostedBrains()[characterId];
+  return b ? resolveLiveFor(b.provider, b.model) : null;
+}

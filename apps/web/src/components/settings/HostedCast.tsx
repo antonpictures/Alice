@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { api } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { Button, Input, ListGroup, ListRow, Select } from "@/components/ui";
+import { Section } from "./Section";
+import { QueryState } from "./common";
+
+// The website's own cast → brain map: which inference answers for each
+// character on the public site, and the name the site shows for that model
+// (our name, not the vendor's). Owner-set, stored once as `hostedBrains`, and
+// read by the agent only in the hosted profile — the desktop app's own
+// Settings are untouched. SIFTA stays the fallback for a character with no row.
+
+type Row = { provider: string; model: string; label: string };
+type Map = Record<string, Row>;
+
+const empty = (): Row => ({ provider: "", model: "", label: "" });
+
+function parseMap(raw: string | undefined): Map {
+  if (!raw) return {};
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const out: Map = {};
+    for (const [id, r] of Object.entries(v as Record<string, unknown>)) {
+      if (!r || typeof r !== "object") continue;
+      const { provider, model, label } = r as Record<string, unknown>;
+      out[id] = {
+        provider: typeof provider === "string" ? provider : "",
+        model: typeof model === "string" ? model : "",
+        label: typeof label === "string" ? label : "",
+      };
+    }
+    return out;
+  } catch { return {}; }
+}
+
+export function HostedCast() {
+  const qc = useQueryClient();
+  const cast = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
+  const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const saved = parseMap((settings.data as Record<string, string> | undefined)?.hostedBrains);
+  const [draft, setDraft] = useState<Map>({});
+  // Seed from what is saved, and re-seed when it loads or a save lands.
+  const savedJson = JSON.stringify(saved);
+  useEffect(() => { setDraft(parseMap(savedJson)); }, [savedJson]);
+
+  const save = useMutation({
+    mutationFn: (patch: Record<string, string>) => api.updateSettings(patch),
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); toast("Website cast saved."); },
+    onError: () => toast("Couldn't save that. Try again.", "error"),
+  });
+
+  const characters = useMemo(() => (cast.data?.characters ?? []).filter((c) => c.id !== "alice" || true), [cast.data]);
+  const providers = useMemo(
+    () => BUILTIN_PROVIDERS.filter((p) => !p.keyless || p.id === "ollama"),
+    [],
+  );
+  const set = (id: string, k: keyof Row) => (e: { target: { value: string } }) =>
+    setDraft((m) => ({ ...m, [id]: { ...(m[id] ?? empty()), [k]: e.target.value } }));
+
+  const dirty = JSON.stringify(draft) !== savedJson;
+  const persist = () => {
+    // Rows left blank are simply not saved: the character falls back to SIFTA.
+    const clean: Map = {};
+    for (const [id, r] of Object.entries(draft)) {
+      if (!r.provider.trim() || !r.model.trim()) continue;
+      clean[id] = { provider: r.provider.trim(), model: r.model.trim(), label: r.label.trim() };
+    }
+    save.mutate({ hostedBrains: JSON.stringify(clean) });
+  };
+
+  return (
+    <Section id="set-general-website" title="Website" desc="What each character answers on, on your public site. A character left blank falls back to SIFTA."
+      action={<Button size="sm" variant="primary" disabled={!dirty || save.isPending} onClick={persist}>{save.isPending ? "Saving…" : "Save"}</Button>}>
+      <QueryState loading={cast.isLoading || settings.isLoading} error={cast.isError ? cast.error : settings.isError ? settings.error : null}
+        retrying={cast.isFetching} onRetry={() => { void cast.refetch(); void settings.refetch(); }} what="load the cast" />
+      {!cast.isLoading && !cast.isError && (
+        <ListGroup>
+          {characters.map((c) => {
+            const r = draft[c.id] ?? empty();
+            return (
+              <ListRow key={c.id} label={c.name} detail={`${c.desk} desk`}>
+                <div className="grid w-full min-w-0 gap-2 sm:grid-cols-3">
+                  <Select value={r.provider} onChange={set(c.id, "provider")} aria-label={`${c.name}'s provider`}>
+                    <option value="">SIFTA (default)</option>
+                    {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </Select>
+                  <Input value={r.model} onChange={set(c.id, "model")} placeholder="model id" aria-label={`${c.name}'s model`} maxLength={120} />
+                  <Input value={r.label} onChange={set(c.id, "label")} placeholder="name visitors see" aria-label={`${c.name}'s model name`} maxLength={80} />
+                </div>
+              </ListRow>
+            );
+          })}
+        </ListGroup>
+      )}
+      <p className="mt-2 text-caption text-faint">
+        The third field is the name the site shows for that model — for example, OpenCode answers on
+        <span className="text-muted-strong"> OpenCode Cleopatra Free</span>. The vendor's own model name stays in Privacy and the terms.
+      </p>
+    </Section>
+  );
+}
