@@ -10,6 +10,7 @@ const TOOL_META: Record<string, ToolMeta> = {
   fetch_url: { label: "Read a page", active: "Reading a page", icon: Globe },
   remember: { label: "Saved a note", active: "Saving a note", icon: Bookmark },
   publish_file: { label: "Saved a file for you", active: "Saving a file", icon: FileText },
+  make_document: { label: "Made your document", active: "Writing your document", icon: FilePen },
   update_todos: { label: "Updated the plan", active: "Planning", icon: ListTodo },
   clipboard_read: { label: "Read the clipboard", active: "Reading the clipboard", icon: Clipboard },
   clipboard_write: { label: "Copied to clipboard", active: "Copying", icon: Clipboard },

@@ -47,7 +47,7 @@ const DENIED_TOOLS = [
   "add_connector", "find_tools", "use_tool", "read_tool",
 ];
 /** What a hosted companion may still do: talk, remember, plan, look up, remind. */
-const ALLOWED_TOOLS = ["delegate", "remember", "forget", "update_todos", "look", "set_timer", "remind", "list_reminders", "cancel_reminder"];
+const ALLOWED_TOOLS = ["delegate", "remember", "forget", "update_todos", "look", "set_timer", "remind", "list_reminders", "cancel_reminder", "publish_file", "make_document"];
 
 const tool = (name: string, group?: Tool["group"]): Tool =>
   ({ name, ...(group && { group }), description: "", parameters: { type: "object", properties: {} }, async execute() { return { content: [], details: null }; } });

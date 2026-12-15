@@ -30,7 +30,7 @@ describe("the registry", () => {
   it("gives Flow its text tools first, then the machine, then OpenLive's own", () => {
     expect(names(FLOW, flow)).toEqual([
       "insert_text", "read_selection", "clipboard_read", "clipboard_write", "get_context",
-      ...DEVICE, "delegate", "remember", "forget", "publish_file", ...REMINDERS, ...FILES, "skill_list", "skill_read", "skill_match", "skill_resource", FIND, ...EDITS, ...SETUP,
+      ...DEVICE, "delegate", "remember", "forget", "publish_file", "make_document", ...REMINDERS, ...FILES, "skill_list", "skill_read", "skill_match", "skill_resource", FIND, ...EDITS, ...SETUP,
     ]);
   });
 
@@ -65,7 +65,7 @@ describe("the registry", () => {
   });
 
   it("offers nothing a session cannot reach", () => {
-    expect(names(CHAT, {})).toEqual(["delegate", "remember", "forget", "publish_file", "skill_list", "skill_read", "skill_match", "skill_resource", ...REMINDERS, FIND, ...SETUP]);
+    expect(names(CHAT, {})).toEqual(["delegate", "remember", "forget", "publish_file", "make_document", "skill_list", "skill_read", "skill_match", "skill_resource", ...REMINDERS, FIND, ...SETUP]);
   });
 });
 

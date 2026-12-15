@@ -37,7 +37,7 @@ export const CORE_LIVE_TOOL_NAMES = ["delegate", "look", "open_url", "remember",
 
 export const CHAT: Profile<Ask> = {
   name: "chat",
-  order: ["delegate", "update_todos", "remember", "forget", "publish_file", "look", "clipboard_read", "clipboard_write", "open_url", "list_dir", "read_file", "write_file", "edit_file", "delete_path", "move_path", "make_dir", "run_command", "run_shell", "skill_list", "skill_read", "skill_match", "skill_resource"],
+  order: ["delegate", "update_todos", "remember", "forget", "publish_file", "make_document", "look", "clipboard_read", "clipboard_write", "open_url", "list_dir", "read_file", "write_file", "edit_file", "delete_path", "move_path", "make_dir", "run_command", "run_shell", "skill_list", "skill_read", "skill_match", "skill_resource"],
   prompt: (tools, lang, workspace, owner) => withLanguage(buildLivePrompt(tools, workspace, owner), lang),
   compactPrompt: (_tools, lang, workspace, owner) => withLanguage(buildCompactLivePrompt(workspace, owner), lang),
   approval: askEach,

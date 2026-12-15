@@ -471,7 +471,7 @@ function fileCard(detail: string | undefined): { url: string; name: string } | n
 function ToolRow({ part }: { part: Extract<Part, { kind: "tool" }> }) {
   const [full, setFull] = useState(false);
   const m = meta(part.tool);
-  const file = part.tool === "publish_file" ? fileCard(part.detail) : null;
+  const file = part.tool === "publish_file" || part.tool === "make_document" ? fileCard(part.detail) : null;
   if (file) {
     return (
       <a href={file.url} download className="animate-fade-in flex w-full min-w-0 items-center gap-2 rounded-xl border border-hairline bg-float px-3 py-2 text-left text-body transition hover:border-strong">

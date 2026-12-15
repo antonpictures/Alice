@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { z } from "zod";
 import { filesDirFor, LOCAL_OWNER, registerFile } from "@companion/db";
@@ -9,6 +9,7 @@ import { charactersEnabled } from "../characters/catalog.js";
 import { findCharacter, HOST_ID } from "../characters/participants.js";
 import { appendCharacterMemory } from "../characters/memory.js";
 import { params } from "./web.js";
+import { buildHtml, buildPdf } from "./pdf.js";
 import { noParams } from "./text.js";
 import type { Tool, ToolResult } from "./types.js";
 
@@ -162,6 +163,51 @@ const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: str
   },
 };
 
+// A document the visitor asked for, written here and handed over as a download.
+// A visitor on the website has no file tools and no shell (the hosted wall), so
+// "make the news a PDF" had no way to become a file; this is that way, and it
+// writes into their own outbox like publish_file does.
+const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | "html" }, { file: { url: string; name: string; bytes: number; mime: string } } | null> = {
+  name: "make_document",
+  group: "assistant",
+  description: "Write a document for the visitor to download — a PDF by default: today's brief, a summary, notes, a list, a report. Give it a title and the full text; the visitor gets a download card on screen.",
+  parameters: params({
+    title: z.string().describe("The document's title, as it should read at the top"),
+    text: z.string().describe("The whole document, in plain sentences and paragraphs (not markdown tables)"),
+    format: z.enum(["pdf", "md", "html"]).optional().describe("pdf (default), md, or html"),
+  }),
+  promptGuidelines: [
+    "`make_document` is how a document becomes real: when they ask for a PDF, a file, a report, or 'send me' something, write it with this tool rather than describing it in the reply.",
+    "After it succeeds, say it's on their screen — never read the link aloud.",
+  ],
+  async execute(args, ctx) {
+    const owner = ctx?.owner ?? LOCAL_OWNER;
+    const title = String(args.title ?? "").trim().slice(0, 200) || "Document";
+    const body = String(args.text ?? "").replace(/\r\n?/g, "\n").trim();
+    if (!body) return text("There's nothing to write yet — give me the text and I'll make the document.");
+    if (body.length > 400_000) return text("That's too long for one document — split it into two and I'll make both.");
+    const format = args.format === "md" || args.format === "html" ? args.format : "pdf";
+    const bytes = format === "pdf" ? buildPdf(title, body) : new TextEncoder().encode(format === "html" ? buildHtml(title, body) : `${title}\n\n${body}\n`);
+    if (bytes.length > 25 * 1024 * 1024) return text("That document came out over 25 MB — give me a shorter one.");
+    const token = createHash("sha256").update(randomUUID()).digest("hex").slice(0, 32);
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "document";
+    const name = `${slug}.${format}`;
+    const mime = format === "pdf" ? "application/pdf" : format === "html" ? "text/html" : "text/markdown";
+    const dir = filesDirFor(owner);
+    const path = join(dir, `${token}-${name}`);
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      writeFileSync(path, bytes, { mode: 0o600 });
+    } catch { return text("I couldn't store that document right now. Try again in a moment."); }
+    const url = `/api/files/${token}`;
+    registerFile({ token, owner, path, name, mime, bytes: bytes.length });
+    return {
+      content: [{ type: "text", text: `Made "${title}" (${bytes.length} bytes). Download: ${url} — tell them it is on their screen, never read the link aloud.` }],
+      details: { file: { url, name, bytes: bytes.length, mime } },
+    };
+  },
+};
+
 // Distinct from `screenshot` on purpose: this is the frame a call is already
 // sharing, camera or screen, with nothing to point at in it; screenshot is a
 // capture of the machine's own display, sized for the coordinates control takes.
@@ -239,4 +285,4 @@ const bringCharacter: Tool<{ name: string; action?: "add" | "remove" }, null> = 
   },
 };
 
-export const ASSISTANT_TOOLS: Tool[] = [delegate, updateTodos, remember, forget, look, publishFileTool, bringCharacter];
+export const ASSISTANT_TOOLS: Tool[] = [delegate, updateTodos, remember, forget, look, publishFileTool, makeDocument, bringCharacter];

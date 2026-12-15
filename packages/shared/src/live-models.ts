@@ -24,7 +24,7 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
     { model: "MiniMax-M3", label: "M3", note: "1M context, multimodal", vision: true },
   ],
   "opencode-go": [
-    { model: "iceman-contributor-free", label: "Iceman Contributor Free", note: "free limited-time contributor model, text only", vision: false, default: true },
+    { model: "iceman-contributor-free", label: "OpenCode Cleopatra Free", note: "free limited-time contributor model, text only", vision: false, default: true },
   ],
 };
 

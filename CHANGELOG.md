@@ -6,7 +6,31 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Added
+- **A visitor can ask for a document.** "Make today's news a PDF" now produces a real
+  one: `make_document` (the `assistant` group, so it survives the hosted wall where
+  file and shell tools do not) writes a PDF — or Markdown, or printable HTML — into
+  the visitor's own outbox and hands back a download card. The PDF writer is pure
+  and dependency-free: A4, Helvetica, word wrap, as many pages as the text needs,
+  typography folded to ASCII so nothing renders broken.
+- **Website: what each character answers on.** Settings → Website (hosted build only)
+  maps every character to a provider and model for visitors, plus the name the site
+  shows for it — e.g. OpenCode answers on *OpenCode Cleopatra Free*. A row left blank
+  falls back to SIFTA. Stored once as `hostedBrains` and read by the agent only in the
+  hosted profile, so the desktop app's own Settings are untouched.
+
 ### Fixed
+- **A silent turn says why.** A bound coding agent that returns with no words — out
+  of quota, not signed in, no model picked, or sitting in its own *plan* mode — used
+  to leave an empty bubble under its name. The turn now says which of those it is,
+  naming the mode when the agent's own mode is why it planned instead of answering.
+- **A reply is never dropped as a "notice".** An agent that stamped one message id
+  used to have every later unstamped chunk in the call thrown away as a session
+  notice, so its next reply vanished. The judgement is per turn now, and the
+  never-stamps path still holds text only while it is unknown.
+- **The transcript names the character, not the CLI.** A bound agent's lines are
+  stamped with its card's name (GitHub, Kiro Carlton) instead of the adapter label
+  ("GitHub Copilot"), so a reload says the same name the chip does.
 - **A gone folder heals to the working folder.** Opening an old conversation whose
   project folder was deleted, renamed, or saved on another machine used to strand
   the call on "that folder doesn't exist". The conversation now quietly lands in
