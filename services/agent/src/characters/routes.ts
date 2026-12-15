@@ -26,6 +26,7 @@ const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) =>
   voice: c.voice,
   ttsVoice,
   ...(ttsEngine ? { ttsEngine } : {}),
+  ...(ttsMode ? { ttsMode } : {}),
   greeting: c.greeting,
   ...(portrait ? { portrait } : {}),
   ...(c.portraits?.length && !over?.portrait ? { portraits: c.portraits } : {}),

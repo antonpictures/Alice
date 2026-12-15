@@ -113,7 +113,7 @@ export interface HostedBrain {
   provider: string; model: string; label?: string;
   /** The site's face and voice for this character, overriding the card's:
    *  a portrait URL (e.g. /portraits/x.png) and a cloned voice profile id. */
-  portrait?: string; ttsVoice?: string;
+  portrait?: string; ttsVoice?: string; ttsMode?: "browser" | "server";
 }
 
 /** The call lines the website offers (Settings → Website), seeds included. */
