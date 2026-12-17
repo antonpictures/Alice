@@ -98,26 +98,24 @@ Welcome already did:
 | Way in | What it does |
 |---|---|
 | Double tap `Control` (`Ctrl` on Windows and Linux), either side | Opens Flow. The same gesture closes it. The key is yours to change. |
-| Tray / menu bar > **Start Flow** | Opens Flow, or starts a fresh session if Flow is already open. Enabled only when Flow is ready. |
+| *(no tray entry)* | Flow is opened from Settings or by the gesture. The tray no longer carries Flow controls. |
 | **Flow is on** on Flow's home | On/off switch for the key listener. Off closes Flow and ignores the gesture until you turn it back on, here or from the tray, and stays off when Imperial Daily restarts. Settings > Flow says which it is and links here. |
 | Command palette > **Start Flow** | The same as the tray's, from the Imperial Daily window. |
 | Flow tab in the Imperial Daily window | [Flow's home](#flows-home): the switch, readiness, who answers, and your history. |
 
-The tray (menu bar) menu is short:
+The tray (menu bar) menu is now just three items:
 
 ```
- Flow is ready  ·  Double-tap ⌃       status, in plain words
- ─────────────────────────────
  Open Imperial Daily
- New call                             Chat's call setup
- Start Flow
- Turn Flow off                        the switch on Flow's home
- How you talk  ▸  ◉ Hands-free        the same choice as Settings > General
-                  ○ Push to talk  ·  Hold Fn
+ ─────────────────────────────
  Settings…                    ⌘,
  ─────────────────────────────
  Quit Imperial Daily
 ```
+
+Flow is activated from Settings, not the tray. Status, switch, and "How you talk"
+all live there. The gesture (double-tap) still opens Flow when the listener is on.
+
 
 The status line reads **Flow is ready** (with the gesture, `Double-tap Ctrl`
 on Windows and Linux), **Flow is open** (only while the orb is Flow's),
@@ -128,8 +126,7 @@ switch on Flow's home is off).
 
 Flow only listens to the keyboard for its keys, has no wake word, and opens
 the microphone only while Flow is open. How you talk once it is open is one
-setting for Flow and calls, in Settings > General > **How you talk**
-(also in the tray):
+setting for Flow and calls, in Settings > General > **How you talk**:
 
 ```
  open ──▶ Hands-free:   just talk; Smart-Turn decides where each sentence ends

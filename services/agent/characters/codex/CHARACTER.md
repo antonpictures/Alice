@@ -17,6 +17,7 @@ portraits:
   - /portraits/codex-2.jpeg
   - /portraits/codex-3.jpeg
   - /portraits/codex-4.jpeg
+thinkingPortrait: /portraits/codex-thinking.gif
 ---
 
 ## Who

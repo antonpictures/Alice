@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
-const { trayTemplate, statusLine, dictateLine, hotkeyLabel, talkItems, orbOwner, STATUS, DICTATE } = createRequire(import.meta.url)("./tray-menu.cjs");
+const { trayTemplate, statusLine, dictateLine, hotkeyLabel, orbOwner, STATUS, DICTATE } = createRequire(import.meta.url)("./tray-menu.cjs");
 
 const act = { open: vi.fn(), newCall: vi.fn(), startFlow: vi.fn(), flowOn: vi.fn(), flowOff: vi.fn(), dictateOn: vi.fn(), dictateOff: vi.fn(), talkHandsFree: vi.fn(), talkPtt: vi.fn(), allowAccess: vi.fn(), settings: vi.fn(), quit: vi.fn() };
 const ready = { readiness: "ready", open: false, binding: "ctrl", platform: "darwin", hook: "ready", armed: true, dictate: { on: false, binding: "option_right" } };
@@ -72,25 +72,8 @@ describe("hotkeyLabel", () => {
 });
 
 describe("trayTemplate", () => {
-  it("is the minimal menu: Flow status, open, start, switch, how you talk, settings, quit", () => {
-    expect(labels(ready)).toEqual(["Flow is ready  ·  Double-tap ⌃", "separator", "Open Alice", "New call", "Start Flow", "Turn Flow off", "How you talk", "Settings…", "separator", "Quit Alice"]);
-  });
-
-  it("turns Flow on or off, and says so on its status line", () => {
-    const item = (state: object) => trayTemplate(state, act).find((i: { label?: string }) => /^Turn Flow/.test(i.label ?? ""));
-    expect(item(ready)).toMatchObject({ label: "Turn Flow off", click: act.flowOff });
-    const off = { ...ready, readiness: "off", armed: false };
-    expect(item(off)).toMatchObject({ label: "Turn Flow on", click: act.flowOn });
-    expect(item(off).enabled).not.toBe(false);
-    expect(labels(off)[0]).toBe("Flow is off");
-  });
-
-  it("keeps Dictate out of the tray", () => {
-    const names = (state: object) => labels(state).join(" | ");
-    expect(names(ready)).not.toMatch(/Dictate/);
-    expect(names({ ...ready, readiness: "off", hook: "access", dictate: { on: true, binding: "option_right" } })).not.toMatch(/Dictate/);
-    // Dictate's own line still exists for the app's own surfaces.
-    expect(dictateLine({ ...ready, dictate: { on: false } })).toBe("Dictate is off");
+  it("is the minimal menu: open, settings, quit — Flow lives in Settings", () => {
+    expect(labels(ready)).toEqual(["Open Alice", "separator", "Settings…", "separator", "Quit Alice"]);
   });
 
   it("names the open/quit items after the assistant, defaulting to Alice", () => {
@@ -101,42 +84,14 @@ describe("trayTemplate", () => {
 
   it("keeps the status line read-only and shows Settings' own shortcut", () => {
     const items = trayTemplate(ready, act);
-    expect(items[0].enabled).toBe(false);
-    expect(items[1].type).toBe("separator"); // no second read-only status line any more
     expect(items.find((i: { label?: string }) => i.label === "Settings…").accelerator).toBe("CmdOrCtrl+,");
     // ⌘Q only closes to the menu bar, so Quit shows no shortcut.
     expect(items.find((i: { label?: string }) => i.label === "Quit Alice").accelerator).toBeUndefined();
   });
 
-  it("keeps Start Flow clickable in every state, so a click never does nothing", () => {
-    const start = (state: object) => trayTemplate(state, act).find((i: { label?: string }) => i.label === "Start Flow");
-    for (const readiness of ["ready", "access", "stopped", "off"]) expect(start({ ...ready, readiness }).enabled).not.toBe(false);
-  });
-
-  it("offers the fix in place when a grant is all that is missing, in the platform's words", () => {
-    expect(labels({ ...ready, readiness: "access" })).toContain("Allow Accessibility…");
-    expect(labels({ ...ready, readiness: "access", platform: "linux" })).toContain("Allow input access…");
-    expect(labels({ ...ready, readiness: "off" })).not.toContain("Allow Accessibility…");
-  });
-
-  it("picks how you talk from two radio items, once Flow's settings are read", () => {
-    const menu = (state: object) => trayTemplate(state, act).find((i: { label?: string }) => i.label === "How you talk");
-    expect(menu(ready).enabled).toBe(false);
-    const ptt = { ...ready, talk: { mode: "ptt", pttKey: "fn" } };
-    expect(menu(ptt).enabled).toBe(true);
-    expect(menu(ptt).submenu).toMatchObject([
-      { label: "Hands-free", type: "radio", checked: false, click: act.talkHandsFree },
-      { label: "Push to talk  ·  Hold Fn", type: "radio", checked: true, click: act.talkPtt },
-    ]);
-    expect(talkItems({ talk: { mode: "handsFree", pttKey: "ctrl_right" }, platform: "win32" }, act).map((i: { label: string; checked: boolean }) => [i.label, i.checked]))
-      .toEqual([["Hands-free", true], ["Push to talk  ·  Hold Right Ctrl", false]]);
-    // The QA keys stand in for the real ones, and the menu names what is held.
-    expect(talkItems({ talk: { mode: "ptt", pttKey: "f18" }, platform: "darwin" }, act)[1].label).toBe("Push to talk  ·  Hold F18");
-  });
-
   it("runs the action each item names", () => {
     const items = trayTemplate(ready, act);
-    for (const [label, fn] of [["Open Alice", act.open], ["New call", act.newCall], ["Start Flow", act.startFlow], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
+    for (const [label, fn] of [["Open Alice", act.open], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
       expect(items.find((i: { label?: string }) => i.label === label).click).toBe(fn);
     }
   });

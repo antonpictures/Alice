@@ -31,7 +31,6 @@ import { TopBar } from "./TopBar";
 import { DownloadOffer } from "./DownloadOffer";
 import { ParticipantsBar } from "./ParticipantsBar";
 import { AgentSelect } from "./AgentControls";
-import { isHosted } from "@/lib/hosted";
 import { isPhoneBrowser } from "@/lib/phone";
 import { isTextTarget } from "@/lib/live/keyTargets";
 import { cn } from "@/lib/cn";
@@ -258,9 +257,9 @@ export function InCall(props: InCallProps) {
             className="flex max-w-full flex-col items-center gap-1.5 rounded-xl border border-hairline p-1.5 shadow-pop surface-float">
             <div className="flex max-w-full items-center gap-1.5">
               <ParticipantsBar />
-              {/* The call line is switchable mid-call on the website too: who
-                  answers this thread, not a new conversation. */}
-              {isHosted() && <AgentSelect up />}
+              {/* The call line is switchable mid-call, desktop and website
+                  alike: who answers this thread, not a new conversation. */}
+              <AgentSelect up />
             </div>
             <div className="flex max-w-full items-center gap-1.5">
             {/* A typed-only call has no mic, camera or screen: the OS voice toggle, then hanging up. */}

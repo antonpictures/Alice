@@ -22,6 +22,7 @@ import { HomeModelPill } from "./AgentBar";
 import { CallRow } from "./CallRow";
 import { CharacterTicker } from "./CharacterTicker";
 import { isHosted } from "@/lib/hosted";
+import { REPO_URL } from "@/lib/repo";
 import { isPhoneBrowser } from "@/lib/phone";
 import { Button, Input, Segmented, Tooltip, groupLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -283,7 +284,10 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
       </section>
 
       <footer className="mt-auto flex shrink-0 items-center justify-center pt-10 text-caption text-faint">
-        <span>built by #SIFTA{version ? ` · v${version}` : ""}</span>
+        <span>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">Install your #SIFTA node</a>
+          {version ? ` · v${version}` : "."}
+        </span>
       </footer>
     </div>
   );

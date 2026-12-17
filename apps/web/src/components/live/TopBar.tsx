@@ -4,7 +4,6 @@ import { useRef, useSyncExternalStore } from "react";
 import { Settings2, PanelLeft, Timer } from "lucide-react";
 import { OpenLiveOrb } from "@/components/OpenLiveOrb";
 import { ThreadPill } from "./ThreadPill";
-import { AgentSelect } from "./AgentControls";
 import { AgentBar, ApiBar, WorkspacePill } from "./AgentBar";
 import { pill, Tooltip, menuPanel, useMenu, Button } from "@/components/ui";
 import { useUi } from "@/lib/uiStore";
@@ -146,9 +145,6 @@ export function TopBar() {
       </div>
       <div className={cn("flex min-w-0 items-center justify-center gap-1.5 @max-4xl/top:[&_[data-chip-label]]:sr-only", noDrag)}>
         <WorkspacePill />
-        {/* The website offers what it runs (SIFTA, or your own API): no coding
-            agent to pick there, and the hosted agent has none to offer. */}
-        {!isHosted() && <div className="min-w-0"><AgentSelect /></div>}
         <AgentBar />
         <ApiBar />
         {/* Tokens and latency are the owner's instruments, not a visitor's. */}

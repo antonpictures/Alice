@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { GOOGLE_CLIENT_ID } from "@/lib/googleClient";
+import { REPO_URL } from "@/lib/repo";
 
 // Google sign-in, the whole door: Google Identity Services renders its button,
 // the ID token comes back here, and /api/auth/google verifies it on the server
@@ -103,7 +104,9 @@ export default function SignIn() {
         <p className="text-caption leading-relaxed text-faint">
           Sign in with Google to keep your calls across devices, or continue without signing in.
         </p>
-        <p className="text-caption text-faint">built by #SIFTA</p>
+        <p className="text-caption text-faint">
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">Install your #SIFTA node</a>.
+        </p>
       </div>
     </main>
   );

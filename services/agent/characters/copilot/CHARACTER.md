@@ -13,8 +13,11 @@ ttsVoice: af_bella
 greeting: Purrs right up until the tests go red.
 portrait: /portraits/octocat-2.png
 portraits:
+  - /portraits/octocat-1.png
   - /portraits/octocat-2.png
   - /portraits/octocat-3.png
+  - /portraits/octocat-4.png
+thinkingPortrait: /portraits/octocat-thinking.gif
 ---
 
 ## Who

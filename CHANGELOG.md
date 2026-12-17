@@ -4,7 +4,7 @@ All notable changes to OpenLive are recorded here. The newest version is on top.
 Releases before 0.1.9 predate this file — see the
 [GitHub releases](https://github.com/katipally/openlive/releases) for those.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-16
 
 ### Added
 - **Adding an API key adds its own cast character.** A provider with a saved key
@@ -450,7 +450,7 @@ Releases before 0.1.9 predate this file — see the
   homes, and in Settings, what scrolls up goes behind the switch or title bar and
   fades there, instead of being cut at an edge.
 
-## [0.3.0] - 2026-10-03
+## [0.3.0-upstream] - 2026-10-03
 
 ### Added
 - **Capabilities: tools, skills and connectors.** Settings > Capabilities turns

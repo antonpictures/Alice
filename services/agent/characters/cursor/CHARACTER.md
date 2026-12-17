@@ -19,6 +19,7 @@ portraits:
   - /portraits/elon-2.png
   - /portraits/elon-3.png
   - /portraits/elon-4.png
+thinkingPortrait: /portraits/spacex-thinking.gif
 ---
 
 ## Who

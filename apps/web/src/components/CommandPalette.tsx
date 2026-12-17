@@ -3,17 +3,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { Search, Plus, Keyboard, SunMoon, History, LifeBuoy, Power, Play, Mic, type LucideIcon } from "lucide-react";
+import { Search, Plus, Keyboard, SunMoon, History, LifeBuoy, type LucideIcon } from "lucide-react";
 import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
-import { flowBridge } from "@/lib/flow/bridge";
-import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
-import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { isTextTarget } from "@/lib/live/keyTargets";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { filterCommands, type Command } from "@/lib/commandPalette";
 import { featureUsed } from "@/lib/featureUse";
-import { isDesktop, MOD } from "@/lib/platform";
+import { MOD } from "@/lib/platform";
 import { isHosted } from "@/lib/hosted";
 import { reportProblem } from "@/lib/reportProblem";
 import { useBrainId } from "@/lib/useBrainId";
@@ -84,12 +81,7 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
   const liveOpen = useUi((s) => s.liveOpen);
   const inCall = useLiveStore((s) => s.active);
   const brainId = useBrainId();
-  // The tray's verbs: Flow and Dictate exist only in the desktop app.
-  const { caps } = useFlowCapabilities();
-  const { config, save } = useFlowConfig();
-  // A new function each render: held so the list is not rebuilt for it.
-  const saveFlow = useRef(save);
-  saveFlow.current = save;
+  // Actions available in every context.
   const { smooth, snappy, fade, exit: leave } = useMotionTokens();
   const highlightId = useId();
   // Let go of focus as the exit starts, not when it ends: a command that opens
@@ -106,19 +98,6 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
     // A new conversation remounts the dock, which would drop a live call.
     if (!inCall) out.push({ id: "new", label: "New call", group: "Actions", icon: Plus, keywords: "new chat conversation talk openlive lobby start",
       run: () => { leaveSettings(); onNewChat(); } });
-    // The tray's Flow and Dictate items, in the tray's words.
-    const flow = flowBridge();
-    if (isDesktop && flow && caps && !caps.addonError) {
-      if (flow.start && caps.armed && keysListen(caps)) out.push({ id: "flow-start", label: "Start Flow", group: "Actions", icon: Play, keywords: "open flow summon orb ask",
-        run: () => flow.start?.() });
-      out.push({ id: "flow-power", label: caps.armed ? "Turn Flow off" : "Turn Flow on", group: "Actions", icon: Power, keywords: "flow enable disable switch key",
-        run: () => flow.setArmed(!caps.armed) });
-    }
-    if (isDesktop && config) {
-      const ptt = config.talk.mode === "ptt";
-      out.push({ id: "talk", label: `How you talk: ${ptt ? "Hands-free" : "Push to talk"}`, group: "Actions", icon: Mic, keywords: "hands-free push to talk ptt hold mode listen",
-        hint: ptt ? "Now push to talk" : "Now hands-free", run: () => saveFlow.current({ talk: { mode: ptt ? "handsFree" : "ptt" } }) });
-    }
     out.push({ id: "shortcuts", label: "Show shortcuts", group: "Actions", icon: Keyboard, keywords: "keyboard keys help", keys: ["?"],
       run: () => ui.setShortcutsOpen(true) });
     out.push({ id: "theme", label: "Toggle theme", group: "Actions", icon: SunMoon, keywords: "dark light appearance",
@@ -137,7 +116,7 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
     for (const s of shownSections()) out.push({ id: `settings-${s.id}`, label: s.label, group: "Settings", icon: s.icon, keywords: "sub" in s ? s.sub : "", hint: "sub" in s ? s.sub : undefined,
       run: () => ui.openSettingsTab(s.id) });
     return out;
-  }, [mode, liveOpen, inCall, resolvedTheme, setTheme, onNewChat, brainId, caps, config]);
+  }, [mode, liveOpen, inCall, resolvedTheme, setTheme, onNewChat, brainId]);
 
   const groups = useMemo(() => filterCommands(commands, query), [commands, query]);
   const flat = useMemo(() => groups.flatMap((g) => g.items) as PaletteCommand[], [groups]);

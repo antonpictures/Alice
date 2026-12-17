@@ -61,41 +61,15 @@ function dictateLine({ dictate, hook, platform, dictateOpen }) {
   return [DICTATE[state], key].filter(Boolean).join("  ·  ");
 }
 
-/** How you talk, as two radio items. `talk` is { mode, pttKey } from Flow's settings, null until read. */
-function talkItems({ talk, platform }, act) {
-  return [
-    { label: "Hands-free", type: "radio", checked: talk?.mode !== "ptt", click: act.talkHandsFree },
-    { label: talk ? `Push to talk  ·  Hold ${keyNames(talk.pttKey, platform)}` : "Push to talk", type: "radio", checked: talk?.mode === "ptt", click: act.talkPtt },
-  ];
-}
-
-/** `act` holds the click handlers: open, newCall, startFlow, flowOn, flowOff, dictateOn, dictateOff, talkHandsFree, talkPtt, allowAccess, settings, quit. */
+/** Flow is activated from Settings, not the tray, so the tray stays a one-purpose surface. */
 function trayTemplate(state, act, name = "Alice") {
   return [
-    // Flow runs with no window at all, so the menu bar is the only place its
-    // state is always visible. Dictate is out of the tray: it lives in the app.
-    { label: statusLine(state), enabled: false },
-    { type: "separator" },
-    // Always enabled: `isVisible()` stays true for a window that's merely BEHIND
-    // another app, so gating on it would grey out the one control that brings
-    // OpenLive forward, the commonest reason to reach for the tray at all.
     { label: `Open ${name}`, click: act.open },
-    // Chat's call setup, which asks about anything missing before a call can start.
-    { label: "New call", click: act.newCall },
-    // Always enabled: when a double tap would not work it opens Flow's home, which says why.
-    // Electron cannot show a double tap as an accelerator, so the status line carries it.
-    { label: "Start Flow", click: act.startFlow },
-    // The same switch as Flow's home.
-    { label: state.armed ? "Turn Flow off" : "Turn Flow on", click: state.armed ? act.flowOff : act.flowOn },
-    // The same choice as Settings > General > How you talk, for Flow and calls alike.
-    { label: "How you talk", enabled: !!state.talk, submenu: talkItems(state, act) },
-    // The one state the menu can fix in place.
-    ...(state.readiness === "access" ? [{ label: state.platform === "darwin" ? "Allow Accessibility…" : "Allow input access…", click: act.allowAccess }] : []),
+    { type: "separator" },
     { label: "Settings…", accelerator: "CmdOrCtrl+,", click: act.settings },
     { type: "separator" },
-    // No accelerator: ⌘Q and Ctrl+Q close to the menu bar, and only this item quits.
     { label: `Quit ${name}`, click: act.quit },
   ];
 }
 
-module.exports = { trayTemplate, statusLine, dictateLine, hotkeyLabel, talkItems, orbOwner, STATUS, DICTATE };
+module.exports = { trayTemplate, statusLine, dictateLine, hotkeyLabel, orbOwner, STATUS, DICTATE };

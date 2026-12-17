@@ -224,7 +224,13 @@ describe("bundled cast", () => {
     expect(gh.ttsEngine).toBeUndefined(); // a stock voice plays in every engine
     // The clean eyes-open Octocat poses (never the SpaceX sheet or a watermarked frame).
     expect(gh.portrait).toBe("/portraits/octocat-2.png");
-    expect(gh.portraits).toEqual(["/portraits/octocat-2.png", "/portraits/octocat-3.png"]);
+    expect(gh.portraits).toEqual([
+      "/portraits/octocat-1.png",
+      "/portraits/octocat-2.png",
+      "/portraits/octocat-3.png",
+      "/portraits/octocat-4.png",
+    ]);
+    expect(gh.thinkingPortrait).toBe("/portraits/octocat-thinking.gif");
     expect(isAgentCard("copilot")).toBe(true);
     expect(isInviteableCard(gh)).toBe(true); // a guest on the leader's line
   });

@@ -107,7 +107,7 @@ mac:
       arch: [universal]
     - target: zip
       arch: [universal]
-  artifactName: ${productName}-${version}-mac.${ext}
+  artifactName: OpenLive-${version}-mac.${ext}
   # The agent bundle ships BOTH darwin sherpa-onnx platform packages (voice
   # cloning; the addon picks by os.arch() at runtime), so those Mach-O files are
   # identical across the two single-arch passes of the universal build. Declare
@@ -159,7 +159,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: ${productName}-${version}-windows.${ext}
+  artifactName: OpenLive-${version}-windows.${ext}
   # The computer-use helper, beside the app's resources. Electron main names it
   # to the agent as OPENLIVE_CU_HELPER.
   extraResources:
@@ -189,7 +189,7 @@ linux:
   # Otherwise it comes from the package name, @companion/desktop, which
   # electron-builder 26 refuses as a file name.
   executableName: openlive
-  artifactName: ${productName}-${version}-linux.${ext}
+  artifactName: OpenLive-${version}-linux.${ext}
   icon: build/icons
   # The computer-use helper, beside the app's resources, as on Windows. Inside
   # the AppImage it runs from the mounted image; Electron main names it to the
