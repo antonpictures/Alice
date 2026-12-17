@@ -491,7 +491,7 @@ function agentArgs() {
 
 // ── window bounds: remember size, position, maximized and fullscreen ─────────
 const windowStateFile = () => stateFile("window-state.json");
-const MAIN_MIN = { width: 940, height: 640 };
+const MAIN_MIN = { width: 720, height: 640 };
 const MAIN_PREFERRED = { width: 1180, height: 800 };
 function loadWindowState() {
   let saved = null;

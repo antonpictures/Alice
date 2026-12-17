@@ -7,7 +7,7 @@ const display = (x: number, y: number, width: number, height: number) => ({ work
 const laptop = display(0, 25, 1440, 875);          // macOS: under the menu bar
 const external = display(1440, 0, 2560, 1400);     // to its right
 const above = display(0, -1080, 1920, 1040);        // stacked above, Windows taskbar at the bottom
-const min = { width: 940, height: 640 };
+const min = { width: 720, height: 640 };
 const at = (displays: unknown[], primary = laptop) => ({ displays, primary, min });
 
 describe("restoreWindow", () => {
@@ -32,8 +32,8 @@ describe("restoreWindow", () => {
     expect(restoreWindow({ x: 0, y: 25, width: 3000, height: 2000 }, at([laptop])))
       .toEqual({ x: 0, y: 25, width: 1440, height: 875, maximized: false, fullscreen: false });
     const tiny = display(0, 0, 800, 600);
-    expect(restoreWindow({ x: 0, y: 0, width: 300, height: 200 }, at([tiny], tiny))).toMatchObject({ width: 800, height: 600 });
-    expect(restoreWindow({ x: 0, y: 25, width: 300, height: 200 }, at([laptop]))).toMatchObject({ width: 940, height: 640 });
+    expect(restoreWindow({ x: 0, y: 0, width: 300, height: 200 }, at([tiny], tiny))).toMatchObject({ width: 720, height: 600 });
+    expect(restoreWindow({ x: 0, y: 25, width: 300, height: 200 }, at([laptop]))).toMatchObject({ width: 720, height: 640 });
   });
 
   it("opens with the defaults for nothing saved or a broken file", () => {
@@ -49,7 +49,7 @@ describe("minFor", () => {
   it("is the minimum where the work area holds it, and the work area where it does not", () => {
     expect(minFor(min, laptop.workArea)).toEqual(min);
     expect(minFor(min, { x: 0, y: 0, width: 640, height: 480 })).toEqual({ width: 640, height: 480 });
-    expect(minFor(min, { x: 0, y: 0, width: 1920, height: 400 })).toEqual({ width: 940, height: 400 });
+    expect(minFor(min, { x: 0, y: 0, width: 1920, height: 400 })).toEqual({ width: 720, height: 400 });
   });
 });
 
@@ -63,7 +63,7 @@ describe("fitRect", () => {
     expect(fitRect({ x: -200, y: 900, width: 1000, height: 700 }, laptop.workArea, min)).toEqual({ x: 0, y: 200, width: 1000, height: 700 });
   });
   it("never goes under the minimum the work area allows", () => {
-    expect(fitRect({ x: 0, y: 0, width: 100, height: 100 }, laptop.workArea, min)).toMatchObject({ width: 940, height: 640 });
+    expect(fitRect({ x: 0, y: 0, width: 100, height: 100 }, laptop.workArea, min)).toMatchObject({ width: 720, height: 640 });
   });
 });
 
