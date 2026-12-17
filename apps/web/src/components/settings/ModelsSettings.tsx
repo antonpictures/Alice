@@ -113,7 +113,7 @@ export function ModelsSettings() {
         <WhoAnswers id="default" label="Who answers by default" value={answers.brain} onPick={answers.pick} />
       </Section>
 
-      <Section id="set-models-key" title="Model" desc="The provider and model your key runs. The Name is what visitors see when they pick this provider.">
+      <Section id="set-models-key" title="Model" desc="Provider, model, and shown name.">
         <div className="flex flex-col gap-4">
           {!usable && answers.brain?.kind === "api" && (
             <EmptyState icon={KeyRound}>
@@ -141,7 +141,7 @@ export function ModelsSettings() {
                 </div>
               </ListRow>
             </div>
-            <ListRow label={provider?.keyless ? "Server" : "API key"} detail={provider?.keyless ? "No key needed" : "Encrypted on this machine"}>
+            <ListRow label={provider?.keyless ? "Server" : "API key"} detail={provider?.keyless ? undefined : "Encrypted on this machine"}>
               <div className="min-w-0 basis-full"><ProviderKeyField key={providerId} kind={providerId} /></div>
             </ListRow>
 
