@@ -175,7 +175,7 @@ export function ModelsSettings() {
         </div>
       </Section>
 
-      <Section id="set-agents-list" title="Inference Providers" desc="Coding agents on this machine: install, sign in, set up.">
+      <Section id="set-agents-list" title="Inference Providers">
         <div className="flex justify-end pb-2"><AgentsRecheck /></div>
         <AgentsSettings />
       </Section>
