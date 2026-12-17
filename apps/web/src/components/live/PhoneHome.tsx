@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MessagesSquare, Mic, PanelLeft, Phone, RotateCcw, Search, Settings2 } from "lucide-react";
+import { ChevronRight, MessagesSquare, Mic, Phone, RotateCcw, Search, Settings2 } from "lucide-react";
 import type { HistoryChat } from "@companion/shared";
 import { api } from "@/lib/api";
 import { SETTINGS_KEYS } from "@/lib/platform";
@@ -10,8 +10,9 @@ import { useUi } from "@/lib/uiStore";
 import { useChatReadiness } from "@/lib/live/chatReadiness";
 import { accessRecoveryCopy, requestAccess, useAccessStatus } from "@/lib/live/access";
 import { flowBridge } from "@/lib/flow/bridge";
+import { useFlowCapabilities } from "@/lib/flow/useCapabilities";
 import { flattenHistory, groupHistory } from "@/lib/historyList";
-import { matchesRecents, orderRecents, recentsTitle, RECENTS_SORT } from "@/lib/live/recents";
+import { matchesRecents, orderRecents, recentsTitle, RECENTS_SORT, splitRecents } from "@/lib/live/recents";
 import { dialHistoryChat } from "@/lib/live/resumeHistory";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
 import { usePendingDeletes } from "@/lib/deferredDelete";
@@ -22,6 +23,8 @@ import { HomeModelPill } from "./AgentBar";
 import { CallRow } from "./CallRow";
 import { CharacterTicker } from "./CharacterTicker";
 import { isHosted } from "@/lib/hosted";
+import { isDesktop } from "@/lib/platform";
+import { PowerPill } from "@/components/flow/PowerPill";
 import { REPO_URL } from "@/lib/repo";
 import { isPhoneBrowser } from "@/lib/phone";
 import { Button, Input, Segmented, Tooltip, groupLabel } from "@/components/ui";
@@ -47,10 +50,13 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
 }) {
   const sort = useUi((s) => s.recentsSort);
   const setSort = useUi((s) => s.setRecentsSort);
-  const filter = useUi((s) => s.sessionsFilter);
   const hiddenExternal = useUi((s) => s.hiddenExternal);
   const defaultPending = useDefaultAgentPending();
   const readiness = useChatReadiness();
+  const { caps, refresh: refreshCaps } = useFlowCapabilities();
+  // The switch is one state in the desktop: follow its event so the pill
+  // flips the moment it changes, from here or the tray, with no reload.
+  useEffect(() => flowBridge()?.onArmed(refreshCaps), [refreshCaps]);
   // Mic + camera access, asked once from the dial card (never a pair of empty
   // device dropdowns). A refusal never dead-ends: the recovery card below says
   // how to undo it, and dialling re-asks until access is on.
@@ -80,21 +86,34 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   const root = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  // Earlier days start folded: today's calls are the ones in reach, and one
+  // click opens a day. A search opens them all, since you are looking for one.
+  const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set());
+  // The agents' own CLI sessions sit below, folded: available, never in the
+  // way of the threads made here. A search opens them too.
+  const [otherOpen, setOtherOpen] = useState(false);
+  const searching = query.trim().length > 0;
+  useEffect(() => setOpenDays(new Set()), [query, sort]);
+  const toggleDay = (day: string) => setOpenDays((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(day)) next.add(day);
+    return next;
+  });
 
   const { data: workspaces = [], isLoading, error } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history() });
 
   const now = new Date();
   const hidden = useMemo(() => new Set(hiddenExternal), [hiddenExternal]);
-  const rows = useMemo(() => {
-    const all = flattenHistory(workspaces).filter(({ chat }) =>
-      !pendingDeletes.has(`chat:${chat.id}`)
-      && (filter === "all" || chat.source !== "external")
-      && !(chat.source === "external" && hidden.has(`${chat.agentId ?? ""}:${chat.resumeSessionId ?? chat.id}`)),
-    );
-    return orderRecents(all, sort, titles).filter((r) => matchesRecents(r, query, titles));
-  }, [workspaces, pendingDeletes, filter, hidden, sort, titles, query]);
+  // What the list draws: everything not deleted or hidden, split so Imperial
+  // Daily's own threads stay at the top and the agents' CLI sessions go under.
+  const { own, other } = useMemo(() => splitRecents(flattenHistory(workspaces).filter(({ chat }) =>
+    !pendingDeletes.has(`chat:${chat.id}`)
+    && !(chat.source === "external" && hidden.has(`${chat.agentId ?? ""}:${chat.resumeSessionId ?? chat.id}`)),
+  )), [workspaces, pendingDeletes, hidden]);
+  const ownRows = useMemo(() => orderRecents(own, sort, titles).filter((r) => matchesRecents(r, query, titles)), [own, sort, titles, query]);
+  const otherRows = useMemo(() => orderRecents(other, sort, titles).filter((r) => matchesRecents(r, query, titles)), [other, sort, titles, query]);
 
-  useEffect(() => setLimit(PAGE), [query, sort, filter]);
+  useEffect(() => setLimit(PAGE), [query, sort]);
 
   const dial = (c: HistoryChat, cwd: string) => {
     void ensureAccess().then((ok) => { if (ok) dialHistoryChat(c, cwd); });
@@ -114,7 +133,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
     next.focus();
   };
 
-  const shown = rows.slice(0, limit);
+  const shown = ownRows.slice(0, limit);
   const groups = sort === "date" ? groupHistory(shown, now) : [{ label: "", rows: shown }];
 
   return (
@@ -145,9 +164,6 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
           </Tooltip>
         ))}
         <div className="flex flex-1 items-center justify-end gap-1">
-          <Tooltip label="History: rename, delete, and the agents' own CLI sessions">
-            <Button variant="ghost" size="md" icon onClick={() => useUi.getState().setHistoryOpen(true)} aria-label="History"><PanelLeft /></Button>
-          </Tooltip>
           <Tooltip label="Settings" keys={SETTINGS_KEYS}>
             <Button variant="ghost" size="md" icon onClick={onOpenSettings} aria-label="Settings"><Settings2 /></Button>
           </Tooltip>
@@ -155,7 +171,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
       </header>
 
       {/* The dial card: one way to start, and the three things the call will use. */}
-      <section aria-label="New call" data-tour="new" className="mx-auto w-full max-w-[36rem] rounded-xl border border-hairline bg-card p-2 shadow-card">
+      <section aria-label="New call" data-tour="new" className="w-full rounded-xl border border-hairline bg-card p-2 shadow-card">
         <div className="flex flex-wrap items-center gap-2 px-1">
           <Button variant="call" size="md" data-dial onClick={newCall} className="ol-call-button min-w-[9.5rem] shrink-0 justify-center gap-2 px-5 text-callout">
             <Phone aria-hidden /> New Call
@@ -184,7 +200,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
             )}
             {/* The one thing a call still needs, said here rather than on a screen of
                 its own. Pressing it fixes it; hovering says why it is needed. */}
-            {!readiness.loading && readiness.gap && !(isPhoneBrowser() && readiness.gap === "models") ? (
+            {!readiness.loading && readiness.gap && !(isPhoneBrowser() && readiness.gap === "models") && (
               <Tooltip label={readiness.tip} className="min-w-0">
                 <button type="button" data-tour="chat-status" onClick={readiness.fix}
                   className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-left text-label text-arc-text transition hover:bg-arc-soft">
@@ -192,8 +208,10 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
                   <span className="min-w-0 truncate">{readiness.label}</span>
                 </button>
               </Tooltip>
-            ) : (
-              !readiness.loading && (!isPhoneBrowser() || readiness.gap !== "models") && <span data-tour="chat-status" className="pr-1 text-caption text-faint">Ready to call</span>
+            )}
+            {/* Computer Use's on/off, beside the call's status: the desktop app only, since the website is a call. */}
+            {isDesktop && !isHosted() && caps && !caps.addonError && (
+              <PowerPill name="Computer Use" tour="flow-power" on={!!caps.armed} onFlip={() => flowBridge()?.setArmed(!caps.armed)} />
             )}
           </div>
         </div>
@@ -246,20 +264,25 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
           <div className="flex items-baseline gap-2">
             <h2 className={groupLabel}>Recents</h2>
-            {rows.length > 0 && <span className="text-caption tabular-nums text-faint">{rows.length}</span>}
+            {ownRows.length + otherRows.length > 0 && <span className="text-caption tabular-nums text-faint">{ownRows.length + otherRows.length}</span>}
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Segmented label="Sort recents" size="sm" value={sort} onChange={setSort}
               options={RECENTS_SORT.map((o) => ({ id: o.id, label: o.label, title: o.title }))} />
-            <Input type="search" size="sm" icon={<Search />} value={query} spellCheck={false}
+            <Input type="search" size="sm" icon={<Search />} value={query} spellCheck={false} data-history-search="chat"
               onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search calls"
               className="w-28 sm:w-36" />
           </div>
         </div>
 
+        {hiddenExternal.length > 0 && (
+          <Button variant="ghost" size="sm" className="mb-1 self-start" onClick={() => useUi.getState().clearHiddenExternal()}>
+            Unhide {hiddenExternal.length} hidden CLI session{hiddenExternal.length === 1 ? "" : "s"}
+          </Button>
+        )}
         {isLoading && <SkeletonRows />}
         {error && <p className="px-2 py-6 text-label text-muted-foreground">Couldn&apos;t read your calls.</p>}
-        {!isLoading && !error && shown.length === 0 && (
+        {!isLoading && !error && ownRows.length === 0 && otherRows.length === 0 && (
           <div className="animate-fade-in flex flex-col items-center gap-1 px-6 pb-4 pt-12 text-center">
             <MessagesSquare className="mb-1 size-5 text-faint" aria-hidden />
             <p className="break-words text-body text-muted-strong">
@@ -269,17 +292,49 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
           </div>
         )}
 
-        {groups.map((g) => (
-          <div key={g.label || "rows"}>
-            {g.label && <h3 className={cn("px-2 pb-1 pt-4", groupLabel)}>{g.label}</h3>}
-            {g.rows.map(({ chat, cwd }) => (
+        {groups.map((g, i) => (
+          // The newest day stays open; every older one folds behind its heading.
+          (() => {
+            const folded = !!g.label && i > 0 && !searching && !openDays.has(g.label);
+            return (
+              <div key={g.label || "rows"}>
+                {g.label && (
+                  <h3 className={cn("pt-4", groupLabel)}>
+                    <button type="button" onClick={() => toggleDay(g.label)} aria-expanded={!folded}
+                      className="flex w-full items-center gap-1.5 rounded-lg px-2 pb-1 text-left transition hover:text-foreground">
+                      <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-faint transition-transform duration-fast", !folded && "rotate-90")} />
+                      <span>{g.label}</span>
+                      <span className="text-caption font-normal tabular-nums text-faint">{g.rows.length}</span>
+                    </button>
+                  </h3>
+                )}
+                {!folded && g.rows.map(({ chat, cwd }) => (
+                  <CallRow key={chat.id} chat={chat} cwd={cwd} now={now} title={recentsTitle(chat, titles)} onDial={() => dial(chat, cwd)} />
+                ))}
+              </div>
+            );
+          })()
+        ))}
+
+        {ownRows.length > limit && (
+          <Button variant="ghost" size="sm" className="mt-2 self-start" onClick={() => setLimit((n) => n + PAGE)}>Show more</Button>
+        )}
+
+        {/* The agents' own CLI sessions, available below the threads made here. */}
+        {otherRows.length > 0 && (
+          <div className="pt-4">
+            <h3 className={groupLabel}>
+              <button type="button" onClick={() => setOtherOpen((v) => !v)} aria-expanded={searching || otherOpen}
+                className="flex w-full items-center gap-1.5 rounded-lg px-2 pb-1 text-left transition hover:text-foreground">
+                <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-faint transition-transform duration-fast", (searching || otherOpen) && "rotate-90")} />
+                <span>Other sessions</span>
+                <span className="text-caption font-normal tabular-nums text-faint">{otherRows.length}</span>
+              </button>
+            </h3>
+            {(searching || otherOpen) && otherRows.map(({ chat, cwd }) => (
               <CallRow key={chat.id} chat={chat} cwd={cwd} now={now} title={recentsTitle(chat, titles)} onDial={() => dial(chat, cwd)} />
             ))}
           </div>
-        ))}
-
-        {rows.length > limit && (
-          <Button variant="ghost" size="sm" className="mt-2 self-start" onClick={() => setLimit((n) => n + PAGE)}>Show more</Button>
         )}
       </section>
 
