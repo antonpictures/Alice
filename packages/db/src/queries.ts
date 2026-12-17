@@ -175,6 +175,22 @@ export function deleteOwnerFiles(owner: string): string[] {
   return rows.map((r) => r.path);
 }
 
+/** One owner's files, newest first, metadata only: what their folder holds. */
+export function listFilesForOwner(owner: string = LOCAL_OWNER, limit = 200): PublishedFile[] {
+  return getDb().prepare(
+    "SELECT token, owner, path, name, mime, bytes, created_at FROM files WHERE owner = ? ORDER BY created_at DESC LIMIT ?",
+  ).all(owner, Math.max(1, Math.min(1_000, limit))) as unknown as PublishedFile[];
+}
+
+/** Drop one file of one owner by token. Returns its stored path, or null when
+ *  the token is unknown or another owner's (which the caller must not reveal). */
+export function deleteFileForOwner(owner: string, token: string): string | null {
+  const row = getDb().prepare("SELECT path FROM files WHERE owner = ? AND token = ?").get(owner, token) as unknown as { path: string } | undefined;
+  if (!row) return null;
+  withBusyRetry(() => getDb().prepare("DELETE FROM files WHERE owner = ? AND token = ?").run(owner, token));
+  return row.path;
+}
+
 /** Forget an anonymous visitor wholesale: chats (+their settings keys and
  *  search/transcript traces, via deleteChatsBefore), published files on disk,
  *  their memory file, and their quota counter. Google accounts and the machine

@@ -1,4 +1,4 @@
-import type { Provider, ChatMessage, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire, CharacterWire } from "@companion/shared";
+import type { Provider, ChatMessage, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire, CharacterWire, FileEntry } from "@companion/shared";
 import { providerKeyChanged, seedServerSettings, serverSettingsChanged } from "./settingChanges";
 import { getHistory } from "./historyConditional";
 
@@ -69,6 +69,10 @@ export interface RosterPerson { slug: string; name: string; kind: string; aliase
 
 export const api = {
   providers: () => fetch("/api/providers").then(j<Provider[]>),
+  /** The files in your own folder on this server, newest first (metadata only). */
+  files: () => fetch("/api/files").then(j<{ files: FileEntry[] }>).then((r) => r.files),
+  /** Take one out of your folder, by the token its entry carries. */
+  deleteFile: (token: string) => fetch(`/api/files/${encodeURIComponent(token)}`, { method: "DELETE" }).then(j<{ deleted: boolean }>),
   updateProviderKey: (id: string, apiKey: string) =>
     fetch(`/api/providers/${id}`, { method: "PATCH", headers: JSON_TYPE, body: JSON.stringify({ apiKey }) }).then(j<Provider>).then(keyChanged("added")),
   // keepalive here and on the two chat deletes: an Undo toast commits them, and

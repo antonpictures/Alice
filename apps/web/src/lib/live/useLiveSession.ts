@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { chatStore, isRepeatTurn, turnKey } from "@/lib/chatStore";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
@@ -179,6 +180,7 @@ export function setConversationMode(modeId: string) {
 // teardown that every close path routes through.
 export function useLiveSession(chatId: string) {
   const set = useLiveStore((s) => s.set);
+  const qc = useQueryClient();
   const boundAgent = useLiveStore((s) => s.boundAgent);
   const boundCwd = useLiveStore((s) => s.boundCwd);
   const client = useRef<LiveClient | null>(null);
@@ -347,7 +349,7 @@ export function useLiveSession(chatId: string) {
     client.current = null; engine.current = null; camRef.current = null; screenRef.current = null;
     textBuf.current = ""; turnOpen.current = false; lastTurn.current = null;
     // Keep `error` so the user sees why it ended; start() clears it next time.
-    set({ active: false, phase: "off", textOnly: false, downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [], screenPicker: null, pickScreen: null, lostMicId: null, participants: ["alice"], activeSpeaker: "alice" });
+    set({ active: false, phase: "off", textOnly: false, downloading: false, downloadPct: 0, cameraOn: false, screenOn: false, blurBg: false, muted: false, pttActive: false, cameraStream: null, screenStream: null, filesOpen: false, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", warming: false, permission: null, agentMeta: null, agentConnecting: false, todos: [], usage: null, terminals: {}, elicitation: null, typedQueue: [], screenPicker: null, pickScreen: null, lostMicId: null, participants: ["alice"], activeSpeaker: "alice" });
   }, [chatId, set]);
   teardownRef.current = teardown;
 
@@ -646,6 +648,8 @@ export function useLiveSession(chatId: string) {
         // character. Never voiced (not a text_delta).
         if (e.type === "file_link") {
           chatStore.liveEvent(chatId, target(turnless), e);
+          // The file browser, if it is open, lists the folder this just landed in.
+          void qc.invalidateQueries({ queryKey: ["files"] });
           return;
         }
         // Rich ACP tool calls (coding agents): same live-cue treatment as

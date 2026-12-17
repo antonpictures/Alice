@@ -127,6 +127,10 @@ anything more downloads.
   from its header.
 - **Permission asks**: when a coding agent wants to run a command or edit a
   file, Imperial Daily says the question. Answer "yes" or "no", or tap.
+- **Files**: the folder tile lists what the assistant made for you on this
+  server, newest first. Open reads it in place (markup as source, never run),
+  Download saves it, Delete asks first and removes it. It never enters the
+  conversation, so opening it cannot slow the talk down.
 - **Narrate agent progress** (Settings > Voice): while a coding agent works in
   silence, Imperial Daily says its plan steps out loud.
 - Minimise the window and the call rides on the orb above the dock (mute,
@@ -137,6 +141,7 @@ anything more downloads.
 | `M` | Mute or unmute |
 | `C` | Camera on or off |
 | `S` | Share screen |
+| `F` | Files in your folder |
 | `T` | Activity panel |
 | `H` | History |
 | `⌘E` (`Ctrl+E`) | End call |

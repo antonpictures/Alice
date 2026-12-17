@@ -16,6 +16,8 @@ export interface PendingPermission { reqId: string; question: string; options: P
 
 interface LiveState {
   active: boolean;
+  /** The file browser tile is up: your own folder on this server. */
+  filesOpen: boolean;
   phase: LivePhase;
   /** The brain's last shown mood: tints the orb, never spoken or stored. */
   mood: Mood | null;
@@ -121,6 +123,7 @@ const TERM_CLIENT_CAP = 128 * 1024; // per-terminal tail cap — matches the per
 // keyed by chatId — add keying if multi-session live is ever needed.
 export const useLiveStore = create<LiveState>((set) => ({
   active: false,
+  filesOpen: false,
   phase: "off",
   mood: null,
   modelsDownloaded: false,

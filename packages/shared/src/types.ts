@@ -15,6 +15,18 @@ export interface Provider {
   isDefault: boolean;
 }
 
+/** One file in an owner's folder on the server, as the file browser lists it.
+ *  Metadata only: no server path, no contents. The url is the owner-checked
+ *  download route, which they can also open or delete through. */
+export interface FileEntry {
+  token: string;
+  name: string;
+  mime: string;
+  bytes: number;
+  createdAt: string;
+  url: string;
+}
+
 export interface ChatSummary {
   id: string;
   title: string;

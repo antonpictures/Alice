@@ -75,6 +75,29 @@ describe("owner namespaces", () => {
     expect(q.fileByToken(f.token)).toBeNull();
   });
 
+  it("lists one owner's files newest first, and deletes only that owner's by token", async () => {
+    const q = await freshDb();
+    for (const [token, owner] of [["a".repeat(32), "anon-a"], ["b".repeat(32), "anon-a"], ["c".repeat(32), "anon-b"]] as const) {
+      q.registerFile({ token, owner, path: `/tmp/${token}.txt`, name: `${token}.txt`, mime: "text/plain", bytes: 3 });
+    }
+    // created_at is the store's clock; pin it so "newest first" is a fact, not a race.
+    const { getDb } = await import("./sqlite");
+    const stamp = (token: string, at: string) => getDb().prepare("UPDATE files SET created_at = ? WHERE token = ?").run(at, token);
+    stamp("a".repeat(32), "2026-01-01T00:00:00.000Z");
+    stamp("b".repeat(32), "2026-01-02T00:00:00.000Z");
+    stamp("c".repeat(32), "2026-01-03T00:00:00.000Z");
+
+    expect(q.listFilesForOwner("anon-a").map((f) => f.token)).toEqual(["b".repeat(32), "a".repeat(32)]);
+    expect(q.listFilesForOwner("anon-b").map((f) => f.token)).toEqual(["c".repeat(32)]);
+
+    // Another owner's token is not theirs to delete, and does not say it exists.
+    expect(q.deleteFileForOwner("anon-a", "c".repeat(32))).toBeNull();
+    expect(q.fileByToken("c".repeat(32))).not.toBeNull();
+    expect(q.deleteFileForOwner("anon-a", "a".repeat(32))).toBe(`/tmp/${"a".repeat(32)}.txt`);
+    expect(q.fileByToken("a".repeat(32))).toBeNull();
+    expect(q.deleteFileForOwner("anon-a", "a".repeat(32))).toBeNull();
+  });
+
   it("finds idle anonymous owners and forgets them, keeping everyone else", async () => {
     const q = await freshDb();
     const old = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString().slice(0, 10);

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, WandSparkles, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, WandSparkles, Volume2, VolumeX, FolderOpen } from "lucide-react";
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
@@ -23,6 +23,7 @@ import { Orb } from "./Orb";
 import { OrbPiP } from "./OrbPiP";
 import { CameraPiP } from "./CameraPiP";
 import { ScreenTile } from "./ScreenTile";
+import { FileNavigator } from "./FileNavigator";
 import { EndCallButton } from "./EndCallButton";
 import { HoldToSend } from "./HoldToSend";
 import { HintChips } from "./HintChips";
@@ -71,6 +72,8 @@ export function InCall(props: InCallProps) {
     ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId, blurBg: s.blurBg, textOnly: s.textOnly, browserVoice: s.browserVoice,
   })));
   const mood = useLiveStore((s) => s.mood);
+  const filesOpen = useLiveStore((s) => s.filesOpen);
+  const toggleFiles = () => useLiveStore.setState({ filesOpen: !useLiveStore.getState().filesOpen });
   // The floor-holder's portrait (if their card has one): the orb wears their
   // face while they speak, and the drawn face the rest of the time. The host
   // included: whoever leads the line (Alice by default, Radius on his) wears
@@ -222,6 +225,7 @@ export function InCall(props: InCallProps) {
         case "s": case "S": void toggleScreen(); break;
         case "t": case "T": setPanelOpen((v) => !v); break;
         case "h": case "H": toggleHistory(); break;
+        case "f": case "F": toggleFiles(); break;
         default: return;
       }
       featureUsed("n_call_shortcut");
@@ -277,6 +281,7 @@ export function InCall(props: InCallProps) {
               devices={cams} activeId={camId} onPick={setCam} kind="Camera" />
             {BACKGROUND_BLUR_ENABLED && <IconBtn on={blurBg} label={blurBg ? "Blur background: on" : "Blur background: off"} keys="B" onClick={toggleBlur} icon={WandSparkles} />}
             <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
+            <IconBtn on={filesOpen} label={filesOpen ? "Hide files" : "Files"} keys="F" onClick={toggleFiles} icon={FolderOpen} />
             <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
             </>)}
             <EndCallButton onEnd={handleEnd} />
@@ -307,6 +312,7 @@ export function InCall(props: InCallProps) {
 
           {cameraOn && <CameraPiP stream={cameraStream} />}
           {screenOn && <ScreenTile stream={screenStream} />}
+          {filesOpen && <FileNavigator />}
 
           {/* Sharing hides the hero, but the face stays: it floats top-right
               like the camera/screen tiles (draggable). The cast lives in the

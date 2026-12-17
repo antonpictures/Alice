@@ -1,0 +1,213 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Eye, FileText, FolderOpen, RefreshCw, Trash2, X } from "lucide-react";
+import type { FileEntry } from "@companion/shared";
+import { api } from "@/lib/api";
+import { useLiveStore } from "@/lib/live/liveStore";
+import { usePointerDrag } from "@/lib/usePointerDrag";
+import { cn } from "@/lib/cn";
+import { Button, Tooltip } from "@/components/ui";
+
+// Your own folder on this server, as a small Commander-style tile over the
+// call: list on the left of each row, the actions under it. It shows the files
+// the assistant made for you (publish_file / make_document and the like) and
+// lets you open, download or delete one. It never touches the conversation:
+// no tool, no prompt, no turn, so opening it cannot slow the talk down.
+//
+// Metadata only, from /api/files; contents are fetched one file at a time from
+// the owner-checked token route, and only when you open one.
+
+const fmtBytes = (n: number): string =>
+  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / (1024 * 1024)).toFixed(1)} MB`;
+
+const fmtWhen = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
+/** Types that are worth reading in place; markup is shown as source, never run. */
+const TEXTY = /^(text\/|application\/(json|xml)|image\/svg\+xml)/;
+
+export function FileNavigator() {
+  const set = useLiveStore((s) => s.set);
+  const qc = useQueryClient();
+  const { data: files = [], isLoading, error, refetch, isFetching } = useQuery({ queryKey: ["files"], queryFn: api.files, staleTime: 5_000 });
+  const [pick, setPick] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ name: string; text?: string; image?: string } | null>(null);
+  const [askDelete, setAskDelete] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pos, setPos] = useState({ x: -1, y: -1 });
+  const [w, setW] = useState(560);
+  const box = useRef<HTMLDivElement>(null);
+
+  const current = (pick && files.find((f) => f.token === pick)) || null;
+  const doomed = (askDelete && files.find((f) => f.token === askDelete)) || null;
+
+  const move = (d: number) => {
+    if (!files.length) return;
+    const i = current ? files.indexOf(current) : -1;
+    const n = Math.min(files.length - 1, Math.max(0, i + d));
+    setPick(files[n]!.token);
+  };
+
+  const open = async (f: FileEntry) => {
+    if (TEXTY.test(f.mime)) {
+      try {
+        const r = await fetch(`${f.url}?inline=1`);
+        setPreview({ name: f.name, text: (await r.text()).slice(0, 40_000) });
+      } catch { setPreview({ name: f.name, text: "Couldn't read that file." }); }
+    } else if (f.mime.startsWith("image/")) {
+      setPreview({ name: f.name, image: `${f.url}?inline=1` });
+    } else if (f.mime === "application/pdf") {
+      window.open(f.url, "_blank", "noopener");
+    } else {
+      const a = document.createElement("a");
+      a.href = f.url; a.download = f.name; a.click();
+    }
+  };
+
+  const remove = async (f: FileEntry) => {
+    setBusy(true);
+    try {
+      await api.deleteFile(f.token);
+      if (pick === f.token) setPick(null);
+      if (preview?.name === f.name) setPreview(null);
+      setAskDelete(null);
+      await qc.invalidateQueries({ queryKey: ["files"] });
+    } finally { setBusy(false); }
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter" && current) { e.preventDefault(); void open(current); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && current) { e.preventDefault(); setAskDelete(current.token); }
+    else if (e.key === "r" || e.key === "R") { e.preventDefault(); void refetch(); }
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      if (askDelete) setAskDelete(null);
+      else if (preview) setPreview(null);
+      else set({ filesOpen: false });
+    }
+  };
+
+  // Same float as the camera and screen tiles: draggable by its header,
+  // corner-resizable, clamped to the stage.
+  const clamp = (x: number, y: number, ww: number, hh: number) => {
+    const p = box.current?.parentElement?.getBoundingClientRect();
+    if (!p) return { x, y };
+    return { x: Math.max(8, Math.min(x, p.width - ww - 8)), y: Math.max(8, Math.min(y, p.height - hh - 8)) };
+  };
+  useEffect(() => {
+    if (pos.x >= 0 || !box.current?.parentElement) return;
+    const p = box.current.parentElement.getBoundingClientRect();
+    const width = Math.min(w, Math.round(p.width * 0.7));
+    if (width !== w) setW(width);
+    setPos(clamp(p.width - width - 16, 72, width, Math.min(400, p.height - 32)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos.x, w]);
+  useEffect(() => {
+    const parent = box.current?.parentElement;
+    if (!parent) return;
+    const ro = new ResizeObserver(() => {
+      const fit = Math.max(300, Math.min(w, parent.clientWidth - 16));
+      if (fit !== w) setW(fit);
+      setPos((p) => (p.x < 0 ? p : clamp(p.x, p.y, fit, Math.min(400, parent.clientHeight - 32))));
+    });
+    ro.observe(parent);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w]);
+
+  const drag = usePointerDrag();
+  const onDrag = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button,[data-resize]")) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, ox = pos.x, oy = pos.y;
+    drag((ev) => setPos(clamp(ox + (ev.clientX - sx), oy + (ev.clientY - sy), w, Math.min(400, (box.current?.parentElement?.clientHeight ?? 400) - 32))));
+  };
+  const onResize = (e: React.PointerEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    const sx = e.clientX, ow = w;
+    drag((ev) => setW(Math.max(320, Math.min(760, ow + (ev.clientX - sx)))));
+  };
+
+  const row = (f: FileEntry) => (
+    <li key={f.token} role="option" aria-selected={f.token === current?.token}>
+      <button type="button" onClick={() => setPick(f.token)} onDoubleClick={() => void open(f)}
+        className={cn("flex w-full items-center gap-2 px-3 py-1.5 text-left text-label transition", f.token === current?.token ? "bg-accent-soft text-foreground" : "text-muted-strong hover:bg-surface hover:text-foreground")}>
+        <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+        <span className="shrink-0 text-caption tabular-nums text-faint">{fmtBytes(f.bytes)}</span>
+        <span className="hidden shrink-0 text-caption text-faint sm:inline">{fmtWhen(f.createdAt)}</span>
+      </button>
+    </li>
+  );
+
+  return (
+    <div ref={box} role="dialog" aria-label="Files in your folder" tabIndex={0} data-interactive onKeyDown={onKey}
+      style={{ left: pos.x < 0 ? undefined : pos.x, top: pos.y < 0 ? 72 : pos.y, width: w, height: "min(400px, calc(100% - 32px))", right: pos.x < 0 ? 16 : undefined, opacity: pos.x < 0 ? 0 : 1 }}
+      className="group absolute z-30 flex flex-col overflow-hidden rounded-xl border border-border/60 bg-background shadow-pop outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent">
+
+      <div onPointerDown={onDrag} className="flex h-11 shrink-0 cursor-grab touch-none items-center gap-2 border-b border-border px-3 active:cursor-grabbing">
+        <FolderOpen aria-hidden className="size-4 text-accent" />
+        <span className="text-label font-medium">Files</span>
+        {!!files.length && <span className="text-caption text-faint">{files.length}</span>}
+        <span className="ml-auto flex items-center gap-1">
+          <Tooltip label="Refresh">
+            <Button size="sm" variant="ghost" icon aria-label="Refresh files" onClick={() => void refetch()}>
+              <RefreshCw className={cn(isFetching && "animate-spin")} />
+            </Button>
+          </Tooltip>
+          <Tooltip label="Close">
+            <Button size="sm" variant="ghost" icon aria-label="Close files" onClick={() => set({ filesOpen: false })}><X /></Button>
+          </Tooltip>
+        </span>
+      </div>
+
+      {doomed && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 py-2 text-label">
+          <span className="min-w-0 flex-1 truncate">Delete {doomed.name}?</span>
+          <Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove(doomed)}>Delete</Button>
+          <Button size="sm" variant="ghost" onClick={() => setAskDelete(null)}>Cancel</Button>
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {isLoading ? (
+          <p className="px-3 py-4 text-label text-muted-foreground">Looking…</p>
+        ) : error ? (
+          <p role="alert" className="px-3 py-4 text-label text-destructive-text">Couldn't read your files.</p>
+        ) : !files.length ? (
+          <p className="px-3 py-4 text-label text-muted-foreground">Nothing here yet.</p>
+        ) : (
+          <ul role="listbox" aria-label="Files">{files.map(row)}</ul>
+        )}
+      </div>
+
+      {preview && (
+        <div className="max-h-[45%] shrink-0 overflow-auto border-t border-border bg-surface p-2">
+          <div className="mb-1 flex items-center gap-2 text-caption text-faint">
+            <span className="min-w-0 flex-1 truncate">{preview.name}</span>
+            <button type="button" onClick={() => setPreview(null)} aria-label="Close preview" className="shrink-0 hover:text-foreground"><X className="size-3.5" /></button>
+          </div>
+          {preview.image
+            ? <img src={preview.image} alt={preview.name} className="max-w-full" />
+            : <pre className="whitespace-pre-wrap break-words font-mono text-caption text-muted-strong">{preview.text}</pre>}
+        </div>
+      )}
+
+      <div className="flex shrink-0 items-center gap-1 border-t border-border px-2 py-1.5">
+        <Tooltip label="Open"><Button size="sm" variant="ghost" icon aria-label="Open file" disabled={!current} onClick={() => current && void open(current)}><Eye /></Button></Tooltip>
+        <Tooltip label="Download"><Button size="sm" variant="ghost" icon aria-label="Download file" disabled={!current} onClick={() => { if (!current) return; const a = document.createElement("a"); a.href = current.url; a.download = current.name; a.click(); }}><Download /></Button></Tooltip>
+        <Tooltip label="Delete"><Button size="sm" variant="ghost" icon aria-label="Delete file" disabled={!current} onClick={() => current && setAskDelete(current.token)}><Trash2 /></Button></Tooltip>
+        <span className="ml-auto text-caption text-faint">↑↓ · Enter · Del · Esc</span>
+      </div>
+
+      <span data-resize onPointerDown={onResize}
+        className="absolute bottom-0 right-0 size-5 cursor-nwse-resize opacity-0 grip transition group-hover:opacity-100" />
+    </div>
+  );
+}
