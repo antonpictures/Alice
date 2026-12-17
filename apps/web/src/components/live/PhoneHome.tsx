@@ -21,6 +21,7 @@ import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { AgentSelect } from "./AgentControls";
 import { HomeModelPill } from "./AgentBar";
 import { CallRow } from "./CallRow";
+import { BotsPanel } from "@/components/bots/BotsPanel";
 import { CharacterTicker } from "./CharacterTicker";
 import { isHosted } from "@/lib/hosted";
 import { isDesktop } from "@/lib/platform";
@@ -258,6 +259,8 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
         )}
       </section>
 
+      <BotsPanel />
+
       {/* Recents: every call, the way a phone lists them. New Call is the row
           above this list, so pressing ↑ Enter dials and ↓ Enter resumes. */}
       <section aria-label="Recents" data-tour="resume" className="mt-8 flex flex-col">
@@ -340,7 +343,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
 
       <footer className="mt-auto flex shrink-0 items-center justify-center pt-10 text-caption text-faint">
         <span>
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-title font-bold text-accent underline-offset-4 hover:underline"><span>Install your</span> <span className="text-destructive">#SIFTA</span> <span className="text-sifta-yellow">node</span></a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-title font-bold text-accent underline-offset-4 hover:underline"><span>Install </span><span className="text-success">your</span> <span className="text-destructive">#SIFTA</span> <span className="text-sifta-yellow">node</span></a>
           {version ? ` · v${version}` : "."}
         </span>
       </footer>
