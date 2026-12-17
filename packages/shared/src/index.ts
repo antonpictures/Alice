@@ -8,6 +8,7 @@ export * from "./sse-events";
 export * from "./live-events";
 export * from "./stream-frame";
 export * from "./live-models";
+export * from "./inference-line";
 export * from "./call-lines";
 export * from "./error-class";
 export * from "./telemetry-schema";

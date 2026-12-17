@@ -16,6 +16,9 @@ export function useApiModeChoice() {
     loading: isLoading || providersLoading,
     providerId: provider.id,
     providerName: provider.name,
+    /** The endpoint actually in use (Ollama follows `ollamaBaseUrl`). */
+    baseURL: provider.baseURL,
+    keyless: !!provider.keyless,
     model,
     effort: settings?.liveEffort || "auto",
     usable: ready,

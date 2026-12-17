@@ -68,7 +68,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Typing at cursor", keywords: "how text goes in paste type it out typing insertion insert clipboard put back restore timing modifier dictate flow", tab: "general", anchor: "set-general-typing" },
   { label: "Put my clipboard back", keywords: "restore clipboard keep pasted text paste copy", tab: "general", anchor: "set-general-clipboard" },
 
-  { label: "Who answers new calls", keywords: "default brain who thinks api key coding agent claude code codex cursor new chats flow dictate", tab: "models", anchor: "set-models-default" },
+  { label: "Who answers by default", keywords: "default brain who thinks who answers new calls api key coding agent claude code codex cursor new chats flow dictate", tab: "models", anchor: "set-models-default" },
   { label: "Provider & API key", keywords: "byok key openai anthropic paste remove default", tab: "models", anchor: "set-models-provider" },
   { label: "Model", keywords: "llm live model vision reasoning default", tab: "models", anchor: "set-models-model" },
   { label: "Reasoning effort", keywords: "thinking speed latency", tab: "models", anchor: "set-models-effort" },

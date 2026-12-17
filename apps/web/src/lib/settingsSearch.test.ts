@@ -51,9 +51,9 @@ describe("settings search", () => {
   });
 
   it("finds who answers by the words the screens use, every place it is set ahead of the rest", () => {
-    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers new calls", "Who answers in Chat", "Who answers in Flow"]));
-    for (const q of ["coding agent", "api key"]) expect(find(q)).toContain("Who answers new calls");
-    expect(find("brain")).toEqual(expect.arrayContaining(["Who answers new calls", "Who answers in Flow"]));
+    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers by default", "Who answers in Chat", "Who answers in Flow"]));
+    for (const q of ["coding agent", "api key"]) expect(find(q)).toContain("Who answers by default");
+    expect(find("brain")).toEqual(expect.arrayContaining(["Who answers by default", "Who answers in Flow"]));
   });
 
   it("finds how you talk and its three keys under General, by the words people use", () => {

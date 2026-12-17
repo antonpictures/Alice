@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { Button, Input, ListGroup, ListRow, Select } from "@/components/ui";
 import { Section } from "./Section";
+import { InferenceLineFacts } from "./InferenceLineFacts";
 
 // The website's own setup, edited in the app — never on the site: a visitor
 // sets neither who answers nor the model, and the main characters are ours.
@@ -61,6 +62,16 @@ export function Cast() {
   const setLine = (i: number, k: keyof CallLine) => (e: { target: { value: string } }) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: e.target.value } : l)));
 
+  /** What this line costs and where its data goes — the same three facts the
+   *  default picker shows, so one inference line reads the same everywhere. */
+  const factsFor = (providerId: string, model?: string) => {
+    const info = BUILTIN_PROVIDERS.find((p) => p.id === providerId);
+    if (!providerId || !info) return null;
+    const baseURL = providerId === "ollama" && rec.ollamaBaseUrl ? rec.ollamaBaseUrl : info.baseURL;
+    const ready = !!info.keyless || configuredProviders.some((r) => r.kind === providerId && r.hasKey);
+    return <InferenceLineFacts className="mt-1.5 sm:col-span-3" providerId={providerId} model={model} baseURL={baseURL} keyless={info.keyless} ready={ready} />;
+  };
+
   // "The name I remember": type part of a name, operator, provider or model and
   // only the matching cast members stay — seeing the name is how it comes back.
   const [find, setFind] = useState("");
@@ -103,6 +114,7 @@ export function Cast() {
                 {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
               <Input value={row.l.model} onChange={setLine(row.i, "model")} aria-label={`${row.l.id} line model`} placeholder="model id" maxLength={120} />
+              {factsFor(row.l.provider, row.l.model)}
             </div>
           </ListRow>
         ) : (
@@ -111,6 +123,7 @@ export function Cast() {
               <AutoLineName line={row.l} saved={displayNames[row.l.provider]} onSave={(name) => renameProvider(row.l.provider, name)} />
               <SpeedBox saved={speeds[row.l.operator]} onSave={(speed) => setSpeed(row.l.operator, speed)} />
               <p className="min-w-0 text-caption text-faint">From the saved {providerName(row.l.provider)} key. The name is what visitors see; clear the key to hide the line.</p>
+              {factsFor(row.l.provider, row.l.model)}
             </div>
           </ListRow>
         ))}

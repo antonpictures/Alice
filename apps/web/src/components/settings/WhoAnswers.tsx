@@ -16,6 +16,7 @@ import { effortName, THINK_HINT } from "@/lib/live/effort";
 import { AgentIcon } from "@/components/live/AgentIcon";
 import { Advanced, Radio, Select, linkClass } from "@/components/ui";
 import { StatusDot } from "./common";
+import { InferenceLineFacts } from "./InferenceLineFacts";
 
 // Who answers you: your API key, or a coding agent you already use. One picker
 // for the default (Settings > Models, and Welcome) and for Flow's and
@@ -131,6 +132,9 @@ export function WhoAnswers({ id, label, value, onPick }: {
             Change &rsaquo;
           </button>
         </span>
+        {!choice.loading && (
+          <InferenceLineFacts className="mt-1" providerId={choice.providerId} model={choice.model} baseURL={choice.baseURL} keyless={choice.keyless} ready={choice.usable} />
+        )}
       </Choice>
 
       <Choice name={name} checked={acp} disabled={!installed.length} onChoose={chooseAgent} title={CODING_AGENT}

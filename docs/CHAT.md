@@ -156,12 +156,17 @@ talk**, the tray, and the palette:
 ## Who answers
 
 ```
- Settings > Models > Who answers you  ──▶  the default
+ Settings > Models > Who answers by default  ──▶  the default
         │
         ├──▶ Chat's home "Who answers"   (the next new chat)
         ├──▶ the call's top bar          (this call; can switch)
         └──▶ Flow follows it unless it has its own
 ```
+
+The model pick states three facts about the line, and the Cast rows state the
+same: **On this Mac** or **Sent to provider**; **No quota** for local Ollama or
+**Free tier · limit not shown** / **Your key · limit not shown** / **Needs a key**;
+and **Stays on this Mac** or **Provider's terms**. No made-up remaining tokens.
 
 - **Your API key**: Anthropic, OpenAI, Google, MiniMax, Ollama at any address,
   and the rest, with the model and vision model from Settings > Models.

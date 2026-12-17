@@ -223,7 +223,7 @@ and a call in the desktop app can reach the machine too. Flow takes its one
 permission up front; a call asks before each action that changes something.
 
 **Who answers.** Flow follows the default, set once in Settings > Models >
-**Who answers you** (and in Welcome), which new chats start with too. Settings > Flow > **Who answers in Flow** can give Flow its own
+**Who answers by default** (and in Welcome), which new calls, chats and Flow start with too. Settings > Flow > **Who answers in Flow** can give Flow its own
 instead (**Same as default** or **Its own**):
 
 - **Your API key.** The provider, model, effort, vision model and Ollama
