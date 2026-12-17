@@ -92,12 +92,6 @@ export function useAnswerLine(brain: FlowBrain | null) {
   return { name: agent ? AGENT_REGISTRY[agent].label : "No agent chosen", detail: state?.text ?? "", ready: state?.ready ?? null, agent };
 }
 
-/** The one-line answer as a status, for a row that shows a choice made elsewhere. */
-export function AnswerSummary({ brain }: { brain: FlowBrain | null }) {
-  const line = useAnswerLine(brain);
-  return <StatusDot tone={line.ready === false ? "arc" : "success"}>{[line.name, line.detail].filter(Boolean).join(" · ")}</StatusDot>;
-}
-
 /** `id` names this instance (its Advanced fold is remembered per id); `onPick`
  *  gets only what changed, a new agent with its model and effort reset. */
 export function WhoAnswers({ id, label, value, onPick }: {

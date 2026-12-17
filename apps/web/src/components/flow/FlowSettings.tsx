@@ -20,7 +20,7 @@ import { api, type ComputerGrant, type ComputerStatus } from "@/lib/api";
 import { Section } from "@/components/settings/Section";
 import { LinkRow, useSettingsNav } from "@/components/settings/nav";
 import { ModeOnLine, MoreMenu, QueryState, StatusDot } from "@/components/settings/common";
-import { AnswerSummary, useDefaultBrain, WhoAnswers } from "@/components/settings/WhoAnswers";
+import { useDefaultBrain, WhoAnswers } from "@/components/settings/WhoAnswers";
 import { HistorySection } from "@/components/settings/HistorySection";
 import { SharedSettings } from "@/components/settings/SharedSettings";
 import { SurfaceSpeech } from "@/components/settings/SurfaceSpeech";
@@ -72,19 +72,19 @@ export function FlowSettings() {
       </Section>
       {error && <p className="text-label text-destructive-text">{error}</p>}
 
-      <Section id="set-flow-brain" title="Who answers" desc="Flow follows the default, or has its own.">
+      <Section id="set-flow-brain" title="Who answers" desc="Computer Use can run its own model, apart from Chat.">
         <div className="flex flex-col gap-3">
           <ListGroup>
-            <ListRow label="Who answers in Flow" detail={ownBrain ? "Only in Flow. The default is unchanged." : undefined}>
-              <Select aria-label="Who answers in Flow" value={ownBrain ? "own" : "default"}
+            <ListRow label="Who answers in Computer Use" detail={ownBrain ? "Its own, only here. Chat is unchanged." : "Following the default. Picking a model below gives it its own."}>
+              <Select aria-label="Who answers in Computer Use" value={ownBrain ? "own" : "default"}
                 onChange={(e) => save({ brain: e.target.value === "own" ? { ...answers.brain, override: true } : { override: false } })}>
                 <option value="default">Same as default</option>
                 <option value="own">Its own</option>
               </Select>
             </ListRow>
-            {!ownBrain && <LinkRow label="The default" value={<AnswerSummary brain={answers.brain} />} onGo={() => go("models", "set-models-default")} />}
           </ListGroup>
-          {ownBrain && <WhoAnswers id="flow" label="Who answers in Flow" value={flowBrain(config, {})} onPick={(brain) => save({ brain })} />}
+          <WhoAnswers id="flow" label="Who answers in Computer Use" value={flowBrain(config, answers.settings ?? {})}
+            onPick={(brain) => save({ brain: { ...flowBrain(config, answers.settings ?? {}), ...brain, override: true } })} />
         </div>
       </Section>
 
