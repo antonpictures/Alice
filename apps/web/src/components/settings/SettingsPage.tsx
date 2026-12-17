@@ -32,7 +32,7 @@ const SECTIONS = [
   { id: "general", label: "General", icon: Settings2, Comp: GeneralSettings },
   { id: "chat", label: "Chat", sub: "Who answers, history", desc: modeCopy("chat").tagline, icon: MessageSquare, Comp: ChatSettings, group: "Modes" },
   { id: "flow", label: "Computer Use", sub: "Trigger, who answers", desc: modeCopy("flow").tagline, icon: Computer, Comp: FlowSettings, group: "Modes" },
-  { id: "models", label: "Cortex", sub: "Model, Agent, API key", desc: "Who answers you, the model your own key runs, and your agents.", icon: SlidersHorizontal, Comp: ModelsSettings, group: "Intelligence", shared: true },
+  { id: "models", label: "Cortex", sub: "Model, Agent, API key", icon: SlidersHorizontal, Comp: ModelsSettings, group: "Intelligence", shared: true },
   { id: "capabilities", label: "Capabilities", sub: "Tools, skills, connectors", desc: "What whoever answers can use, your API key's model and coding agents alike.", icon: Blocks, Comp: CapabilitiesSettings, group: "Intelligence", shared: true, wide: true },
   { id: "memory", label: "Memory & People", sub: "Facts and people", desc: "Facts and people carried into every conversation, whoever answers.", icon: Brain, Comp: MemorySettings, Action: MemoryClearAll, group: "Intelligence", shared: true, wide: true },
   { id: "voice", label: "Audio", sub: "Language, voice, speech engine", desc: "How Imperial Daily hears and speaks, in every mode. Your whole voice pipeline runs on-device.", icon: AudioWaveform, Comp: VoiceSettings, group: "Audio", shared: true },
@@ -275,7 +275,7 @@ export function SettingsPage() {
           className={cn("w-[14.75rem] shrink-0 space-y-1 overflow-y-auto overscroll-contain p-3", rail && "@max-3xl/settings:w-auto @max-3xl/settings:p-2")}>
           <Tooltip label={`Back to ${origin}`} keys="Esc" truncated className="sticky top-0 z-10 mb-2 flex w-full">
             <button type="button" onClick={requestClose} aria-label={`Back to ${origin}`}
-              className="flex w-full items-center gap-2 rounded-xl bg-background px-3 py-2 text-left text-body font-medium text-muted-foreground transition hover:bg-foreground/[0.04] hover:text-foreground">
+              className="flex w-full items-center gap-2 rounded-xl bg-background px-3 py-2 text-left text-body font-medium text-success-text transition hover:bg-success/10 hover:text-success-text">
               <ChevronLeft className="size-4 shrink-0" aria-hidden />
               <span data-truncates className={cn("min-w-0 flex-1 truncate", rail)}>Back to {origin}</span>
               <kbd aria-hidden className={cn("shrink-0 rounded-md border border-border px-1.5 font-mono text-micro text-faint", rail && "@max-3xl/settings:hidden")}>esc</kbd>
@@ -352,7 +352,7 @@ export function SettingsPage() {
                 <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-title-lg font-semibold tracking-tight text-foreground">
                   {Active.label}
                   {Active.shared && (
-                    <Tooltip label="Used by Chat, Flow and Dictate">
+                    <Tooltip label="Used by Chat, Computer Use and Dictate">
                       <Chip className="bg-accent-soft font-normal text-link-foreground"><Link2 aria-hidden /> Shared</Chip>
                     </Tooltip>
                   )}
