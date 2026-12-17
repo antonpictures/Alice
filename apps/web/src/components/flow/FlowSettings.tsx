@@ -113,6 +113,23 @@ export function FlowSettings() {
 
       <SurfaceSpeech id="set-flow-speech" surface="flow" config={config} save={save} />
 
+      <Section id="set-flow-speed" title="Speed and care" desc="How fast it acts, and when it stops to ask.">
+        <ListGroup>
+          <div className="flex flex-col gap-2 py-3">
+            <Segmented label="How fast Flow acts" className="grid w-full" value={config.speed}
+              options={[
+                { id: "default", label: "Default", title: "Lets each page finish painting before the next look." },
+                { id: "fastest", label: "Fastest", title: "Shorter settle after each action, for the quickest run." },
+              ]}
+              onChange={(id) => save({ speed: id === "fastest" ? "fastest" : "default" })} />
+            <p className="text-caption text-faint">Fastest shortens the pause after each click or key. It can say “go faster” out loud too, for this session only.</p>
+          </div>
+          <Toggle label="Ask before something that cannot be undone" on={config.confirmActions}
+            detail="Sending, paying, deleting" info="Flow takes your permission to act once. With this on, an action that cannot be taken back is named and asked about again, and silence counts as no."
+            onFlip={(confirmActions) => save({ confirmActions })} />
+        </ListGroup>
+      </Section>
+
       <Section id="set-flow-quiet" title="Go quiet when" desc="Replies switch to text for that turn.">
         <ListGroup>
           <Toggle label="A meeting app is in front" on={quiet.meetingApps}

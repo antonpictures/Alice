@@ -1,6 +1,6 @@
 import type { DevicePort } from "../capabilities/device.js";
 import { inputLock, type InputLock } from "../capabilities/input-lock.js";
-import type { ImagePart, TextPart, Tool, ToolResult } from "../capabilities/types.js";
+import type { ImagePart, Pace, TextPart, Tool, ToolResult } from "../capabilities/types.js";
 import type { ActionResult, AppInfo, ComputerPort, Snapshot, WindowInfo } from "./helper.js";
 
 // Computer use through the helper: the accessibility tree first, the picture
@@ -37,6 +37,8 @@ export interface ComputerToolOpts {
   /** ol-input, for OCR over the helper's picture. */
   device: DevicePort;
   lock?: InputLock;
+  /** How fast this session acts. `fastest` keeps only a third of each settle. */
+  pace?: () => Pace;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -61,6 +63,8 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
   const { computer, device } = opts;
   const lock = opts.lock ?? inputLock;
   const sleep = opts.sleep ?? wait;
+  /** This session's settle time: `fastest` keeps a third, never under 40 ms. */
+  const settle = (ms: number) => opts.pace?.() !== "fastest" ? ms : ms === 0 ? 0 : Math.max(40, Math.round(ms * 0.35));
   /** The window this session is working in: every call without an app goes back to it. */
   let target: { app?: string; window_id?: number } = {};
   let lastShot: Snapshot["screenshot"] | null = null;
@@ -178,7 +182,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
         ...TARGET,
       }),
       confirm: (a) => `click in ${where(a)}`,
-      execute: act("click", (a) => ({ ...at(a), ...(a.button && { button: a.button }), ...(a.count && { count: a.count }) }), SETTLE_MS.commit),
+      execute: act("click", (a) => ({ ...at(a), ...(a.button && { button: a.button }), ...(a.count && { count: a.count }) }), settle(SETTLE_MS.commit)),
     },
     {
       name: "perform_action",
@@ -186,7 +190,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
       description: "Run one of the secondary actions an element lists in the state (\"Secondary Actions: ...\"), by that name.",
       parameters: obj({ element: ELEMENT, action: { type: "string", description: "One of the element's listed actions" }, ...TARGET }, ["element", "action"]),
       confirm: (a) => `${a.action} in ${where(a)}`,
-      execute: act("performSecondaryAction", (a) => ({ elementIndex: a.element, action: a.action }), SETTLE_MS.commit),
+      execute: act("performSecondaryAction", (a) => ({ elementIndex: a.element, action: a.action }), settle(SETTLE_MS.commit)),
     },
     {
       name: "set_value",
@@ -194,7 +198,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
       description: "Set a field's whole value directly: a text field, a search box, a slider, a checkbox. Replaces what is there. The surest way to fill a field.",
       parameters: obj({ element: ELEMENT, value: { type: "string" }, ...TARGET }, ["element", "value"]),
       confirm: (a) => `fill in a field in ${where(a)}`,
-      execute: act("setValue", (a) => ({ elementIndex: a.element, value: a.value }), SETTLE_MS.typing),
+      execute: act("setValue", (a) => ({ elementIndex: a.element, value: a.value }), settle(SETTLE_MS.typing)),
     },
     {
       name: "type",
@@ -202,7 +206,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
       description: "Type text into whatever has focus in the app, after clicking into the field. For a field you can name, set_value is surer. For putting the user's own words in their document, use insert_text instead.",
       parameters: obj({ text: { type: "string" }, paste: { type: "boolean", description: "Paste it through the clipboard instead, for long text. The user's clipboard is put back after." }, ...TARGET }, ["text"]),
       confirm: (a) => `type ${String(a.text).length} characters in ${where(a)}`,
-      execute: act((a) => (a.paste ? "pasteText" : "typeText"), (a) => ({ text: a.text }), SETTLE_MS.typing),
+      execute: act((a) => (a.paste ? "pasteText" : "typeText"), (a) => ({ text: a.text }), settle(SETTLE_MS.typing)),
     },
     {
       name: "keypress",
@@ -214,7 +218,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
         const keys = keyList(a);
         if (!keys.length) throw new Error("A keypress needs at least one key.");
         return { key: keys.join("+") };
-      }, SETTLE_MS.commit),
+      }, settle(SETTLE_MS.commit)),
     },
     {
       name: "scroll",
@@ -227,14 +231,14 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
         ...TARGET,
       }, ["direction"]),
       confirm: (a) => `scroll in ${where(a)}`,
-      execute: act("scroll", (a) => ({ ...at(a), direction: a.direction, ...(a.pages && { pages: a.pages }) }), SETTLE_MS.default),
+      execute: act("scroll", (a) => ({ ...at(a), direction: a.direction, ...(a.pages && { pages: a.pages }) }), settle(SETTLE_MS.default)),
     },
     {
       name: "move",
       group: "computer",
       description: "Move the pointer onto an element or a point without pressing anything, to reveal a hover state such as a tooltip or a menu that opens on hover.",
       parameters: obj({ element: ELEMENT, x: PIXEL("Horizontal position"), y: PIXEL("Vertical position"), ...TARGET }),
-      execute: act("move", at, SETTLE_MS.default),
+      execute: act("move", at, settle(SETTLE_MS.default)),
     },
     {
       name: "mouse_down",
@@ -242,7 +246,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
       description: "Press and hold a mouse button on an element or a point. Pair it with mouse_up, after any moves, for a gesture click and drag cannot express.",
       parameters: obj({ element: ELEMENT, x: PIXEL("Horizontal position"), y: PIXEL("Vertical position"), ...BUTTON, ...TARGET }),
       confirm: (a) => `press the mouse in ${where(a)}`,
-      execute: act("mouseDown", (a) => ({ ...at(a), ...(a.button && { button: a.button }) }), SETTLE_MS.default),
+      execute: act("mouseDown", (a) => ({ ...at(a), ...(a.button && { button: a.button }) }), settle(SETTLE_MS.default)),
     },
     {
       name: "mouse_up",
@@ -250,7 +254,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
       description: "Release the mouse button mouse_down is holding, on an element or a point.",
       parameters: obj({ element: ELEMENT, x: PIXEL("Horizontal position"), y: PIXEL("Vertical position"), ...BUTTON, ...TARGET }),
       confirm: (a) => `release the mouse in ${where(a)}`,
-      execute: act("mouseUp", (a) => ({ ...at(a), ...(a.button && { button: a.button }) }), SETTLE_MS.commit),
+      execute: act("mouseUp", (a) => ({ ...at(a), ...(a.button && { button: a.button }) }), settle(SETTLE_MS.commit)),
     },
     {
       name: "drag",
@@ -265,7 +269,7 @@ export function computerTools(opts: ComputerToolOpts): Tool[] {
       execute: act("drag", (a) => ({
         ...(a.from_element !== undefined ? { fromElementIndex: a.from_element } : { fromX: a.from_x, fromY: a.from_y }),
         ...(a.to_element !== undefined ? { toElementIndex: a.to_element } : { toX: a.to_x, toY: a.to_y }),
-      }), SETTLE_MS.default),
+      }), settle(SETTLE_MS.default)),
     },
   ];
 }

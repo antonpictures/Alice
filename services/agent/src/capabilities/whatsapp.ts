@@ -245,6 +245,7 @@ const sendTool: Tool<{ to: string; message: string; reply_to?: string }, null> =
     additionalProperties: false,
   },
   confirm: (a) => `send a WhatsApp message to ${oneLine(String(a.to ?? ""), 60)}: ${oneLine(String(a.message ?? ""), 160)}`,
+  consequential: (a) => `send this WhatsApp message to ${oneLine(String(a.to ?? ""), 60)}: ${oneLine(String(a.message ?? ""), 120)}`,
   precheck: (args) => {
     if (!String(args.to ?? "").trim()) fail("whatsapp_send needs a recipient in to: a chat name, number or JID.");
     if (!String(args.message ?? "").trim()) fail("whatsapp_send needs message text.");
@@ -281,6 +282,7 @@ const sendFileTool: Tool<{ to: string; file: string; caption?: string; reply_to?
     additionalProperties: false,
   },
   confirm: (a) => `send the file ${oneLine(String(a.file ?? ""), 80)} on WhatsApp to ${oneLine(String(a.to ?? ""), 60)}${a.caption ? ` with caption: ${oneLine(String(a.caption), 120)}` : ""}`,
+  consequential: (a) => `send ${oneLine(String(a.file ?? ""), 80)} on WhatsApp to ${oneLine(String(a.to ?? ""), 60)}`,
   precheck: (args, ctx) => {
     if (!String(args.to ?? "").trim()) fail("whatsapp_send_file needs a recipient in to: a chat name, number or JID.");
     if (!String(args.file ?? "").trim()) fail("whatsapp_send_file needs a file path.");

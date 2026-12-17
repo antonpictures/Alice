@@ -201,6 +201,8 @@ answer you out loud, or do something on the machine.
 | Words | `insert_text` (types at your cursor, streamed as it is written), `read_selection`, `clipboard_read`, `clipboard_write`, `get_context` (front app, window title, selection) |
 | Seeing | `screenshot` (a display or one window), `read_screen_text` (OCR with positions), `wait` (let the screen catch up, then look again), `list_windows`, `get_window`, `camera_frame` (one frame, camera on only for that frame) |
 | Pointer and keys | `click`, `double_click`, `right_click`, `move`, `drag`, `scroll`, `mouse_down`, `mouse_up`, `type`, `keypress` |
+| Showing | `point_at` (a ring and a word at one spot), `draw_overlay` (a batch of rings, labels, arrows, boxes and big numbers over the screen, gone on their own) |
+| Speed and time | `set_speed` (default or fastest for this session), `set_live_task` (do one short instruction every few seconds, for a clock's seconds hand), `stop_live_task` |
 | Windows and apps | `window_activate`, `window_move`, `window_resize`, `window_minimize`, `window_close`, `open_app`, `open_url` |
 | Commands | `shell` (runs in your home folder through your login shell, 30 second limit) |
 | Imperial Daily's own | `delegate` (web research by a helper that searches and reads pages), `remember` (memory shared with calls, whoever answers) |
@@ -254,6 +256,12 @@ claims to see it.
   click. The caption strip and **Stop** are the control: Stop ends what Flow is
   doing, refuses any question it has up, and keeps the mic open; closing Flow
   also drops the turn and closes the mic.
+- **Something that cannot be taken back is asked about once more.** Sending,
+  paying, publishing and deleting are named in one line ("Before I do that:
+  send this email to Andrew. Is it alright?") and need a yes, by voice or tap,
+  even after consent. Silence is a no. Settings > Flow > **Ask before something
+  that cannot be undone** turns it off; a shell command is judged by what it
+  would destroy (`rm -rf`, a disk wipe, a force push), not by running at all.
 - **Talk over it.** Speaking cuts the reply off mid-word and only what was said
   is kept.
 - **Coding agents.** With consent given, Flow switches the agent into its
@@ -301,6 +309,7 @@ Trigger, Who answers, Shared settings, what only Flow has, then History.
  Who answers      Same as default / Its own
  Shared settings  Typing at cursor · Language · Voice · Narrate · Speech engine
  Voice            Say replies out loud · wait before answering
+ Speed and care   How fast Flow acts · Ask before something that cannot be undone
  Go quiet when    meeting app · mic in use · Do Not Disturb
  Access           Microphone · Accessibility · Screen · Computer use · Act
  History          Keep sessions · Clear all · Your sessions, In Flow
@@ -314,6 +323,8 @@ Trigger, Who answers, Shared settings, what only Flow has, then History.
 | Shared settings | Typing at cursor, Language, Voice, Narrate agent progress, Speech engine | Each links to where it's set, used by every mode |
 | Voice | Say replies out loud | On / off |
 | | Wait before answering | The shared pace from Settings > Voice, or Flow's own: Patient, Even, Quick |
+| Speed and care | How fast Flow acts | Default, or Fastest (shorter settle after each action; "go faster" says it for one session) |
+| | Ask before something that cannot be undone | On / off |
 | Go quiet when | A meeting app is in front / Another app is using the mic / Do Not Disturb is on | Replies switch to text for that turn |
 | Access | Microphone, Accessibility, Screen, Computer use (macOS, Linux), Act on this machine | Status as a dot and a word, the button to grant or withdraw, and the system settings page under ⋯ |
 | History | Keep sessions, Clear all | See [History](#history) |

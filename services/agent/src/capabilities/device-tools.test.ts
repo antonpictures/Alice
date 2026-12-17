@@ -339,3 +339,64 @@ describe("asking first", () => {
     for (const quiet of ["screenshot", "read_screen_text", "list_windows", "move", "open_url"]) expect(byName(tools, quiet).confirm, quiet).toBeUndefined();
   });
 });
+
+describe("drawing a batch on screen", () => {
+  const withOverlay = () => {
+    const drawn: Parameters<NonNullable<ToolCtx["annotate"]>>[0][] = [];
+    const overlayCtx = { annotate: async (marks: Parameters<NonNullable<ToolCtx["annotate"]>>[0]) => { drawn.push(marks); return "Drew them."; } } as unknown as ToolCtx;
+    return { ...build(), drawn, overlayCtx };
+  };
+
+  it("converts every mark's coordinates from the screenshot it was given, and keeps text and colour", async () => {
+    const { tools, drawn, overlayCtx } = withOverlay();
+    await byName(tools, "screenshot").execute({}, overlayCtx);
+    const r = await byName(tools, "draw_overlay").execute({
+      items: [
+        { kind: "label", x: 100, y: 100, text: "Luke", color: "info" },
+        { kind: "score", x: 50, y: 50, text: "1" },
+        { kind: "arrow", x: 100, y: 100, to_x: 200, to_y: 200 },
+        { kind: "rect", x: 10, y: 20, w: 300, h: 40 },
+      ],
+      seconds: 3,
+    }, overlayCtx);
+    expect(drawn[0]).toHaveLength(4);
+    // shot space (1024x768) → screen: origin + point / scale
+    expect(drawn[0]![0]).toMatchObject({ kind: "label", x: 300, y: 250, text: "Luke", color: "info", ms: 3000 });
+    expect(drawn[0]![1]).toMatchObject({ kind: "score", x: 200, y: 150, text: "1" });
+    expect(drawn[0]![2]).toMatchObject({ kind: "arrow", x: 300, y: 250, to_x: 500, to_y: 450 });
+    expect(drawn[0]![3]).toMatchObject({ kind: "rect", w: 300, h: 40 });
+    expect(r.content[0]).toMatchObject({ type: "text", text: expect.stringContaining("Drew them. 4 marks") });
+  });
+
+  it("takes every mark down on a clear", async () => {
+    const { tools, drawn, overlayCtx } = withOverlay();
+    await byName(tools, "draw_overlay").execute({ clear: true }, overlayCtx);
+    expect(drawn[0]).toEqual([{ clear: true, x: 0, y: 0 }]);
+  });
+
+  it("refuses a mark outside the picture it was shown rather than drawing past its edge", async () => {
+    const { tools, overlayCtx } = withOverlay();
+    await byName(tools, "screenshot").execute({}, overlayCtx);
+    await expect(byName(tools, "draw_overlay").execute({ items: [{ x: 5000, y: 10 }] }, overlayCtx)).rejects.toThrow(/outside the picture/i);
+  });
+});
+
+describe("speed", () => {
+  it("keeps only a third of a settle in fastest, never under 40 ms", async () => {
+    const slept: number[] = [];
+    const f = fakeDevice();
+    const tools = deviceTools({ device: f.device, sleep: async (ms) => { slept.push(ms); }, pace: () => "fastest" });
+    await byName(tools, "screenshot").execute({}, ctx);
+    await byName(tools, "click").execute({ x: 10, y: 10 }, ctx);
+    expect(slept.at(-1)).toBe(245); // 700 ms commit settle × 0.35
+  });
+
+  it("leaves the settle alone at the default pace", async () => {
+    const slept: number[] = [];
+    const f = fakeDevice();
+    const tools = deviceTools({ device: f.device, sleep: async (ms) => { slept.push(ms); }, pace: () => "default" });
+    await byName(tools, "screenshot").execute({}, ctx);
+    await byName(tools, "click").execute({ x: 10, y: 10 }, ctx);
+    expect(slept.at(-1)).toBe(700);
+  });
+});

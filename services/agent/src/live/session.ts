@@ -5,7 +5,7 @@ import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, cleanDisplayN
 import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore, chatOwner, turnsLeft, spendTurn, LOCAL_OWNER } from "@companion/db";
 import { historyKeep, KEEP_MS } from "@companion/flow-store/shared";
 import type { Message } from "@companion/harness";
-import type { Approve, Emit, LiveSource, Session, Tool } from "../capabilities/types.js";
+import type { Approve, Emit, LiveSource, OverlayMark, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
 import { NOT_APPROVED } from "../capabilities/approval.js";
@@ -243,9 +243,9 @@ export class LiveSession {
     this.toolSession = {
       owner: this.identity.id,
       clipboard: { read: () => this.bridge("clipboard_read"), write: (text) => this.bridge("clipboard_write", text) },
-      // The desktop app's overlay draws a marker where she points; a browser
+      // The desktop app's overlay draws marks where she points; a browser
       // page has no screen of its own, so the tool says so instead.
-      ...(device && { annotate: (mark: { x: number; y: number; label?: string; ms?: number }) => this.bridge("annotate", JSON.stringify(mark)) }),
+      ...(device && { annotate: (marks: OverlayMark[]) => this.bridge("annotate", JSON.stringify(marks)) }),
       openUrl: (url) => this.bridge("open_url", url),
       share: {
         showing: () => globalShareSources()[0] ?? null,

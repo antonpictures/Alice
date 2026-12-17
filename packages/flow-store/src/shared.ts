@@ -6,6 +6,15 @@ import type { FlowConfig } from "./config";
 
 export type FlowBrain = Omit<FlowConfig["brain"], "override">;
 
+/** How fast Flow acts. `fastest` trims the settle time after each action and
+ *  skips spoken step narration; `default` is the unhurried pace that lets a
+ *  loaded page finish painting before the next screenshot. */
+export const FLOW_SPEEDS = ["default", "fastest"] as const;
+export type FlowSpeed = (typeof FLOW_SPEEDS)[number];
+/** How much of an action's settle time `fastest` keeps. Never zero: the screen
+ *  still needs a frame or two to paint what the action did. */
+export const FASTEST_SETTLE_SCALE = 0.35;
+
 export const HISTORY_KEEPS = ["off", "day", "week", "month", "forever"] as const;
 /** How long a mode's history is kept: Chat's chats, Flow's sessions, Dictate's dictations. */
 export type HistoryKeep = (typeof HISTORY_KEEPS)[number];

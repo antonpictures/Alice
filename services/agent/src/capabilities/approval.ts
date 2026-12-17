@@ -1,4 +1,4 @@
-import type { Approve } from "./types.js";
+import type { Approve, Tool, ToolCtx } from "./types.js";
 
 // Two policies, one per mode. A call asks before each action that changes
 // something: the user is there talking it through, and an edit to their files
@@ -23,6 +23,10 @@ export interface ConsentOpts {
   onResult?: (outcome: "granted" | "declined" | "unanswered") => void;
   /** An unanswered ask is a no: silence is not consent. */
   timeoutMs?: number;
+  /** What, if anything, cannot be taken back about this call ("send this email
+   *  to Andrew", "delete the folder Pong"). Asked once more on top of consent,
+   *  naming it; null or absent asks nothing extra. */
+  consequential?: (req: { tool: Tool; args: unknown; ctx?: ToolCtx }) => string | null;
 }
 
 const CONSENT_QUESTION =
@@ -51,6 +55,24 @@ export function consentApprove(opts: ConsentOpts): Approve {
   let asking: Promise<boolean | null> | null = null;
   let refused = "";
 
+  /** One yes/no question with the same timeout and abort rules as consent, but
+   *  never shared with another call: an irreversible action is its own question. */
+  const askOnce = async (question: string, signal: AbortSignal): Promise<boolean | null> => {
+    const inner = new AbortController();
+    const onAbort = () => inner.abort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        opts.ask(question, inner.signal),
+        new Promise<null>((resolve) => { timer = setTimeout(() => { inner.abort(); resolve(null); }, timeoutMs); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    }
+  };
+
   const take = (signal: AbortSignal): Promise<boolean | null> => {
     // A batch of calls is one question, not one per call.
     asking ??= (async () => {
@@ -75,15 +97,26 @@ export function consentApprove(opts: ConsentOpts): Approve {
     return asking;
   };
 
-  return async (_req, signal) => {
-    if (opts.granted()) return {};
-    if (refused) return { block: true, reason: refused };
-    if (signal.aborted) return { block: true, reason: "cancelled" };
-    const yes = await take(signal);
-    if (yes) return {};
-    if (signal.aborted) return { block: true, reason: "cancelled" };
-    refused = yes === null ? UNANSWERED : DECLINED;
-    return { block: true, reason: refused };
+  return async (req, signal) => {
+    if (!opts.granted()) {
+      if (refused) return { block: true, reason: refused };
+      if (signal.aborted) return { block: true, reason: "cancelled" };
+      const yes = await take(signal);
+      if (!yes) {
+        if (signal.aborted) return { block: true, reason: "cancelled" };
+        refused = yes === null ? UNANSWERED : DECLINED;
+        return { block: true, reason: refused };
+      }
+    }
+    // Consent covers acting here; it does not cover a particular act that
+    // cannot be taken back. That one is named and asked about on its own.
+    const irreversible = opts.consequential?.(req) ?? null;
+    if (irreversible) {
+      if (signal.aborted) return { block: true, reason: "cancelled" };
+      const yes = await askOnce(`Before I do that: ${irreversible}. Is it alright?`, signal);
+      if (!yes) return { block: true, reason: yes === null ? UNANSWERED : DECLINED };
+    }
+    return {};
   };
 }
 

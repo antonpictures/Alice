@@ -3,7 +3,8 @@ import type {
 } from "./device.js";
 import { screenPoint, shotPoint } from "./device.js";
 import { inputLock } from "./input-lock.js";
-import type { ImagePart, TextPart, Tool, ToolResult } from "./types.js";
+import { irreversibleShell } from "./risk.js";
+import type { ImagePart, OverlayMark, Pace, TextPart, Tool, ToolResult } from "./types.js";
 
 // Perception and control, as one flat action set over the device seam.
 //
@@ -31,6 +32,9 @@ const obj = (properties: Record<string, unknown>, required: string[]) =>
  * comes to believe a page it never reached is already open, and says so.
  */
 const DEFAULT_SCREENSHOT_DELAY_MS = 150;
+/** How much of a settle `fastest` keeps. The screen still has to paint, so a
+ *  floor is applied on top; this is the same idea Flow's config names. */
+const FASTEST_SCALE = 0.35;
 /** Launching an app or a URL: the window does not exist yet when the call returns. */
 const LAUNCH_SETTLE_MS = 1_500;
 /** A click or a keystroke that commonly navigates: enough for a page to begin painting. */
@@ -47,6 +51,8 @@ export interface DeviceToolOpts {
   omit?: ReadonlySet<string>;
   /** One settle time for every action, overriding the per-action ones. Tests pass 0. */
   screenshotDelayMs?: number;
+  /** How fast this session acts. `fastest` keeps only a third of each settle. */
+  pace?: () => Pace;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -86,7 +92,13 @@ function requireControl(caps: CapabilityReport, posted: boolean): void {
 
 export function deviceTools(opts: DeviceToolOpts): Tool[] {
   const { device } = opts;
-  const settleFor = (spec: ControlSpec) => opts.screenshotDelayMs ?? spec.settleMs ?? DEFAULT_SCREENSHOT_DELAY_MS;
+  /** The settle time taken, after this session's pace: fastest keeps a third,
+   *  never less than 40 ms, because the screen still needs a frame to paint. */
+  const settleFor = (spec: ControlSpec) => {
+    const base = opts.screenshotDelayMs ?? spec.settleMs ?? DEFAULT_SCREENSHOT_DELAY_MS;
+    if (opts.pace?.() !== "fastest") return base;
+    return base === 0 ? 0 : Math.max(40, Math.round(base * FASTEST_SCALE));
+  };
   const sleep = opts.sleep ?? wait;
 
   // The geometry of the last image the model was shown. Every coordinate it
@@ -289,12 +301,81 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
     async execute(args, ctx) {
       if (!ctx.annotate) return { content: [text("Showing a marker needs the desktop app, and this session has no screen of its own.")], details: null };
       const p = await toScreen(args.x, args.y);
-      const out = await ctx.annotate({
+      const out = await ctx.annotate([{
+        kind: "ring",
         x: p.x, y: p.y,
-        ...(args.label && { label: String(args.label).slice(0, 60) }),
+        ...(args.label && { text: String(args.label).slice(0, 60) }),
         ...(args.seconds && { ms: Math.round(Math.min(15, Math.max(1, args.seconds)) * 1000) }),
-      });
+      }]);
       return { content: [text(out)], details: null };
+    },
+  };
+
+  /** One mark as the overlay takes it, its coordinates converted from the last
+   *  screenshot's space. Every mark is bounded and validated here, not in the
+   *  overlay: a page cannot be trusted to have heard of our limits. */
+  const MAX_MARKS = 24;
+  const markFrom = async (raw: Record<string, unknown>, defaultMs: number): Promise<OverlayMark> => {
+    const kind = ["ring", "label", "text", "score", "arrow", "rect"].includes(String(raw.kind)) ? raw.kind as OverlayMark["kind"] : "ring";
+    const color = ["success", "danger", "info", "ink"].includes(String(raw.color)) ? raw.color as OverlayMark["color"] : undefined;
+    const p = await toScreen(Number(raw.x), Number(raw.y));
+    const mark: OverlayMark = { kind, x: p.x, y: p.y, ...(color && { color }), ms: Math.round(Math.min(20, Math.max(1, Number(raw.seconds) || defaultMs / 1000)) * 1000) };
+    if (raw.text !== undefined) mark.text = String(raw.text).slice(0, 80);
+    if (kind === "arrow" || raw.to_x !== undefined) {
+      const to = await toScreen(Number(raw.to_x ?? raw.x), Number(raw.to_y ?? raw.y));
+      mark.to_x = to.x; mark.to_y = to.y;
+    }
+    if (kind === "rect") {
+      mark.w = Math.max(4, Math.min(lastShot!.width, Number(raw.w) || 60));
+      mark.h = Math.max(4, Math.min(lastShot!.height, Number(raw.h) || 40));
+    }
+    return mark;
+  };
+
+  const drawOverlay: Tool<{ items?: Record<string, unknown>[]; seconds?: number; clear?: boolean }, { marks: number }> = {
+    name: "draw_overlay",
+    group: "computer",
+    readOnly: true,
+    description: "Draw on top of the user's screen, for a few seconds: labels over things (a name over each person, a score), arrows, boxes, big numbers. Nothing on the machine changes. Coordinates are in the same space as the last screenshot, like click.",
+    parameters: obj({
+      items: {
+        type: "array",
+        description: "What to draw. Each item: kind (ring, label, text, score, arrow, rect), x, y, and what it needs: text for label/text/score, to_x and to_y for arrow, w and h for rect, color (success, danger, info, ink), seconds.",
+        items: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["ring", "label", "text", "score", "arrow", "rect"] },
+            x: { type: "integer" }, y: { type: "integer" },
+            to_x: { type: "integer" }, to_y: { type: "integer" },
+            w: { type: "integer" }, h: { type: "integer" },
+            text: { type: "string" },
+            color: { type: "string", enum: ["success", "danger", "info", "ink"] },
+            seconds: { type: "number" },
+          },
+          required: ["x", "y"],
+          additionalProperties: false,
+        },
+      },
+      seconds: { type: "number", description: "How long everything stays up, 1-20 (optional, 5 by default)" },
+      clear: { type: "boolean", description: "Take every mark down instead of drawing" },
+    }, []),
+    promptGuidelines: [
+      "`draw_overlay` shows, it does not act: nothing is clicked. Take a screenshot first and use that picture's coordinates.",
+      "Draw what the user should see while you work: a name over each face, a running score, an arrow to the next control. Keep it short: one call with every mark beats one call per mark.",
+      "A mark with no `kind` is a ring. Use `label` for words over a spot, `score` for a single big number, and `arrow` when the direction is the point.",
+    ],
+    async execute(args, ctx) {
+      if (!ctx.annotate) return { content: [text("Drawing on screen needs the desktop app, and this session has no screen of its own.")], details: { marks: 0 } };
+      if (args.clear) {
+        const out = await ctx.annotate([{ clear: true, x: 0, y: 0 }]);
+        return { content: [text(out)], details: { marks: 0 } };
+      }
+      const items = (Array.isArray(args.items) ? args.items : []).slice(0, MAX_MARKS);
+      if (!items.length) return { content: [text("Nothing to draw: give at least one item.")], details: { marks: 0 } };
+      const defaultMs = Math.round(Math.min(20, Math.max(1, Number(args.seconds) || 5)) * 1000);
+      const marks = await Promise.all(items.map((m) => markFrom(m, defaultMs)));
+      const out = await ctx.annotate(marks);
+      return { content: [text(`${out} ${marks.length === 1 ? "1 mark" : `${marks.length} marks`}.`)], details: { marks: marks.length } };
     },
   };
 
@@ -304,6 +385,7 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
     description: "Run a shell command on the user's machine and read its output. Use it for things a command does well, never for clicking around an app.",
     parameters: obj({ command: { type: "string", description: "The command line to run" } }, ["command"]),
     confirm: (a) => `run this command: ${a.command}`,
+    consequential: (a) => irreversibleShell(a.command),
     promptGuidelines: ["Nothing stops a shell command once you call it, so say what you are running in the same breath, and do not run one they did not ask for."],
     async execute(args) {
       const r = await device.shell(args.command);
@@ -312,7 +394,7 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
     },
   };
 
-  return [...perception, ...control, pointAt, shell].filter((t) => !opts.omit?.has(t.name));
+  return [...perception, ...control, pointAt, drawOverlay, shell].filter((t) => !opts.omit?.has(t.name));
 }
 
 // ── the control table ───────────────────────────────────────────────────────

@@ -1726,23 +1726,43 @@ function wireBridgeIpc() {
         await shell.openExternal(u);
         return `Opened ${u} in the browser.`;
       }
-      // A marker on screen (point_at): a click-through overlay on the display
-      // that holds the point, drawn by /annotate and cleared on its own.
+      // Marks on screen (point_at, draw_overlay): a click-through overlay on
+      // the display holding them, drawn by /annotate and cleared on its own.
+      // The agent sends a list; one bare mark is still accepted, and a mark
+      // with `clear` takes them all down.
       if (op === "annotate") {
-        let mark;
-        try { mark = JSON.parse(String(arg ?? "{}")); } catch { return "That marker made no sense."; }
-        const x = Number(mark?.x), y = Number(mark?.y);
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return "That marker made no sense.";
-        const d = screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) });
+        let payload;
+        try { payload = JSON.parse(String(arg ?? "{}")); } catch { return "That marker made no sense."; }
+        const list = (Array.isArray(payload) ? payload : [payload]).filter((m) => m && typeof m === "object").slice(0, 24);
+        if (!list.length) return "That marker made no sense.";
+        if (list.some((m) => m.clear)) {
+          if (annotateWin && !annotateWin.isDestroyed()) annotateWin.webContents.send("openlive:annotate-mark", { clear: true });
+          return "Took the marks down.";
+        }
+        const marks = list
+          .filter((m) => Number.isFinite(Number(m.x)) && Number.isFinite(Number(m.y)))
+          .map((m) => ({
+            kind: ["ring", "label", "text", "score", "arrow", "rect"].includes(m.kind) ? m.kind : "ring",
+            x: Number(m.x), y: Number(m.y),
+            ...(Number.isFinite(Number(m.to_x)) && Number.isFinite(Number(m.to_y)) && { to_x: Number(m.to_x), to_y: Number(m.to_y) }),
+            ...(Number.isFinite(Number(m.w)) && { w: Math.max(4, Number(m.w)) }),
+            ...(Number.isFinite(Number(m.h)) && { h: Math.max(4, Number(m.h)) }),
+            ...(typeof m.text === "string" && m.text && { text: String(m.text).slice(0, 80) }),
+            ...(["success", "danger", "info", "ink"].includes(m.color) && { color: m.color }),
+            ...(Number.isFinite(Number(m.ms)) && { ms: Math.min(20000, Math.max(1000, Number(m.ms))) }),
+          }));
+        if (!marks.length) return "That marker made no sense.";
+        const first = marks[0];
+        const d = screen.getDisplayNearestPoint({ x: Math.round(first.x), y: Math.round(first.y) });
         const win = annotateWindow(d.bounds);
-        const local = {
-          x: x - d.bounds.x, y: y - d.bounds.y,
-          ...(typeof mark.label === "string" && mark.label && { label: String(mark.label).slice(0, 60) }),
-          ...(Number.isFinite(mark.ms) && { ms: Math.min(15000, Math.max(1000, Number(mark.ms))) }),
-        };
-        const send = () => { if (annotateWin && !annotateWin.isDestroyed()) annotateWin.webContents.send("openlive:annotate-mark", local); };
+        const local = marks.map((m) => ({
+          ...m,
+          x: m.x - d.bounds.x, y: m.y - d.bounds.y,
+          ...(m.to_x !== undefined && { to_x: m.to_x - d.bounds.x, to_y: m.to_y - d.bounds.y }),
+        }));
+        const send = () => { if (annotateWin && !annotateWin.isDestroyed()) annotateWin.webContents.send("openlive:annotate-mark", { marks: local }); };
         if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send); else send();
-        return "Marked it on your screen.";
+        return marks.length === 1 ? "Marked it on your screen." : `Drew ${marks.length} marks on your screen.`;
       }
       // Tool-card file locations: reveal in Finder/Explorer, or open with the
       // OS default app. Paths come from the agent's (model-driven) tool calls —

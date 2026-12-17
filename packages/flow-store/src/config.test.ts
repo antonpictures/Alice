@@ -393,3 +393,15 @@ test("two double-tap keys clash when they share a physical key", () => {
   for (const [a, b] of [["ctrl", "ctrl"], ["ctrl", "ctrl_left"], ["option_right", "option"], ["f19", "f19"]]) expect(sameKey(a!, b!)).toBe(true);
   for (const [a, b] of [["ctrl", "option"], ["ctrl_left", "ctrl_right"], ["f19", "f20"], ["fn", "ctrl"]]) expect(sameKey(a!, b!)).toBe(false);
 });
+
+test("speed and action confirmation default on, and a bad value never fails the parse", () => {
+  expect(parseFlowConfig({})).toMatchObject({ speed: "default", confirmActions: true });
+  expect(parseFlowConfig({ speed: "fastest" }).speed).toBe("fastest");
+  expect(parseFlowConfig({ speed: "warp" }).speed).toBe("default");
+  expect(parseFlowConfig({ speed: 3 }).speed).toBe("default");
+  expect(parseFlowConfig({ confirmActions: false }).confirmActions).toBe(false);
+  expect(parseFlowConfig({ confirmActions: "no" }).confirmActions).toBe(true);
+  // A v9 file has neither key: the version bump fills both defaults.
+  const v9 = parseFlowConfig({ version: 9, history: "month" });
+  expect(v9).toMatchObject({ version: FLOW_CONFIG_VERSION, speed: "default", confirmActions: true, history: "month" });
+});

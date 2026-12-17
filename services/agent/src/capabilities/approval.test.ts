@@ -111,3 +111,33 @@ describe("asking per action", () => {
     expect(a).not.toHaveBeenCalled();
   });
 });
+
+describe("consequential actions", () => {
+  const send: Tool = { name: "send_it", description: "", parameters: {}, async execute() { return { content: [], details: null }; } };
+  const opts = (a: (q: string) => Promise<boolean>) => ({
+    granted: () => true, ask: vi.fn(a), remember: async () => {},
+    consequential: ({ tool }: { tool: Tool }) => tool === send ? "send this email to Andrew" : null,
+  });
+
+  it("asks once more, naming the act, after consent already covers acting", async () => {
+    const a = vi.fn(async () => true);
+    const approve = consentApprove(opts(a));
+    expect(await approve({ tool: send, args: {} }, signal())).toEqual({});
+    expect(a).toHaveBeenCalledOnce();
+    expect(a.mock.calls[0]![0]).toBe("Before I do that: send this email to Andrew. Is it alright?");
+  });
+
+  it("asks nothing extra for a call that can be taken back", async () => {
+    const a = vi.fn(async () => true);
+    await consentApprove(opts(a))({ tool: insert, args: { text: "x" } }, signal());
+    expect(a).not.toHaveBeenCalled();
+  });
+
+  it("blocks that call on a no or on silence, and says the tool still works", async () => {
+    for (const answer of [async () => false, () => new Promise<boolean>(() => {})]) {
+      const blocked = await consentApprove({ ...opts(answer), timeoutMs: 10 })({ tool: send, args: {} }, signal());
+      expect(blocked).toMatchObject({ block: true, reason: expect.stringMatching(/the tool itself works/i) });
+      expect([isDeclined(blocked.reason!), isUnanswered(blocked.reason!)]).toContain(true);
+    }
+  });
+});

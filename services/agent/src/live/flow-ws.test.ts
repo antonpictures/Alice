@@ -977,3 +977,39 @@ describe("a tool switched mid-session", () => {
     }
   });
 });
+
+describe("a live task", () => {
+  it("ticks while Flow stays open, keeps the ticks out of the voice, and stops on a Stop", async () => {
+    vi.useFakeTimers();
+    try {
+      const ws = new FakeSocket();
+      new FlowLiveSession(ws as never);
+      fake.script = [
+        { type: "tool_start", id: "c1", name: "set_live_task" },
+        { type: "tool_end", id: "c1", name: "set_live_task", args: { every_seconds: 1, instruction: "move the seconds hand", minutes: 1 } },
+        { type: "turn_done", stop: "tools" },
+        ...reply("Keeping it moving."),
+      ];
+      ws.say("keep the clock moving");
+      await vi.advanceTimersByTimeAsync(50);
+      expect(turnsDone(ws)).toBe(1);
+
+      // The next tick is a fresh look with the instruction, not a new request.
+      fake.script = reply("Updated the hand.");
+      const before = fake.seen.length;
+      await vi.advanceTimersByTimeAsync(1_100);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(fake.seen.length).toBeGreaterThan(before);
+      const tick = fake.seen.at(-1)!.find((m) => m.role === "user" && m.text.startsWith("[live task tick]"));
+      expect(tick).toMatchObject({ text: expect.stringContaining("move the seconds hand") });
+      // It is not spoken: the orb never got the tick's words.
+      expect(ws.sent.some((m) => m.t === "flow" && m.event.type === "text_delta" && m.event.delta === "Updated the hand.")).toBe(false);
+
+      // Stop means stop: no tick after it.
+      ws.client({ t: "flow_cancel" });
+      const turns = turnsDone(ws);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(turnsDone(ws)).toBe(turns);
+    } finally { vi.useRealTimers(); }
+  });
+});

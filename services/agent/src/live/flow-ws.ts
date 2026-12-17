@@ -24,7 +24,7 @@ import { runFlow } from "../flow/loop.js";
 import { buildFlowAcpPreamble } from "../flow/prompt.js";
 import { isDeclined, isUnanswered } from "../capabilities/approval.js";
 import { ForwardOnlyInsertion } from "../capabilities/text.js";
-import type { Approve, ContextProvider, FlowContext, Session } from "../capabilities/types.js";
+import type { Approve, ContextProvider, FlowContext, OverlayMark, Pace, PacePort, Session } from "../capabilities/types.js";
 import type { Brain, Msg } from "../flow/types.js";
 import { log } from "../log.js";
 import { cancelledText, sentAside } from "../turn.js";
@@ -276,6 +276,18 @@ export class FlowLiveSession {
   private lang: LanguageCode | undefined;
   /** The orb only showed the last utterance's answer, so the session file must not say it was spoken. */
   private quiet = false;
+  /** How fast this session settles actions. Seeded from Flow's settings, and
+   *  changed by voice ("go faster") for this session only. */
+  private pace: Pace = readFlowConfig().speed;
+  /** They said a speed out loud, so this session keeps it over the setting. */
+  private paceSet = false;
+  private readonly pacePort: PacePort = { get: () => this.pace, set: (p) => { this.pace = p; this.paceSet = true; } };
+  /** A task that repeats while Flow stays open (a clock's seconds hand). */
+  private liveTick: ReturnType<typeof setInterval> | undefined;
+  private liveTaskState: { everyMs: number; instruction: string; endsAt: number } | null = null;
+  /** The turn in flight is a live-task tick: its words are not spoken aloud,
+   *  because a clock would otherwise clear its throat every second. */
+  private tickTurn = false;
 
   private insert = new ForwardOnlyInsertion(
     (id, chunk) => this.bridge("flow_insert", JSON.stringify({ id, chunk })).then(() => {}),
@@ -306,6 +318,13 @@ export class FlowLiveSession {
       write: (text) => this.bridge("clipboard_write", text),
     },
     device: bridgedDevice((arg) => this.bridge("flow_device", arg, DEVICE_TIMEOUT_MS)),
+    annotate: (marks: OverlayMark[]) => this.bridge("annotate", JSON.stringify(marks)),
+    pace: this.pacePort,
+    liveTask: {
+      start: (t) => this.startLiveTask(t),
+      stop: () => this.stopLiveTask(),
+      running: () => this.liveTaskState,
+    },
     // An empty answer is a desktop that never replied, so it is not claimed to have worked.
     dictate: async (on) => (await this.bridge("flow_dictate", on ? "on" : "off")) || "The desktop did not answer, so dictation was not changed.",
     ...(computer.available() && { computer }),
@@ -352,6 +371,9 @@ export class FlowLiveSession {
         // The orb holds its barge-in while it shows an ask, so a cancel is Stop,
         // close, or a barge-in over an ask it never showed: each refuses the ask.
         this.cancelPendingPermissions();
+        // Stop means stop, including a live task; a barge-in (which names what
+        // was already heard) leaves it running while they talk over it.
+        if (msg.spoken == null) this.stopLiveTask();
         if (this.turnActive) this.spoken = msg.spoken ?? "";
         else if (msg.spoken != null && this.voicedFrom >= 0) {
           truncateToSpoken(this.messages, msg.spoken, this.voicedFrom);
@@ -398,6 +420,62 @@ export class FlowLiveSession {
     void this.run();
   }
 
+  // ── a task that repeats while Flow stays open ─────────────────────────────
+
+  private static readonly TICK = "[live task tick]";
+
+  /** The sentence a tick hands the model. Written to itself, not to the person:
+   *  one look, one small action, and no narration every second. */
+  private static tickText(instruction: string): string {
+    return `${FlowLiveSession.TICK} ${instruction}\nLook at the screen now, do just that, and stay brief. Say nothing unless something needs saying.`;
+  }
+
+  private startLiveTask(t: { everyMs: number; instruction: string; minutes?: number }): string {
+    this.stopLiveTask();
+    const everyMs = Math.round(Math.min(60_000, Math.max(1_000, t.everyMs)));
+    const endsAt = Date.now() + Math.min(10, Math.max(1, t.minutes ?? 5)) * 60_000;
+    this.liveTaskState = { everyMs, instruction: t.instruction, endsAt };
+    this.liveTick = setInterval(() => this.tickLiveTask(), everyMs);
+    this.liveTick.unref?.();
+    return `Live task started: every ${everyMs / 1000} seconds, ${t.instruction}. It stops itself in ${Math.round((endsAt - Date.now()) / 60_000)} minutes, or when they ask.`;
+  }
+
+  private tickLiveTask(): void {
+    const t = this.liveTaskState;
+    if (!t || this.closed) { this.stopLiveTask(); return; }
+    if (Date.now() >= t.endsAt) { this.stopLiveTask(); return; }
+    const m: Msg = { role: "user", text: FlowLiveSession.tickText(t.instruction) };
+    if (this.turnActive) {
+      // One pending tick at most: a slow turn must not queue a hundred looks.
+      const i = this.steering.findIndex((x) => x.role === "user" && x.text.startsWith(FlowLiveSession.TICK));
+      if (i >= 0) this.steering[i] = m; else this.steering.push(m);
+      return;
+    }
+    this.pruneTicks();
+    this.messages.push(m);
+    this.tickTurn = true;
+    this.quiet = true;
+    void this.run();
+  }
+
+  /** Keep the transcript from filling with ticks: the newest few are the ones
+   *  that still describe the screen. Only between turns, never under the loop. */
+  private pruneTicks(): void {
+    let seen = 0;
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const m = this.messages[i]!;
+      if (m.role === "user" && m.text.startsWith(FlowLiveSession.TICK) && ++seen > 4) this.messages.splice(i, 1);
+    }
+  }
+
+  private stopLiveTask(): string {
+    const was = !!this.liveTaskState;
+    if (this.liveTick) clearInterval(this.liveTick);
+    this.liveTick = undefined;
+    this.liveTaskState = null;
+    return was ? "The live task is stopped." : "There was no live task running.";
+  }
+
   // ── the turn ──────────────────────────────────────────────────────────────
 
   private async run() {
@@ -408,6 +486,8 @@ export class FlowLiveSession {
     const ac = new AbortController();
     this.ac = ac;
     const cfg = readFlowConfig();
+    // The setting applies from the next turn, unless they already said a speed.
+    if (!this.paceSet) this.pace = cfg.speed;
     this.consented = cfg.consent.granted;
     this.ident = flowIdent(cfg);
     const turn = this.replyTurn;
@@ -430,11 +510,13 @@ export class FlowLiveSession {
         tally: this.tally,
         pollSteering: () => {
           // A new request gets its own answer: a no to the last one is not a no to it.
-          if (this.steering.length) { this.replyTurn = this.turn; this.approve = this.freshApprove(); }
+          if (this.steering.length) { this.replyTurn = this.turn; this.approve = this.freshApprove(); this.tickTurn = false; }
           return this.steering.splice(0);
         },
       })) {
-        this.send({ t: "flow", event, turn: this.replyTurn });
+        // A tick's words are for the transcript, not for the room: a clock
+        // that says "done" every second is not a clock.
+        if (!(this.tickTurn && event.type === "text_delta")) this.send({ t: "flow", event, turn: this.replyTurn });
         if (event.type === "text_delta") { timer.firstText(); void this.narrate?.({ type: "text_delta", text: event.delta }); }
         else if (event.type === "error" && !event.aborted) reportTurnError("flow", this.ident, event);
         else if (event.type === "done") finished = event.reason !== "error" && event.reason !== "aborted";
@@ -451,6 +533,7 @@ export class FlowLiveSession {
       this.send({ t: "flow", event: { type: "done", reason: aborted ? "aborted" : "error" }, turn: this.replyTurn });
       if (!aborted) reportTurnError("flow", this.ident, { code, message, startReason: startReasonOf(e) });
     } finally {
+      this.tickTurn = false;
       emitFact("flow", {
         ...this.ident, ...flowModel(cfg, this.agentMeta), turns: 1, consent: this.consented, agent_start_ms: this.agentStartMs, ...(this.lang && { lang: this.lang }),
         ...(this.quiet && { quiet_turns: 1 }), ...timer.timings(finished),
@@ -510,6 +593,10 @@ export class FlowLiveSession {
       timeoutMs: ASK_TIMEOUT_MS,
       ask: (question, signal) => this.askPermission(question, signal),
       remember: () => this.rememberConsent(),
+      // Said once for acting here; something that cannot be taken back is
+      // named and asked about on its own, unless they turned that off.
+      consequential: ({ tool, args, ctx }) =>
+        readFlowConfig().confirmActions ? tool.consequential?.(args as never, ctx) ?? null : null,
     });
   }
 
@@ -629,6 +716,7 @@ export class FlowLiveSession {
   /** Let go of the archived session, its transcript and the coding agent that
    *  remembers it, so the next utterance opens a fresh one. */
   private rollSession(): void {
+    this.stopLiveTask();
     this.store = null;
     this.opening = null;
     this.messages = [];
@@ -661,7 +749,7 @@ export class FlowLiveSession {
   // ── client handshakes ─────────────────────────────────────────────────────
 
   /** Run an OS action on the user's machine and await its result. */
-  private bridge(op: "clipboard_read" | "clipboard_write" | "flow_insert" | "flow_insert_end" | "flow_context" | "flow_device" | "flow_dictate", arg?: string, timeoutMs = BRIDGE_TIMEOUT_MS): Promise<string> {
+  private bridge(op: "clipboard_read" | "clipboard_write" | "flow_insert" | "flow_insert_end" | "flow_context" | "flow_device" | "flow_dictate" | "annotate", arg?: string, timeoutMs = BRIDGE_TIMEOUT_MS): Promise<string> {
     if (this.closed) return Promise.resolve("");
     return new Promise((resolve) => {
       const reqId = randomUUID();
@@ -881,6 +969,7 @@ export class FlowLiveSession {
   private dispose() {
     if (this.closed) return;
     this.closed = true;
+    this.stopLiveTask();
     clearTimeout(this.closedRoll);
     liveSockets.delete(this.hear);
     this.ac?.abort();

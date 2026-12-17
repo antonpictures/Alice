@@ -11,6 +11,8 @@ import { WORKER_TOOLS } from "./web.js";
 import { saveSkill } from "../skills/tools.js";
 import { CONNECTOR_SETUP_TOOLS } from "../connectors/setup.js";
 import { REMINDER_TOOLS } from "../reminders/tools.js";
+import { PACE_TOOLS } from "./pace.js";
+import { LIVE_TASK_TOOLS } from "./live-task.js";
 import { whatsappTools } from "./whatsapp.js";
 import { disabledGroups, HOSTED_ALLOWED_GROUPS, isHostedProfile } from "./groups.js";
 import type { OnDemandMode } from "@companion/shared";
@@ -38,8 +40,9 @@ export interface Ordering {
 /** The machine's tools: the helper's where it runs, with what only ol-input does beside them. */
 function machine(s: Session): Tool[] {
   if (!s.device) return [bridgedOpenUrl];
-  if (!s.computer) return deviceTools({ device: s.device });
-  return [...computerTools({ computer: s.computer, device: s.device }), ...deviceTools({ device: s.device, omit: SUPERSEDED })];
+  const pace = s.pace ? () => s.pace!.get() : undefined;
+  if (!s.computer) return deviceTools({ device: s.device, ...(pace && { pace }) });
+  return [...computerTools({ computer: s.computer, device: s.device, ...(pace && { pace }) }), ...deviceTools({ device: s.device, omit: SUPERSEDED, ...(pace && { pace }) })];
 }
 
 /** Imperial Daily's own tools. The machine's are built per session: they remember the last picture they showed. */
@@ -48,6 +51,8 @@ const builtins: ToolProvider = (s) => [
   ...machine(s),
   ...ASSISTANT_TOOLS,
   ...REMINDER_TOOLS,
+  ...PACE_TOOLS,
+  ...LIVE_TASK_TOOLS,
   ...whatsappTools(),
   ...FILE_TOOLS,
   ...ACTION_TOOLS,

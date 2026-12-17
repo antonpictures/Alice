@@ -126,9 +126,15 @@ export interface Session {
   emit?: Emit;
   /** Ask the person something a tool's server needs mid-call: a page to visit or a form. */
   elicit?: (req: ElicitationAsk) => Promise<ElicitationAnswer>;
-  /** Draw a marker on the person's screen (the desktop app's overlay). Omitted
-   *  where nothing can show it: a browser page has no screen of its own. */
-  annotate?: (mark: { x: number; y: number; label?: string; ms?: number }) => Promise<string>;
+  /** Draw marks on the person's screen (the desktop app's overlay). Omitted
+   *  where nothing can show it: a browser page has no screen of its own. A
+   *  mark with `clear` takes them all down. */
+  annotate?: (marks: OverlayMark[]) => Promise<string>;
+  /** How fast this session acts, and where a spoken "go faster" changes it. */
+  pace?: PacePort;
+  /** A task that repeats on this machine while Flow is open (a clock's
+   *  seconds hand). Omitted where nothing can keep one running. */
+  liveTask?: LiveTaskPort;
   /** The call's roster, where a tool may invite the cast. Present on calls only. */
   callRoster?: CallRoster;
   /** Whose data a tool reads and writes (chats, memory). Omitted: the machine owner. */
@@ -151,6 +157,42 @@ export interface ToolCtx extends Session {
   callId: string;
 }
 
+/** How fast Flow acts, read per action so a mid-session change applies at once. */
+export type Pace = "default" | "fastest";
+export interface PacePort {
+  get(): Pace;
+  set(pace: Pace): void;
+}
+
+/** A recurring task the session keeps running: every `everyMs` it hands the
+ *  model a fresh look with `instruction`, until stopped, Flow closes, or it
+ *  runs out. */
+export interface LiveTaskPort {
+  start(task: { everyMs: number; instruction: string; minutes?: number }): string;
+  stop(): string;
+  running(): { everyMs: number; instruction: string; endsAt: number } | null;
+}
+
+/** A mark drawn over the screen, in desktop coordinates. `ring` circles a spot,
+ *  `label` writes a short caption above it (a name over a head), `text` writes
+ *  at it, `score` writes a big number, `arrow` runs from the point to `to`,
+ *  `rect` outlines a box of `w` by `h`. */
+export interface OverlayMark {
+  kind?: "ring" | "label" | "text" | "score" | "arrow" | "rect";
+  x: number;
+  y: number;
+  to_x?: number;
+  to_y?: number;
+  w?: number;
+  h?: number;
+  text?: string;
+  color?: "success" | "danger" | "info" | "ink";
+  /** How long it stays, in ms. Cleared on its own. */
+  ms?: number;
+  /** Take every mark down instead of drawing. */
+  clear?: boolean;
+}
+
 export interface Tool<P = any, D = any> {
   name: string;
   description: string;
@@ -163,6 +205,10 @@ export interface Tool<P = any, D = any> {
   /** It changes something the user may want to stop first. Finishes the
    *  sentence "Imperial Daily wants to …" for a policy that asks per action. */
   confirm?: (args: P, ctx?: ToolCtx) => string;
+  /** What about this call cannot be taken back, or null. Flow, which asks once
+   *  for everything, asks again when this names something (sending, paying,
+   *  deleting). Finishes the sentence "Before I do that: …". */
+  consequential?: (args: P, ctx?: ToolCtx) => string | null;
   /** Cheap checks dispatch runs before asking for approval, so nobody is asked
    *  to approve a call that would fail anyway. Throws to refuse, as `execute` does. */
   precheck?: (args: P, ctx: ToolCtx) => Promise<void> | void;

@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { confine, root, within } from "./files.js";
+import { irreversibleShell } from "./risk.js";
 import type { Tool, ToolCtx, ToolResult } from "./types.js";
 
 const t = (output: string): ToolResult<null> => ({ content: [{ type: "text", text: output }], details: null });
@@ -82,6 +83,7 @@ const deletePath: Tool<{ path: string }, null> = {
   parameters: { type: "object", properties: { path: { type: "string", description: "Relative path inside the workspace" } }, required: ["path"], additionalProperties: false },
   available: inProject,
   confirm: (a) => `move ${relPath(a.path)} to the trash folder in your workspace (recoverable)`,
+  consequential: (a) => `delete ${relPath(a.path)} (it goes to the trash folder, so it can be moved back)`,
   precheck: (args, ctx) => { within(ctx, relPath(args.path)); },
   promptGuidelines: [
     "`delete_path` never permanently deletes: it moves the file or folder to `.alice-trash` inside the workspace. Use it when asked to delete or clean up, after the user approves. When asked, call it in that same reply — do not only announce that you will. Absolute paths work in whole-computer mode (/Users/<you>/Desktop/Pong); relatives start in the picked folder, or in your working folder when none was picked (home-folder names like Desktop/ start at home).",
@@ -154,6 +156,7 @@ const runCommand: Tool<{ argv: string[]; cwd?: string; timeout_s?: number }, nul
   },
   available: inProject,
   confirm: (a) => `run ${Array.isArray(a.argv) ? a.argv.join(" ") : "a command"} in your workspace`,
+  consequential: (a) => irreversibleShell((Array.isArray(a.argv) ? a.argv : []).join(" ")),
   precheck: (args, ctx) => {
     if (!Array.isArray(args.argv) || !args.argv.length || args.argv.some((x) => typeof x !== "string" || !String(x))) {
       fail("run_command needs argv: an array of strings like [\"cargo\", \"test\"].");
@@ -254,6 +257,7 @@ const shellTool: Tool<{ command: string; timeout_s?: number }, null> = {
   },
   available: inProject,
   confirm: (a) => `run in your shell: ${String(a.command ?? "").trim().slice(0, 140)}`,
+  consequential: (a) => irreversibleShell(String(a.command ?? "")),
   precheck: (args, ctx) => {
     if (!String(args.command ?? "").trim()) fail("shell needs a command: a string like \"cd src && cargo test\".");
     root(ctx);

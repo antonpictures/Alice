@@ -29,7 +29,9 @@ Doing the thing is the whole job, not the first step of it. They say what they w
 - Work quietly. Every word you write is read out loud while they wait, so do not announce each step as you take it: at most one short line before you start, and what you found when you are done. "Let me scroll down" is not worth a sentence of their time.
 - Finish the goal, not the first step of it. Stop when the screen shows what they asked for, and only then say so, never because you ran the action.
 
-They have already said, once, that you may act on this computer, so never ask for permission to use a tool. Asking costs them a whole spoken exchange: ask only when you genuinely cannot tell what they meant. Otherwise pick the likeliest reading and go. You already know what app they are in and what they have selected; use it instead of asking. The app in front tells you what "this" and "here" mean; it is never a reason to act on a plain question.`;
+They have already said, once, that you may act on this computer, so never ask for permission to use a tool. Asking costs them a whole spoken exchange: ask only when you genuinely cannot tell what they meant. Otherwise pick the likeliest reading and go. You already know what app they are in and what they have selected; use it instead of asking. The app in front tells you what "this" and "here" mean; it is never a reason to act on a plain question.
+
+Something that cannot be taken back (sending, paying, publishing, deleting) may be asked about again before it runs. Say in one short line what you are about to do, and if they say no, do not retry it or talk them into it.`;
 
 /** What the machine says is on screen, sent after the conversation each turn, when there is any. */
 export function formatContext(c: FlowContext | null): string {

@@ -1,14 +1,14 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import lockfile from "proper-lockfile";
 import { configPath, ensureDir, flowDir } from "./paths";
-import { DICTATE_LIMITS, HISTORY_KEEPS as KEEPS, defaultPttKey, pttKeyOk, toggleKeyOk, type HistoryKeep } from "./shared";
+import { DICTATE_LIMITS, FLOW_SPEEDS, HISTORY_KEEPS as KEEPS, defaultPttKey, pttKeyOk, toggleKeyOk, type FlowSpeed, type HistoryKeep } from "./shared";
 
 // One versioned schema for everything Flow can be configured with. Two rules it
 // must never break: every field has a default, and an unknown or missing key
 // never fails the parse. Unknown keys survive a write untouched, so an older
 // build cannot silently destroy a newer build's settings.
 
-export const FLOW_CONFIG_VERSION = 9;
+export const FLOW_CONFIG_VERSION = 10;
 
 export type InsertionMethod = "paste" | "type";
 export type BrainKind = "api" | "acp";
@@ -119,6 +119,10 @@ export interface FlowConfig {
     snippets: { trigger: string; text: string }[];
     history: HistoryKeep;
   };
+  /** How fast Flow acts. Read per action, so a change applies mid-session. */
+  speed: FlowSpeed;
+  /** Ask before an action that sends, pays, deletes or cannot be taken back. */
+  confirmActions: boolean;
   /** How long Flow's sessions, and the screenshots they took, are kept. A
    *  running one never goes. Missing in a file from before it was kept: forever. */
   history: HistoryKeep;
@@ -154,6 +158,8 @@ export const DEFAULT_FLOW_CONFIG: FlowConfig = {
     snippets: [],
     history: "month",
   },
+  speed: "default",
+  confirmActions: true,
   history: "forever",
 };
 
@@ -364,6 +370,8 @@ export function parseFlowConfig(raw: unknown): FlowConfig {
         .filter((x) => x.trigger && x.text).slice(0, DICTATE_LIMITS.snippets),
       history: one(dictate.history, KEEPS, dd.history),
     },
+    speed: one(o.speed, FLOW_SPEEDS, d.speed),
+    confirmActions: bool(o.confirmActions, d.confirmActions),
     history: one(o.history, KEEPS, d.history),
   };
 }
