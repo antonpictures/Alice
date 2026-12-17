@@ -129,7 +129,6 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Report a problem", keywords: "bug issue github feedback broken help", tab: "privacy", anchor: "set-privacy-report", desktop: true },
 
   { label: "Your data", keywords: "openlive folder data location path open reset erase delete start over local", tab: "about", anchor: "set-about-data" },
-  { label: "Links", keywords: "github releases changelog issue", tab: "about", anchor: "set-about-links" },
 ];
 
 /** Whether `a` becomes `b` with at most one letter added, dropped, changed or

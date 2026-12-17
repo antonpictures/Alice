@@ -79,7 +79,7 @@ describe("settings search", () => {
   });
 
   it("matches the tab name too", () => {
-    expect(find("about")).toContain("Links");
+    expect(find("about")).toContain("Your data");
   });
 
   it("ranks label hits ahead of keyword-only hits", () => {

@@ -12,12 +12,12 @@ import { useBrainId } from "@/lib/useBrainId";
 import { Section } from "./Section";
 import { LoadingRows, OneLine } from "./common";
 
-function ExternalRow({ href, label, detail }: { href: string; label: string; detail: string }) {
+function ExternalRow({ href, label, detail }: { href: string; label: string; detail?: string }) {
   return (
     <a href={href} target="_blank" rel="noreferrer" className="group flex min-h-row items-center gap-3 py-2 text-body text-foreground">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="break-words">{label}</span>
-        <OneLine text={detail} className="text-label text-muted-foreground" />
+        {detail && <OneLine text={detail} className="text-label text-muted-foreground" />}
       </span>
       <ExternalLink aria-hidden className="size-3.5 shrink-0 text-faint transition group-hover:text-foreground" />
     </a>
@@ -53,10 +53,9 @@ export function PrivacySettings() {
       .catch(() => toast(s.username, "info")); // clipboard blocked: at least show it
   };
   const report = (
-    <Section id="set-privacy-report" title="Report a problem" desc="Something broken? Tell us on GitHub.">
+    <Section id="set-privacy-report" title="Report a problem">
       <ListGroup>
-        <ExternalRow href={reportProblemUrl({ appVersion: s.appVersion, osName: s.osName, osMajor: s.osMajor, brainId })} label="Open a GitHub issue"
-          detail="Version and OS, never logs" />
+        <ExternalRow href={reportProblemUrl({ appVersion: s.appVersion, osName: s.osName, osMajor: s.osMajor, brainId })} label="GitHub issue" />
       </ListGroup>
     </Section>
   );
