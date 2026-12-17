@@ -168,23 +168,23 @@ Limit: at most 1 per launch.
 
 ### `app_active_day`
 
-The first real action of each local day: focusing the Imperial Daily window, opening Flow, opening the window from the tray or dock, or starting a call. A launch at login with no interaction does not count. The date itself is not sent.
+The first real action of each local day: focusing the Imperial Daily window, opening Flow, opening Dictate, opening the window from the tray or dock, or starting a call. A launch at login with no interaction does not count. The date itself is not sent.
 
 Limit: at most 1 per day.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `first_surface` | Where that first action happened. | `main_window`, `flow`, `call`, `tray` | always |
+| `first_surface` | Where that first action happened. | `main_window`, `flow`, `call`, `dictate`, `tray` | always |
 
 ### `surface_active`
 
-The first time each day that you use Chat (a call in the window), Flow, sent when that use starts. It counts which of the two features you reach for. A launch at login with no interaction does not count. The date itself is not sent.
+The first time each day that you use Chat (a call in the window), Flow or Dictate, sent when that use starts. It counts which feature you reach for. A launch at login with no interaction does not count. The date itself is not sent.
 
 Limit: at most 1 per day for each `surface`.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `surface` | Which feature you started using: `chat` is a call in the window. | `chat`, `flow` | always |
+| `surface` | Which feature you started using: `chat` is a call in the window. | `chat`, `flow`, `dictate` | always |
 
 ### `app_updated`
 
@@ -249,7 +249,7 @@ Limit: none.
 | `brain_id` | Which provider or coding agent. Never the model. | one of the [provider ids](#provider-ids) or [coding agent ids](#coding-agent-ids) | sometimes |
 | `brain_model` | The family of the model that answered, from the model you picked or the one the coding agent reported using. Never the model id or version. | one of the [model families](#model-families) | sometimes |
 | `duration_s` | How long the orb was open, in seconds. | whole number, 0 to 86400 | always |
-| `ended_by` | What closed it: `gesture` (the double tap), `orb_button`, `idle` (Close after silence ran out), `disarmed` (Flow was switched off on its home), `sleep_or_lock` (the computer slept, or the screen locked while End Flow and calls when the screen locks is on), `quit`, or `other`. | `gesture`, `orb_button`, `idle`, `disarmed`, `sleep_or_lock`, `quit`, `other` | always |
+| `ended_by` | What closed it: `gesture` (the double tap), `orb_button`, `idle` (Close after silence ran out), `disarmed` (Flow was switched off on its home), `sleep_or_lock` (the computer slept, or the screen locked while End Flow and calls when the screen locks is on), `dictate_opened` (Dictate was opened), `quit`, or `other`. | `gesture`, `orb_button`, `idle`, `disarmed`, `sleep_or_lock`, `dictate_opened`, `quit`, `other` | always |
 | `opened_by` | What opened it: `gesture` (the double tap), `carry_on` (continuing an earlier session), `tray_new` (Start Flow in the tray, whether the orb was closed or already open), or `late_speech` (a sentence that finished transcribing after the orb had closed). | `gesture`, `carry_on`, `tray_new`, `late_speech` | sometimes |
 | `ready` | Whether Flow was ready to listen: `ok`, `no_brain` (no provider or coding agent set up), `models_missing` (the voice models are not downloaded yet), or `mic_failed` (the microphone did not open). | `ok`, `no_brain`, `models_missing`, `mic_failed` | sometimes |
 | `ready_ms` | Time from the open gesture until the microphone was ready, to 10 ms. | whole number, 0 to 600000, rounded to 10 | sometimes |
@@ -363,6 +363,41 @@ Limit: none.
 | `tts_family` | The text-to-speech engine family in use. Never the variant or a voice. | one of the [text-to-speech families](#text-to-speech-families) | sometimes |
 | `webgpu` | Whether WebGPU was available for the on-device voice models. | true or false | sometimes |
 
+
+### `dictate_session`
+
+When a Dictate session ends. One event per session.
+
+Limit: none.
+
+| Property | Meaning | Values | Sent |
+| --- | --- | --- | --- |
+| `duration_s` | How long the Dictate session lasted, in seconds. | whole number, 0 to 86400 | always |
+| `ended_by` | What ended it: `gesture`, `idle`, `stop_command` (the stop phrase), `flow_opened`, `sleep_or_lock`, `turned_off` (Dictate was switched off), `tool`, `no_mic`, or `other`. | `gesture`, `idle`, `stop_command`, `flow_opened`, `sleep_or_lock`, `turned_off`, `tool`, `no_mic`, `other` | always |
+| `dictations` | Finished dictations in the session. | whole number, 0 to 999 | always |
+| `words` | How many words the session dictated, in buckets. | `0`, `1_10`, `11_50`, `51_200`, `201_plus` | always |
+| `copied` | Times the dictated text was copied. | whole number, 0 to 999 | sometimes |
+| `failed` | Dictations that failed. | whole number, 0 to 999 | sometimes |
+| `polished` | Dictations that went through polish. | whole number, 0 to 999 | sometimes |
+| `edits` | Times you asked for a rewrite. | whole number, 0 to 999 | sometimes |
+| `commands` | Dictate commands used. | whole number, 0 to 999 | sometimes |
+| `snippets` | Snippets used. | whole number, 0 to 999 | sometimes |
+| `empty` | Dictations that came back empty. | whole number, 0 to 999 | sometimes |
+| `cancelled` | Dictations you cancelled. | whole number, 0 to 999 | sometimes |
+| `latency_ms_p50` | Median dictation latency, to 50 ms. | whole number, 0 to 30000, rounded to 50 | sometimes |
+| `latency_ms_p90` | The 90th percentile of that latency. | whole number, 0 to 30000, rounded to 50 | sometimes |
+| `talk_mode` | How you talked: `hands_free` or push to talk. | `hands_free`, `ptt` | sometimes |
+| `lang` | The language of the last dictation. | one of the [languages](#languages) | sometimes |
+
+### `dictate_failure`
+
+When a Dictate action fails. Only the kind of failure is sent, never the message.
+
+Limit: the same `code` is not sent again within 10 minutes.
+
+| Property | Meaning | Values | Sent |
+| --- | --- | --- | --- |
+| `code` | The kind of failure. | `no_mic`, `not_written`, `insert_failed`, `polish_late`, `polish_cut`, `command_failed`, `keys_failed`, `too_long`, `models_missing`, `secure_field`, `mic_silent` | always |
 
 ### `brain_error`
 
@@ -625,7 +660,7 @@ Limit: none.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `action` | Which item: `new_call` is New call; `new_flow` is Start Flow; `flow_on` and `flow_off` turn Flow on or off; `talk_hands_free` and `talk_ptt` pick how you talk. | `open`, `new_call`, `new_flow`, `flow_on`, `flow_off`, `talk_hands_free`, `talk_ptt`, `allow_accessibility`, `settings`, `quit` | always |
+| `action` | Which item: `new_call` is New call; `new_flow` is Start Flow; `flow_on` and `flow_off` turn Flow on or off; `dictate_on` and `dictate_off` turn Dictate on or off; `talk_hands_free` and `talk_ptt` pick how you talk. | `open`, `new_call`, `new_flow`, `flow_on`, `flow_off`, `dictate_on`, `dictate_off`, `talk_hands_free`, `talk_ptt`, `allow_accessibility`, `settings`, `quit` | always |
 
 ### `feature_usage`
 
@@ -649,8 +684,13 @@ Limit: at most 3 per day.
 | `n_flow_carry_on` | Times Carry on was used to continue a Flow session. | whole number, 0 to 999 | sometimes |
 | `n_chat_history_clear` | Times Clear all deleted Chat's history, in Settings. | whole number, 0 to 999 | sometimes |
 | `n_flow_history_clear` | Times Clear all deleted Flow's history, in Settings. | whole number, 0 to 999 | sometimes |
+| `n_dictate_history_clear` | Times Clear all deleted Dictate's history. | whole number, 0 to 999 | sometimes |
+| `n_dictate_history_search` | Searches in Dictate's history. | whole number, 0 to 999 | sometimes |
+| `n_dictate_history_copy` | Dictations copied from Dictate's history. | whole number, 0 to 999 | sometimes |
+| `n_dictate_insert_again` | Dictations inserted again from Dictate's history. | whole number, 0 to 999 | sometimes |
 | `n_mode_to_flow` | Switches to Flow. | whole number, 0 to 999 | sometimes |
 | `n_mode_to_chat` | Switches to Chat. | whole number, 0 to 999 | sometimes |
+| `n_mode_to_dictate` | Switches to Dictate. | whole number, 0 to 999 | sometimes |
 | `n_lobby_open` | Times the call setup screen was opened. | whole number, 0 to 999 | sometimes |
 | `n_camera_on` | Times the camera was turned on in a call. | whole number, 0 to 999 | sometimes |
 | `n_screen_on` | Times screen sharing was turned on in a call. | whole number, 0 to 999 | sometimes |
@@ -756,8 +796,17 @@ These are the settings `setting_changed` can report, with the values each one ca
 | `talk_mode` | How you talk in Flow and calls: hands-free or push to talk. | `hands_free`, `ptt` | none |
 | `ptt_key` | The push-to-talk key: one of the two defaults, or another key, never which. | `fn`, `ctrl_right`, `other` | none |
 | `flow_key` | The key double-tapped to open Flow: a key group by name, or `other` for one side of a key or a spare key, never which. | `ctrl`, `option`, `shift`, `command`, `fn`, `other` | none |
+| `dictate_enabled` | Dictate on or off. | `on`, `off` | none |
+| `dictate_polish` | Dictate polish on or off. | `on`, `off` | none |
+| `dictate_tone` | Dictate's polish tone. | `natural`, `casual`, `formal` | none |
+| `dictate_own_brain` | Dictate has its own choice of who answers, on or off. | `on`, `off` | none |
+| `dictate_brain` | Who answers in Dictate: your API key or a coding agent. The subject is the coding agent, when it is one. | `api`, `acp` | agent id |
+| `dictate_own_stt` | Dictate has its own speech-to-text, on or off. | `on`, `off` | none |
+| `dictate_stt_family` | The speech-to-text engine family Dictate hears with, while it has its own. Never the model or size. | one of the [speech-to-text families](#speech-to-text-families) | none |
+| `dictate_key` | The key double-tapped to open Dictate: a key group by name, or `other` for one side of a key or a spare key, never which. | `ctrl`, `option`, `shift`, `command`, `fn`, `other` | none |
 | `chat_history_keep` | How long Imperial Daily's own conversations are kept. Agents' own CLI sessions are never touched. | `off`, `day`, `week`, `month`, `forever` | none |
 | `flow_history_keep` | How long Flow's sessions and their screenshots are kept. | `off`, `day`, `week`, `month`, `forever` | none |
+| `dictate_history_keep` | How long Dictate's history is kept. | `off`, `day`, `week`, `month`, `forever` | none |
 
 ## Lists used above
 
@@ -853,6 +902,12 @@ The Values cells link here for the long lists.
 | `first_typed_message` | A message was typed in a call for the first time. |
 | `first_mode_switch` | You switched between Chat and Flow for the first time. |
 | `first_shortcuts_sheet` | The keyboard shortcuts sheet was opened for the first time. |
+| `tour_closed_dictate` | The tour of Dictate was closed. |
+| `dictate_onboarding_shown` | Dictate's first-run guide was shown. |
+| `dictate_onboarding_step_2` | Dictate's first-run guide reached its second step. |
+| `dictate_onboarding_done` | Dictate's first-run guide was finished. |
+| `dictate_onboarding_skipped` | Dictate's first-run guide was skipped. |
+| `first_dictation` | A dictation finished for the first time. |
 | `welcome_shown` | Welcome, the first run of the whole app, was shown. |
 | `welcome_step_2` | Welcome's second step, Who answers you, was reached. |
 | `welcome_step_3` | Welcome's third step, Let it hear and type, was reached. |
@@ -861,3 +916,4 @@ The Values cells link here for the long lists.
 | `welcome_skipped` | Welcome was skipped, with `tour_step` its furthest step. |
 | `welcome_try_chat` | Welcome's last step opened Chat. |
 | `welcome_try_flow` | Welcome's last step opened Flow. |
+| `welcome_try_dictate` | Welcome's last step opened Dictate. |

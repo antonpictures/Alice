@@ -42,10 +42,12 @@ function agent(opts: Record<string, unknown> = {}, id: "codex" = "codex") {
   return { a, metas, last: () => metas.at(-1)! };
 }
 const until = async (ok: () => boolean) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); assert.ok(ok()); };
+/** Drop the blind-agent no-frame note a frameless turn appends. */
+const withoutFrameNote = (text: string) => text.replace(/\n\n\[No camera or screen frame came with this message\.[\s\S]*$/, "");
 async function said(a: InstanceType<typeof AcpAgent>, input: { text: string; command?: string }): Promise<string[]> {
   let out = "";
   await a.runTurn({ frames: [], ...input }, (e) => { if (e.type === "text_delta") out += e.text; }, new AbortController().signal);
-  return JSON.parse(out) as string[];
+  return (JSON.parse(out) as (string | null)[]).map((x) => (typeof x === "string" ? withoutFrameNote(x) : x));
 }
 
 test("commands map to name, description and hint, without a leading slash", () => {
@@ -93,7 +95,7 @@ test("advertised commands reach meta, and one is sent alone as the first text bl
   // The preamble was held for the next spoken turn, not spent on the command.
   const next = await said(a, { text: "hello" });
   assert.equal(next.length, 1);
-  assert.match(next[0]!, new RegExp(`${DEFAULT_ASSISTANT_NAME}[\\s\\S]*hello$`));
+  assert.match(withoutFrameNote(next[0]!), new RegExp(`${DEFAULT_ASSISTANT_NAME}[\\s\\S]*hello$`));
   // Not advertised: ordinary speech.
   assert.deepEqual(await said(a, { text: "/nope", command: "/nope" }), ["/nope"]);
 }, 20_000);
@@ -322,8 +324,8 @@ test("Imperial Daily's tools go to an agent that is silent about http MCP, and a
 test("with Imperial Daily's tools attached, each spoken turn opens with the local time, and a slash command stays first", async () => {
   const { a } = agent({ mcpServers: [hosted], preamble: "[HOSTED TOOLS]" });
   await a.start(new AbortController().signal);
-  assert.match((await said(a, { text: "hello" }))[0]!, /^\[HOSTED TOOLS\]\n\nIt is now \d{1,2}:\d\d [AP]M on .+\)\.\n\nhello$/);
-  assert.match((await said(a, { text: "and now" }))[0]!, /^It is now .+\n\nand now$/);
+  assert.match(withoutFrameNote((await said(a, { text: "hello" }))[0]!), /^\[HOSTED TOOLS\]\n\nIt is now \d{1,2}:\d\d [AP]M on .+\)\.\n\nhello$/);
+  assert.match(withoutFrameNote((await said(a, { text: "and now" }))[0]!), /^It is now .+\n\nand now$/);
   assert.deepEqual(await said(a, { text: "/nope", command: "/nope" }), ["/nope"]);
   assert.deepEqual(await said(a, { text: "  /compact" }), ["  /compact"]);
 

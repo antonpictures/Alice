@@ -889,7 +889,7 @@ export class VoiceEngine {
     if (!set.length) return;
     this.cuedAt = now;
     const c = set[this.cueN++ % set.length]!;
-    (this.cuePlayer ??= new AudioPlayer()).play(c.audio, 0, c.rate);
+    try { (this.cuePlayer ??= new AudioPlayer()).play(c.audio, 0, c.rate); } catch { /* a listening cue is optional, never a turn failure */ }
   }
 
   // `final` is the streamed transcript of `audio` alone, when it was streamed;

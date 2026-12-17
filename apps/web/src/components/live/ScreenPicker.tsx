@@ -37,8 +37,8 @@ export function ScreenPicker() {
                 <button key={s.id} onClick={() => choose(s.id)}
                   className="group flex flex-col gap-1 rounded-lg border border-hairline p-2 text-left surface-float hover:border-accent">
                   {s.thumbnail
-                    ? <img src={s.thumbnail} alt="" className="aspect-video w-full rounded object-cover" />
-                    : <span className="grid aspect-video w-full place-items-center rounded bg-foreground/5"><Monitor className="size-6 text-faint" /></span>}
+                    ? <img src={s.thumbnail} alt="" className="aspect-video w-full rounded-md object-cover" />
+                    : <span className="grid aspect-video w-full place-items-center rounded-md bg-foreground/5"><Monitor className="size-6 text-faint" /></span>}
                   <span className="flex items-center gap-1 truncate text-caption"><Monitor className="size-3 shrink-0 text-faint" />{s.name}</span>
                 </button>
               ))}
@@ -50,11 +50,10 @@ export function ScreenPicker() {
             <p className="mb-1 text-micro text-faint">Windows</p>
             <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto">
               {windows.map((s) => (
-                <button key={s.id} onClick={() => choose(s.id)} title={s.name}
-                  className="group flex flex-col gap-1 rounded-lg border border-hairline p-2 text-left surface-float hover:border-accent">
+                <button key={s.id} onClick={() => choose(s.id)} className="group flex flex-col gap-1 rounded-lg border border-hairline p-2 text-left surface-float hover:border-accent">
                   {s.thumbnail
-                    ? <img src={s.thumbnail} alt="" className="aspect-video w-full rounded object-cover" />
-                    : <span className="grid aspect-video w-full place-items-center rounded bg-foreground/5"><AppWindow className="size-5 text-faint" /></span>}
+                    ? <img src={s.thumbnail} alt="" className="aspect-video w-full rounded-md object-cover" />
+                    : <span className="grid aspect-video w-full place-items-center rounded-md bg-foreground/5"><AppWindow className="size-5 text-faint" /></span>}
                   <span className="truncate text-micro">{s.name}</span>
                 </button>
               ))}

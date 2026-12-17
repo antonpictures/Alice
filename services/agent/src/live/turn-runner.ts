@@ -881,6 +881,18 @@ export class LiveTurnRunner {
     // a real error (never a faked "I can see"). Tell the model which source it is.
     // Ordinary turns get a compact cross-thread header; recall turns get the
     // specific evidence instead. The user's own words stay first.
+    // An exact identity question is answered in code, from Imperial Daily's own
+    // memory. Vision cannot know a name, and leaving it to the model made it
+    // answer "what is my name?" by describing the person on camera again.
+    const name = rememberedName(this.owner);
+    if (directNameQuestion(userText) && name) {
+      const answer = `You're ${name}.`;
+      this.messages.push({ role: "user", text: userText });
+      await emit({ type: "text_delta", text: answer });
+      this.messages.push({ role: "assistant", text: answer });
+      finish();
+      return;
+    }
     // "Who are you / who made you / what lab / what model" is answered from
     // the character's own identity — never from the model's training prior,
     // which is how a local model ended up claiming Google DeepMind.

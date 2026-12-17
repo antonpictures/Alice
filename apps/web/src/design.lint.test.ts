@@ -22,6 +22,7 @@ const ALLOW: { rule: Rule; file: string; reason: string }[] = [
   { rule: "color-literal", file: "lib/waveOrb.ts", reason: "The orb's canvas palettes: pixels, not CSS, and the orb's look is deferred." },
   { rule: "color-literal", file: "lib/orbFace.ts", reason: "The orb face's canvas colours: pixels drawn inside the glass orb, like the orb's own palettes, not CSS." },
   { rule: "color-literal", file: "app/global-error.tsx", reason: "Renders when the app itself failed, so it cannot lean on globals.css." },
+  { rule: "color-literal", file: "app/layout.tsx", reason: "viewport.themeColor is metadata Next emits into a meta tag for the browser chrome, not CSS." },
   { rule: "color-literal", file: "lib/live/cameraCapture.ts", reason: "The matte's blurred ground is a canvas fill (the composited frame has no CSS token), like the Composer's pasted-picture fill. Defaulting the ground to a neutral keeps it from reading as a colour." },
   { rule: "color-literal", file: "components/live/Composer.tsx", reason: "A canvas fill under a pasted picture, so a transparent PNG does not turn black as a JPEG." },
   { rule: "arbitrary-value", file: "components/flow/FlowOrb.tsx", reason: "The orb window's look is deferred (build plan)." },
