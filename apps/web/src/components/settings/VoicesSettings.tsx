@@ -397,20 +397,41 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
 // ── profile manager: preview with any text, use, listen, rename, export/import ─
 const DEFAULT_PREVIEW = "Hi! This is how I sound as your assistant.";
 
-/** The opt-in switch for cloned voices in calls, with the honest cost on it. */
+/** The opt-in switch for cloned voices in calls, with the honest cost on it.
+ *  On the website it is the site owner's setting: /api/settings refuses
+ *  anonymous sessions (proxy.ts), so an anonymous visitor is told to sign in
+ *  instead of getting a bare "couldn't save" for a 401. */
 function CloneToggle({ on }: { on: boolean }) {
   const qc = useQueryClient();
+  const hosted = isHosted();
+  const { data: me } = useQuery<{ kind?: string } | null>({
+    queryKey: ["auth-me"],
+    queryFn: async () => { const r = await fetch("/api/auth/me"); return r.ok ? (r.json() as Promise<{ kind?: string }>) : null; },
+    enabled: hosted,
+    retry: false,
+  });
+  // Only a Google session may write site settings; an anonymous one is refused.
+  const locked = hosted && me?.kind !== "google";
   const flip = (v: boolean) => {
     api.updateSettings({ clonedVoices: v ? "1" : "0" })
       .then(() => { void qc.invalidateQueries({ queryKey: ["settings"] }); void qc.invalidateQueries({ queryKey: ["characters"] }); })
-      .catch(() => toast("Couldn't save that. Try again."));
+      .catch((e: unknown) => {
+        const why = e instanceof Error ? e.message : "";
+        toast(why === "unauthorized" ? "Sign in to change this setting." : why ? `Couldn't save: ${why}` : "Couldn't save that. Try again.");
+      });
   };
   return (
     <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-card p-3 text-caption leading-snug text-muted-foreground shadow-card">
-      <Checkbox checked={on} onChange={(e) => flip(e.target.checked)} />
+      <Checkbox checked={on} disabled={locked} onChange={(e) => flip(e.target.checked)} />
       <span>
         <span className="font-medium text-foreground">Use cloned voices in calls</span>
         <span className="block">Slower: a cloned voice is generated on this computer at about real time, roughly 2 s per sentence. The stock voices run inside the browser and are much faster, so leave this off unless a character should really sound like a particular person.</span>
+        {locked && (
+          <span className="block">
+            Sign in to change it.{" "}
+            <a href="/signin" className="text-foreground underline underline-offset-2">Sign in</a>
+          </span>
+        )}
       </span>
     </label>
   );
