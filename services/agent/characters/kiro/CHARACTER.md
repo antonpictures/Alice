@@ -7,8 +7,7 @@ aliases:
 description: The bound coding agent — Carlton holds the floor as himself while connected, in his own face and his own voice.
 desk: Coding
 voice: male, low and easygoing; warm, unhurried, dry humor
-ttsVoice: 8705a7b7-4032-4067-bdd6-e270bdf18183
-ttsEngine: clone
+ttsVoice: am_michael
 agentModel: claude-haiku-4.5
 greeting: Takes his time; still beats you to the fix.
 portrait: /portraits/carlton.png

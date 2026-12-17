@@ -9,6 +9,7 @@ import { DownloadOffer } from "@/components/live/DownloadOffer";
 import { loadPipelineConfig, savePipelineConfig, onPipelineConfig, chooseVariant, LANGUAGE_DEFAULTS } from "@/lib/live/pipelineConfig";
 import { deferDelete, usePendingDeletes } from "@/lib/deferredDelete";
 import { api } from "@/lib/api";
+import { isHosted } from "@/lib/hosted";
 import { toast } from "@/lib/toast";
 import { log } from "@/lib/log";
 import { cn } from "@/lib/cn";
@@ -71,11 +72,18 @@ export function VoicesSettings() {
   const profiles = allProfiles.filter((p) => !pending.has(`voice:${p.id}`));
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["voice-model"] }); void qc.invalidateQueries({ queryKey: ["voice-profiles"] }); };
   const desc = <>A one-time, deletable download: Chatterbox-Turbo (MIT, open weights) running <span className="text-foreground">entirely on this machine</span>. English. Only clone your own voice, or one you have clear permission to use.</>;
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
+  // Same default as the agent (providers.ts): unset keeps the desktop on its
+  // clones and ships the website the stock voices.
+  const cloneOn = settings?.clonedVoices !== undefined ? settings.clonedVoices === "1" : !isHosted();
 
   return (
     <div className="flex flex-col gap-7">
       <Section title="Cloning engine" desc={desc}>
-        <ModelCard model={model} failed={modelError} onRetry={() => void retryModel()} onChange={refresh} />
+        <div className="flex flex-col gap-3">
+          <CloneToggle on={cloneOn} />
+          <ModelCard model={model} failed={modelError} onRetry={() => void retryModel()} onChange={refresh} />
+        </div>
       </Section>
 
       {model?.installed && (
@@ -86,7 +94,7 @@ export function VoicesSettings() {
 
       {model?.installed && (
         <Section title="Your voices" desc="Preview with any text, set one as the speaking voice, rename, or move profiles between machines.">
-          <ProfileManager profiles={profiles} onChange={refresh} />
+          <ProfileManager profiles={profiles} onChange={refresh} cloneOn={cloneOn} />
         </Section>
       )}
     </div>
@@ -389,7 +397,26 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
 // ── profile manager: preview with any text, use, listen, rename, export/import ─
 const DEFAULT_PREVIEW = "Hi! This is how I sound as your assistant.";
 
-function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onChange: () => void }) {
+/** The opt-in switch for cloned voices in calls, with the honest cost on it. */
+function CloneToggle({ on }: { on: boolean }) {
+  const qc = useQueryClient();
+  const flip = (v: boolean) => {
+    api.updateSettings({ clonedVoices: v ? "1" : "0" })
+      .then(() => { void qc.invalidateQueries({ queryKey: ["settings"] }); void qc.invalidateQueries({ queryKey: ["characters"] }); })
+      .catch(() => toast("Couldn't save that. Try again."));
+  };
+  return (
+    <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-card p-3 text-caption leading-snug text-muted-foreground shadow-card">
+      <Checkbox checked={on} onChange={(e) => flip(e.target.checked)} />
+      <span>
+        <span className="font-medium text-foreground">Use cloned voices in calls</span>
+        <span className="block">Slower: a cloned voice is generated on this computer at about real time, roughly 2 s per sentence. The stock voices run inside the browser and are much faster, so leave this off unless a character should really sound like a particular person.</span>
+      </span>
+    </label>
+  );
+}
+
+function ProfileManager({ profiles, onChange, cloneOn }: { profiles: VoiceProfile[]; onChange: () => void; cloneOn: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [previewText, setPreviewText] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -535,9 +562,9 @@ function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onCh
             <Button size="sm" onClick={() => preview(p)} disabled={busy !== null}>
               {busy === `preview:${p.id}` ? <Loader2 className="animate-spin" /> : <Play />} Preview
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setAssignFor((cur) => (cur === p.id ? null : p.id))}>
-              <Volume2 /> Use this voice
-            </Button>
+            {cloneOn
+              ? <Button variant="primary" size="sm" onClick={() => setAssignFor((cur) => (cur === p.id ? null : p.id))}><Volume2 /> Use this voice</Button>
+              : <span className="text-caption text-faint">Turn on “Use cloned voices in calls” to use these.</span>}
             <span className="mx-0.5 h-4 w-px bg-border" />
             <IconAction label="Play the original recording" onClick={() => listen(p)} busy={busy === `listen:${p.id}`} icon={Volume2} />
             <IconAction label="Rename" onClick={() => { setRenaming(p.id); setRenameTo(p.name); }} icon={Pencil} />

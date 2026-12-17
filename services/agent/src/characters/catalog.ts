@@ -169,8 +169,10 @@ function providerCard(line: CallLine): CharacterCard {
     voice: "clear, warm and unhurried",
     ttsVoice: "",
     greeting: `${name} is ready on the line.`,
-    // Jeff's face, a smile ladder soft → brightest, with the thinking loop.
+    // Jeff's face, a smile ladder soft → brightest, with the thinking loop,
+    // and a stock voice for when cloned voices are off.
     ...(line.id === "provider-inception" ? {
+      ttsVoice: "am_adam",
       portrait: "/portraits/inception-1.png",
       portraits: ["/portraits/inception-1.png", "/portraits/inception-2.png", "/portraits/inception-3.png", "/portraits/inception-4.png"],
       thinkingPortrait: "/portraits/inception-thinking.gif",

@@ -148,8 +148,8 @@ describe("bundled cast", () => {
   it("OpenCode is an agent card with her own brain: Cleopatra's face, Emma's voice, Iceman", () => {
     const oc = characterCards().find((c) => c.id === "opencode")!;
     expect(oc.name).toBe("OpenCode Cleopatra Free");
-    expect(oc.ttsVoice).toBe("51cce923-f240-4c84-970b-daa3c52f8e4a"); // Tiffany Rothman clone
-    expect(oc.ttsEngine).toBe("clone");
+    expect(oc.ttsVoice).toBe("bf_emma"); // British, poised: the stock voice
+    expect(oc.ttsEngine).toBeUndefined(); // a clone only when cloned voices are on
     expect(oc.portraits).toEqual([
       "/portraits/opencode-1.png",
       "/portraits/opencode-2.png",
@@ -173,8 +173,8 @@ describe("bundled cast", () => {
   it("Carlton is the Kiro agent card: Carlton's face and voice, never a guest", () => {
     const kiro = characterCards().find((c) => c.id === "kiro")!;
     expect(kiro.name).toBe("Carlton Free");
-    expect(kiro.ttsVoice).toBe("8705a7b7-4032-4067-bdd6-e270bdf18183"); // Carlton's own clone
-    expect(kiro.ttsEngine).toBe("clone");
+    expect(kiro.ttsVoice).toBe("am_michael"); // warm male: the stock voice
+    expect(kiro.ttsEngine).toBeUndefined(); // his clone lives in characterVoices
     expect(kiro.portrait).toBe("/portraits/carlton.png");
     expect(kiro.portraits).toEqual([
       "/portraits/carlton-1.jpeg",
@@ -203,8 +203,8 @@ describe("bundled cast", () => {
     const radius = characterCards().find((c) => c.id === "radius")!;
     expect(radius.name).toBe("Radius");
     expect(radius.desk).toBe("Inference");
-    expect(radius.ttsVoice).toBe("0f2b61e1-6cda-495e-94a0-8115d28861f2"); // George clone
-    expect(radius.ttsEngine).toBe("clone");
+    expect(radius.ttsVoice).toBe("am_fenrir"); // clear and measured: the stock voice
+    expect(radius.ttsEngine).toBeUndefined();
     // Eyes-closed frame removed: only the two eyes-open photos remain.
     expect(radius.portraits).toEqual([
       "/portraits/radius-1.png",

@@ -9,8 +9,7 @@ aliases:
 description: The bound coding agent, or by name a character on Iceman Contributor Free. Cleopatra's face, her own voice.
 desk: Coding
 voice: female, poised and warm; British, elegant and clear
-ttsVoice: 51cce923-f240-4c84-970b-daa3c52f8e4a
-ttsEngine: clone
+ttsVoice: bf_emma
 brainProvider: opencode-go
 brainModel: iceman-contributor-free
 credit: Cleopatra portrait — Tiffany Rothman

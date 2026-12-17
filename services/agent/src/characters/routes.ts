@@ -3,7 +3,7 @@ import { listVoiceProfiles } from "@companion/db";
 import { lineHasBrain } from "@companion/shared";
 import { characterById, characterCards, charactersEnabled, writeCharacter } from "./catalog.js";
 import { servedCard } from "./participants.js";
-import { callLines, characterSpeedFor, characterVoiceFor, hostedBrains } from "../providers.js";
+import { callLines, characterSpeedFor, characterVoiceFor, clonedVoicesEnabled, hostedBrains } from "../providers.js";
 import { isHostedProfile } from "../capabilities/groups.js";
 
 // The bundled cast over REST, behind the agent's shared-secret gate like
@@ -19,8 +19,13 @@ const wire = (c: ReturnType<typeof characterCards>[number], withBody = false) =>
   const portrait = over?.portrait || c.portrait;
   const assigned = characterVoiceFor(c.id);
   const speed = characterSpeedFor(c.id);
-  const ttsVoice = assigned || over?.ttsVoice || c.ttsVoice;
-  const ttsEngine = assigned ? "clone" : over?.ttsVoice ? "clone" : c.ttsEngine;
+  // A clone is opt-in (Settings → Audio): with it off the card's stock voice
+  // speaks, and neither the assignment nor the website's override may sneak
+  // a slow clone back in.
+  const cloned = clonedVoicesEnabled();
+  const overVoice = cloned ? over?.ttsVoice : undefined;
+  const ttsVoice = assigned || overVoice || c.ttsVoice;
+  const ttsEngine = assigned ? "clone" : overVoice ? "clone" : cloned ? c.ttsEngine : undefined;
   const ttsMode = over?.ttsMode || c.ttsMode;
   return ({
   id: c.id,

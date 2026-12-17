@@ -11,8 +11,7 @@ aliases:
 description: The bound coding agent — Cursor's own Auto routing holds the floor as himself while connected, with his own face and voice.
 desk: Coding
 voice: male, bright and quick; a runner's calm
-ttsVoice: b3ab511a-3583-4705-b6ce-caa2cda9cdd4
-ttsEngine: clone
+ttsVoice: am_puck
 greeting: Counts down in commits, not seconds.
 portrait: /portraits/elon-1.png
 portraits:

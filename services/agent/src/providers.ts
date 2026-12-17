@@ -12,6 +12,7 @@ import {
 } from "@companion/harness";
 import { lineById, type CallLine } from "@companion/shared";
 import { effectiveCallLines } from "./provider-lines.js";
+import { isHostedProfile } from "./capabilities/groups.js";
 
 // Provider-neutral resolution. Keys live in the DB `providers` table (kind =
 // harness provider id) or fall back to the provider's declared env vars.
@@ -193,9 +194,21 @@ export function hostedBrains(): Record<string, HostedBrain> {
   return out;
 }
 
+/** Whether cloned voices may be used in calls (Settings → Audio's checkbox).
+ *  Unset keeps the owner's desktop on the clones they made, while the website
+ *  ships the stock browser voices: a clone renders on this machine at about
+ *  real time, the stock ones ~6x faster in the visitor's browser on WebGPU.
+ *  The reading of this setting lives here alone, so both profiles agree. */
+export const clonedVoicesEnabled = (): boolean => {
+  const v = getSetting("clonedVoices")?.trim();
+  return v ? v === "1" : !isHostedProfile();
+};
+
 /** The cloned voice profile the owner assigned to this character
- *  (Settings → Audio → Use this voice → character), if any. */
+ *  (Settings → Audio → Use this voice → character), if any and if cloned
+ *  voices are enabled. */
 export function characterVoiceFor(characterId: string): string | undefined {
+  if (!clonedVoicesEnabled()) return undefined;
   let raw: unknown;
   try { raw = JSON.parse(getSetting("characterVoices") || "{}"); } catch { return undefined; }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;

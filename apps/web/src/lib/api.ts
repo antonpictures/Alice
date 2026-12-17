@@ -16,6 +16,8 @@ export interface AppSettings {
   callLine?: string;
   /** Per-character cloned voice overrides (JSON: characterId -> profileId). */
   characterVoices?: string;
+  /** "1" lets calls use cloned voices; "0" keeps every character on its stock voice. Unset: on for the desktop, off on the website. */
+  clonedVoices?: string;
   liveProviderId?: string;
   liveEffort?: string;
   /** Where the local Ollama server listens. Unset is http://localhost:11434. */

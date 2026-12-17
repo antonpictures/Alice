@@ -6,7 +6,23 @@ import { join } from "node:path";
 process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-prov-"));
 
 const { setSetting } = await import("@companion/db");
-const { liveReady, liveReasoning, providerInfo, resolveLive, resolveLiveFor } = await import("./providers");
+const { characterVoiceFor, clonedVoicesEnabled, liveReady, liveReasoning, providerInfo, resolveLive, resolveLiveFor } = await import("./providers");
+
+// Cloned voices are opt-in: off means every card keeps its stock voice, even
+// with a clone assigned to it (Settings → Audio's checkbox).
+describe("cloned voices", () => {
+  it("are on for a desktop with no choice saved, and a saved off wins", async () => {
+    expect(clonedVoicesEnabled()).toBe(true);
+    await setSetting("clonedVoices", "0");
+    expect(clonedVoicesEnabled()).toBe(false);
+    await setSetting("characterVoices", JSON.stringify({ kiro: "8705a7b7-4032-4067-bdd6-e270bdf18183" }));
+    expect(characterVoiceFor("kiro")).toBeUndefined();
+    await setSetting("clonedVoices", "1");
+    expect(characterVoiceFor("kiro")).toBe("8705a7b7-4032-4067-bdd6-e270bdf18183");
+    await setSetting("clonedVoices", "");
+    await setSetting("characterVoices", "");
+  });
+});
 
 // A local provider is keyless — picking it must not fall through to a keyed
 // default the user never chose (issue #13: Ollama → "No API key for Anthropic").
