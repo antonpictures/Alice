@@ -72,17 +72,15 @@ export function FlowSettings() {
       </Section>
       {error && <p className="text-label text-destructive-text">{error}</p>}
 
-      <Section id="set-flow-brain" title="Who answers" desc="Its own model, or Chat's.">
-        <div className="flex flex-col gap-3">
-          <WhoAnswers id="flow" label="Who answers in Computer Use" value={flowBrain(config, answers.settings ?? {})}
-            onPick={(brain) => save({ brain: { ...flowBrain(config, answers.settings ?? {}), ...brain, override: true } })} />
-          {ownBrain && (
-            <ListGroup>
-              <LinkRow label="Use Chat’s default" value="" shared={false} onGo={() => save({ brain: { override: false } })} />
-            </ListGroup>
-          )}
-        </div>
-      </Section>
+      <div id="set-flow-brain" className="flex flex-col gap-3">
+        <WhoAnswers id="flow" label="Who answers in Computer Use" value={flowBrain(config, answers.settings ?? {})}
+          onPick={(brain) => save({ brain: { ...flowBrain(config, answers.settings ?? {}), ...brain, override: true } })} />
+        {ownBrain && (
+          <ListGroup>
+            <LinkRow label="Use Chat’s default" value="" shared={false} onGo={() => save({ brain: { override: false } })} />
+          </ListGroup>
+        )}
+      </div>
 
       <SharedSettings id="set-flow-shared" insertion={config.insertion} speaks />
 
