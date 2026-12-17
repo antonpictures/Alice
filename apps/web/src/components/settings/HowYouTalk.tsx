@@ -29,8 +29,8 @@ export function HowYouTalk() {
   const ptt = talk.mode === "ptt";
   const pttName = keyName(talk.pttKey, desktopPlatform);
   const modes: SegOption<TalkMode>[] = [
-    { id: "handsFree", label: "Hands-free", title: "Just talk. A pause ends what you said." },
-    { id: "ptt", label: "Push to talk", title: isDesktop ? `Hold ${pttName} while you talk. Nothing is heard in between.` : "Hold the Hold to talk button while you talk. Nothing is heard in between." },
+    { id: "handsFree", label: "Hands-free", title: "Just talk." },
+    { id: "ptt", label: "Push to talk", title: isDesktop ? `Hold ${pttName} to talk.` : "Hold the button to talk." },
   ];
   const silence = talk.closeAfterSilenceMs;
   const known = silence === null || SILENCE.includes(silence);
@@ -40,14 +40,14 @@ export function HowYouTalk() {
     <div className="flex flex-col gap-3">
       <ListGroup>
         <ListRow label="How you talk"
-          detail={ptt ? (isDesktop ? `Hold ${pttName} while you talk` : "Hold the Hold to talk button while you talk") : "Just talk. A pause ends what you said."}
-          info="In Flow and calls alike. Push to talk hears nothing until you hold the key, so a noisy room or someone beside you is never taken for you. In a call, the Hold to talk button works without the key listener.">
+          detail={ptt ? (isDesktop ? `Hold ${pttName} to talk` : "Hold the button to talk") : "Just talk."}
+          info="Computer Use and calls alike. Push to talk hears nothing until you hold the key, so a noisy room is never taken for you.">
           <Segmented label="How you talk" anchor="set-general-talk-mode" value={talk.mode ?? "handsFree"} options={modes} onChange={(mode) => save({ talk: { mode } })} />
         </ListRow>
         {isDesktop && (
           <div id="set-general-silence">
-            <ListRow label="Close after silence" detail="Flow. A call stays open."
-              info={ptt ? "In push to talk, a stretch without a hold counts as silence." : "Nothing said and nothing being answered for this long closes Flow."}>
+            <ListRow label="Close after silence" detail="Computer Use only."
+              info={ptt ? "In push to talk, a stretch without a hold counts as silence." : "Closes Computer Use after this long with nothing said."}>
               <Select aria-label="Close after silence" value={silence === null ? "never" : known ? String(silence) : "custom"}
                 onChange={(e) => e.target.value !== "custom" && save({ talk: { closeAfterSilenceMs: e.target.value === "never" ? null : Number(e.target.value) } })}>
                 {!known && silence !== null && <option value="custom">{silenceLabel(silence)}</option>}
@@ -61,9 +61,9 @@ export function HowYouTalk() {
 
       {isDesktop && (
         <ListGroup>
-          <KeyRow role="flowKey" id="set-general-flow-key" label="Open Flow" detail="Double-tap. Again to close." fallback="ctrl" talk={talk} save={save} />
+          <KeyRow role="flowKey" id="set-general-flow-key" label="Open Computer Use" detail="Double-tap." fallback="ctrl" talk={talk} save={save} />
 
-          <KeyRow role="pttKey" id="set-general-ptt-key" label="Push to talk" detail={ptt ? "Hold while you talk" : "Held to talk, in Push to talk"} fallback={defaultPttKey(desktopPlatform)} talk={talk} save={save} />
+          <KeyRow role="pttKey" id="set-general-ptt-key" label="Push to talk" detail={ptt ? "Hold to talk" : "Held to talk, in Push to talk"} fallback={defaultPttKey(desktopPlatform)} talk={talk} save={save} />
         </ListGroup>
       )}
       {isDesktop && ptt && talk.pttKey === "fn" && desktopPlatform === "darwin" && <FnNotice />}

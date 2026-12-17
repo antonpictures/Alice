@@ -57,7 +57,7 @@ export const mayBeAltGr = (binding: string, platform: string) => platform !== "d
 
 export type Talk = FlowConfig["talk"];
 export type TalkKey = "flowKey" | "dictateKey" | "pttKey";
-export const KEY_OWNER: Record<TalkKey, string> = { flowKey: "Flow", dictateKey: "Dictate", pttKey: "Push to talk" };
+export const KEY_OWNER: Record<TalkKey, string> = { flowKey: "Computer Use", dictateKey: "Dictate", pttKey: "Push to talk" };
 
 /** A "Close after silence" wait as its picker names it: "30 sec", "5 min". */
 export const silenceLabel = (ms: number): string => (ms < 120_000 ? `${Math.round(ms / 1000)} sec` : `${Math.round(ms / 60_000)} min`);

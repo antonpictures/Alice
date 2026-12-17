@@ -399,7 +399,7 @@ export function GeneralSettings() {
       )}
 
       {!hosted && (
-        <Section id="set-general-talk" title="How you talk" desc="Flow, Dictate and calls, alike.">
+        <Section id="set-general-talk" title="How you talk" desc="Computer Use and calls.">
           <HowYouTalk />
         </Section>
       )}
