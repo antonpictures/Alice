@@ -265,7 +265,7 @@ function TypingAtCursor() {
         </ListRow>
         <div id="set-general-clipboard">
           <ListRow label="Put my clipboard back" detail={insertion.restoreClipboard ? "After every paste" : "Pasted text stays on it"} asLabel
-            info="A paste goes through the clipboard. On, what you had copied comes back right after. Off, what Flow or Dictate typed stays there to paste again.">
+            info="A paste goes through the clipboard. On, what you had copied comes back right after. Off, what Comp use typed stays there to paste again.">
             <Switch on={insertion.restoreClipboard} onFlip={() => save({ insertion: { restoreClipboard: !insertion.restoreClipboard } })} />
           </ListRow>
         </div>
@@ -391,7 +391,7 @@ export function GeneralSettings() {
       )}
 
       {!hosted && (
-        <Section id="set-general-typing" title="Typing at cursor" desc="How Flow and Dictate put text in other apps.">
+        <Section id="set-general-typing" title="Typing at cursor" desc="How Comp use puts text in other apps.">
           <TypingAtCursor />
         </Section>
       )}
