@@ -109,7 +109,7 @@ export function ModelsSettings() {
 
   return (
     <div className="flex flex-col gap-7">
-      <Section id="set-models-default" title="Who answers by default" desc="Calls, chats and Flow. Open calls keep their pick.">
+      <Section id="set-models-default" title="Default" desc="Calls, chats and Flow.">
         <WhoAnswers id="default" label="Who answers by default" value={answers.brain} onPick={answers.pick} />
       </Section>
 

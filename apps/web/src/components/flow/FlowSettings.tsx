@@ -6,7 +6,7 @@ import type { FlowConfig } from "@companion/flow-store";
 import { Keyboard } from "lucide-react";
 import { flowBrain, flowTurn } from "@companion/flow-store/shared";
 import { desktopPlatform, isDesktop, isMac } from "@/lib/platform";
-import { Keycaps, Switch, Select, Button, ListGroup, ListRow, Segmented, type DotTone } from "@/components/ui";
+import { Keycaps, Switch, Button, ListGroup, ListRow, Segmented, type DotTone } from "@/components/ui";
 import { flowBridge, type FlowPermissionName, type PermissionAskedFrom } from "@/lib/flow/bridge";
 import { useFlowConfig, type FlowConfigPatch } from "@/lib/flow/useFlowConfig";
 import { useFlowCapabilities } from "@/lib/flow/useCapabilities";
@@ -72,19 +72,15 @@ export function FlowSettings() {
       </Section>
       {error && <p className="text-label text-destructive-text">{error}</p>}
 
-      <Section id="set-flow-brain" title="Who answers" desc="Computer Use can run its own model, apart from Chat.">
+      <Section id="set-flow-brain" title="Who answers" desc="Its own model, or Chat's.">
         <div className="flex flex-col gap-3">
-          <ListGroup>
-            <ListRow label="Who answers in Computer Use" detail={ownBrain ? "Its own, only here. Chat is unchanged." : "Following the default. Picking a model below gives it its own."}>
-              <Select aria-label="Who answers in Computer Use" value={ownBrain ? "own" : "default"}
-                onChange={(e) => save({ brain: e.target.value === "own" ? { ...answers.brain, override: true } : { override: false } })}>
-                <option value="default">Same as default</option>
-                <option value="own">Its own</option>
-              </Select>
-            </ListRow>
-          </ListGroup>
           <WhoAnswers id="flow" label="Who answers in Computer Use" value={flowBrain(config, answers.settings ?? {})}
             onPick={(brain) => save({ brain: { ...flowBrain(config, answers.settings ?? {}), ...brain, override: true } })} />
+          {ownBrain && (
+            <ListGroup>
+              <LinkRow label="Use Chat’s default" value="" shared={false} onGo={() => save({ brain: { override: false } })} />
+            </ListGroup>
+          )}
         </div>
       </Section>
 
