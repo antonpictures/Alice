@@ -5,9 +5,9 @@ import { usePointerDrag } from "@/lib/usePointerDrag";
 import type { WaveOrbMood, WaveOrbState } from "@/lib/waveOrb";
 import { Orb } from "./Orb";
 
-// The agent's face as a floating tile: parked top-right under the activity
-// button, draggable anywhere on the stage and corner-resizable, just like the
-// camera and screen tiles. Transparent (the orb brings its own glass and
+// The agent's face as a floating tile: parked top-left, the top layer over
+// the camera and screen tiles, draggable anywhere on the stage and
+// corner-resizable, just like them. Transparent (the orb brings its own glass and
 // glow), so it reads as a face floating over the call, not a boxed panel.
 export function OrbPiP({ phase, mood, getLevels, getBands, portrait, portraits, thinkingPortrait, warming = false, mouthSpans, mouthStart, lipSync, character }: {
   phase: WaveOrbState;
@@ -27,14 +27,14 @@ export function OrbPiP({ phase, mood, getLevels, getBands, portrait, portraits, 
   const [pos, setPos] = useState({ x: -1, y: -1 }); // -1 = not yet placed
   const [size, setSize] = useState(124);
 
-  // Park top-right on first mount, clear of the activity button (top-3 + ~36px
-  // button + gap). Fully draggable afterward — this only sets where it lands.
+  // Park top-left on first mount, the top layer over the camera and screen
+  // tiles. Fully draggable afterward — this only sets where it lands.
   useEffect(() => {
     if (pos.x >= 0 || !boxRef.current?.parentElement) return;
     const p = boxRef.current.parentElement.getBoundingClientRect();
     const sz = Math.min(size, Math.round(p.width * 0.4));
     if (sz !== size) setSize(sz);
-    setPos({ x: Math.max(8, p.width - sz - 16), y: 60 });
+    setPos({ x: 16, y: 16 });
   }, [pos.x, size]);
 
   const clamp = (x: number, y: number, s: number) => {
@@ -76,7 +76,7 @@ export function OrbPiP({ phase, mood, getLevels, getBands, portrait, portraits, 
   return (
     <div ref={boxRef} onPointerDown={onDrag} data-interactive role="presentation" aria-label="Agent face (drag to move)"
       style={{ left: pos.x < 0 ? undefined : pos.x, top: pos.y < 0 ? undefined : pos.y, width: size, height: size, right: pos.x < 0 ? 16 : undefined, opacity: pos.x < 0 ? 0 : 1 }}
-      className="group absolute z-20 cursor-grab touch-none active:cursor-grabbing">
+      className="group absolute z-30 cursor-grab touch-none active:cursor-grabbing">
       <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={size} portrait={portrait} portraits={portraits} thinkingPortrait={thinkingPortrait} warming={warming} mouthSpans={mouthSpans} mouthStart={mouthStart} lipSync={lipSync} character={character} />
       {/* resize handle */}
       <span data-resize onPointerDown={onResize}

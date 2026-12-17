@@ -6,27 +6,28 @@ import { useLiveStore } from "@/lib/live/liveStore";
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
 import { Video, WandSparkles } from "lucide-react";
 
-// A floating camera tile on the stage during a live video call. Draggable from
-// anywhere on it, corner-resizable, and clamped to the stage bounds. Sits above
-// the stage content but never blocks it (you move it where you want).
+// A floating camera tile on the stage during a live video call: small, over
+// the shared screen (the screen is the bottom layer, the camera the middle, the
+// face the top). Draggable from anywhere on it, corner-resizable, clamped to
+// the stage bounds.
 export function CameraPiP({ stream }: { stream: MediaStream | null }) {
   const vidRef = useRef<HTMLVideoElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const blurBg = useLiveStore((s) => s.blurBg);
   const [pos, setPos] = useState({ x: -1, y: -1 }); // -1 = not yet placed
-  const [size, setSize] = useState(420);            // spotlight: large by default
+  const [size, setSize] = useState(280);            // a small tile over the shared screen
 
   useEffect(() => { if (vidRef.current) vidRef.current.srcObject = stream; }, [stream]);
 
-  // Spotlight on first mount (camera just turned on): center it and size it to
-  // the stage. Still fully draggable/resizable afterward — this only sets where
-  // it lands, bringing the feed into focus instead of tucking it in a corner.
+  // First mount (camera just turned on): bottom-left of the stage, small, sitting
+  // over the shared screen (the screen is the bottom layer, the camera the middle,
+  // the face the top). Still fully draggable/resizable afterward.
   useEffect(() => {
     if (pos.x >= 0 || !boxRef.current?.parentElement) return;
     const p = boxRef.current.parentElement.getBoundingClientRect();
-    const sz = Math.min(size, Math.round(p.width * 0.5)); // shrink to fit a narrow stage
+    const sz = Math.min(size, Math.round(p.width * 0.4));
     if (sz !== size) setSize(sz);
-    setPos({ x: Math.max(8, (p.width - sz) / 2), y: Math.max(8, (p.height - sz * 0.75) / 2 - 40) });
+    setPos({ x: 16, y: Math.max(8, p.height - sz * 0.75 - 16) });
   }, [pos.x, size]);
 
   const clamp = (x: number, y: number, w: number, h: number) => {
@@ -69,7 +70,7 @@ export function CameraPiP({ stream }: { stream: MediaStream | null }) {
   return (
     <div ref={boxRef} onPointerDown={onDrag} data-interactive
       style={{ left: pos.x < 0 ? undefined : pos.x, top: pos.y < 0 ? undefined : pos.y, width: size, height: size * 0.75, right: pos.x < 0 ? 16 : undefined, bottom: pos.y < 0 ? 96 : undefined, opacity: pos.x < 0 ? 0 : 1 }}
-      className="group absolute z-30 cursor-grab touch-none overflow-hidden rounded-xl border border-border/60 bg-black shadow-pop transition-opacity duration-base active:cursor-grabbing">
+      className="group absolute z-20 cursor-grab touch-none overflow-hidden rounded-xl border border-border/60 bg-black shadow-pop transition-opacity duration-base active:cursor-grabbing">
       {stream
         ? <video ref={vidRef} autoPlay muted playsInline className="h-full w-full object-cover" />
         : <div className="grid h-full place-items-center text-muted-foreground"><Video className="size-6" /></div>}
