@@ -12,13 +12,17 @@ export function InferenceLineFacts({ providerId, model, baseURL, keyless, ready,
 }) {
   if (!providerId) return null;
   const f = inferenceLineFacts({ providerId, model, baseURL, keyless, ready });
+  // Local repeats itself if both are said ("On this Mac … Stays on this Mac"),
+  // so the privacy part is said only when the data actually leaves.
+  const parts = [f.where, f.limit, ...(f.local ? [] : [f.privacy])];
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted-foreground", className)}>
-      <span>{f.where}</span>
-      <span aria-hidden>·</span>
-      <span>{f.limit}</span>
-      <span aria-hidden>·</span>
-      <span>{f.privacy}</span>
+      {parts.map((p, i) => (
+        <span key={`${i}-${p}`} className="flex items-center gap-2">
+          {i > 0 && <span aria-hidden>·</span>}
+          <span>{p}</span>
+        </span>
+      ))}
     </div>
   );
 }
