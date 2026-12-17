@@ -27,7 +27,7 @@ const COPY = {
     body: "Talk back and forth with your API key's model or a coding agent like Claude Code. Share screen or camera, interrupt any time, resume later.",
   },
   flow: {
-    tagline: "Ask your computer, from any app.",
+    tagline: "Talk to the computer naturaly and performs the task for you",
     body: "Your AI listens, answers out loud, and can act for you: open apps, click, type, run commands. Thinks with your API key or a coding agent.",
   },
 } as const satisfies Record<AppMode, { tagline: string; body: string }>;

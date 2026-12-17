@@ -112,7 +112,7 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
       <section className="flex shrink-0 flex-col items-center gap-5 text-center">
         <OpenLiveOrb size={84} pulse paused={settingsOpen} />
         <div className="space-y-2">
-          <h1 className="text-display font-semibold tracking-tight">Flow</h1>
+          <h1 className="text-display font-semibold tracking-tight">Computer Use</h1>
           <p className="text-callout leading-relaxed text-muted-foreground">{modeCopy("flow").tagline}</p>
         </div>
         <ModeSteps mode="flow" on={caps?.armed !== false} />

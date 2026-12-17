@@ -62,7 +62,7 @@ interface UiState {
 
 export type AppMode = "chat" | "flow";
 export const APP_MODES: readonly AppMode[] = ["chat", "flow"];
-export const MODE_LABEL: Record<AppMode, string> = { chat: "Chat", flow: "Flow" };
+export const MODE_LABEL: Record<AppMode, string> = { chat: "Chat", flow: "Computer Use" };
 /** The conversation open in the lobby or a call, which no history prune or Clear all takes; "" with none. */
 export const chatOnScreen = (s: { liveOpen: boolean; activeChatId: string }): string => (s.liveOpen ? s.activeChatId : "");
 interface SettingsJump { anchor: string; reveal?: string }
