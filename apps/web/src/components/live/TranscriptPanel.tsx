@@ -189,7 +189,7 @@ function YourNameRow({ name }: { name: string }) {
   }
   return (
     <div className="flex shrink-0 items-center gap-1.5 px-5 pb-2 text-caption text-faint">
-      A name to remember your files: <span className="font-medium text-muted-foreground">{shown}</span>
+      Your name in the transcript: <span className="font-medium text-muted-foreground">{shown}</span>
       <Tooltip label="Rename yourself">
         <button type="button" onClick={() => { setDraft(name); setEditing(true); }} aria-label="Rename yourself" className="grid size-6 place-items-center rounded-md transition hover:bg-foreground/10 hover:text-foreground">
           <Pencil className="size-3.5" />

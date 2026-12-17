@@ -191,12 +191,52 @@ export function deleteFileForOwner(owner: string, token: string): string | null 
   return row.path;
 }
 
+// ─── File keys: reopening an anonymous folder from another browser ──────────
+// A key is `<lookup>-<secret>`: the lookup is public and indexed, the secret is
+// never stored, only its hash. One key per owner; saving a new one rotates it.
+
+export interface FileKey { lookup: string; owner: string; keyHash: string; createdAt: string; lastUsedAt: string | null }
+
+/** Save, or rotate, the one key an owner may have. */
+export function saveFileKey(owner: string, lookup: string, keyHash: string): void {
+  const db = getDb();
+  withBusyRetry(() => {
+    db.prepare("DELETE FROM file_keys WHERE owner = ?").run(owner);
+    db.prepare("INSERT INTO file_keys (lookup, owner, key_hash, created_at) VALUES (?, ?, ?, ?)").run(lookup, owner, keyHash, new Date().toISOString());
+  });
+}
+
+/** The row a key names, or null. The caller checks the secret against its hash. */
+export function fileKeyByLookup(lookup: string): FileKey | null {
+  const r = getDb().prepare("SELECT lookup, owner, key_hash AS keyHash, created_at AS createdAt, last_used_at AS lastUsedAt FROM file_keys WHERE lookup = ?").get(lookup) as unknown as FileKey | undefined;
+  return r ?? null;
+}
+
+/** Whether this owner has a key, and when it was made. Never the key itself. */
+export function fileKeyForOwner(owner: string): { createdAt: string; lastUsedAt: string | null } | null {
+  const r = getDb().prepare("SELECT created_at AS createdAt, last_used_at AS lastUsedAt FROM file_keys WHERE owner = ?").get(owner) as unknown as { createdAt: string; lastUsedAt: string | null } | undefined;
+  return r ?? null;
+}
+
+/** Record that a key opened something, so an unused one can be told apart. */
+export function touchFileKey(lookup: string): void {
+  withBusyRetry(() => getDb().prepare("UPDATE file_keys SET last_used_at = ? WHERE lookup = ?").run(new Date().toISOString(), lookup));
+}
+
+/** Forget an owner's key: it can no longer reopen the folder. Returns whether one went. */
+export function deleteFileKeyForOwner(owner: string): boolean {
+  const had = !!fileKeyForOwner(owner);
+  withBusyRetry(() => getDb().prepare("DELETE FROM file_keys WHERE owner = ?").run(owner));
+  return had;
+}
+
 /** Forget an anonymous visitor wholesale: chats (+their settings keys and
  *  search/transcript traces, via deleteChatsBefore), published files on disk,
  *  their memory file, and their quota counter. Google accounts and the machine
  *  owner are never touched by this. Returns what went away. */
 export async function forgetVisitor(owner: string): Promise<{ chats: number; files: string[] }> {
   const paths = deleteOwnerFiles(owner);
+  deleteFileKeyForOwner(owner);
   for (const f of paths) { try { rmSync(f, { force: true }); } catch { /* best effort */ } }
   try { rmSync(memoryPathFor(owner), { force: true }); } catch { /* best effort */ }
   const chats = await deleteChatsBefore(new Date(Date.now() + 1000).toISOString(), "", owner);

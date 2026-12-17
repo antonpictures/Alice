@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Download, Eye, FileText, Folder, FolderOpen, RefreshCw, Trash2, X } from "lucide-react";
+import { ChevronRight, Check, Copy, Download, Eye, FileText, Folder, FolderOpen, KeyRound, RefreshCw, Trash2, X } from "lucide-react";
 import type { FileEntry } from "@companion/shared";
 import { api } from "@/lib/api";
+import { isHosted } from "@/lib/hosted";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { usePointerDrag } from "@/lib/usePointerDrag";
 import { cn } from "@/lib/cn";
-import { Button, Tooltip } from "@/components/ui";
+import { Button, Input, Tooltip } from "@/components/ui";
 
 // Your own folder on this server, as a small Commander-style tile over the
 // call: a folder list you walk with a breadcrumb, and the actions under it. It
@@ -59,6 +60,37 @@ export function FileNavigator() {
   const [pos, setPos] = useState({ x: -1, y: -1 });
   const [w, setW] = useState(560);
   const box = useRef<HTMLDivElement>(null);
+  // A key reopens this folder from another browser; it is a saved secret, not
+  // the display name. Only the website has sessions to reopen.
+  const hosted = isHosted();
+  const { data: keyState } = useQuery({ queryKey: ["files-key"], queryFn: api.fileKey, enabled: hosted, staleTime: 10_000 });
+  const [keyPanel, setKeyPanel] = useState(false);
+  const [newCode, setNewCode] = useState<string | null>(null);
+  const [useCode, setUseCode] = useState("");
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyError, setKeyError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const makeKey = async () => {
+    setKeyBusy(true); setKeyError("");
+    try {
+      const r = await api.saveFileKey();
+      setNewCode(r.code); setKeyPanel(true);
+      await qc.invalidateQueries({ queryKey: ["files-key"] });
+    } catch { setKeyError("Couldn't make a key."); }
+    finally { setKeyBusy(false); }
+  };
+  const forgetKey = async () => {
+    setKeyBusy(true); setKeyError("");
+    try { await api.forgetFileKey(); setNewCode(null); await qc.invalidateQueries({ queryKey: ["files-key"] }); }
+    catch { setKeyError("Couldn't forget it."); }
+    finally { setKeyBusy(false); }
+  };
+  const useKey = async () => {
+    setKeyBusy(true); setKeyError("");
+    try { await api.resumeFileKey(useCode); location.reload(); }
+    catch (e) { setKeyError(e instanceof Error ? e.message : "That key didn't work."); setKeyBusy(false); }
+  };
 
   const items: Item[] = [
     ...foldersUnder(files, dir).map((path) => ({ kind: "folder" as const, path, name: path.split("/").pop()! })),
@@ -260,10 +292,42 @@ export function FileNavigator() {
         </div>
       )}
 
+      {hosted && keyPanel && (
+        <div className="shrink-0 border-t border-border bg-surface px-2 py-2 text-caption">
+          {newCode ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <code className="min-w-0 flex-1 select-all break-all rounded-sm bg-background px-2 py-1 font-mono">{newCode}</code>
+                <Button size="sm" variant="ghost" icon aria-label="Copy the key"
+                  onClick={() => { void navigator.clipboard.writeText(newCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1200); }); }}>
+                  {copied ? <Check /> : <Copy />}
+                </Button>
+              </div>
+              <p className="text-faint">Keep this. It reopens your files anywhere.</p>
+              <Button size="sm" className="self-start" onClick={() => { setNewCode(null); setKeyPanel(false); }}>Done</Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button size="sm" variant="ghost" disabled={keyBusy} onClick={() => void makeKey()}>{keyState?.saved ? "Make a new key" : "Save with a key"}</Button>
+                {keyState?.saved && <Button size="sm" variant="ghost" disabled={keyBusy} onClick={() => void forgetKey()}><Trash2 /> Forget</Button>}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input size="sm" value={useCode} onChange={(e) => setUseCode(e.target.value)} placeholder="Paste a key"
+                  aria-label="A key to reopen your files" className="min-w-0 flex-1" />
+                <Button size="sm" disabled={keyBusy || !useCode.trim()} onClick={() => void useKey()}>Open</Button>
+              </div>
+              {keyError && <p role="alert" className="text-destructive-text">{keyError}</p>}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex shrink-0 items-center gap-1 border-t border-border px-2 py-1.5">
         <Tooltip label="Open"><Button size="sm" variant="ghost" icon aria-label="Open" disabled={!current} onClick={() => enter(current)}><Eye /></Button></Tooltip>
         <Tooltip label="Download"><Button size="sm" variant="ghost" icon aria-label="Download file" disabled={current?.kind !== "file"} onClick={() => { if (current?.kind !== "file") return; const a = document.createElement("a"); a.href = current.file.url; a.download = current.file.name; a.click(); }}><Download /></Button></Tooltip>
         <Tooltip label="Delete"><Button size="sm" variant="ghost" icon aria-label="Delete file" disabled={current?.kind !== "file"} onClick={() => current?.kind === "file" && setAskDelete(current.file.token)}><Trash2 /></Button></Tooltip>
+        {hosted && <Tooltip label="A key to reopen this folder"><Button size="sm" variant="ghost" icon aria-label="Folder key" onClick={() => setKeyPanel((v) => !v)}><KeyRound /></Button></Tooltip>}
         <span className="ml-auto text-caption text-faint">↑↓ · Enter · Del · Esc</span>
       </div>
 

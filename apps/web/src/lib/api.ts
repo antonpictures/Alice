@@ -73,6 +73,13 @@ export const api = {
   files: () => fetch("/api/files").then(j<{ files: FileEntry[] }>).then((r) => r.files),
   /** Take one out of your folder, by the token its entry carries. */
   deleteFile: (token: string) => fetch(`/api/files/${encodeURIComponent(token)}`, { method: "DELETE" }).then(j<{ deleted: boolean }>),
+  /** Whether this visitor saved a key that reopens their folder (never the key). */
+  fileKey: () => fetch("/api/files/key").then(j<{ saved: boolean; createdAt?: string; lastUsedAt?: string | null }>),
+  /** Make a new key, rotating out the old one. The code comes back once. */
+  saveFileKey: () => fetch("/api/files/key", { method: "POST" }).then(j<{ code: string }>),
+  forgetFileKey: () => fetch("/api/files/key", { method: "DELETE" }).then(j<{ deleted: boolean }>),
+  /** Reopen a folder from another browser with its key: sets the session cookie. */
+  resumeFileKey: (code: string) => fetch("/api/auth/resume", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ code }) }).then(j<{ ok: boolean }>),
   updateProviderKey: (id: string, apiKey: string) =>
     fetch(`/api/providers/${id}`, { method: "PATCH", headers: JSON_TYPE, body: JSON.stringify({ apiKey }) }).then(j<Provider>).then(keyChanged("added")),
   // keepalive here and on the two chat deletes: an Undo toast commits them, and

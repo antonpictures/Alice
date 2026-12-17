@@ -140,3 +140,28 @@ describe("owner namespaces", () => {
     expect(q.chatOwner("gone-b")).toBe("anon-b");
   });
 });
+
+describe("file keys", () => {
+  it("keeps one hashed key per owner, rotates it, and forgets it with the visitor", async () => {
+    const q = await freshDb();
+    q.saveFileKey("anon-x", "aaaaaaaa", "hash1");
+    expect(q.fileKeyForOwner("anon-x")).toMatchObject({ lastUsedAt: null });
+    expect(q.fileKeyByLookup("aaaaaaaa")).toMatchObject({ owner: "anon-x", keyHash: "hash1" });
+
+    // A new key is the only key: the old one stops working.
+    q.saveFileKey("anon-x", "bbbbbbbb", "hash2");
+    expect(q.fileKeyByLookup("aaaaaaaa")).toBeNull();
+    expect(q.fileKeyByLookup("bbbbbbbb")).toMatchObject({ owner: "anon-x", keyHash: "hash2" });
+    q.touchFileKey("bbbbbbbb");
+    expect(q.fileKeyByLookup("bbbbbbbb")!.lastUsedAt).toBeTruthy();
+
+    expect(q.deleteFileKeyForOwner("anon-x")).toBe(true);
+    expect(q.deleteFileKeyForOwner("anon-x")).toBe(false);
+    expect(q.fileKeyForOwner("anon-x")).toBeNull();
+
+    // Retention takes the key too: a forgotten visitor cannot be reopened.
+    q.saveFileKey("anon-y", "cccccccc", "hash3");
+    await q.forgetVisitor("anon-y");
+    expect(q.fileKeyByLookup("cccccccc")).toBeNull();
+  });
+});

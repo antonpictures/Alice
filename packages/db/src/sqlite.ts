@@ -59,6 +59,16 @@ export function getDb(): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner, created_at);
+    -- A key a visitor made to reopen their folder from another browser. Only
+    -- its hash is kept, and the lookup half is public so a check is one row read.
+    CREATE TABLE IF NOT EXISTS file_keys (
+      lookup      TEXT PRIMARY KEY,
+      owner       TEXT NOT NULL,
+      key_hash    TEXT NOT NULL,
+      created_at  TEXT NOT NULL,
+      last_used_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_file_keys_owner ON file_keys(owner);
   `);
   // Owner-scoped chats (anonymous visitors, Google-linked accounts): who may
   // list, open, rename or delete a conversation. Pre-owner rows predate the
