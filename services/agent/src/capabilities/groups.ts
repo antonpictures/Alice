@@ -9,7 +9,7 @@ import type { Tool } from "./types.js";
 // ones, so a description that overlaps them says whose it is.
 
 export const GROUPS = {
-  computer: { name: "Computer use", icon: "monitor", description: "Sees and drives the apps on your screen", needs: "Needs the desktop app" },
+  computer: { name: "Desktop control", icon: "monitor", description: "Sees and drives the apps on your screen", needs: "Needs the desktop app" },
   files: { name: "Files", icon: "folder", description: "Imperial Daily's own file reading and editing", needs: "Needs a folder in a call" },
   find: { name: "Find and undo", icon: "search", description: "Imperial Daily's own file search, and undo for its edits" },
   web: { name: "Web research", icon: "globe", description: "Imperial Daily's own web search and reading, with sources" },

@@ -682,7 +682,7 @@ precheck, approve, run, tally).
   serves it per request, publishes `tools/list_changed` to a 2026-07-28 agent
   listening (`subscriptions/listen`), and a 2025 agent, which cannot listen, is
   told the new names at the head of its next turn (`Agent.toolsChanged`).
-- **Groups** (`groups.ts`). Each built-in tool names its `group` (Computer use,
+- **Groups** (`groups.ts`). Each built-in tool names its `group` (Desktop control,
   Files, Find and undo, Web research, Text, Assistant, Reminders, Shell, Skills, Connectors); `GROUPS`
   says how each reads in
   Settings. A group switched off is listed in `disabledToolGroups` in
