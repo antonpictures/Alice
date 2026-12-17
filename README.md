@@ -13,6 +13,12 @@ answers out loud, and writes code with her own hands.
 
 ---
 
+## Demo
+
+https://github.com/user-attachments/assets/18876bd3-3fda-4e3b-b808-549b91c3e086
+
+---
+
 A model on its own is a mind with no life. It has no ears, no mouth, no eyes,
 no hands, and no memory of yesterday. Give it those and it becomes something
 you can **call** — a Super Agent.
