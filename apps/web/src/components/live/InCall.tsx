@@ -92,9 +92,14 @@ export function InCall(props: InCallProps) {
       ?? s.cast.find((c) => c.id === s.activeSpeaker)?.thinkingPortrait
       ?? null;
   });
-  // During warm-up every character gets an animated face, even ones without a
-  // thinking GIF of their own — fall back to the shared transparent one.
-  const speakerThinkingPortrait = baseThinkingPortrait ?? (warming ? "/portraits/inception-thinking.gif" : null);
+  // During warm-up the orb may show a face while the engine loads: always the
+  // character's own - its thinking GIF, else its portrait - never another's.
+  const warmPortrait = useLiveStore((s) => {
+    const id = s.lines?.find((l) => l.id === s.activeLine)?.operator ?? s.activeSpeaker;
+    const c = s.cast.find((x) => x.id === id) ?? s.cast.find((x) => x.id === s.activeSpeaker);
+    return c?.portrait ?? c?.portraits?.[0] ?? null;
+  });
+  const speakerThinkingPortrait = baseThinkingPortrait ?? (warming ? warmPortrait : null);
   const agentCaption = useLiveStore((s) => s.agentCaption);
   const agentCaptionAt = useLiveStore((s) => s.agentCaptionAt);
   const agentCaptionStart = useLiveStore((s) => s.agentCaptionStart);
