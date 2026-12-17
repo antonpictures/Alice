@@ -234,12 +234,12 @@ function WorkingFolderRow() {
   };
   const commit = () => { const v = value.trim(); if (v && v !== effective) save.mutate(v); else setText(null); };
   return (
-    <ListRow label="Working folder" detail={isDefault ? "Default" : "Your folder"} info="Where Alice puts files she makes when you don’t name a place. “On my desktop” still means your Desktop. Picked project folders in a call still win for that call.">
+    <ListRow label="Files folder" detail={isDefault ? "Default" : "Your folder"} info="Where Alice puts files she makes when you don’t name a place. “On my desktop” still means your Desktop. Picked project folders in a call still win for that call.">
       <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
         <Input value={value} onChange={(e) => setText(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
-          spellCheck={false} aria-label="Working folder path" className="min-w-0 flex-1 font-mono" placeholder="~/Documents/Alice" />
-        {bridge && <Button size="sm" onClick={() => void browse()} aria-label="Choose a working folder"><FolderOpen /> Change</Button>}
+          spellCheck={false} aria-label="Files folder path" className="min-w-0 flex-1 font-mono" placeholder="~/Documents/Alice" />
+        {bridge && <Button size="sm" onClick={() => void browse()} aria-label="Choose a files folder"><FolderOpen /> Change</Button>}
         <Button size="sm" onClick={() => save.mutate("")} disabled={isDefault || save.isPending}>Reset</Button>
       </div>
       {text !== null && text.trim() && text.trim() !== effective && (
@@ -410,7 +410,7 @@ export function GeneralSettings() {
       )}
 
       {!hosted && (
-        <Section id="set-general-workspace" title="Working folder" desc="Where Alice puts files she makes when you don’t name a place.">
+        <Section id="set-general-workspace" title="Files folder" desc="Where Alice puts files she makes when you don’t name a place.">
           <ListGroup>
             <WorkingFolderRow />
           </ListGroup>
