@@ -32,7 +32,7 @@ export function ChatSettings() {
         </Section>
       )}
       <Section id="set-chat-brain" title="Default Local" desc="Who answers new chats.">
-        <WhoAnswers id="chat-default" label="Who answers new chats" value={answers.brain} onPick={answers.pick} />
+        <WhoAnswers id="chat-default" label="Who answers new chats" value={answers.brain} onPick={answers.pick} agents={false} />
       </Section>
       <SharedSettings id="set-chat-shared" speaks />
       <ChatHistory />

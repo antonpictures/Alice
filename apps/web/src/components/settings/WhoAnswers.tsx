@@ -93,9 +93,12 @@ export function useAnswerLine(brain: FlowBrain | null) {
 }
 
 /** `id` names this instance (its Advanced fold is remembered per id); `onPick`
- *  gets only what changed, a new agent with its model and effort reset. */
-export function WhoAnswers({ id, label, value, onPick }: {
-  id: string; label: string; value: FlowBrain | null; onPick: (pick: Partial<FlowBrain>) => void;
+ *  gets only what changed, a new agent with its model and effort reset.
+ *  `agents: false` leaves the agent choice out where only the model is being set
+ *  (Chat's default), unless an agent is the one answering: then it stays, so the
+ *  screen never hides who does. */
+export function WhoAnswers({ id, label, value, onPick, agents: showAgents = true }: {
+  id: string; label: string; value: FlowBrain | null; onPick: (pick: Partial<FlowBrain>) => void; agents?: boolean;
 }) {
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents });
   const choice = useApiModeChoice();
@@ -131,6 +134,7 @@ export function WhoAnswers({ id, label, value, onPick }: {
         )}
       </Choice>
 
+      {(showAgents || acp) && (
       <Choice name={name} checked={acp} disabled={!installed.length} onChoose={chooseAgent} title={CODING_AGENT}
         status={acp && value.agentId ? <StatusDot tone={agentState(current).ready ? "success" : "arc"}>{agentState(current).ready ? "Ready" : agentState(current).text}</StatusDot> : null}>
         {agents.isError ? (
@@ -171,6 +175,7 @@ export function WhoAnswers({ id, label, value, onPick }: {
           </span>
         )}
       </Choice>
+      )}
     </div>
   );
 }
