@@ -121,7 +121,7 @@ export function ModelsSettings() {
             </EmptyState>
           )}
           <ListGroup>
-            <ListRow label="Name" detail="Shown to users when they pick this provider">
+            <ListRow label="Name" detail="What visitors see">
               <div className="min-w-0 flex-1 basis-56">
                 <Input
                   value={shownName}
@@ -134,7 +134,7 @@ export function ModelsSettings() {
               </div>
             </ListRow>
             <div id="set-models-provider">
-              <ListRow label="Provider" detail="One provider at a time">
+              <ListRow label="Provider">
                 <div className="min-w-0 flex-1 basis-56">
                   <SearchSelect value={providerId} onChange={(id) => saveSetting.mutate({ liveProviderId: id, liveModel: "" })}
                     options={providerOptions} placeholder="Select a provider…" searchPlaceholder="Search providers…" emptyText="No providers match" />
