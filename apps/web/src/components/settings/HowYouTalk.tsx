@@ -147,7 +147,7 @@ function KeyRow({ role, id, label, detail, fallback, talk, save }: {
             <Button size="sm" aria-label={`Change ${label} key`} onClick={() => { setIssue(""); setSaid(`Press the key for ${label}. Escape cancels.`); setPicking(true); }}>Change</Button>
           )}
           {!picking && key !== fallback && (
-            <Button size="sm" variant="ghost" aria-label={`Reset ${label} key to ${name(fallback)}`} onClick={() => apply(fallback)}>Reset</Button>
+            <Button size="sm" variant="ghost" aria-label={`Use the default ${label} key, ${name(fallback)}`} onClick={() => apply(fallback)}>Default</Button>
           )}
         </span>
         {!picking && role !== "pttKey" && group && (
