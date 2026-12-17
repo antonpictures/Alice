@@ -205,11 +205,13 @@ describe("bundled cast", () => {
     expect(radius.desk).toBe("Inference");
     expect(radius.ttsVoice).toBe("am_fenrir"); // clear and measured: the stock voice
     expect(radius.ttsEngine).toBeUndefined();
-    // Eyes-closed frame removed: only the two eyes-open photos remain.
     expect(radius.portraits).toEqual([
       "/portraits/radius-1.png",
       "/portraits/radius-2.png",
+      "/portraits/radius-3.png",
+      "/portraits/radius-4.png",
     ]);
+    expect(radius.thinkingPortrait).toBe("/portraits/radius-thinking.gif");
     expect(hasOwnBrain(radius)).toBe(true);
     expect(isAgentCard("radius")).toBe(false);
     expect(isInviteableCard(radius)).toBe(true);
