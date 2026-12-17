@@ -36,7 +36,7 @@ const SECTIONS = [
   { id: "capabilities", label: "Capabilities", sub: "Tools, skills, connectors", desc: "What whoever answers can use, your API key's model and coding agents alike.", icon: Blocks, Comp: CapabilitiesSettings, group: "Intelligence", shared: true, wide: true },
   { id: "memory", label: "Memory & People", sub: "Facts and people", desc: "Facts and people carried into every conversation, whoever answers.", icon: Brain, Comp: MemorySettings, Action: MemoryClearAll, group: "Intelligence", shared: true, wide: true },
   { id: "voice", label: "Audio", sub: "Language, voice, speech engine", desc: "How Imperial Daily hears and speaks, in every mode. Your whole voice pipeline runs on-device.", icon: AudioWaveform, Comp: VoiceSettings, group: "Audio", shared: true },
-  { id: "privacy", label: "Privacy", sub: "Anonymous usage", desc: "What Imperial Daily shares about its own use.", icon: ShieldCheck, Comp: PrivacySettings, group: "App", desktop: true },
+  { id: "privacy", label: "Privacy", sub: "Anonymous usage", desc: "NONE", icon: ShieldCheck, Comp: PrivacySettings, group: "App", desktop: true },
   { id: "about", label: "About", sub: "Version, links", desc: "Version, your data and links.", icon: Info, Comp: AboutSettings, group: "App" },
 ] as const satisfies readonly Sec[];
 type TabId = (typeof SECTIONS)[number]["id"];
