@@ -98,23 +98,24 @@ Welcome already did:
 | Way in | What it does |
 |---|---|
 | Double tap `Control` (`Ctrl` on Windows and Linux), either side | Opens Flow. The same gesture closes it. The key is yours to change. |
-| *(no tray entry)* | Flow is opened from Settings or by the gesture. The tray no longer carries Flow controls. |
+| *(tray)* | The menu bar icon carries **Start Flow** (the gesture itself, fired from there) and **Stop Flow** while the orb is up. It opens Flow exactly as a double tap would. |
 | **Flow is on** on Flow's home | On/off switch for the key listener. Off closes Flow and ignores the gesture until you turn it back on, here or from the tray, and stays off when Imperial Daily restarts. Settings > Flow says which it is and links here. |
 | Command palette > **Start Flow** | The same as the tray's, from the Imperial Daily window. |
 | Flow tab in the Imperial Daily window | [Flow's home](#flows-home): the switch, readiness, who answers, and your history. |
 
-The tray (menu bar) menu is now just three items:
+The tray (menu bar) menu:
 
 ```
  Open Imperial Daily
+ ─────────────────────────────
+ Start Flow                     Stop Flow while the orb is up
  ─────────────────────────────
  Settings…                    ⌘,
  ─────────────────────────────
  Quit Imperial Daily
 ```
 
-Flow is activated from Settings, not the tray. Status, switch, and "How you talk"
-all live there. The gesture (double-tap) still opens Flow when the listener is on.
+Flow's own switch still lives on Flow's home; the tray's Start is the same gesture the key fires, and Stop dismisses an orb already open.
 
 
 The status line reads **Flow is ready** (with the gesture, `Double-tap Ctrl`

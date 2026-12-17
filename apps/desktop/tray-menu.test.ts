@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 const { trayTemplate, statusLine, dictateLine, hotkeyLabel, orbOwner, STATUS, DICTATE } = createRequire(import.meta.url)("./tray-menu.cjs");
 
-const act = { open: vi.fn(), newCall: vi.fn(), startFlow: vi.fn(), flowOn: vi.fn(), flowOff: vi.fn(), dictateOn: vi.fn(), dictateOff: vi.fn(), talkHandsFree: vi.fn(), talkPtt: vi.fn(), allowAccess: vi.fn(), settings: vi.fn(), quit: vi.fn() };
+const act = { open: vi.fn(), newCall: vi.fn(), startFlow: vi.fn(), stopFlow: vi.fn(), flowOn: vi.fn(), flowOff: vi.fn(), dictateOn: vi.fn(), dictateOff: vi.fn(), talkHandsFree: vi.fn(), talkPtt: vi.fn(), allowAccess: vi.fn(), settings: vi.fn(), quit: vi.fn() };
 const ready = { readiness: "ready", open: false, binding: "ctrl", platform: "darwin", hook: "ready", armed: true, dictate: { on: false, binding: "option_right" } };
 const labels = (state: object) => trayTemplate(state, act).map((i: { label?: string; type?: string }) => i.label ?? i.type);
 
@@ -72,8 +72,9 @@ describe("hotkeyLabel", () => {
 });
 
 describe("trayTemplate", () => {
-  it("is the minimal menu: open, settings, quit — Flow lives in Settings", () => {
-    expect(labels(ready)).toEqual(["Open Alice", "separator", "Settings…", "separator", "Quit Alice"]);
+  it("carries Flow's orb, Settings and Quit, in that order", () => {
+    expect(labels(ready)).toEqual(["Open Alice", "separator", "Start Flow", "separator", "Settings…", "separator", "Quit Alice"]);
+    expect(labels({ ...ready, open: true })).toContain("Stop Flow");
   });
 
   it("names the open/quit items after the assistant, defaulting to Alice", () => {
@@ -90,8 +91,8 @@ describe("trayTemplate", () => {
   });
 
   it("runs the action each item names", () => {
-    const items = trayTemplate(ready, act);
-    for (const [label, fn] of [["Open Alice", act.open], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
+    const items = [...trayTemplate(ready, act), ...trayTemplate({ ...ready, open: true }, act)];
+    for (const [label, fn] of [["Open Alice", act.open], ["Start Flow", act.startFlow], ["Stop Flow", act.stopFlow], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
       expect(items.find((i: { label?: string }) => i.label === label).click).toBe(fn);
     }
   });

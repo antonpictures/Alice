@@ -1403,6 +1403,7 @@ function refreshTray() {
     open: fromTray("open", restoreMainWindow),
     newCall: fromTray("new_call", () => void newCallFromTray().catch((e) => console.error("[main] tray call:", e))),
     startFlow: fromTray("new_flow", startFlowFromTray),
+    stopFlow: fromTray("stop_flow", () => dismissFlow("other")),
     flowOn: fromTray("flow_on", () => setFlowArmed(true)),
     flowOff: fromTray("flow_off", () => setFlowArmed(false)),
     dictateOn: fromTray("dictate_on", () => void setFlowSettingFromTray({ dictate: { enabled: true } })),

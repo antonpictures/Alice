@@ -61,10 +61,14 @@ function dictateLine({ dictate, hook, platform, dictateOpen }) {
   return [DICTATE[state], key].filter(Boolean).join("  ·  ");
 }
 
-/** Flow is activated from Settings, not the tray, so the tray stays a one-purpose surface. */
+/** The tray menu. Flow's own switch lives in Settings, but the orb is one click
+ *  away from here too: Start Flow fires the same gesture the key does, and
+ *  Stop Flow dismisses an orb that is already up. */
 function trayTemplate(state, act, name = "Alice") {
   return [
     { label: `Open ${name}`, click: act.open },
+    { type: "separator" },
+    { label: state.open ? "Stop Flow" : "Start Flow", click: state.open ? act.stopFlow : act.startFlow },
     { type: "separator" },
     { label: "Settings…", accelerator: "CmdOrCtrl+,", click: act.settings },
     { type: "separator" },
