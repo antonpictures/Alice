@@ -285,7 +285,7 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
 
       <footer className="mt-auto flex shrink-0 items-center justify-center pt-10 text-caption text-faint">
         <span>
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">Install your #SIFTA node</a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-title font-bold text-accent underline-offset-4 hover:underline"><span>Install your</span> <span className="text-destructive">#SIFTA</span> <span className="text-sifta-yellow">node</span></a>
           {version ? ` · v${version}` : "."}
         </span>
       </footer>

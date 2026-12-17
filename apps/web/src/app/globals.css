@@ -31,6 +31,7 @@
   --color-danger: var(--destructive);
   --color-success: var(--success);
   --color-link-foreground: var(--link-foreground);
+  --color-sifta-yellow: var(--sifta-yellow);
   /* Text-safe siblings of the status colours. --success is tuned as a FILL
      (dots, chips, bars); at body size on a light surface it lands under 4.5:1,
      so anything that spells a status out in words uses these instead.
@@ -199,6 +200,7 @@
   --destructive: #b91c1c;
   --success: #16a34a;
   --link-foreground: #1d4ed8;
+  --sifta-yellow: #8a5a00;
   --success-text: #15803d;
   --destructive-text: #b91c1c;
   --destructive-fill: #c81e1e;
@@ -305,6 +307,7 @@
   --destructive: #fb5854;
   --success: #40c977;
   --link-foreground: #8fbcff;
+  --sifta-yellow: #ffd60a;
   /* Dark inverts the problem: the fills are already bright enough to read, and
      what needs lifting is the body-length secondary copy. */
   --success-text: #5ddb8d;

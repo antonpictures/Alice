@@ -105,7 +105,7 @@ export default function SignIn() {
           Sign in with Google to keep your calls across devices, or continue without signing in.
         </p>
         <p className="text-caption text-faint">
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">Install your #SIFTA node</a>.
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-title font-bold text-accent underline-offset-4 hover:underline"><span>Install your</span> <span className="text-destructive">#SIFTA</span> <span className="text-sifta-yellow">node</span></a>.
         </p>
       </div>
     </main>
