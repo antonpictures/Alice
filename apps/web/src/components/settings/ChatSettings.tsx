@@ -31,7 +31,7 @@ export function ChatSettings() {
           </ListGroup>
         </Section>
       )}
-      <Section id="set-chat-brain" title="Who answers" desc="New chats start with this. A chat can switch in its setup.">
+      <Section id="set-chat-brain" title="Default Local" desc="Who answers new chats.">
         <WhoAnswers id="chat-default" label="Who answers new chats" value={answers.brain} onPick={answers.pick} />
       </Section>
       <SharedSettings id="set-chat-shared" speaks />
