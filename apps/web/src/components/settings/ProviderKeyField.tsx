@@ -8,8 +8,7 @@ import { KeyRound, Check, Trash2, Server, RotateCcw } from "lucide-react";
 import { BUILTIN_PROVIDERS, DEFAULT_OLLAMA_URL, isLoopbackUrl, normalizeOllamaUrl } from "@companion/harness/registry";
 import { api, type AppSettings } from "@/lib/api";
 import { serverSettingsChanged } from "@/lib/settingChanges";
-import { cn } from "@/lib/cn";
-import { Button, Tooltip, Input, fieldTrigger } from "@/components/ui";
+import { Button, Tooltip, Input } from "@/components/ui";
 import { cancelDelete, deferDelete, usePendingDeletes } from "@/lib/deferredDelete";
 import { StatusDot } from "./common";
 
@@ -127,11 +126,8 @@ function OllamaAddressField({ name }: { name: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-label text-muted-foreground">No key needed. {name} runs on a server you point it at.</p>
+      <p className="text-label text-muted-foreground">{name} runs on a server you point it at.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <div className={cn(fieldTrigger, "flex h-control-md min-w-[9rem] flex-1 items-center gap-2 text-label text-muted-foreground")}>
-          <Server className="size-3.5 shrink-0" /> <Tooltip label={current} truncated className="min-w-0"><span className="truncate">{current}</span></Tooltip>
-        </div>
         <Input size="md" value={url} onChange={(e) => setUrl(e.target.value)} type="url" name="ollama-base-url" inputMode="url"
           placeholder={DEFAULT_OLLAMA_URL} aria-label={`${name} server address`} invalid={invalid}
           onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
