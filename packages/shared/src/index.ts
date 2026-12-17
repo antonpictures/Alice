@@ -17,6 +17,7 @@ export * from "./connectors";
 export * from "./skills";
 export * from "./memory";
 export * from "./capabilities";
+export * from "./files";
 export * from "./reminders";
 export * from "./edits";
 export * from "./tool-summary";

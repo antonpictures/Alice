@@ -18,6 +18,24 @@ import type { Tool, ToolResult } from "./types.js";
 // helper, a checklist, a memory every brain shares, and a look at what a call is
 // sharing.
 
+/** A folder inside an owner's outbox, as a safe relative path: plain segments,
+ *  no way out, bounded. Anything odd is dropped rather than refused: a folder
+ *  name is a place to keep something, not a command. */
+export function folderUnder(rel: string | undefined): string {
+  return String(rel ?? "").split(/[\\/]+/).map((s) => s.trim())
+    .filter((s) => s && s !== "." && s !== "..")
+    .map((s) => s.replace(/[^\w .-]+/g, "-").slice(0, 48))
+    .slice(0, 4)
+    .join("/");
+}
+
+/** Where a file the assistant made for `owner` goes: their outbox, or a folder in it. */
+const outboxFor = (owner: string, folder: string | undefined): string => {
+  const sub = folderUnder(folder);
+  const dir = filesDirFor(owner);
+  return sub ? join(dir, ...sub.split("/")) : dir;
+};
+
 const text = (t: string): ToolResult<null> => ({ content: [{ type: "text", text: t }], details: null });
 
 // The brain the user talks to hands a task to a worker that owns the web tools.
@@ -125,13 +143,14 @@ const forget: Tool<{ query: string }, null> = {
  *  generated text file) published as an unguessable link, owned by whoever is
  *  on the call. The transcript shows it as a download card; the link itself
  *  is never spoken aloud (a URL read by TTS is gibberish). */
-const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: string; name: string; bytes: number; mime: string } } | null> = {
+const publishFileTool: Tool<{ path: string; label?: string; folder?: string }, { file: { url: string; name: string; bytes: number; mime: string } } | null> = {
   name: "publish_file",
   group: "assistant",
   description: "Publish a file you made for the visitor (a compiled brief, notes, a list) as a download link they can open. Use it when they ask for a file, a link, or 'send me' something.",
   parameters: params({
     path: z.string().describe("Absolute path of the finished file to publish"),
     label: z.string().optional().describe("Display name for the download card (defaults to the file name)"),
+    folder: z.string().optional().describe("A folder in their files to keep it in, like 'january'. Optional."),
   }),
   promptGuidelines: [
     "`publish_file`: publish a file the visitor asked for, then tell them it's ready and its download link/card is shown right under your reply in the chat — NEVER read a URL aloud, letter by letter it is nonsense out loud. Call it once for that file; after it succeeds, never publish or remake the same file again in this turn.",
@@ -151,7 +170,7 @@ const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: str
     const mimeByExt: Record<string, string> = { ".txt": "text/plain", ".md": "text/markdown", ".json": "application/json", ".pdf": "application/pdf", ".html": "text/html", ".csv": "text/csv", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
     const mime = mimeByExt[extname(src).toLowerCase()] ?? "application/octet-stream";
     const name = String(args.label ?? "").trim() || basename(src);
-    const dir = filesDirFor(owner);
+    const dir = outboxFor(owner, args.folder);
     try {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       copyFileSync(src, join(dir, `${token}-${basename(src)}`));
@@ -169,7 +188,7 @@ const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: str
 // A visitor on the website has no file tools and no shell (the hosted wall), so
 // "make the news a PDF" had no way to become a file; this is that way, and it
 // writes into their own outbox like publish_file does.
-const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | "html" }, { file: { url: string; name: string; bytes: number; mime: string } } | null> = {
+const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | "html"; folder?: string }, { file: { url: string; name: string; bytes: number; mime: string } } | null> = {
   name: "make_document",
   group: "assistant",
   description: "Write a document for the visitor to download — a PDF by default: today's brief, a summary, notes, a list, a report. Give it a title and the full text; the visitor gets a download card on screen.",
@@ -177,6 +196,7 @@ const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | 
     title: z.string().describe("The document's title, as it should read at the top"),
     text: z.string().describe("The whole document, in plain sentences and paragraphs (not markdown tables)"),
     format: z.enum(["pdf", "md", "html"]).optional().describe("pdf (default), md, or html"),
+    folder: z.string().optional().describe("A folder in their files to keep it in, like 'january'. Optional."),
   }),
   promptGuidelines: [
     "`make_document` is how a document becomes real: when they ask for a PDF, a file, a report, or 'send me' something, write it with this tool rather than describing it in the reply.",
@@ -196,7 +216,7 @@ const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | 
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "document";
     const name = `${slug}.${format}`;
     const mime = format === "pdf" ? "application/pdf" : format === "html" ? "text/html" : "text/markdown";
-    const dir = filesDirFor(owner);
+    const dir = outboxFor(owner, args.folder);
     const path = join(dir, `${token}-${name}`);
     try {
       mkdirSync(dir, { recursive: true, mode: 0o700 });

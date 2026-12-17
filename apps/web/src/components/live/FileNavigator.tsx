@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, FileText, FolderOpen, RefreshCw, Trash2, X } from "lucide-react";
+import { ChevronRight, Download, Eye, FileText, Folder, FolderOpen, RefreshCw, Trash2, X } from "lucide-react";
 import type { FileEntry } from "@companion/shared";
 import { api } from "@/lib/api";
 import { useLiveStore } from "@/lib/live/liveStore";
@@ -11,11 +11,13 @@ import { cn } from "@/lib/cn";
 import { Button, Tooltip } from "@/components/ui";
 
 // Your own folder on this server, as a small Commander-style tile over the
-// call: list on the left of each row, the actions under it. It shows the files
-// the assistant made for you (publish_file / make_document and the like) and
-// lets you open, download or delete one. It never touches the conversation:
-// no tool, no prompt, no turn, so opening it cannot slow the talk down.
+// call: a folder list you walk with a breadcrumb, and the actions under it. It
+// shows the files the assistant made for you (publish_file / make_document and
+// the like) and lets you open, download or delete one. It never touches the
+// conversation: no tool, no prompt, no turn, so opening it cannot slow the talk.
 //
+// The structure IS the filesystem: folders are where the files actually sit on
+// disk, read from their stored paths, not a tree kept in a second place.
 // Metadata only, from /api/files; contents are fetched one file at a time from
 // the owner-checked token route, and only when you open one.
 
@@ -30,10 +32,26 @@ const fmtWhen = (iso: string): string => {
 /** Types that are worth reading in place; markup is shown as source, never run. */
 const TEXTY = /^(text\/|application\/(json|xml)|image\/svg\+xml)/;
 
+type Item = { kind: "folder"; path: string; name: string } | { kind: "file"; file: FileEntry };
+const keyOf = (it: Item): string => (it.kind === "folder" ? `d:${it.path}` : `f:${it.file.token}`);
+
+/** The folders one level under `dir`, from the folders files sit in. */
+export function foldersUnder(files: FileEntry[], dir: string): string[] {
+  const head = dir ? `${dir}/` : "";
+  const out = new Set<string>();
+  for (const f of files) {
+    if (!f.folder.startsWith(head) || f.folder === dir) continue;
+    const rest = f.folder.slice(head.length).split("/")[0];
+    if (rest) out.add(dir ? `${dir}/${rest}` : rest);
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
 export function FileNavigator() {
   const set = useLiveStore((s) => s.set);
   const qc = useQueryClient();
   const { data: files = [], isLoading, error, refetch, isFetching } = useQuery({ queryKey: ["files"], queryFn: api.files, staleTime: 5_000 });
+  const [dir, setDir] = useState("");
   const [pick, setPick] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ name: string; text?: string; image?: string } | null>(null);
   const [askDelete, setAskDelete] = useState<string | null>(null);
@@ -42,14 +60,24 @@ export function FileNavigator() {
   const [w, setW] = useState(560);
   const box = useRef<HTMLDivElement>(null);
 
-  const current = (pick && files.find((f) => f.token === pick)) || null;
+  const items: Item[] = [
+    ...foldersUnder(files, dir).map((path) => ({ kind: "folder" as const, path, name: path.split("/").pop()! })),
+    ...files.filter((f) => f.folder === dir).map((file) => ({ kind: "file" as const, file })),
+  ];
+  const current = items.find((it) => keyOf(it) === pick) ?? null;
   const doomed = (askDelete && files.find((f) => f.token === askDelete)) || null;
+  const crumbs = dir ? dir.split("/") : [];
+
+  // A folder emptied by a delete (or by the agent) leaves nothing to stand in.
+  useEffect(() => {
+    if (dir && !files.some((f) => f.folder === dir || f.folder.startsWith(`${dir}/`))) { setDir(""); setPick(null); }
+  }, [files, dir]);
 
   const move = (d: number) => {
-    if (!files.length) return;
-    const i = current ? files.indexOf(current) : -1;
-    const n = Math.min(files.length - 1, Math.max(0, i + d));
-    setPick(files[n]!.token);
+    if (!items.length) return;
+    const i = current ? items.indexOf(current) : -1;
+    const n = Math.min(items.length - 1, Math.max(0, i + d));
+    setPick(keyOf(items[n]!));
   };
 
   const open = async (f: FileEntry) => {
@@ -68,11 +96,17 @@ export function FileNavigator() {
     }
   };
 
+  const enter = (it: Item | null) => {
+    if (!it) return;
+    if (it.kind === "folder") { setDir(it.path); setPick(null); setPreview(null); }
+    else void open(it.file);
+  };
+
   const remove = async (f: FileEntry) => {
     setBusy(true);
     try {
       await api.deleteFile(f.token);
-      if (pick === f.token) setPick(null);
+      if (pick === keyOf({ kind: "file", file: f })) setPick(null);
       if (preview?.name === f.name) setPreview(null);
       setAskDelete(null);
       await qc.invalidateQueries({ queryKey: ["files"] });
@@ -82,13 +116,14 @@ export function FileNavigator() {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
-    else if (e.key === "Enter" && current) { e.preventDefault(); void open(current); }
-    else if ((e.key === "Delete" || e.key === "Backspace") && current) { e.preventDefault(); setAskDelete(current.token); }
+    else if (e.key === "Enter") { e.preventDefault(); enter(current); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && current?.kind === "file") { e.preventDefault(); setAskDelete(current.file.token); }
     else if (e.key === "r" || e.key === "R") { e.preventDefault(); void refetch(); }
     else if (e.key === "Escape") {
       e.preventDefault();
       if (askDelete) setAskDelete(null);
       else if (preview) setPreview(null);
+      else if (dir) { setDir(dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : ""); setPick(null); }
       else set({ filesOpen: false });
     }
   };
@@ -134,18 +169,6 @@ export function FileNavigator() {
     drag((ev) => setW(Math.max(320, Math.min(760, ow + (ev.clientX - sx)))));
   };
 
-  const row = (f: FileEntry) => (
-    <li key={f.token} role="option" aria-selected={f.token === current?.token}>
-      <button type="button" onClick={() => setPick(f.token)} onDoubleClick={() => void open(f)}
-        className={cn("flex w-full items-center gap-2 px-3 py-1.5 text-left text-label transition", f.token === current?.token ? "bg-accent-soft text-foreground" : "text-muted-strong hover:bg-surface hover:text-foreground")}>
-        <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate">{f.name}</span>
-        <span className="shrink-0 text-caption tabular-nums text-faint">{fmtBytes(f.bytes)}</span>
-        <span className="hidden shrink-0 text-caption text-faint sm:inline">{fmtWhen(f.createdAt)}</span>
-      </button>
-    </li>
-  );
-
   return (
     <div ref={box} role="dialog" aria-label="Files in your folder" tabIndex={0} data-interactive onKeyDown={onKey}
       style={{ left: pos.x < 0 ? undefined : pos.x, top: pos.y < 0 ? 72 : pos.y, width: w, height: "min(400px, calc(100% - 32px))", right: pos.x < 0 ? 16 : undefined, opacity: pos.x < 0 ? 0 : 1 }}
@@ -167,6 +190,23 @@ export function FileNavigator() {
         </span>
       </div>
 
+      {!!crumbs.length && (
+        <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border px-2 py-1 text-caption">
+          <button type="button" onClick={() => { setDir(""); setPick(null); }} className="shrink-0 rounded-sm px-1 py-0.5 text-muted-strong hover:bg-surface hover:text-foreground">Files</button>
+          {crumbs.map((c, i) => {
+            const path = crumbs.slice(0, i + 1).join("/");
+            const last = i === crumbs.length - 1;
+            return (
+              <span key={path} className="flex shrink-0 items-center gap-0.5">
+                <ChevronRight aria-hidden className="size-3 text-faint" />
+                <button type="button" onClick={() => { setDir(path); setPick(null); }} aria-current={last ? "location" : undefined}
+                  className={cn("rounded-sm px-1 py-0.5 hover:bg-surface", last ? "text-foreground" : "text-muted-strong hover:text-foreground")}>{c}</button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       {doomed && (
         <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 py-2 text-label">
           <span className="min-w-0 flex-1 truncate">Delete {doomed.name}?</span>
@@ -180,10 +220,31 @@ export function FileNavigator() {
           <p className="px-3 py-4 text-label text-muted-foreground">Looking…</p>
         ) : error ? (
           <p role="alert" className="px-3 py-4 text-label text-destructive-text">Couldn't read your files.</p>
-        ) : !files.length ? (
+        ) : !items.length ? (
           <p className="px-3 py-4 text-label text-muted-foreground">Nothing here yet.</p>
         ) : (
-          <ul role="listbox" aria-label="Files">{files.map(row)}</ul>
+          <ul role="listbox" aria-label="Files">
+            {items.map((it) => it.kind === "folder" ? (
+              <li key={keyOf(it)} role="option" aria-selected={keyOf(it) === pick}>
+                <button type="button" onClick={() => setPick(keyOf(it))} onDoubleClick={() => enter(it)}
+                  className={cn("flex w-full items-center gap-2 px-3 py-1.5 text-left text-label transition", keyOf(it) === pick ? "bg-accent-soft text-foreground" : "text-muted-strong hover:bg-surface hover:text-foreground")}>
+                  <Folder aria-hidden className="size-3.5 shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                  <ChevronRight aria-hidden className="size-3.5 shrink-0 text-faint" />
+                </button>
+              </li>
+            ) : (
+              <li key={keyOf(it)} role="option" aria-selected={keyOf(it) === pick}>
+                <button type="button" onClick={() => setPick(keyOf(it))} onDoubleClick={() => enter(it)}
+                  className={cn("flex w-full items-center gap-2 px-3 py-1.5 text-left text-label transition", keyOf(it) === pick ? "bg-accent-soft text-foreground" : "text-muted-strong hover:bg-surface hover:text-foreground")}>
+                  <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{it.file.name}</span>
+                  <span className="shrink-0 text-caption tabular-nums text-faint">{fmtBytes(it.file.bytes)}</span>
+                  <span className="hidden shrink-0 text-caption text-faint sm:inline">{fmtWhen(it.file.createdAt)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
@@ -200,9 +261,9 @@ export function FileNavigator() {
       )}
 
       <div className="flex shrink-0 items-center gap-1 border-t border-border px-2 py-1.5">
-        <Tooltip label="Open"><Button size="sm" variant="ghost" icon aria-label="Open file" disabled={!current} onClick={() => current && void open(current)}><Eye /></Button></Tooltip>
-        <Tooltip label="Download"><Button size="sm" variant="ghost" icon aria-label="Download file" disabled={!current} onClick={() => { if (!current) return; const a = document.createElement("a"); a.href = current.url; a.download = current.name; a.click(); }}><Download /></Button></Tooltip>
-        <Tooltip label="Delete"><Button size="sm" variant="ghost" icon aria-label="Delete file" disabled={!current} onClick={() => current && setAskDelete(current.token)}><Trash2 /></Button></Tooltip>
+        <Tooltip label="Open"><Button size="sm" variant="ghost" icon aria-label="Open" disabled={!current} onClick={() => enter(current)}><Eye /></Button></Tooltip>
+        <Tooltip label="Download"><Button size="sm" variant="ghost" icon aria-label="Download file" disabled={current?.kind !== "file"} onClick={() => { if (current?.kind !== "file") return; const a = document.createElement("a"); a.href = current.file.url; a.download = current.file.name; a.click(); }}><Download /></Button></Tooltip>
+        <Tooltip label="Delete"><Button size="sm" variant="ghost" icon aria-label="Delete file" disabled={current?.kind !== "file"} onClick={() => current?.kind === "file" && setAskDelete(current.file.token)}><Trash2 /></Button></Tooltip>
         <span className="ml-auto text-caption text-faint">↑↓ · Enter · Del · Esc</span>
       </div>
 

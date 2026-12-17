@@ -13,7 +13,7 @@ vi.mock("../memory/notes.js", async (importOriginal) => ({
 }));
 
 const { ToolSet } = await import("./dispatch.ts");
-const { ASSISTANT_TOOLS } = await import("./assistant.ts");
+const { ASSISTANT_TOOLS, folderUnder } = await import("./assistant.ts");
 const { filesDirFor, fileByToken, deleteOwnerFiles } = await import("@companion/db");
 
 const tool = new ToolSet(ASSISTANT_TOOLS).list.find((t) => t.name === "publish_file")!;
@@ -43,4 +43,15 @@ test("refuses missing files and absurd sizes without publishing", async () => {
   const r = await tool.execute!({ path: join(dir, "nope.txt") }, ctx("anon-x"));
   expect(r.content.map((c: any) => c.text ?? "").join(" ")).toMatch(/can't (read|find)/);
   expect(fileByToken("00".repeat(16))).toBeNull();
+});
+
+test("a folder is a plain relative path in the outbox, never a way out", () => {
+  expect(folderUnder("january")).toBe("january");
+  expect(folderUnder("january/reports")).toBe("january/reports");
+  expect(folderUnder("a//b\\c")).toBe("a/b/c");
+  expect(folderUnder("../../etc")).toBe("etc");
+  expect(folderUnder("/abs/path")).toBe("abs/path");
+  expect(folderUnder("a/b/c/d/e/f")).toBe("a/b/c/d");
+  expect(folderUnder("x".repeat(100))).toHaveLength(48);
+  expect(folderUnder(undefined)).toBe("");
 });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createReadStream, rmSync, statSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { createReadStream, rmSync, rmdirSync, statSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 import { deleteFileForOwner, fileByToken, filesDirFor } from "@companion/db";
 import { sessionOwner } from "@/lib/sessionOwner";
 
@@ -71,6 +71,11 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ token
     rmSync(target, { force: true });
   } catch {
     return NextResponse.json({ error: "could not delete it" }, { status: 500 });
+  }
+  // The folders are only there to hold files: an empty one goes with the last
+  // file in it, up to the owner's root. rmdir refuses a non-empty folder.
+  for (let d = dirname(target); d !== root && d.startsWith(root + sep); d = dirname(d)) {
+    try { rmdirSync(d); } catch { break; }
   }
   deleteFileForOwner(owner, token);
   return NextResponse.json({ deleted: true }, { headers: { "cache-control": "private, no-store" } });

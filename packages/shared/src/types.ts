@@ -25,6 +25,8 @@ export interface FileEntry {
   bytes: number;
   createdAt: string;
   url: string;
+  /** Where it sits inside your folder: "" for the top, "january/reports" below. */
+  folder: string;
 }
 
 export interface ChatSummary {
