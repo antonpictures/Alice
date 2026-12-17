@@ -1,8 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { Mic, MessageSquare, Computer } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { MessageSquare, Computer } from "lucide-react";
 import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { defaultPttKey } from "@companion/flow-store/shared";
@@ -79,36 +78,6 @@ export function ModeStart({ mode, on = false }: { mode: AppMode; on?: boolean })
     return <>{on ? "Double-tap" : "Turn it on, double-tap"} {cap(keys.flow)} in any app, then {ptt ? <>hold {cap(keys.ptt)} to talk</> : "just talk"}. Double-tap again to close.{quiet}</>;
   }
   return null;
-}
-/** `ModeStart` for Flow's and Dictate's homes: open, talk and close as three tiles, so
- *  no key ever sits in a sentence that wraps. Side by side when the room allows,
- *  stacked when it does not. Settings holds the rest (close after silence). */
-export function ModeSteps({ mode, on = false }: { mode: "flow"; on?: boolean }) {
-  const talk = useFlowConfig().config?.talk ?? DEFAULT_TALK;
-  const keys = liveKeys(talk);
-  const toggle = keys.flow;
-  const ptt = talk.mode === "ptt";
-  const steps = [
-    { name: mode === "flow" ? "Open" : "Start", how: "Double-tap", cue: cap(toggle) },
-    { name: "Talk", how: ptt ? "Hold" : "Hands free", cue: ptt ? cap(keys.ptt) : <Mic aria-hidden className="size-4 text-muted-foreground" /> },
-    { name: mode === "flow" ? "Close" : "Stop", how: "Double-tap", cue: cap(toggle) },
-  ];
-  return (
-    <div className="@container w-full max-w-[30rem]">
-      {!on && <p className="sr-only">Turn it on first.</p>}
-      <ol className={cn("grid list-none grid-cols-1 gap-2 transition-opacity @min-[24rem]:grid-cols-3", !on && "opacity-60")}>
-        {steps.map((s) => (
-          <li key={s.name} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised/40 px-3 py-2.5 text-left @min-[24rem]:flex-col @min-[24rem]:justify-center @min-[24rem]:gap-2 @min-[24rem]:text-center">
-            <span className="flex flex-col">
-              <span className="text-label font-medium text-foreground">{s.name}</span>
-              <span className="text-caption text-faint">{s.how}</span>
-            </span>
-            {s.cue}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
 }
 /** The counter a switch to each mode counts, shared with the command palette. */
 const MODE_COUNTER = { chat: "n_mode_to_chat", flow: "n_mode_to_flow" } as const satisfies Record<AppMode, string>;

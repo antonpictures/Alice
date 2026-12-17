@@ -27,7 +27,7 @@ import { InputAccessFix } from "./InputAccessFix";
 import { inputFix } from "@/lib/flow/failure";
 import { GrantPills, missingGrants } from "./GrantPills";
 import { VoiceModelsCard } from "./VoiceModelsCard";
-import { ModeSteps, modeCopy } from "./ModeSwitch";
+import { modeCopy } from "./ModeSwitch";
 import { PowerPill } from "./PowerPill";
 import { FlowSessionModal, RenameInput, RUNNING_TIP } from "./FlowSessionModal";
 import { cn } from "@/lib/cn";
@@ -115,7 +115,6 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
           <h1 className="text-display font-semibold tracking-tight">Computer Use</h1>
           <p className="text-callout leading-relaxed text-muted-foreground">{modeCopy("flow").tagline}</p>
         </div>
-        <ModeSteps mode="flow" on={caps?.armed !== false} />
         {caps && !caps.addonError && <PowerPill name="Flow" tour="flow-power" on={caps.armed} onFlip={() => flowBridge()?.setArmed(!caps.armed)} />}
         <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
           <BrainChip config={config} />
