@@ -14,7 +14,7 @@ portraits:
   - /portraits/hermes-1.png
   - /portraits/hermes-2.png
   - /portraits/hermes-3.png
-thinkingPortrait: /portraits/hermes-boot.gif
+thinkingPortrait: /portraits/hermes-thinking.gif
 ---
 
 ## Who
