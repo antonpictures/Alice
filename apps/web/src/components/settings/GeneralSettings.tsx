@@ -108,7 +108,7 @@ function ReasoningToggle() {
     onError: () => toast("Couldn’t save that. Try again."),
   });
   return (
-    <ListRow asLabel label="Show her reasoning" detail="Her thinking, folded under each reply"
+    <ListRow asLabel label="Show her reasoning" detail="Under each reply"
       info="Off keeps transcripts to what she actually said. Her thinking is still saved with the call — turning this back on reveals it, including on past calls.">
       <Switch on={on} onFlip={() => save.mutate(!on)} />
     </ListRow>
@@ -141,7 +141,7 @@ function AssistantName() {
     <div className="flex w-full flex-col gap-1.5">
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Alice" aria-label="Assistant name" />
       <div className="flex items-center gap-3 text-caption text-faint">
-        <OneLine text="What she answers to, everywhere: the title bar, the tray, and her own prompts. Renaming moves nothing on disk." className="flex-1" />
+        <OneLine text="What she answers to." className="flex-1" />
         <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : ""}</span>
       </div>
     </div>
@@ -173,7 +173,7 @@ function YourName() {
     <div className="flex w-full flex-col gap-1.5">
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Imperial Daily #34" aria-label="Your name" />
       <div className="flex items-center gap-3 text-caption text-faint">
-        <OneLine text="Shown over your lines in the transcript, next to hers. Leave blank and you’re a numbered Imperial Daily guest." className="flex-1" />
+        <OneLine text="Next to hers in the transcript." className="flex-1" />
         <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : ""}</span>
       </div>
     </div>
@@ -205,7 +205,7 @@ function CustomInstructions() {
       <Textarea value={value} onChange={(e) => onChange(e.target.value)} rows={4}
         placeholder={'e.g. "Keep answers to one sentence unless I ask for detail. Call me Yash. Casual tone."'} />
       <div className="flex items-center gap-3 text-caption text-faint">
-        <OneLine text="Applies from the next call, to API models and coding agents alike." className="flex-1" />
+        <OneLine text="From the next call." className="flex-1" />
         <span className="ml-auto shrink-0 tabular-nums">{saved ? "Saved" : `${value.length} / 2000`}</span>
       </div>
     </div>
@@ -401,7 +401,7 @@ export function GeneralSettings() {
           than from a form. The site's visitors get no box that renames her for
           everyone. */}
       {!hosted && (
-        <Section id="set-general-style" title="Assistant style" desc="Her name, your name, and your words, passed to whoever answers.">
+        <Section id="set-general-style" title="Assistant style" desc="Her name, yours, and your words.">
           <AssistantName />
           <YourName />
           <CustomInstructions />
