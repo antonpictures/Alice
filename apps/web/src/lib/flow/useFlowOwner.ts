@@ -76,6 +76,7 @@ interface FlowSettings {
   insertion: FlowConfig["insertion"];
   voice: { speakReplies: boolean; autoQuiet: QuietRules } & Pick<FlowConfig["voice"], "turn" | "turnOverride" | "stt" | "tts" | "micId" | "speakerId">;
   dictate: FlowConfig["dictate"];
+  stream: FlowConfig["stream"];
 }
 
 const asRules = (s: FlowSettings): QuietRules => ({ ...s.voice.autoQuiet, speakReplies: s.voice.speakReplies });
@@ -181,6 +182,7 @@ export function useFlowOwner(): void {
     };
     const dismiss = (reason: FlowCloseReason = "other") => {
       if (!summoned.current) return;
+      stopStream();
       // Dictate is drawn on this orb, so it goes with it.
       dictate.yield();
       talk.closed("flow");
@@ -440,6 +442,38 @@ export function useFlowOwner(): void {
     // microphone stays on and Smart-Turn decides where each sentence ends, so
     // talking to Flow is talking, with no key in the way.
 
+    // ── the screen stream ─────────────────────────────────────────────────
+    // While Flow is open and Live stream is on, the screen is sampled and sent
+    // over the same socket: a turn starts knowing what is there, and an action
+    // is followed by the newest look instead of a fresh capture. Memory only on
+    // both ends; a password field silences it, since secure input hides keys.
+    let streamTimer: ReturnType<typeof setInterval> | null = null;
+    let streamBusy = false;
+    let secureUntil = 0;
+    const stopStream = () => { if (streamTimer) clearInterval(streamTimer); streamTimer = null; };
+    const startStream = () => {
+      stopStream();
+      const cfg = settings.current?.stream;
+      if (!cfg?.enabled) return;
+      const every = Math.round(1000 / Math.min(4, Math.max(1, cfg.screen.fps || 2)));
+      streamTimer = setInterval(() => {
+        if (streamBusy || !summoned.current || !client.current?.ready) return;
+        streamBusy = true;
+        void (async () => {
+          try {
+            if (Date.now() > secureUntil) {
+              secureUntil = Date.now() + 2000;
+              const caps = valueOr(await api.device("capabilities", {}), null) as { secureInput?: boolean } | null;
+              if (caps?.secureInput) return;
+            }
+            const shot = valueOr(await api.device("capture", {}), null) as { png?: string; shot?: { originX: number; originY: number; scale: number; width: number; height: number } } | null;
+            if (!shot?.png || !shot.shot || !summoned.current) return;
+            client.current?.sendStreamFrame({ at: Date.now(), shot: shot.shot, png: Uint8Array.from(atob(shot.png), (c) => c.charCodeAt(0)) });
+          } finally { streamBusy = false; }
+        })();
+      }, every);
+    };
+
     const onOpen = async (by: OpenedBy = "gesture") => {
       if (disarmed.current) return;
       const startedAt = performance.now();
@@ -499,6 +533,7 @@ export function useFlowOwner(): void {
       engine.current.setMuted(false);
       fact.ready = "ok";
       fact.readyMs = performance.now() - startedAt;
+      startStream();
       talk.armSilence();
     };
 

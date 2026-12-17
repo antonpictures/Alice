@@ -325,6 +325,7 @@ Trigger, Who answers, Shared settings, what only Flow has, then History.
 | | Wait before answering | The shared pace from Settings > Voice, or Flow's own: Patient, Even, Quick |
 | Speed and care | How fast Flow acts | Default, or Fastest (shorter settle after each action; "go faster" says it for one session) |
 | | Ask before something that cannot be undone | On / off |
+| Live stream | Stream the screen while Flow is open | Off / on, and how often it looks (1-4 a second). Applies the next time Flow opens |
 | Go quiet when | A meeting app is in front / Another app is using the mic / Do Not Disturb is on | Replies switch to text for that turn |
 | Access | Microphone, Accessibility, Screen, Computer use (macOS, Linux), Act on this machine | Status as a dot and a word, the button to grant or withdraw, and the system settings page under ⋯ |
 | History | Keep sessions, Clear all | See [History](#history) |
@@ -368,6 +369,7 @@ Settings > Flow > **History** sets how long:
 | What you said (transcribed text) | Whoever answers: your API key's provider or your coding agent. |
 | Turn context: front app, window title, selected text | Whoever answers, with each turn. |
 | Screenshots, OCR text, clipboard, command output | Whoever answers, when a tool that reads them runs. For a model that cannot see, pictures go to the vision model you set instead. |
+| The screen stream (Live stream on) | Whoever answers, as a few pictures a second while Flow is open. Kept in memory only, never written to disk, and paused while a password field has the keyboard. |
 | Camera | Only when `camera_frame` runs, one frame, then the camera closes. |
 | Session history | On this machine, in `~/.openlive/flow/` (transcripts in `sessions/`, up to 60 screenshots per session in `assets/`), folders created private to your user, for as long as Settings > Flow > History keeps them (forever by default; a running session is never deleted). A dev checkout keeps its own in `<repo>/data/flow/`. |
 | Usage counts (session length, turns and tool calls by kind, failure card codes, timings) | Imperial Daily's analytics server, as numbers and fixed labels. Never words, window titles, file names, screen content or model ids. On by default, off in Settings > Privacy. Every event is listed in [TELEMETRY.md](TELEMETRY.md). |
@@ -531,7 +533,11 @@ process, two hidden or floating renderers, and the agent service.
   [ARCHITECTURE.md](ARCHITECTURE.md#computer-use-nativeopenlive-cu-servicesagentsrccomputer).
 - **flow-ws** (`services/agent/src/live/flow-ws.ts`). Flow's side of `/live`: a
   separate connection with the same schemas and permission protocol as Chat. One
-  rolling session, persisted through `packages/flow-store`.
+  rolling session, persisted through `packages/flow-store`. With Live stream on,
+  the same socket also carries screen frames as binary messages (`STREAM_TAG.SCREEN`,
+  `packages/shared/src/stream-frame.ts`), held by `flow/media.ts` in a bounded
+  in-memory ring: the newest look answers a screenshot, and a frame taken before
+  an action never stands in for the screen after it. Nothing is written to disk.
 - **Who answers** (`packages/flow-store/src/shared.ts`). `defaultBrain` reads
   the default from settings.json (`defaultAgent`, `defaultAgentModel`,
   `defaultAgentEffort`; unset is the API key), `flowBrain` gives Flow's own

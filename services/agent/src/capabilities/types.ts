@@ -135,6 +135,9 @@ export interface Session {
   /** A task that repeats on this machine while Flow is open (a clock's
    *  seconds hand). Omitted where nothing can keep one running. */
   liveTask?: LiveTaskPort;
+  /** The screen as it streams in while Flow is open, newest first. Omitted
+   *  when nothing streams: then every look captures on demand, as before. */
+  stream?: StreamSource;
   /** The call's roster, where a tool may invite the cast. Present on calls only. */
   callRoster?: CallRoster;
   /** Whose data a tool reads and writes (chats, memory). Omitted: the machine owner. */
@@ -171,6 +174,22 @@ export interface LiveTaskPort {
   start(task: { everyMs: number; instruction: string; minutes?: number }): string;
   stop(): string;
   running(): { everyMs: number; instruction: string; endsAt: number } | null;
+}
+
+/** One picture that arrived over the live screen stream: the image as the
+ *  model takes it (base64), and the geometry a point in it converts back with. */
+export interface StreamFrame {
+  at: number;
+  data: string;
+  mime: string;
+  shot: { originX: number; originY: number; scale: number; width: number; height: number };
+  displayId?: number;
+}
+
+/** The newest streamed picture, if one is recent enough. `since` drops a frame
+ *  taken before an action, so the screen shown after it really is after it. */
+export interface StreamSource {
+  latest(maxAgeMs?: number, since?: number): StreamFrame | null;
 }
 
 /** A mark drawn over the screen, in desktop coordinates. `ring` circles a spot,

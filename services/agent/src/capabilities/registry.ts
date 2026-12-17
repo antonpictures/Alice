@@ -41,8 +41,9 @@ export interface Ordering {
 function machine(s: Session): Tool[] {
   if (!s.device) return [bridgedOpenUrl];
   const pace = s.pace ? () => s.pace!.get() : undefined;
-  if (!s.computer) return deviceTools({ device: s.device, ...(pace && { pace }) });
-  return [...computerTools({ computer: s.computer, device: s.device, ...(pace && { pace }) }), ...deviceTools({ device: s.device, omit: SUPERSEDED, ...(pace && { pace }) })];
+  const stream = s.stream;
+  if (!s.computer) return deviceTools({ device: s.device, ...(pace && { pace }), ...(stream && { stream }) });
+  return [...computerTools({ computer: s.computer, device: s.device, ...(pace && { pace }) }), ...deviceTools({ device: s.device, omit: SUPERSEDED, ...(pace && { pace }), ...(stream && { stream }) })];
 }
 
 /** Imperial Daily's own tools. The machine's are built per session: they remember the last picture they showed. */

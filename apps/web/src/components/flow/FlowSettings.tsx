@@ -141,6 +141,23 @@ export function FlowSettings() {
         </ListGroup>
       </Section>
 
+      <Section id="set-flow-stream" title="Live stream" desc="A steady look at the screen while Flow is open.">
+        <ListGroup>
+          <Toggle label="Stream the screen while Flow is open" on={config.stream.enabled}
+            detail="Applies the next time Flow opens"
+            info="Flow samples the screen a couple of times a second and sends it to whoever answers, so a turn starts knowing what is there. Frames are kept in memory only, never saved, and the stream pauses while a password field has the keyboard."
+            onFlip={(enabled) => save({ stream: { enabled } })} />
+          {config.stream.enabled && (
+            <div className="flex flex-col gap-2 py-3">
+              <Segmented label="How often it looks" className="grid w-full" value={String(config.stream.screen.fps)}
+                options={[1, 2, 3, 4].map((n) => ({ id: String(n), label: `${n} a second`, title: `${n} screen capture${n === 1 ? "" : "s"} a second` }))}
+                onChange={(id) => save({ stream: { screen: { fps: Number(id) } } })} />
+              <p className="text-caption text-faint">More looks a second see faster changes and cost more. Two is the default.</p>
+            </div>
+          )}
+        </ListGroup>
+      </Section>
+
       <Section id="set-flow-access" title="Access" desc="What this machine lets Flow do.">
         <AccessRows config={config} save={save} />
       </Section>

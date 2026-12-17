@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { WebSocket } from "ws";
 import { toolSummary, type FlowContentWire, type LanguageCode, type LiveServerMsg, type ToolCallState } from "@companion/shared";
-import { classifyError, flowContextSchema, liveClientMsgSchema, startReasonOf } from "@companion/shared";
+import { classifyError, decodeStreamFrame, flowContextSchema, liveClientMsgSchema, startReasonOf } from "@companion/shared";
 import { FlowSession as FlowStoreSession, flowBrain, keepSessions, loadSession, readFlowConfig, sessionPath, updateFlowConfig, type DefaultBrainSettings, type FlowConfig } from "@companion/flow-store";
 import { getAllSettings } from "@companion/db";
 import { AcpBrain, LocalBrain } from "../flow/brain.js";
@@ -21,6 +21,7 @@ import { emitEvent, emitFact } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent } from "../telemetry/facts.js";
 import { AGENT_REGISTRY, isAgentId } from "@companion/shared";
 import { runFlow } from "../flow/loop.js";
+import { MediaHub } from "../flow/media.js";
 import { buildFlowAcpPreamble } from "../flow/prompt.js";
 import { isDeclined, isUnanswered } from "../capabilities/approval.js";
 import { ForwardOnlyInsertion } from "../capabilities/text.js";
@@ -263,6 +264,8 @@ export class FlowLiveSession {
   private agentStartMs = 0;
   /** The brain the running turn started on, for what it reports. */
   private ident: BrainIdent = {};
+  /** The screen streamed in while Flow is open. Memory only: nothing is written. */
+  private media = new MediaHub();
   private bridgePending = new Map<string, (out: string) => void>();
   private permPending = new Map<string, (optionId: string) => void>();
   private store: FlowStoreSession | null = null;
@@ -320,6 +323,7 @@ export class FlowLiveSession {
     device: bridgedDevice((arg) => this.bridge("flow_device", arg, DEVICE_TIMEOUT_MS)),
     annotate: (marks: OverlayMark[]) => this.bridge("annotate", JSON.stringify(marks)),
     pace: this.pacePort,
+    stream: { latest: (maxAgeMs, since) => this.media.latest(maxAgeMs, since) },
     liveTask: {
       start: (t) => this.startLiveTask(t),
       stop: () => this.stopLiveTask(),
@@ -342,7 +346,8 @@ export class FlowLiveSession {
 
   constructor(private ws: WebSocket) {
     ws.on("message", (data: Buffer, isBinary: boolean) => {
-      if (!isBinary) this.onText(data.toString()).catch((e) => log.error("flow", "text:", e));
+      if (isBinary) this.onBinary(data);
+      else this.onText(data.toString()).catch((e) => log.error("flow", "text:", e));
     });
     ws.on("close", () => this.dispose());
     ws.on("error", () => this.dispose());
@@ -350,6 +355,21 @@ export class FlowLiveSession {
   }
 
   // ── inbound ───────────────────────────────────────────────────────────────
+
+  /** A streamed screen frame. Junk is dropped without a word: a socket carries
+   *  whatever a bug put on it, and the next frame is along in a moment. */
+  private onBinary(data: Buffer): void {
+    const buf = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const frame = decodeStreamFrame(buf);
+    if (!frame) return;
+    this.media.push({
+      at: frame.header.at,
+      data: Buffer.from(frame.payload).toString("base64"),
+      mime: frame.header.mime,
+      shot: frame.header.shot,
+      ...(frame.header.displayId !== undefined && { displayId: frame.header.displayId }),
+    });
+  }
 
   private async onText(str: string) {
     let msg;
@@ -717,6 +737,7 @@ export class FlowLiveSession {
    *  remembers it, so the next utterance opens a fresh one. */
   private rollSession(): void {
     this.stopLiveTask();
+    this.media.clear();
     this.store = null;
     this.opening = null;
     this.messages = [];
@@ -970,6 +991,7 @@ export class FlowLiveSession {
     if (this.closed) return;
     this.closed = true;
     this.stopLiveTask();
+    this.media.clear();
     clearTimeout(this.closedRoll);
     liveSockets.delete(this.hear);
     this.ac?.abort();

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { DEFAULT_ASSISTANT_NAME } from "@companion/shared";
+import { DEFAULT_ASSISTANT_NAME, encodeStreamFrame } from "@companion/shared";
 import { afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import type { Msg } from "../flow/types.js";
 import type { ToolSet } from "../capabilities/dispatch.js";
@@ -1011,5 +1011,47 @@ describe("a live task", () => {
       await vi.advanceTimersByTimeAsync(3_000);
       expect(turnsDone(ws)).toBe(turns);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("the screen streaming in", () => {
+  const SHOT = { originX: 0, originY: 0, scale: 1, width: 100, height: 80 };
+  const CAPS = { hook: true, postEvents: true, injection: "paste", capture: true, captureBackend: "x", ocr: true, ocrEngine: "vision", selection: true, selectionBackend: "ax", windowControl: true, elevatedWindowInjection: true, secureInput: false, tools: [] };
+
+  it("answers a screenshot with the streamed picture instead of capturing again", async () => {
+    const ws = new FakeSocket();
+    new FlowLiveSession(ws as never);
+    const calls: string[] = [];
+    ws.device = (fn) => {
+      calls.push(fn);
+      if (fn === "capabilities") return JSON.stringify({ value: CAPS });
+      if (fn === "capture") return JSON.stringify({ value: { png: "CAPTURED", shot: SHOT } });
+      return JSON.stringify({ value: [] });
+    };
+    const png = new Uint8Array([1, 2, 3]);
+    ws.emit("message", Buffer.from(encodeStreamFrame({ at: Date.now(), mime: "image/png", shot: SHOT }, png)), true);
+
+    fake.script = [
+      { type: "tool_start", id: "c1", name: "screenshot" },
+      { type: "tool_end", id: "c1", name: "screenshot", args: {} },
+      { type: "turn_done", stop: "tools" },
+      ...reply("Looked."),
+    ];
+    ws.say("what is on screen?");
+    await until(() => turnsDone(ws) === 1);
+
+    expect(calls).not.toContain("capture");
+    const tool = fake.seen.at(-1)!.find((m) => m.role === "tool" && m.name === "screenshot");
+    expect(tool?.role === "tool" && tool.images).toEqual([{ data: Buffer.from(png).toString("base64"), mime: "image/png" }]);
+  });
+
+  it("drops a malformed binary frame and keeps working", async () => {
+    const ws = new FakeSocket();
+    new FlowLiveSession(ws as never);
+    ws.emit("message", Buffer.from([0x03, 9, 9, 9]), true);
+    fake.script = reply("Still here.");
+    ws.say("hello?");
+    await until(() => turnsDone(ws) === 1);
+    expect(ws.sent.some((m) => m.t === "flow" && m.event.type === "text_delta" && m.event.delta === "Still here.")).toBe(true);
   });
 });

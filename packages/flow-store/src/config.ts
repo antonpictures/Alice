@@ -8,7 +8,7 @@ import { DICTATE_LIMITS, FLOW_SPEEDS, HISTORY_KEEPS as KEEPS, defaultPttKey, ptt
 // never fails the parse. Unknown keys survive a write untouched, so an older
 // build cannot silently destroy a newer build's settings.
 
-export const FLOW_CONFIG_VERSION = 10;
+export const FLOW_CONFIG_VERSION = 11;
 
 export type InsertionMethod = "paste" | "type";
 export type BrainKind = "api" | "acp";
@@ -123,6 +123,9 @@ export interface FlowConfig {
   speed: FlowSpeed;
   /** Ask before an action that sends, pays, deletes or cannot be taken back. */
   confirmActions: boolean;
+  /** A steady look at the screen while Flow is open. Frames live in memory
+   *  only: they are never written to disk, and only the newest few are kept. */
+  stream: { enabled: boolean; screen: { fps: number } };
   /** How long Flow's sessions, and the screenshots they took, are kept. A
    *  running one never goes. Missing in a file from before it was kept: forever. */
   history: HistoryKeep;
@@ -160,6 +163,7 @@ export const DEFAULT_FLOW_CONFIG: FlowConfig = {
   },
   speed: "default",
   confirmActions: true,
+  stream: { enabled: false, screen: { fps: 2 } },
   history: "forever",
 };
 
@@ -372,6 +376,10 @@ export function parseFlowConfig(raw: unknown): FlowConfig {
     },
     speed: one(o.speed, FLOW_SPEEDS, d.speed),
     confirmActions: bool(o.confirmActions, d.confirmActions),
+    stream: (() => {
+      const stream = obj(o.stream), screen = obj(stream.screen);
+      return { ...stream, enabled: bool(stream.enabled, d.stream.enabled), screen: { ...screen, fps: clamp(num(screen.fps, d.stream.screen.fps), 1, 4) } };
+    })(),
     history: one(o.history, KEEPS, d.history),
   };
 }

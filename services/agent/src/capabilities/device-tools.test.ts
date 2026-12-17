@@ -400,3 +400,34 @@ describe("speed", () => {
     expect(slept.at(-1)).toBe(700);
   });
 });
+
+describe("the screen already streamed in", () => {
+  const frame = (at: number) => ({ at, data: "LIVEPNG", mime: "image/png", shot: SHOT, displayId: 1 });
+
+  it("answers a look from the stream instead of capturing again", async () => {
+    let captures = 0;
+    const f = fakeDevice({ capture: async () => { captures++; return { png: "PNGDATA", shot: SHOT }; } });
+    const tools = deviceTools({ device: f.device, screenshotDelayMs: 0, stream: { latest: () => frame(1_000) } });
+    const r = await byName(tools, "screenshot").execute({}, ctx);
+    expect(captures).toBe(0);
+    expect(r.content[1]).toEqual({ type: "image", data: "LIVEPNG", mime: "image/png" });
+  });
+
+  it("falls back to a capture when no frame is fresh enough for the action that just ran", async () => {
+    let captures = 0;
+    const f = fakeDevice({ capture: async () => { captures++; return { png: "PNGDATA", shot: SHOT }; } });
+    // The hub refuses a frame taken before `since`, exactly as it does after an action.
+    const tools = deviceTools({ device: f.device, screenshotDelayMs: 0, stream: { latest: (_maxAge, since) => (since === undefined ? frame(1_000) : null) } });
+    await byName(tools, "screenshot").execute({}, ctx);
+    await byName(tools, "click").execute({ x: 10, y: 10 }, ctx);
+    expect(captures).toBe(1);
+  });
+
+  it("never answers a named window from a display-wide stream", async () => {
+    let captures = 0;
+    const f = fakeDevice({ capture: async () => { captures++; return { png: "PNGDATA", shot: SHOT }; } });
+    const tools = deviceTools({ device: f.device, screenshotDelayMs: 0, stream: { latest: () => frame(1_000) } });
+    await byName(tools, "screenshot").execute({ window_id: 7 }, ctx);
+    expect(captures).toBe(1);
+  });
+});

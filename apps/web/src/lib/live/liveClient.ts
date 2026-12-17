@@ -1,4 +1,5 @@
-import type { SseEvent, AgentIdWire, AgentMetaWire, ErrorClass, FlowContextWire, FlowEventWire } from "@companion/shared";
+import type { SseEvent, AgentIdWire, AgentMetaWire, ErrorClass, FlowContextWire, FlowEventWire, StreamShot } from "@companion/shared";
+import { encodeStreamFrame } from "@companion/shared";
 import { reconnectDelay, useLinkStatus, type LinkState } from "./linkStatus";
 import { loadPipelineConfig } from "./pipelineConfig";
 
@@ -234,6 +235,15 @@ export class LiveClient {
     out[0] = TAG_FRAME_IN;
     out.set(new Uint8Array(jpeg), 1);
     this.ws!.send(out.buffer);
+  }
+
+  /** One streamed screen picture, with the geometry a point in it converts
+   *  back with. Memory only on both ends: the agent keeps the newest few and
+   *  never writes them down. Dropped, never queued, when the socket is busy. */
+  sendStreamFrame(f: { at: number; shot: StreamShot; png: Uint8Array }) {
+    if (!this.ready) return;
+    const msg = encodeStreamFrame({ at: f.at, mime: "image/png", shot: f.shot }, f.png);
+    this.ws!.send(msg.buffer);
   }
 
   get ready() { return this.ws?.readyState === WebSocket.OPEN; }

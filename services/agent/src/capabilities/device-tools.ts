@@ -4,7 +4,7 @@ import type {
 import { screenPoint, shotPoint } from "./device.js";
 import { inputLock } from "./input-lock.js";
 import { irreversibleShell } from "./risk.js";
-import type { ImagePart, OverlayMark, Pace, TextPart, Tool, ToolResult } from "./types.js";
+import type { ImagePart, OverlayMark, Pace, StreamSource, TextPart, Tool, ToolResult } from "./types.js";
 
 // Perception and control, as one flat action set over the device seam.
 //
@@ -53,6 +53,8 @@ export interface DeviceToolOpts {
   screenshotDelayMs?: number;
   /** How fast this session acts. `fastest` keeps only a third of each settle. */
   pace?: () => Pace;
+  /** The screen as it streams in, so a look can be answered without a capture. */
+  stream?: StreamSource;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -121,8 +123,24 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
   const capabilities = async (): Promise<CapabilityReport> =>
     (caps && Date.now() - caps.at < CAPABILITY_TTL_MS ? caps.report : freshCapabilities());
 
-  const capture = async (target: { displayId?: number; windowId?: number }) => {
+  /**
+   * The screen, preferring the picture already streamed in when it is recent
+   * enough to be true. `since` is an action's start: a frame from before it
+   * shows the screen the action was meant to change, so it never counts.
+   * The geometry travels with the frame, so coordinates convert exactly as
+   * they do for a fresh capture.
+   */
+  const capture = async (target: { displayId?: number; windowId?: number }, freshWithinMs = 1_000, since?: number) => {
     requireCapture(await capabilities());
+    if (!target.windowId && opts.stream) {
+      const live = opts.stream.latest(freshWithinMs, since);
+      // A frame that does not name its display cannot answer for a named one.
+      if (live && (target.displayId === undefined || live.displayId === target.displayId)) {
+        lastShot = live.shot;
+        lastTarget = target;
+        return { png: live.data, shot: live.shot };
+      }
+    }
     const shot = await device.capture(target);
     lastShot = shot.shot;
     lastTarget = target;
@@ -161,6 +179,7 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
   const withAutoScreenshot = (tool: Tool, settleMs: number): Tool => ({
     ...tool,
     async execute(args, ctx) {
+      const actedAt = Date.now();
       const r = await tool.execute(args, ctx);
       if (r.terminate) return r;
       await sleep(settleMs);
@@ -175,7 +194,9 @@ export function deviceTools(opts: DeviceToolOpts): Tool[] {
         // in front. Anything else — it closed, or the action put something else
         // on top — is better answered by the display.
         const stay = lastTarget.windowId !== undefined && front?.id === lastTarget.windowId;
-        const { png, shot } = await capture(stay ? lastTarget : {}).catch(() => capture({}));
+        // Only a frame taken after the action began can show what it did.
+        const maxAge = Date.now() - actedAt + 100;
+        const { png, shot } = await capture(stay ? lastTarget : {}, maxAge, actedAt).catch(() => capture({}, maxAge, actedAt));
         return { ...r, content: [...r.content, text([here, `The screen now, ${shot.width} by ${shot.height}. This is the evidence: if it does not show what you expected, the step did not work.`].filter(Boolean).join(" ")), image(png)] };
       } catch (e) {
         // The action itself worked. Saying so without a picture beats failing it.

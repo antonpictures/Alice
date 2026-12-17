@@ -199,8 +199,15 @@ export async function* runFlow(run: FlowRun): AsyncGenerator<FlowEvent> {
 
       const shown = newestState.get(messages);
       const lastUserText = [...messages].reverse().flatMap((m) => (m.role === "user" && "text" in m && typeof m.text === "string" ? [m.text] : []))[0] ?? "";
+      // The screen streamed while the model was thinking is the newest thing it
+      // can know before it acts, and it costs no capture. A tool's own state is
+      // newer still, so the stream only fills in when there is none.
+      const live = !shown?.images?.length ? session.stream?.latest(3_000) ?? null : null;
       const said = [mentionsTime(lastUserText) ? clockNote(tools.list) : "", shown?.text, formatContext(context)].filter(Boolean).join("\n\n");
-      const tail = said ? { text: said, ...(shown?.images && { images: shown.images }) } : undefined;
+      const liveNote = live ? "A fresh look at the screen just arrived, streamed while you were thinking. It is the newest state; use it before asking for another screenshot." : "";
+      const images = [...(shown?.images ?? []), ...(live ? [{ data: live.data, mime: live.mime }] : [])];
+      const tailText = [said, liveNote].filter(Boolean).join("\n\n");
+      const tail = tailText || images.length ? { text: tailText, ...(images.length && { images }) } : undefined;
 
       for await (const ev of brain.stream({ systemPrompt, messages: [...messages], tools: specs, tail }, signal)) {
         if (ev.type === "text_delta") { text += ev.delta; yield { type: "text_delta", delta: ev.delta }; continue; }

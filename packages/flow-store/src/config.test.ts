@@ -405,3 +405,13 @@ test("speed and action confirmation default on, and a bad value never fails the 
   const v9 = parseFlowConfig({ version: 9, history: "month" });
   expect(v9).toMatchObject({ version: FLOW_CONFIG_VERSION, speed: "default", confirmActions: true, history: "month" });
 });
+
+test("the live screen stream is off until asked for, and its rate is bounded", () => {
+  expect(parseFlowConfig({}).stream).toEqual({ enabled: false, screen: { fps: 2 } });
+  expect(parseFlowConfig({ stream: { enabled: true, screen: { fps: 4 } } }).stream).toEqual({ enabled: true, screen: { fps: 4 } });
+  // A hand-edited or hostile file cannot ask for a hundred captures a second.
+  expect(parseFlowConfig({ stream: { screen: { fps: 60 } } }).stream.screen.fps).toBe(4);
+  expect(parseFlowConfig({ stream: { screen: { fps: 0 } } }).stream.screen.fps).toBe(1);
+  expect(parseFlowConfig({ stream: { screen: { fps: "fast" } } }).stream.screen.fps).toBe(2);
+  expect(parseFlowConfig({ stream: "yes" }).stream.enabled).toBe(false);
+});
