@@ -116,7 +116,7 @@ export function ModelsSettings() {
         <WhoAnswers id="default" label="Who answers by default" value={answers.brain} onPick={answers.pick} />
       </Section>
 
-      <Section id="set-models-key" title="Model" desc="Provider, model, and shown name.">
+      <Section id="set-models-key" title="Model" desc={'"Alice of SIFTA Free" served online'}>
         <div className="flex flex-col gap-4">
           {!usable && answers.brain?.kind === "api" && (
             <EmptyState icon={KeyRound}>
