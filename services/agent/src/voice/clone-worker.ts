@@ -12,7 +12,6 @@ import { createRequire } from "node:module";
 import { parentPort } from "node:worker_threads";
 import { CHATTERBOX_RATE, loadChatterbox, type Chatterbox } from "./chatterbox.js";
 import { currentDevice } from "./accel.js";
-import { threadsFor } from "./device.js";
 
 export type CloneRequest =
   | { id: number; op: "synth"; text: string; refPath: string; modelDir: string }
@@ -64,7 +63,12 @@ function voiceKey(path: string): string {
 async function synthTs(text: string, refPath: string, modelDir: string): Promise<Float32Array> {
   if (!ts || tsDir !== modelDir) {
     await ts?.close().catch(() => {});
-    ts = await loadChatterbox(modelDir, { lm: "q4", decoder: "" }, "cpu", threadsFor(currentDevice()));
+    // The clone LM is a token-by-token loop and the only heavy user of this
+    // worker, so it takes the performance cores rather than the half-share the
+    // ASR and TTS workers split: measured on an M5 2026-12-16, a sentence
+    // synthesized at 1.17x realtime on 2 threads, 0.81x on 4, no faster on 6.
+    const d = currentDevice();
+    ts = await loadChatterbox(modelDir, { lm: "q4", decoder: "" }, "cpu", Math.min(4, Math.max(1, d.performanceCores ?? Math.ceil(d.cores / 2))));
     tsDir = modelDir;
     tsVoices.clear();
   }
