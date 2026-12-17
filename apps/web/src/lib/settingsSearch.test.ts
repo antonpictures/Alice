@@ -56,13 +56,12 @@ describe("settings search", () => {
     expect(find("brain")).toEqual(expect.arrayContaining(["Who answers by default", "Who answers in Flow"]));
   });
 
-  it("finds how you talk and its three keys under General, by the words people use", () => {
+  it("finds how you talk and its key under General, by the words people use", () => {
     for (const q of ["push to talk", "hands-free", "ptt"]) expect(find(q)[0]).toBe("How you talk");
-    expect(find("fn")).toContain("Push to talk key");
-    expect(find("double tap")).toContain("Open Flow key");
+    expect(find("double tap")).toContain("Open Computer Use key");
     expect(find("idle")).toContain("Close after silence");
-    const rows = SETTINGS_INDEX.filter((e) => ["How you talk", "Close after silence", "Open Flow key", "Push to talk key"].includes(e.label));
-    expect(rows.map((e) => e.tab)).toEqual(["general", "general", "general", "general"]);
+    const rows = SETTINGS_INDEX.filter((e) => ["How you talk", "Close after silence", "Open Computer Use key"].includes(e.label));
+    expect(rows.map((e) => e.tab)).toEqual(["general", "general", "general"]);
     expect(find("push to talk", false)).toEqual(["How you talk"]);
   });
 
@@ -73,7 +72,7 @@ describe("settings search", () => {
 
   it("forgives one typo in a longer word, only when nothing matches as typed", () => {
     expect(find("memmory")).toContain("Memory");
-    expect(find("opem flow hotkey")).toContain("Open Flow key");
+    expect(find("opem computer hotkey")).toContain("Open Computer Use key");
     expect(find("pirvacy")[0]).toBe(find("privacy")[0]);
     expect(find("xyzw")).toEqual([]);
   });
@@ -96,15 +95,15 @@ describe("settings search", () => {
   });
 
   it("finds the screen lock row by what people call it, in the desktop app only", () => {
-    for (const q of ["lock", "screen lock", "locked", "sleep", "hang up"]) expect(find(q)).toContain("End Flow and calls when the screen locks");
-    expect(find("lock", false)).not.toContain("End Flow and calls when the screen locks");
+    for (const q of ["lock", "screen lock", "locked", "sleep", "hang up"]) expect(find(q)).toContain("End Computer Use and calls when the screen locks");
+    expect(find("lock", false)).not.toContain("End Computer Use and calls when the screen locks");
     expect(SETTINGS_INDEX.find((e) => e.anchor === "set-general-lock")!.tab).toBe("general");
   });
 
   it("leaves the screen lock row out of a Linux desktop, where the OS never reports a lock", () => {
     const at = (os: string) => searchSettings("screen locks", label, true, undefined, os).map((e) => e.label);
-    expect(at("linux")).not.toContain("End Flow and calls when the screen locks");
-    for (const os of ["darwin", "win32", ""]) expect(at(os)).toContain("End Flow and calls when the screen locks");
+    expect(at("linux")).not.toContain("End Computer Use and calls when the screen locks");
+    for (const os of ["darwin", "win32", ""]) expect(at(os)).toContain("End Computer Use and calls when the screen locks");
   });
 
   it("finds the one shared wait by its new names and its old ones", () => {

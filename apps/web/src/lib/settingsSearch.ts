@@ -59,12 +59,11 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Assistant style", keywords: "your assistant's custom instructions prompt tone behave", tab: "general", anchor: "set-general-style" },
   { label: "Keyboard shortcuts", keywords: "keys hotkeys", tab: "general", anchor: "set-general-shortcuts" },
   { label: "Open at login", keywords: "startup launch boot background", tab: "general", anchor: "set-general-startup", desktop: true },
-  { label: "End Flow and calls when the screen locks", keywords: "lock locked sleep suspend keep going close hang up", tab: "general", anchor: "set-general-lock", desktop: true, os: ["darwin", "win32"] },
+  { label: "End Computer Use and calls when the screen locks", keywords: "lock locked sleep suspend keep going close hang up", tab: "general", anchor: "set-general-lock", desktop: true, os: ["darwin", "win32"] },
   { label: "How you talk", keywords: "hands-free hands free push to talk ptt hold to talk mode listen voice input talk mode", tab: "general", anchor: "set-general-talk" },
   { label: "Close after silence", keywords: "idle timeout close auto stay open quiet flow dictate", tab: "general", anchor: "set-general-silence", desktop: true },
-  { label: "Open Flow key", keywords: "flow hotkey shortcut double tap control ctrl gesture trigger change rebind", tab: "general", anchor: "set-general-flow-key", desktop: true },
+  { label: "Open Computer Use key", keywords: "flow hotkey shortcut double tap control ctrl gesture trigger change rebind", tab: "general", anchor: "set-general-flow-key", desktop: true },
 
-  { label: "Push to talk key", keywords: "ptt hold key fn globe right ctrl control hotkey shortcut change rebind altgr", tab: "general", anchor: "set-general-ptt-key", desktop: true },
   { label: "Typing at cursor", keywords: "how text goes in paste type it out typing insertion insert clipboard put back restore timing modifier dictate flow", tab: "general", anchor: "set-general-typing" },
   { label: "Put my clipboard back", keywords: "restore clipboard keep pasted text paste copy", tab: "general", anchor: "set-general-clipboard" },
 

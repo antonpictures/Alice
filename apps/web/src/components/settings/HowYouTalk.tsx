@@ -1,37 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Settings2 } from "lucide-react";
-import type { TalkMode } from "@companion/flow-store";
-import { defaultPttKey } from "@companion/flow-store/shared";
-import { Button, Keycaps, ListGroup, ListRow, Notice, Segmented, Select, type SegOption } from "@/components/ui";
+import { Keycaps, ListGroup, ListRow, Segmented, Select, Button } from "@/components/ui";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { useFlowCapabilities } from "@/lib/flow/useCapabilities";
-import { flowBridge, valueOr } from "@/lib/flow/bridge";
 import { cliToggle, keyListenerNote } from "@/lib/flow/failure";
 import { bindingOf, hotkeyKeys, keyIssue, keyName, KEY_OWNER, mayBeAltGr, narrowNote, pickKey, silenceLabel, type Talk, type TalkKey } from "@/lib/flow/hotkey";
 import { desktopPlatform, isDesktop } from "@/lib/platform";
 import { QueryState, StatusDot } from "./common";
 
-// How you talk, once for Flow and calls: hands-free or push to talk, when Flow
-// closes on its own, and the two keys. Every change is written to Flow's config,
-// which main re-registers the keys from at once.
+// How you talk in Computer Use and calls: hands-free only, when Flow closes on
+// its own, and the key that opens it. Every change is written to Flow's config,
+// which main re-registers the keys from at once. Push to talk's key and switch
+// are kept in the config for a call that still uses them, but are not offered
+// here: Computer Use is hands-free.
 
 const SILENCE = [30_000, 90_000, 300_000];
-/** What a press of Fn does on a Mac when it is not Do Nothing (com.apple.HIToolbox AppleFnUsageType). */
-const FN_ACTION: Record<number, string> = { 1: "changes the input source", 2: "opens Emoji & Symbols", 3: "starts macOS dictation" };
 
 export function HowYouTalk() {
   const { config, save, error, loading, refetch } = useFlowConfig();
   const { caps } = useFlowCapabilities();
   if (!config) return <QueryState loading={loading} error={error || null} retrying={false} onRetry={refetch} what="read how you talk" />;
   const talk = config.talk;
-  const ptt = talk.mode === "ptt";
-  const pttName = keyName(talk.pttKey, desktopPlatform);
-  const modes: SegOption<TalkMode>[] = [
-    { id: "handsFree", label: "Hands-free", title: "Just talk." },
-    { id: "ptt", label: "Push to talk", title: isDesktop ? `Hold ${pttName} to talk.` : "Hold the button to talk." },
-  ];
   const silence = talk.closeAfterSilenceMs;
   const known = silence === null || SILENCE.includes(silence);
   const listener = isDesktop ? listenerNote(caps) : "";
@@ -39,15 +29,10 @@ export function HowYouTalk() {
   return (
     <div className="flex flex-col gap-3">
       <ListGroup>
-        <ListRow label="How you talk"
-          detail={ptt ? (isDesktop ? `Hold ${pttName} to talk` : "Hold the button to talk") : "Just talk."}
-          info="Computer Use and calls alike. Push to talk hears nothing until you hold the key, so a noisy room is never taken for you.">
-          <Segmented label="How you talk" anchor="set-general-talk-mode" value={talk.mode ?? "handsFree"} options={modes} onChange={(mode) => save({ talk: { mode } })} />
-        </ListRow>
         {isDesktop && (
           <div id="set-general-silence">
             <ListRow label="Close after silence" detail="Computer Use only."
-              info={ptt ? "In push to talk, a stretch without a hold counts as silence." : "Closes Computer Use after this long with nothing said."}>
+              info="Closes Computer Use after this long with nothing said.">
               <Select aria-label="Close after silence" value={silence === null ? "never" : known ? String(silence) : "custom"}
                 onChange={(e) => e.target.value !== "custom" && save({ talk: { closeAfterSilenceMs: e.target.value === "never" ? null : Number(e.target.value) } })}>
                 {!known && silence !== null && <option value="custom">{silenceLabel(silence)}</option>}
@@ -62,11 +47,8 @@ export function HowYouTalk() {
       {isDesktop && (
         <ListGroup>
           <KeyRow role="flowKey" id="set-general-flow-key" label="Open Computer Use" detail="Double-tap." fallback="ctrl" talk={talk} save={save} />
-
-          <KeyRow role="pttKey" id="set-general-ptt-key" label="Push to talk" detail={ptt ? "Hold to talk" : "Held to talk, in Push to talk"} fallback={defaultPttKey(desktopPlatform)} talk={talk} save={save} />
         </ListGroup>
       )}
-      {isDesktop && ptt && talk.pttKey === "fn" && desktopPlatform === "darwin" && <FnNotice />}
       {listener && <StatusDot tone={caps?.hookError ? "danger" : "arc"}>{listener}</StatusDot>}
       {error && <p className="text-label text-destructive-text">{error}</p>}
     </div>
@@ -80,29 +62,6 @@ function listenerNote(caps: ReturnType<typeof useFlowCapabilities>["caps"]): str
   const linux = caps?.hookError && desktopPlatform === "linux"
     ? ` On Linux the keys need the input group: run sudo usermod -aG input $USER, then sign out and back in, or bind a desktop shortcut to ${cliToggle("dictate", caps.launchPath)}.` : "";
   return `${note}${linux} In a call, the Hold to talk button works without it.`;
-}
-
-/** Fn held to talk also runs whatever macOS does on a press of Fn, which no app
- *  can stop. Read on show and each time the window comes back, as the fix is in
- *  System Settings. Nothing is said while the answer is Do Nothing. */
-function FnNotice() {
-  const [usage, setUsage] = useState<number | null | undefined>(undefined);
-  useEffect(() => {
-    const read = () => void flowBridge()?.fnUsage?.().then((r) => setUsage(valueOr(r, null)));
-    read();
-    window.addEventListener("focus", read);
-    return () => window.removeEventListener("focus", read);
-  }, []);
-  if (usage === 0 || usage === undefined) return null;
-  const action = (usage !== null && FN_ACTION[usage]) || "runs its own action";
-  return (
-    <Notice className="flex-wrap items-center">
-      <span className="min-w-[12rem] flex-1">
-        Each press of Fn also {action}. In Keyboard settings, set &ldquo;Press 🌐 key to&rdquo; to Do Nothing. A keyboard without Fn needs another key above.
-      </span>
-      <Button size="sm" onClick={() => void flowBridge()?.openSettings("keyboard")}><Settings2 aria-hidden /> Keyboard settings</Button>
-    </Notice>
-  );
 }
 
 type Save = ReturnType<typeof useFlowConfig>["save"];

@@ -12,7 +12,6 @@ import { bridge, desktopPlatform, isDesktop, MOD } from "@/lib/platform";
 import { toast } from "@/lib/toast";
 import type { InsertionMethod } from "@companion/flow-store";
 import { Switch, Button, Input, ListGroup, ListRow, Segmented, type SegOption, Select, Textarea, Advanced, Slider } from "@/components/ui";
-import { GLASS_REASON, setLook, useAppearance, type Look } from "@/lib/look";
 import { setZoom, useZoom, zoomLabel } from "@/lib/zoom";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { cn } from "@/lib/cn";
@@ -37,20 +36,8 @@ function ThemePicker() {
 }
 
 /** Glass or Flat for the whole app. Only the desktop app has a desktop to show
- *  through, so the row is absent in a browser. */
-function LookRow() {
-  const a = useAppearance();
-  if (!a) return null;
-  const options: SegOption<Look>[] = [
-    { id: "glass", label: "Glass", unavailable: a.support.reason ? GLASS_REASON[a.support.reason] : undefined },
-    { id: "flat", label: "Flat" },
-  ];
-  return (
-    <ListRow label="Look" detail={a.look === "glass" ? "See-through to your desktop" : "Solid surfaces"} info="Glass needs a window that can blur what is behind it. Without one, it falls back to Flat.">
-      <Segmented label="Look" options={options} value={a.look} onChange={setLook} />
-    </ListRow>
-  );
-}
+ *  through, so the row is absent in a browser. Hidden for now: Glass is the
+ *  only look offered, and the choice stays in the appearance store for later. */
 
 /** How large everything in the window is. Only the desktop app has it (a browser
  *  has its own zoom), so the row is absent on the web. */
@@ -98,8 +85,8 @@ function EndOnLockToggle() {
   const flip = () => { const next = !on; setOn(next); void desk().endOnLock?.(next).then(setOn).catch(() => setOn(!next)); };
   return (
     <div id="set-general-lock">
-      <ListRow asLabel label="End Flow and calls when the screen locks" detail="Sleep always ends them"
-        info="Flow closes and a call ends on lock. Turn this off to keep going while the screen is locked. Flow keeps listening then and can still act on this computer.">
+      <ListRow asLabel label="End Computer Use and calls when the screen locks" detail="Sleep always ends them"
+        info="Computer Use closes and a call ends on lock. Turn this off to keep going while the screen is locked. Computer Use keeps listening then and can still act on this computer.">
         <Switch on={on} onFlip={flip} />
       </ListRow>
     </div>
@@ -384,7 +371,6 @@ export function GeneralSettings() {
       <Section id="set-general-appearance" title="Appearance" desc="Applies everywhere, instantly.">
         <ListGroup>
           <ListRow label="Theme"><ThemePicker /></ListRow>
-          <LookRow />
           <ZoomRow />
         </ListGroup>
       </Section>
