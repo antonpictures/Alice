@@ -126,7 +126,6 @@ function OllamaAddressField({ name }: { name: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-label text-muted-foreground">{name} runs on a server you point it at.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input size="md" value={url} onChange={(e) => setUrl(e.target.value)} type="url" name="ollama-base-url" inputMode="url"
           placeholder={DEFAULT_OLLAMA_URL} aria-label={`${name} server address`} invalid={invalid}
