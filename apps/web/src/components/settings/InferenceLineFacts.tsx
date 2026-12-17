@@ -13,8 +13,8 @@ export function InferenceLineFacts({ providerId, model, baseURL, keyless, ready,
   if (!providerId) return null;
   const f = inferenceLineFacts({ providerId, model, baseURL, keyless, ready });
   // Local repeats itself if both are said ("On this Mac … Stays on this Mac"),
-  // so the privacy part is said only when the data actually leaves.
-  const parts = [f.where, f.limit, ...(f.local ? [] : [f.privacy])];
+  // and a quota it does not have is noise: the local line says where, once.
+  const parts = f.local ? [f.where] : [f.where, f.limit, f.privacy];
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted-foreground", className)}>
       {parts.map((p, i) => (
