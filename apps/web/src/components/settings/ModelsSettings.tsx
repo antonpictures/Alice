@@ -77,20 +77,23 @@ export function ModelsSettings() {
   // Warn only when we KNOW it can't see (false), not when capability is unknown.
   const liveBlind = model ? hasVision(providerId, model) === false : false;
 
-  const providerOptions: SearchOption[] = PROVIDERS.map((p) => ({
-    value: p.id,
-    label: p.name,
-    hint: p.keyless ? "local, no key" : providers.some((r) => r.kind === p.id && r.hasKey) ? "key saved" : "needs a key",
-  }));
-
   // One name per provider: the box always shows the selected provider's own
   // saved name ("" to fall back to the provider's name), never the last one typed.
+  // The same name is what every picker shows, so a rename is not a dead box.
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const providerDisplayNames: Record<string, string> = (() => {
     try { return JSON.parse(settings?.providerDisplayNames ?? "{}") as Record<string, string>; } catch { return {}; }
   })();
   const savedName = providerDisplayNames[providerId] ?? "";
   const shownName = nameDraft ?? savedName;
+  const shownProvider = (id: string): string =>
+    providerDisplayNames[id]?.trim() || PROVIDERS.find((p) => p.id === id)?.name || id;
+
+  const providerOptions: SearchOption[] = PROVIDERS.map((p) => ({
+    value: p.id,
+    label: shownProvider(p.id),
+    hint: p.keyless ? "local, no key" : providers.some((r) => r.kind === p.id && r.hasKey) ? "key saved" : "needs a key",
+  }));
 
   const saveName = (name: string) => {
     const next = { ...providerDisplayNames, [providerId]: name.trim() };
@@ -109,7 +112,7 @@ export function ModelsSettings() {
 
   return (
     <div className="flex flex-col gap-7">
-      <Section id="set-models-default" title="Default" desc="Calls, chats and Flow.">
+      <Section id="set-models-default" title="Default" desc="Calls and chats.">
         <WhoAnswers id="default" label="Who answers by default" value={answers.brain} onPick={answers.pick} />
       </Section>
 
@@ -121,7 +124,7 @@ export function ModelsSettings() {
             </EmptyState>
           )}
           <ListGroup>
-            <ListRow label="Name" detail="What visitors see">
+            <ListRow label="Name" detail="Shown in calls">
               <div className="min-w-0 flex-1 basis-56">
                 <Input
                   value={shownName}

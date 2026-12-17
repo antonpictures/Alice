@@ -75,7 +75,7 @@ export function Cast() {
   // "The name I remember": type part of a name, operator, provider or model and
   // only the matching cast members stay — seeing the name is how it comes back.
   const [find, setFind] = useState("");
-  const providerName = (id: string) => BUILTIN_PROVIDERS.find((p) => p.id === id)?.name ?? id;
+  const providerName = (id: string) => displayNames[id]?.trim() || BUILTIN_PROVIDERS.find((p) => p.id === id)?.name || id;
   const q = find.trim().toLowerCase();
   const matches = (l: CallLine) =>
     !q || `${l.name} ${l.operator} ${l.id} ${providerName(l.provider)} ${l.model}`.toLowerCase().includes(q);
@@ -111,7 +111,7 @@ export function Cast() {
               <Input value={row.l.name} onChange={setLine(row.i, "name")} aria-label={`${row.l.id} line name`} placeholder="name visitors see" maxLength={60} />
               <Select value={row.l.provider} onChange={setLine(row.i, "provider")} aria-label={`${row.l.id} line provider`}>
                 <option value="">No provider (its agent answers)</option>
-                {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {providers.map((p) => <option key={p.id} value={p.id}>{displayNames[p.id]?.trim() || p.name}</option>)}
               </Select>
               <Input value={row.l.model} onChange={setLine(row.i, "model")} aria-label={`${row.l.id} line model`} placeholder="model id" maxLength={120} />
               {factsFor(row.l.provider, row.l.model)}

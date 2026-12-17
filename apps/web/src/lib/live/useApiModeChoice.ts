@@ -12,10 +12,14 @@ export function useApiModeChoice() {
   const { data: providers = [], isLoading: providersLoading } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const { data: settings, isLoading } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const { provider, model, ready } = resolveApiMode(settings ?? {}, providers);
+  // The owner's name for the provider wins over the registry's, so a rename
+  // reads the same here as in the pickers.
+  let named = provider.name;
+  try { named = (JSON.parse(settings?.providerDisplayNames ?? "{}") as Record<string, string>)[provider.id]?.trim() || provider.name; } catch { /* keep the registry name */ }
   return {
     loading: isLoading || providersLoading,
     providerId: provider.id,
-    providerName: provider.name,
+    providerName: named,
     /** The endpoint actually in use (Ollama follows `ollamaBaseUrl`). */
     baseURL: provider.baseURL,
     keyless: !!provider.keyless,
