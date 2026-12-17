@@ -67,7 +67,7 @@ describe("the commands each OS runs", () => {
 
 describe("the deny list", () => {
   const home = "/Users/u";
-  it("never shows credentials, keys, browser profiles or OpenLive's secrets", () => {
+  it("never shows credentials, keys, browser profiles or Imperial Daily's secrets", () => {
     for (const p of [
       "/Users/u/.ssh/id_ed25519", "/Users/u/.gnupg/pubring.kbx", "/Users/u/.openlive/secrets/providers.json",
       "/Users/u/code/app/.env", "/Users/u/code/app/.env.local", "/Users/u/Library/Keychains/login.keychain-db",

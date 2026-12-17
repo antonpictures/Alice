@@ -1,4 +1,4 @@
-// Recall over what OpenLive actually stored, in code. A question about the past
+// Recall over what Imperial Daily actually stored, in code. A question about the past
 // must never be answered from the camera or from the model's parameters.
 import { listChats, readFacts, searchFacts, searchMessages, visibleTo, LOCAL_OWNER, type SearchHit, type Fact } from "@companion/db";
 

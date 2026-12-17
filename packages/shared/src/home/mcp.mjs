@@ -1,6 +1,6 @@
 // mcp.json: connectors in the {"mcpServers": {...}} shape every MCP client
 // reads, so it can be edited by hand and copied to or from other tools.
-// OpenLive's own fields ride under one "openlive" key per server, which other
+// Imperial Daily's own fields ride under one "openlive" key per server, which other
 // clients ignore. No secret is ever in it: a secret env value or header is a
 // "${secret:NAME}" reference into secrets/connectors.json, which holds the
 // ciphertext, by connector id. A server's key is its name.

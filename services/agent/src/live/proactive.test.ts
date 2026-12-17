@@ -1,5 +1,5 @@
-// Presence has rails: off by default, only while sharing, never over a turn
-// or an ask, never twice in the cooldown, never about an unchanged view.
+// Presence has rails: on unless turned off, only while sharing, never over a
+// turn or an ask, never twice in the cooldown, never about an unchanged view.
 import { expect, test } from "vitest";
 import { CAMERA_INVITE_MIN_MS, frameKeyOf, proactiveEnabled, shouldInviteCamera, shouldSpeakProactively, type CameraInviteGate, type ProactiveGate } from "./proactive.ts";
 
@@ -8,9 +8,9 @@ const open: ProactiveGate = {
   pendingAsk: false, cooldownLeftMs: 0, frameChanged: true,
 };
 
-test("off by default; only an explicit on counts", () => {
-  expect(proactiveEnabled(undefined)).toBe(false);
-  expect(proactiveEnabled("")).toBe(false);
+test("on by default; only an explicit off turns it off", () => {
+  expect(proactiveEnabled(undefined)).toBe(true);
+  expect(proactiveEnabled("")).toBe(true);
   expect(proactiveEnabled("0")).toBe(false);
   expect(proactiveEnabled("1")).toBe(true);
 });

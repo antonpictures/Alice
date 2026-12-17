@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { Search, Plus, Keyboard, SunMoon, History, LifeBuoy, Power, Play, Mic, Compass, type LucideIcon } from "lucide-react";
+import { Search, Plus, Keyboard, SunMoon, History, LifeBuoy, Power, Play, Mic, type LucideIcon } from "lucide-react";
 import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
 import { flowBridge } from "@/lib/flow/bridge";
 import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
@@ -115,9 +115,6 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
         run: () => flow.setArmed(!caps.armed) });
     }
     if (isDesktop && config) {
-      const on = config.dictate.enabled;
-      out.push({ id: "dictate-power", label: on ? "Turn Dictate off" : "Turn Dictate on", group: "Actions", icon: Power, keywords: "dictate dictation voice typing enable disable switch",
-        run: () => saveFlow.current({ dictate: { enabled: !on } }) });
       const ptt = config.talk.mode === "ptt";
       out.push({ id: "talk", label: `How you talk: ${ptt ? "Hands-free" : "Push to talk"}`, group: "Actions", icon: Mic, keywords: "hands-free push to talk ptt hold mode listen",
         hint: ptt ? "Now push to talk" : "Now hands-free", run: () => saveFlow.current({ talk: { mode: ptt ? "handsFree" : "ptt" } }) });
@@ -129,17 +126,15 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
     // Each mode's History. The switch is hidden while the lobby or a call is up,
     // so only Chat's, whose drawer opens over them, stays. The website has no
     // Flow or Dictate at all, so it lists only Chat's.
-    for (const m of ["chat", "flow", "dictate"] as const satisfies readonly AppMode[]) {
+    for (const m of ["chat", "flow"] as const satisfies readonly AppMode[]) {
       if (liveOpen && m !== "chat") continue;
       if (isHosted() && m !== "chat") continue;
       out.push({ id: `history-${m}`, label: m === "chat" ? "Open conversations" : `Open ${MODE_LABEL[m]} history`, group: "Actions", icon: History, keywords: "history past sessions conversations dictations resume search",
         run: () => { leaveSettings(); if (!chatShown || m !== "chat") ui.setMode(m); if (m === "chat") ui.setHistoryOpen(true); else focusHistorySearch(m); } });
     }
-    out.push({ id: "tours", label: "Show me around again", group: "Actions", icon: Compass, keywords: "tour welcome setup first run onboarding replay help",
-      hint: "Asks first", run: () => ui.openSettingsTab("about", { anchor: "set-about-tours" }) });
     out.push({ id: "report", label: "Report a problem", group: "Actions", icon: LifeBuoy, keywords: "bug issue github feedback broken help",
       hint: "Opens a GitHub issue", run: () => void reportProblem(brainId) });
-    for (const s of shownSections()) out.push({ id: `settings-${s.id}`, label: s.label, group: "Settings", icon: s.icon, keywords: s.sub, hint: s.sub,
+    for (const s of shownSections()) out.push({ id: `settings-${s.id}`, label: s.label, group: "Settings", icon: s.icon, keywords: "sub" in s ? s.sub : "", hint: "sub" in s ? s.sub : undefined,
       run: () => ui.openSettingsTab(s.id) });
     return out;
   }, [mode, liveOpen, inCall, resolvedTheme, setTheme, onNewChat, brainId, caps, config]);

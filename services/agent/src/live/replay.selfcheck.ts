@@ -24,7 +24,7 @@ assert.equal(listChats().find((c) => c.id === chatId)?.agentSessionId, "sess-abc
 assert.equal(listMessages(chatId).length, 0, "fresh chat starts empty");
 assert.equal(shouldPersistReplay(listMessages(chatId).length), true, "empty chat → replay persists");
 
-// (2b) once any turn exists → replay is dropped (keep OpenLive's own transcript).
+// (2b) once any turn exists → replay is dropped (keep Imperial Daily's own transcript).
 await addMessage(chatId, "user", [{ type: "text", text: "hi" }]);
 assert.equal(shouldPersistReplay(listMessages(chatId).length), false, "non-empty chat → replay dropped");
 
@@ -40,11 +40,11 @@ assert.deepEqual(content, [
   { type: "text", text: "!" },
 ], "streamed chunks fold into one block per kind-run");
 
-// (4) replayed user messages get OpenLive's OWN injected context stripped, so a
+// (4) replayed user messages get Imperial Daily's OWN injected context stripped, so a
 // resumed transcript shows what the user actually said.
-const preamble = "[You're being used through OpenLive, a hands-free VOICE interface — not a terminal. ...]\n\nWhat's the weather?";
+const preamble = "[You're being used through Imperial Daily, a hands-free VOICE interface — not a terminal. ...]\n\nWhat's the weather?";
 assert.deepEqual(stripInjectedContext([{ type: "text", text: preamble }]), [{ type: "text", text: "What's the weather?" }],
-  "OpenLive voice preamble is stripped from replayed user text");
+  "Imperial Daily voice preamble is stripped from replayed user text");
 assert.deepEqual(stripInjectedContext([{ type: "text", text: "just a normal question" }]), [{ type: "text", text: "just a normal question" }],
   "normal user text is left untouched");
 const seedPlusNote = "[Context — earlier in this voice conversation:\nUser: hi\nYou: hello]\n\nfix the bug\n\n[The user is sharing their screen right now — the current view is attached below.]";

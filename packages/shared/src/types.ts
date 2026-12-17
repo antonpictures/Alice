@@ -19,14 +19,14 @@ export interface ChatSummary {
   id: string;
   title: string;
   createdAt: string;
-  /** Which agent this session talks to (null = the built-in OpenLive assistant). */
+  /** Which agent this session talks to (null = the built-in Imperial Daily assistant). */
   agentId?: string | null;
   /** The workspace (project folder) this session belongs to. */
   cwd?: string;
   /** Last activity (for ordering); falls back to createdAt. */
   updatedAt?: string;
   /** The agent's OWN ACP session id (e.g. `claude --resume <uuid>`), captured on
-   *  connect. Links an OpenLive chat to its on-disk agent session so History can
+   *  connect. Links an Imperial Daily chat to its on-disk agent session so History can
    *  dedup the two and "continue in the CLI" is possible. */
   agentSessionId?: string;
 }
@@ -34,14 +34,14 @@ export interface ChatSummary {
 /** History grouped workspace → chat for the left History sidebar. All agents'
  *  chats for the same (realpath'd) workspace live together; each chat carries its
  *  agent so the row can show the right mark. `source` distinguishes chats started
- *  in OpenLive from an agent's own external sessions discovered on disk (which
+ *  in Imperial Daily from an agent's own external sessions discovered on disk (which
  *  resume via ACP loadSession). */
 export interface HistoryChat {
-  id: string;               // OpenLive chatId, or the agent's ACP sessionId (external)
+  id: string;               // Imperial Daily chatId, or the agent's ACP sessionId (external)
   title: string;
   updatedAt: string;
-  createdAt?: string;       // OpenLive chats only; an agent's own session files don't say
-  agentId: string | null;   // null = built-in OpenLive assistant
+  createdAt?: string;       // Imperial Daily chats only; an agent's own session files don't say
+  agentId: string | null;   // null = built-in Imperial Daily assistant
   source: "openlive" | "external";
   resumeSessionId?: string; // agent ACP sessionId to loadSession (external), if any
 }
@@ -72,6 +72,9 @@ export type MessageBlock =
   | { type: "text"; text: string; wordsAt?: number[]; speaker?: string; typed?: boolean; pasted?: boolean; speakerName?: string }
   | { type: "reasoning"; text: string }
   | { type: "tool"; id?: string; tool: string; summary?: string; detail?: string; status: "running" | "done" }
+  // A downloadable file delivered in this turn: rendered as a visible link
+  // under the reply, outside the collapsed work block.
+  | { type: "file"; url: string; name: string; mime?: string; bytes?: number }
   // Rich ACP tool call (coding agents) — the final merged state, with terminal
   // output snapshotted in at persist time so old transcripts are self-contained.
   | { type: "acp_tool"; call: ToolCallState };

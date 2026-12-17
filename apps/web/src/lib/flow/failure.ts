@@ -48,7 +48,7 @@ const shellQuoted = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.repla
 
 /** What a desktop shortcut runs to toggle `mode`: the app's own path (an AppImage is not on PATH), quoted. */
 export const cliToggle = (mode: "dictate" | "flow", launchPath?: string | null) =>
-  `${launchPath ? shellQuoted(launchPath) : "<path to the OpenLive AppImage>"} --toggle-${mode}`;
+  `${launchPath ? shellQuoted(launchPath) : "<path to the Imperial Daily AppImage>"} --toggle-${mode}`;
 
 /** The way round the key listener: a shortcut bound in the desktop that runs the app with a flag. */
 export const cliToggleExamples = (launchPath?: string | null) => [
@@ -59,8 +59,8 @@ export const cliToggleExamples = (launchPath?: string | null) => [
 const INPUT_FIXES: Partial<Record<InputAccess, { title: string; detail: string; command?: string }>> = {
   not_in_group: { title: "Flow can't read your keyboard", detail: "Linux keeps keyboards behind the input group. Add yourself to it, then sign out and back in.", command: INPUT_GROUP_COMMAND },
   needs_relogin: { title: "Sign out and back in", detail: "You're in the input group, but this login session started before that. Sign out and back in, then check again." },
-  no_devices: { title: "No keyboard found", detail: "OpenLive sees no keyboard under /dev/input. Check that one is connected and that /dev/input is available to this session." },
-  sandboxed: { title: "A sandbox is hiding the keyboard", detail: "Flatpak and Snap keep apps away from /dev/input. Run the OpenLive AppImage outside a sandbox." },
+  no_devices: { title: "No keyboard found", detail: "Imperial Daily sees no keyboard under /dev/input. Check that one is connected and that /dev/input is available to this session." },
+  sandboxed: { title: "A sandbox is hiding the keyboard", detail: "Flatpak and Snap keep apps away from /dev/input. Run the Imperial Daily AppImage outside a sandbox." },
 };
 
 /** The words and the one command for a Linux key listener that cannot read the keyboard. Null when the cause is unknown. */
@@ -87,7 +87,7 @@ export function deriveFailure(h: FlowHealth): FlowFailure | null {
     return {
       code: "no_accessibility",
       title: "Flow hears you, but can't type for you",
-      detail: `${h.platform === "darwin" ? "macOS hasn't given OpenLive Accessibility access" : "Your system hasn't given OpenLive input access"}, so nothing can be typed. Your words are still here.`,
+      detail: `${h.platform === "darwin" ? "macOS hasn't given Imperial Daily Accessibility access" : "Your system hasn't given Imperial Daily input access"}, so nothing can be typed. Your words are still here.`,
       actionLabel: h.platform === "darwin" ? "Allow Accessibility" : "Allow input access",
     };
   }
@@ -185,7 +185,7 @@ export function turnFailure(message: string, agent = false, code?: ErrorClass): 
     case "no_key":
       return { code: "brain_setup", title: "Your API key is missing", detail: `${said(m)} Your words weren't sent anywhere.`, actionLabel: "Open settings", settings: "models" };
     case "auth":
-      return { code: "brain_setup", title: "The key or sign-in was refused", detail: said(m), actionLabel: "Open settings", settings: agent ? "agents" : "models" };
+      return { code: "brain_setup", title: "The key or sign-in was refused", detail: said(m), actionLabel: "Open settings", settings: "models" };
     case "model_not_found":
     case "no_model":
       return { code: "brain_setup", title: "That model isn't available", detail: `${said(m).replace(/[.!?]?$/, ".")} Pick another in settings.`, actionLabel: "Open settings", settings: agent ? "flow" : "models" };
@@ -206,7 +206,7 @@ export function turnFailure(message: string, agent = false, code?: ErrorClass): 
 /** Who the key listener and keyboard helper are named for: one mode on its own
  *  home and settings, both on a screen they share. */
 export type KeyUser = "flow" | "dictate" | "shared";
-const KEY_USER = { flow: "Flow", dictate: "Dictate", shared: "OpenLive" } as const;
+const KEY_USER = { flow: "Flow", dictate: "Dictate", shared: "Imperial Daily" } as const;
 
 /** The words for an ol-input addon that did not load, shared by the orb, the
  *  homes and settings. The raw loader error stays behind a disclosure. */
@@ -214,7 +214,7 @@ export function addonProblem(packaged: boolean, user: KeyUser): { title: string;
   const name = KEY_USER[user];
   const needs = user === "shared" ? "Flow and Dictate need" : `${name} needs`;
   return packaged
-    ? { title: `${name} can't hear the keyboard`, detail: `A part of OpenLive that ${needs} didn't load. Reinstalling OpenLive puts it back.` }
+    ? { title: `${name} can't hear the keyboard`, detail: `A part of Imperial Daily that ${needs} didn't load. Reinstalling Imperial Daily puts it back.` }
     : { title: `${name}'s keyboard helper isn't built`, detail: "Run pnpm native:build in the repo, then try again. No restart needed." };
 }
 
@@ -222,6 +222,6 @@ export function addonProblem(packaged: boolean, user: KeyUser): { title: string;
  *  cannot work here, in the same words the orb uses. "" while it can. */
 export function keyListenerNote(c: { hookError: string | null; wayland: boolean } | null, user: KeyUser): string {
   if (c?.hookError) return `${KEY_USER[user]}'s key listener stopped: ${c.hookError}`;
-  if (c?.wayland) return `On Wayland the double tap reaches ${user === "shared" ? "Flow and Dictate" : KEY_USER[user]} only when OpenLive can read /dev/input, which takes the input group. Chat and calls in the OpenLive window work either way.`;
+  if (c?.wayland) return `On Wayland the double tap reaches ${user === "shared" ? "Flow and Dictate" : KEY_USER[user]} only when Imperial Daily can read /dev/input, which takes the input group. Chat and calls in the Imperial Daily window work either way.`;
   return "";
 }

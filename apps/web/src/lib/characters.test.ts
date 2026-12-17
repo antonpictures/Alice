@@ -12,4 +12,9 @@ describe("call participants", () => {
     expect(removeParticipant([HOST_ID, "nicole", "ledger"], "nicole")).toEqual([HOST_ID, "ledger"]);
     expect(removeParticipant([HOST_ID, "nicole"], HOST_ID)).toEqual([HOST_ID, "nicole"]);
   });
+
+  it("with another host leading, Alice is a guest: she can be taken off, the host cannot", () => {
+    expect(removeParticipant(["cursor", HOST_ID], HOST_ID, "cursor")).toEqual(["cursor"]);
+    expect(removeParticipant(["cursor", HOST_ID], "cursor", "cursor")).toEqual(["cursor", HOST_ID]);
+  });
 });

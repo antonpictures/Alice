@@ -1,5 +1,5 @@
 // Capabilities settings, the pure half: how the Tools subtab narrows and shows
-// OpenLive's own tool groups. No React, no DOM, so it tests on its own.
+// Imperial Daily's own tool groups. No React, no DOM, so it tests on its own.
 
 import type { OnDemandWire, ToolGroupWire } from "@companion/shared";
 

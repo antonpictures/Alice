@@ -16,8 +16,8 @@ export function skillNameProblem(name: string): string {
   return "";
 }
 
-/** `user`: OpenLive's own folder. `workspace`: the bound project's .agents/skills or .claude/skills, read in place.
- *  `bundled`: shipped with OpenLive, read-only. */
+/** `user`: Imperial Daily's own folder. `workspace`: the bound project's .agents/skills or .claude/skills, read in place.
+ *  `bundled`: shipped with Imperial Daily, read-only. */
 export type SkillSource = "user" | "workspace" | "bundled";
 
 export interface SkillWire {
@@ -41,7 +41,7 @@ export interface SkillWire {
 export interface SkillProblemWire { dir: string; source: SkillSource; error: string }
 
 export interface SkillListWire {
-  /** OpenLive's skills folder. */
+  /** Imperial Daily's skills folder. */
   dir: string;
   skills: SkillWire[];
   problems: SkillProblemWire[];
@@ -52,7 +52,7 @@ export type SkillImportSourceId = "claude-code" | "agents" | "codex" | "gemini";
 export interface SkillImportCandidate {
   name: string;
   description: string;
-  /** An OpenLive skill, or an earlier candidate, with the same name. */
+  /** An Imperial Daily skill, or an earlier candidate, with the same name. */
   duplicateOf?: string;
   warnings: string[];
 }

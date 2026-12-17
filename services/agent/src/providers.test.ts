@@ -103,4 +103,11 @@ describe("liveReasoning", () => {
     expect(liveReasoning(live("openai", "gpt-5", "high"))).toEqual({ reasoningEffort: "high" });
     expect(liveReasoning(live("anthropic", "claude-sonnet-4-6", "low"))).toEqual({ effort: "low" });
   });
+
+  it("uses Inception's instant effort on auto and honours a chosen level", () => {
+    expect(liveReasoning(live("inception", "mercury-3"))).toEqual({ reasoningEffort: "instant" });
+    expect(liveReasoning(live("inception", "mercury-3", "high"))).toEqual({ reasoningEffort: "high" });
+    // "none" is not in Inception's enum; an inherited off falls back to auto.
+    expect(liveReasoning({ ...live("inception", "mercury-3"), reasoningOff: true })).toEqual({ reasoningEffort: "instant" });
+  });
 });

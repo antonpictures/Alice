@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MessagesSquare, Mic, PanelLeft, Phone, Search, Settings2, Video } from "lucide-react";
+import { MessagesSquare, Mic, PanelLeft, Phone, RotateCcw, Search, Settings2 } from "lucide-react";
 import type { HistoryChat } from "@companion/shared";
 import { api } from "@/lib/api";
 import { SETTINGS_KEYS } from "@/lib/platform";
 import { useUi } from "@/lib/uiStore";
-import { useLiveStore } from "@/lib/live/liveStore";
-import { useDevices } from "@/lib/live/devices";
 import { useChatReadiness } from "@/lib/live/chatReadiness";
+import { accessRecoveryCopy, requestAccess, useAccessStatus } from "@/lib/live/access";
+import { flowBridge } from "@/lib/flow/bridge";
 import { flattenHistory, groupHistory } from "@/lib/historyList";
 import { matchesRecents, orderRecents, recentsTitle, RECENTS_SORT } from "@/lib/live/recents";
 import { dialHistoryChat } from "@/lib/live/resumeHistory";
@@ -18,8 +18,10 @@ import { usePendingDeletes } from "@/lib/deferredDelete";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
 import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { AgentSelect } from "./AgentControls";
+import { HomeModelPill } from "./AgentBar";
 import { CallRow } from "./CallRow";
-import { DeviceSelect } from "./LiveStage";
+import { CharacterTicker } from "./CharacterTicker";
+import { isHosted } from "@/lib/hosted";
 import { isPhoneBrowser } from "@/lib/phone";
 import { Button, Input, Segmented, Tooltip, groupLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -36,9 +38,6 @@ import { cn } from "@/lib/cn";
 // Rows drawn before "Show more": a long history still opens at once.
 const PAGE = 60;
 
-/** Granting access renames the devices, and useDevices re-reads them on the
- *  browser's devicechange, so the previews have nothing to do here. */
-
 export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   version: string | null;
   /** Dial: start the call at once when nothing needs the person, else open the setup that says what does. */
@@ -50,18 +49,36 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   const filter = useUi((s) => s.sessionsFilter);
   const hiddenExternal = useUi((s) => s.hiddenExternal);
   const defaultPending = useDefaultAgentPending();
-  const micId = useLiveStore((s) => s.micId);
-  const camId = useLiveStore((s) => s.camId);
   const readiness = useChatReadiness();
+  // Mic + camera access, asked once from the dial card (never a pair of empty
+  // device dropdowns). A refusal never dead-ends: the recovery card below says
+  // how to undo it, and dialling re-asks until access is on.
+  const access = useAccessStatus();
+  const [me, setMe] = useState<{ email?: string; name?: string } | null>(null);
+  useEffect(() => {
+    if (!isHosted()) return;
+    let live = true;
+    fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d) setMe(d); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const [accessCard, setAccessCard] = useState(false);
+  const accessReady = access.mic === "granted" && access.cam === "granted";
+  const accessBlocked = access.mic === "denied" || access.cam === "denied";
+  const ensureAccess = async (): Promise<boolean> => {
+    if (accessReady) return true;
+    if (accessBlocked) { setAccessCard(true); return false; }
+    const ok = await requestAccess();
+    if (!ok) setAccessCard(true); else setAccessCard(false);
+    return ok;
+  };
+  const checkAgain = async () => {
+    if (await requestAccess()) setAccessCard(false);
+  };
   const titles = useHistoryOverrides((st) => st.titles);
   const pendingDeletes = usePendingDeletes((st) => st.keys);
-  const { mics, cams } = useDevices();
   const root = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  // The camera and the meter only open when asked: a home screen that lights the
-  // camera at launch is a home screen nobody trusts. Granting access also names
-  // the devices (a label is empty until then), and `useDevices` re-reads them.
 
   const { data: workspaces = [], isLoading, error } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history() });
 
@@ -79,9 +96,9 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   useEffect(() => setLimit(PAGE), [query, sort, filter]);
 
   const dial = (c: HistoryChat, cwd: string) => {
-    dialHistoryChat(c, cwd);
+    void ensureAccess().then((ok) => { if (ok) dialHistoryChat(c, cwd); });
   };
-  const newCall = () => onNewCall({ dial: true });
+  const newCall = () => { void ensureAccess().then((ok) => { if (ok) onNewCall({ dial: true }); }); };
 
   // ↑ and ↓ walk the dial and the calls, in the order the screen stacks them, so
   // the list is usable without reaching for the mouse. Only once focus is already
@@ -100,15 +117,33 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
   const groups = sort === "date" ? groupHistory(shown, now) : [{ label: "", rows: shown }];
 
   return (
-    <div ref={root} onKeyDown={walk} className="mx-auto flex min-h-dvh w-full max-w-[36rem] flex-col px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))]">
+    // The reading column: 36rem on a phone width, but it keeps growing on a
+    // wide window (the desktop app) instead of leaving half the screen empty.
+    // The rows inside (the dial card, Recents) still cap their own line length.
+    <div ref={root} onKeyDown={walk} className="mx-auto flex min-h-dvh w-full max-w-[56rem] flex-col px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))]">
       {/* The mark and the name are a title bar: this home is a list, not a greeting. */}
       <header className="flex items-center gap-3 pb-6">
         <OpenLiveMark size={36} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-col">
           <h1 className="truncate text-title-lg font-semibold tracking-tight text-foreground">Imperial Daily</h1>
-          <p className="truncate text-caption text-muted-foreground">The superintelligence you can call.</p>
+          <p className="truncate text-caption text-muted-foreground">The Super Agent you can Call</p>
         </div>
-        <div className="flex items-center gap-1">
+        {/* Sign-in rides right of the logo: anonymous visitors get the door
+            to Google; a signed-in visitor gets their initials, opening
+            Settings → Account. App builds never show it. */}
+        {isHosted() && (me?.email ? (
+          <Tooltip label={`Signed in as ${me.email} — Account in Settings`}>
+            <button type="button" onClick={onOpenSettings} aria-label={`Signed in as ${me.email}`}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-label font-semibold text-accent-foreground">
+              {(me.name || me.email).trim().charAt(0).toUpperCase()}
+            </button>
+          </Tooltip>
+        ) : (
+          <Tooltip label="Sign in with Google to keep your calls across devices">
+            <Button size="sm" className="shrink-0" onClick={() => { location.href = "/signin"; }}>Sign in</Button>
+          </Tooltip>
+        ))}
+        <div className="flex flex-1 items-center justify-end gap-1">
           <Tooltip label="History: rename, delete, and the agents' own CLI sessions">
             <Button variant="ghost" size="md" icon onClick={() => useUi.getState().setHistoryOpen(true)} aria-label="History"><PanelLeft /></Button>
           </Tooltip>
@@ -119,41 +154,89 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
       </header>
 
       {/* The dial card: one way to start, and the three things the call will use. */}
-      <section aria-label="New call" data-tour="new" className="rounded-xl border border-hairline bg-card p-2 shadow-card">
-        <div className="flex items-center gap-2 px-1">
-          <Button variant="call" size="md" data-dial onClick={newCall} className="gap-2 px-4 text-callout">
+      <section aria-label="New call" data-tour="new" className="mx-auto w-full max-w-[36rem] rounded-xl border border-hairline bg-card p-2 shadow-card">
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <Button variant="call" size="md" data-dial onClick={newCall} className="ol-call-button min-w-[9.5rem] shrink-0 justify-center gap-2 px-5 text-callout">
             <Phone aria-hidden /> New Call
           </Button>
 
-          {/* The one thing a call still needs, said here rather than on a screen of
-              its own. Pressing it fixes it; hovering says why it is needed. */}
-          {!readiness.loading && readiness.gap && !(isPhoneBrowser() && readiness.gap === "models") ? (
-            <Tooltip label={readiness.tip} className="min-w-0 flex-1">
-              <button type="button" data-tour="chat-status" onClick={readiness.fix}
-                className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-left text-label text-arc-text transition hover:bg-arc-soft">
-                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-arc" />
-                <span className="min-w-0 truncate">{readiness.label}</span>
-              </button>
-            </Tooltip>
-          ) : (
-            !readiness.loading && (!isPhoneBrowser() || readiness.gap !== "models") && <span data-tour="chat-status" className="ml-auto pr-1 text-caption text-faint">Ready to call</span>
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-2.5">
+            {/* One enable for mic+camera replaces the device dropdowns: there is
+                usually one of each, and dialling re-asks until access is on. It
+                rides the top row so the two Cast dropdowns share the row below. */}
+            {accessReady ? (
+              <span className="flex shrink-0 items-center gap-1.5 text-caption font-semibold text-call" data-tour="access">
+                <Mic aria-hidden className="size-3.5 text-call" /> Mic &amp; Cam enabled
+              </span>
+            ) : accessBlocked ? (
+              <span className="flex shrink-0 items-center">
+                <Button size="sm" data-tour="access" onClick={() => setAccessCard((v) => !v)}>
+                  <Mic aria-hidden /> Mic &amp; camera blocked
+                </Button>
+              </span>
+            ) : (
+              <span className="flex shrink-0 items-center">
+                <Button size="sm" data-tour="access" onClick={() => void ensureAccess()}>
+                  <Mic aria-hidden /> Enable mic &amp; camera
+                </Button>
+              </span>
+            )}
+            {/* The one thing a call still needs, said here rather than on a screen of
+                its own. Pressing it fixes it; hovering says why it is needed. */}
+            {!readiness.loading && readiness.gap && !(isPhoneBrowser() && readiness.gap === "models") ? (
+              <Tooltip label={readiness.tip} className="min-w-0">
+                <button type="button" data-tour="chat-status" onClick={readiness.fix}
+                  className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-left text-label text-arc-text transition hover:bg-arc-soft">
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-arc" />
+                  <span className="min-w-0 truncate">{readiness.label}</span>
+                </button>
+              </Tooltip>
+            ) : (
+              !readiness.loading && (!isPhoneBrowser() || readiness.gap !== "models") && <span data-tour="chat-status" className="pr-1 text-caption text-faint">Ready to call</span>
+            )}
+          </div>
+        </div>
+
+        {/* The Cast drifting past: a face and a line from each character,
+            inviting the call. Picking one is the Cast dropdown's pick. */}
+        <CharacterTicker className="mt-2 border-t border-hairline pt-2" />
+
+        <div className="mt-2 flex items-center gap-2 px-1">
+          {/* The call-line picker: who answers this call — Alice of SIFTA Free,
+              or a coding-agent line (Hermes, OpenCode, Codex, Cursor…). On the
+              website too: a visitor picks their line; the site only shows ours.
+              `min-w-0` all the way down the chain (wrapper → Tooltip → pill →
+              label), or the pill's max-width never clamps and it overlaps its
+              neighbour. */}
+          <span className="flex min-w-0 flex-1 items-center" data-tour="talk-to">
+            <AgentSelect up pending={defaultPending} />
+          </span>
+          {/* The model, in the app only: what the bound agent (or the API key)
+              will run. The website decides that for the visitor.
+              `min-w-0` all the way down the chain (wrapper → pill → label), and
+              a bounded width, so the two pills shrink and truncate instead of
+              colliding when the Cast line name is long. */}
+          {!isHosted() && (
+            <span className="flex min-w-0 max-w-[13.75rem] shrink items-center">
+              <HomeModelPill />
+            </span>
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-hairline px-1 pt-2">
-          <div className="min-w-0 flex-[1_1_8rem]">
-            <DeviceSelect icon={Mic} opts={mics} value={micId ?? ""} onChange={(id) => useLiveStore.setState({ micId: id || undefined })} />
+        {/* The way back from an accidental Block: the browser will not ask
+            again, so this says where the switch lives, then re-checks. */}
+        {accessCard && accessBlocked && (
+          <div role="alert" className="mx-1 mt-2 rounded-lg border border-arc bg-arc-soft px-3 py-2.5">
+            <p className="text-label font-medium text-arc-text">Mic &amp; camera are blocked for this site</p>
+            <p className="mt-1 text-caption leading-relaxed text-muted-foreground">{accessRecoveryCopy()}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void checkAgain()}><RotateCcw aria-hidden /> I allowed it — check again</Button>
+              {flowBridge() && (
+                <Button size="sm" variant="secondary" onClick={() => void flowBridge()?.openSettings("microphone")}>Open mic settings</Button>
+              )}
+            </div>
           </div>
-          <div className="min-w-0 flex-[1_1_8rem]">
-            <DeviceSelect icon={Video} opts={cams} value={camId ?? ""} onChange={(id) => useLiveStore.setState({ camId: id })} />
-          </div>
-          {/* The call-line picker: who answers this call — Alice of SIFTA Free,
-              or a coding-agent line (Hermes, OpenCode, Codex, Cursor…). On the
-              website too: a visitor picks their line; the site only shows ours. */}
-          <span className="flex shrink-0 items-center" data-tour="talk-to">
-            <AgentSelect up pending={defaultPending} />
-          </span>
-        </div>
+        )}
       </section>
 
       {/* Recents: every call, the way a phone lists them. New Call is the row

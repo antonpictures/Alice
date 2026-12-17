@@ -78,7 +78,7 @@ function requireControl(caps: CapabilityReport, posted: boolean): void {
     refuse("Input", "the window in front is running elevated, so synthetic input would be dropped without any sign of it. Ask the user to click there themselves.");
   }
   if (posted && caps.postEvents === false) {
-    refuse("Input", "this machine is discarding every keystroke and click OpenLive sends, so the action would do nothing at all. The user has to grant OpenLive permission to control the computer, and restart it, before clicking and typing work.");
+    refuse("Input", "this machine is discarding every keystroke and click Imperial Daily sends, so the action would do nothing at all. The user has to grant Imperial Daily permission to control the computer, and restart it, before clicking and typing work.");
   }
 }
 

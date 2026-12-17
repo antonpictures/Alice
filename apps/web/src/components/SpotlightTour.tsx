@@ -210,7 +210,7 @@ function Tour({ steps, run, onClose }: { steps: TourStep[]; run: ReturnType<type
         {asking ? (
           <div role="group" aria-labelledby="tour-skip">
             <h2 id="tour-skip" className="break-words text-callout font-semibold tracking-tight text-foreground">Skip this tour?</h2>
-            <p className="mt-1 break-words text-label leading-relaxed text-muted-foreground">It won&rsquo;t show again. Show me around again, in Settings &gt; About, plays every tour.</p>
+            <p className="mt-1 break-words text-label leading-relaxed text-muted-foreground">It won&rsquo;t show again.</p>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-1.5">
               <Button variant="ghost" size="sm" autoFocus onClick={keepGoing}>Keep going</Button>
               <Button variant="secondary" size="sm" onClick={() => close("skipped")}>Skip tour</Button>

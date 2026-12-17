@@ -36,9 +36,9 @@ test("keys match the text as written, and respellings are spoken as typed", () =
 });
 
 test("per-language entries, and whole words in scripts without spaces", () => {
-  const e = [entry("OpenLive", "오픈라이브", { lang: "ko" }), entry("北京", "Běijīng", { lang: "zh" })];
-  expect(say("OpenLive를 켜요", e, "ko")).toBe("오픈라이브를 켜요");
-  expect(say("OpenLive", e, "en")).toBe("OpenLive");
+  const e = [entry("Imperial Daily", "오픈라이브", { lang: "ko" }), entry("北京", "Běijīng", { lang: "zh" })];
+  expect(say("Imperial Daily를 켜요", e, "ko")).toBe("오픈라이브를 켜요");
+  expect(say("Imperial Daily", e, "en")).toBe("Imperial Daily");
   expect(say("我在北京住", e, "zh")).toBe("我在Běijīng住");
   expect(say("Café Olé", [entry("café", "kah-fay")], "fr")).toBe("kah-fay Olé");
 });

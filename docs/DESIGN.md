@@ -1,4 +1,4 @@
-# OpenLive design system
+# Imperial Daily design system
 
 One kit, one set of tokens, one motion system. If a screen needs something the
 kit does not have, add it to the kit (see the end of this page), then use it.

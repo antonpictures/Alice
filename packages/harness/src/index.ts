@@ -48,7 +48,7 @@ async function* streamOpenAICompatible(
   }
   const stream = (r: ChatRequest) =>
     provider.protocol === "openai-chat"
-      ? streamOpenAIChat({ baseURL: provider.baseURL, apiKey, req: r, signal, ...(keepAlive ? { keepAlive } : {}), ...(Object.keys(headers).length ? { headers } : {}) })
+      ? streamOpenAIChat({ baseURL: provider.baseURL, apiKey, req: r, signal, ...(keepAlive ? { keepAlive } : {}), ...(provider.quirks?.maxCompletionTokens ? { maxCompletionTokens: true } : {}), ...(Object.keys(headers).length ? { headers } : {}) })
       : streamOpenAIResponses({ baseURL: provider.baseURL, apiKey, req: r, signal, ...(keepAlive ? { keepAlive } : {}) })
   const key = `${provider.baseURL}|${req.model}`
   const bare: ChatRequest = { ...req, tools: [], toolChoice: undefined }

@@ -4,8 +4,8 @@
 #   com.alice.hosted-agent  services/agent, OPENLIVE_PROFILE=hosted, own home
 #   com.alice.hosted        apps/web (server.mjs), :3001, same home + secrets
 #
-# The website's Alice lives in ~/.alice/hosted and never touches the desktop
-# Alice's home (~/.openlive). Secrets are generated once into
+# The website's Alice lives in the ONE home (repo data/ by default; see
+# HOME_DIR below) — the same settings the desktop app writes. Secrets are generated once into
 # ~/.alice/hosted/secrets.env (mode 600, outside the repo) and embedded in the
 # launchd plists (also mode 600). Re-running keeps the same secrets.
 #
@@ -16,7 +16,10 @@ set -eu
 
 REPO="${0:A:h}/../../.."
 REPO="${REPO:A}"
-HOME_DIR="$HOME/.alice/hosted"
+# One home everywhere: the website reads the desktop app's settings. Set
+# OPENLIVE_HOME to point the hosted pair at another home; default is the
+# repo's own data dir (the dev app's home).
+HOME_DIR="${OPENLIVE_HOME:-$REPO/data}"
 AGENT_PORT=47911
 WEB_PORT=3001
 NODE_BIN="$(command -v node)"
@@ -70,6 +73,13 @@ base_env = {
     "OPENLIVE_HOME": home_dir,
     "OPENLIVE_PROFILE": "hosted",
     "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+    # Google sign-in gate: only these addresses may hold a Google session
+    # (without this, claimOrAllow falls back to first-sign-in-claims-owner).
+    # Owner email signs in as the shared "local" namespace. Anonymous
+    # visiting is minted by the proxy when ALICE_ALLOW_ANON=1.
+    "ALICE_ALLOWED_EMAILS": os.environ.get("ALICE_ALLOWED_EMAILS", ""),
+    "ALICE_OWNER_EMAIL": os.environ.get("ALICE_OWNER_EMAIL", ""),
+    "ALICE_ALLOW_ANON": "1",
 }
 write("com.alice.hosted-agent",
       [node, "--import", tsx_loader, "src/server.ts"],

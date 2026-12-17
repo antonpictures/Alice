@@ -13,7 +13,7 @@ import { ToolsSettings, capabilitiesQuery } from "./ToolsSettings";
 
 const PANES = { tools: ToolsSettings, skills: SkillsSettings, connectors: ConnectorsSettings };
 
-/** What every brain can use: OpenLive's own tools, skills and connectors, one
+/** What every brain can use: Imperial Daily's own tools, skills and connectors, one
  *  subtab each. The counts share each subtab's own query. */
 export function CapabilitiesSettings() {
   const tab = useUi((s) => s.capabilitiesTab);

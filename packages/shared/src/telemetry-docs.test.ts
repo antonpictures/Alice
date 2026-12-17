@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { telemetrySchema as schema } from "./telemetry-schema";
 
-// docs/TELEMETRY.md is the public list of everything OpenLive can send. This
+// docs/TELEMETRY.md is the public list of everything Imperial Daily can send. This
 // test fails when it and telemetry-schema.ts disagree, in either direction: an
 // event, property, label or setting the schema has and the doc lacks, or the
 // reverse. It reads the doc, so the doc keeps a fixed format:

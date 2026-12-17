@@ -89,6 +89,9 @@ interface LiveShare {
 export interface CallRoster {
   /** The cast the model may invite from (bodies stay server-side). */
   cast(): { id: string; name: string; desk: string; description: string }[];
+  /** Who hosts this call: the active line's operator, Alice by default. */
+  hostId(): string;
+  cast(): { id: string; name: string; desk: string; description: string }[];
   /** Who is on the call right now, host first. */
   participants(): string[];
   /** Replace the roster (unknown ids dropped, host always leads) and push it
@@ -158,7 +161,7 @@ export interface Tool<P = any, D = any> {
   /** It only reads. Said over MCP, so Codex runs it without asking first. */
   readOnly?: boolean;
   /** It changes something the user may want to stop first. Finishes the
-   *  sentence "OpenLive wants to …" for a policy that asks per action. */
+   *  sentence "Imperial Daily wants to …" for a policy that asks per action. */
   confirm?: (args: P, ctx?: ToolCtx) => string;
   /** Cheap checks dispatch runs before asking for approval, so nobody is asked
    *  to approve a call that would fail anyway. Throws to refuse, as `execute` does. */

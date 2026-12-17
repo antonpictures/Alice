@@ -7,19 +7,92 @@ Releases before 0.1.9 predate this file — see the
 ## [Unreleased]
 
 ### Added
+- **Adding an API key adds its own cast character.** A provider with a saved key
+  and no Cast line of its own gets one automatically — a stable `provider-*` line
+  and a slim host character, named from Settings → Models → Name (or the
+  provider's name) and running its recommended model. It appears in the Cast
+  menu, the ticker and the voice picker without touching the saved Cast list;
+  clearing the key hides it, and re-adding the key brings back the same
+  character, name and voice. Providers already represented by a Cast line
+  (Ollama, Nous, NVIDIA, Radius, OpenCode Go) are never duplicated.
+- **Inception is a provider.** `inception` (OpenAI-compatible,
+  `api.inceptionlabs.ai/v1`) joins Settings → Models with Mercury 3 as the default
+  Mercury chat model — 1M context, `INCEPTION_API_KEY`, plus Mercury 2.5 and 2.
+  Spoken turns use `reasoning_effort: instant` on auto (lowest latency), or the
+  low/medium/high picked in Settings. Mercury Decide and Edit live on other
+  endpoints and are never offered in the chat picker. Mercury Voice is
+  enterprise-gated: the API does not list it for ordinary keys, so it is not
+  offered until Inception enables it and publishes its model id.
+- **Every inference has its main character — and hosts its own call.** The active
+  line's operator is now the call's host (Radius leads the Radius line, Maria
+  hers, Alice by default): stage face, title bar, roster chip and identity answers
+  follow them, and a guest carrying their own brain (OpenCode on Iceman) answers
+  on it while the host stays on the configured brain. Radius is a full card now —
+  his own face set and stock voice — and every character keeps their own assigned
+  voice on every line they speak on.
+- **Nous Portal is a provider, and Hermes runs on Solar Mini free.** `nous`
+  (OpenAI-compatible, `inference-api.nousresearch.com/v1`) joins the provider list
+  with Hermes' own default — Upstage Solar Mini 4.5 (free) — as its recommended
+  model, and the Hermes SIFTA line now points at it. Two ways to authenticate: a
+  Portal API key pasted in Settings → Models (`NOUS_API_KEY`), or Hermes' local
+  subscription proxy — set `nousBaseUrl` to `http://127.0.0.1:8645` (loopback
+  only) and paste the proxy token; the proxy must be running (`hermes proxy
+  start`) for the line to answer.
+- **Your voice is open weights now.** Voice cloning runs on Chatterbox-Turbo (MIT —
+  code and weights) instead of ZipVoice, whose weights carried no license and whose
+  Emilia training data is non-commercial. No restricted-model OK stands in front of
+  a core feature any more. English only; the download is bigger (~1.4 GB, pinned
+  and SHA-256 verified) and synthesis is slower (~1.0x realtime on an M5 against
+  ZipVoice's ~0.22x) — open weights cost speed, and both numbers are written down
+  rather than hidden. Saved profiles keep working unchanged.
 - **A visitor can ask for a document.** "Make today's news a PDF" now produces a real
   one: `make_document` (the `assistant` group, so it survives the hosted wall where
   file and shell tools do not) writes a PDF — or Markdown, or printable HTML — into
   the visitor's own outbox and hands back a download card. The PDF writer is pure
   and dependency-free: A4, Helvetica, word wrap, as many pages as the text needs,
   typography folded to ASCII so nothing renders broken.
-- **Website: what each character answers on.** Settings → Website (hosted build only)
-  maps every character to a provider and model for visitors, plus the name the site
-  shows for it — e.g. OpenCode answers on *OpenCode Cleopatra Free*. A row left blank
-  falls back to SIFTA. Stored once as `hostedBrains` and read by the agent only in the
-  hosted profile, so the desktop app's own Settings are untouched.
+- **Website: what each character answers on.** Settings → Website (in the app; the
+  site itself shows the panel to no visitor) maps every character to a provider and
+  model for visitors, plus the name the site shows for it — e.g. OpenCode answers on
+  *OpenCode Cleopatra Free*. A row left blank falls back to SIFTA. Stored once as
+  `hostedBrains` and read by the agent only in the hosted profile, so the app's own
+  Settings are untouched.
 
 ### Fixed
+- **The Inception picker only offers models that can answer.** Inception lists
+  Mercury Decide and Mercury Edit in its model endpoint, but neither speaks
+  chat/completions; they no longer appear as selectable brains. Token budgets go
+  out as `max_completion_tokens` on Inception, which deprecates `max_tokens`.
+- **A cast pick sticks mid-call.** Switching the call line to Radius sent the
+  switch to the server but left the app's checked line on Alice, so the server's
+  confirmation was treated as a stale lobby pick and reverted: the checkmark and
+  host stayed Alice while the brain ran Radius's model. A fresh socket now defers
+  only to its first boot echo; every later line change is accepted as the
+  server's truth, and a rejected pick never loops.
+- **One button enables the mic and camera — and a mistaken Block is recoverable.**
+  The dial card's two device dropdowns are gone: one **Enable mic & camera** button
+  asks for both at once, dialling re-asks until access is on, and a refusal opens a
+  card saying exactly where the browser's switch lives (padlock → site settings)
+  with a **Check again** button that re-probes — because a denied browser never
+  shows the prompt again, which is how people used to get stranded.
+- **Kiro has his own voice.** Kiro's card pointed at Carlton's cloned recording, so
+  two characters spoke with one throat. Kiro now speaks in his own clone — the Adam
+  recording — with his own manner, clipped and precise, while Carlton keeps his.
+- **The website's own setup belongs to the app.** Call lines, each character's face
+  and voice, her name/your name/your words, and the turn-taking table (the wait, the
+  listening sounds, narrating an agent, speaking up) are ours: they are set in the
+  app's Settings now, and a visitor who reached the site by its public name is shown
+  neither the lines editor nor the models behind it. The site reads what the app
+  saves.
+- **Our own inference says so.** "Alice of SIFTA Free" is backed by the local Ollama,
+  but her seed names the provider and leaves the model to that lane — and the menu
+  read a blank model as "no brain", filing her under *Its agent answers* like a CLI
+  line. A line with a provider is ours now, named model or not, and only a
+  provider-less line (Codex, Cursor, OpenCode, Kiro) is answered by its agent.
+- **The local Ollama is one tap away.** The who-answers menu listed only providers
+  with a saved key, so a keyless local model could not be switched to mid-call at
+  all: no key, no row, a trip to Settings instead. Every keyless provider is now
+  listed too, marked *Local, no key*.
 - **A silent turn says why.** A bound coding agent that returns with no words — out
   of quota, not signed in, no model picked, or sitting in its own *plan* mode — used
   to leave an empty bubble under its name. The turn now says which of those it is,
@@ -54,6 +127,11 @@ Releases before 0.1.9 predate this file — see the
   instead of shrinking the picture to 768px and reading light-on-dark as noise.
 
 ### Changed
+- **A call starts out listening.** Listening sounds (a quiet “mm-hmm” at a held pause)
+  and *Speak up when I'm quiet* (one short remark about a changed shared screen, and
+  the one camera invite) are on by default for a fresh install; each switch turns it
+  off. The website shows no turn-taking table at all — the wait, the sounds, the
+  narration and the speaking up are ours to set.
 - **The home wears the paper's name.** Chat's home is titled Imperial Daily now,
   the publication, with Alice still the character you call and everything else
   (the window title, the tray, her prompts) still in her name.

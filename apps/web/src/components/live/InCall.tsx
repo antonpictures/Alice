@@ -6,6 +6,8 @@ import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, P
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
+import { useVoicePrefs } from "@/lib/prefs";
+import { mergePipelineConfig } from "@/lib/live/pipelineConfig";
 import { browserVoiceAvailable, primeBrowserVoice, stopBrowserVoice } from "@/lib/live/browserVoice";
 import { browserListenAvailable, holdToTalk } from "@/lib/live/browserListen";
 import { BACKGROUND_BLUR_ENABLED } from "@/lib/live/blur";
@@ -13,6 +15,8 @@ import { captionWindow } from "@/lib/live/voiceText";
 import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/lib/live/models";
 import { aboutSize } from "@/lib/live/weights";
 import { captionWords, wordsHeard } from "@companion/shared/speech/timing";
+import { mouthSpans, timedWords } from "@companion/shared/speech/mouth";
+import { useMemo } from "react";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { Orb } from "./Orb";
@@ -28,10 +32,8 @@ import { DownloadOffer } from "./DownloadOffer";
 import { ParticipantsBar } from "./ParticipantsBar";
 import { AgentSelect } from "./AgentControls";
 import { isHosted } from "@/lib/hosted";
-import { HOST_ID } from "@/lib/characters";
 import { isPhoneBrowser } from "@/lib/phone";
 import { isTextTarget } from "@/lib/live/keyTargets";
-import { SpotlightTour } from "@/components/SpotlightTour";
 import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, Button, Swap, Tooltip, notice } from "@/components/ui";
 
@@ -41,7 +43,7 @@ const STAGE_MIN = 408;
 
 const PHASE_LABEL: Record<LivePhase, string> = {
   off: "", connecting: "Connecting…", loading: "Preparing…", reconnecting: "Reconnecting…",
-  idle: "Listening", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking",
+  idle: "Listening", listening: "Listening…", thinking: "Be quiet, I'm thinking…", speaking: "Speaking",
 };
 
 export interface InCallProps {
@@ -71,13 +73,41 @@ export function InCall(props: InCallProps) {
   })));
   const mood = useLiveStore((s) => s.mood);
   // The floor-holder's portrait (if their card has one): the orb wears their
-  // face while they speak, and the drawn face the rest of the time.
-  // The floor-holder's portrait (if their card has one): the orb wears their
   // face while they speak, and the drawn face the rest of the time. The host
-  // never wears a photo — "Alice is speaking" means the glass, not a guest's
-  // last frame left hanging.
-  const speakerPortrait = useLiveStore((s) => (s.activeSpeaker === HOST_ID ? null : s.cast.find((c) => c.id === s.activeSpeaker)?.portrait ?? null));
-  const speakerPortraits = useLiveStore((s) => (s.activeSpeaker === HOST_ID ? null : s.cast.find((c) => c.id === s.activeSpeaker)?.portraits ?? null));
+  // included: whoever leads the line (Alice by default, Radius on his) wears
+  // their own face — Alice's card has none, so she stays the glass orb.
+  const speakerCard = useLiveStore((s) => s.cast.find((c) => c.id === s.activeSpeaker) ?? null);
+  const speakerPortrait = speakerCard?.portrait ?? null;
+  const speakerPortraits = speakerCard?.portraits ?? null;
+  const warming = useLiveStore((s) => s.warming);
+  // The orb is the line's character face: the line's operator is the character
+  // even when the person holds the floor (they have no card of their own).
+  const lineOperator = useLiveStore((s) => s.lines?.find((l) => l.id === s.activeLine)?.operator ?? null);
+  const speakerCharacter = lineOperator ?? speakerCard?.id ?? null;
+  // A thinking portrait belongs to whoever's face the orb is wearing, which is
+  // the line's operator — not necessarily the person holding the floor.
+  const baseThinkingPortrait = useLiveStore((s) => {
+    const id = s.lines?.find((l) => l.id === s.activeLine)?.operator ?? s.activeSpeaker;
+    return s.cast.find((c) => c.id === id)?.thinkingPortrait
+      ?? s.cast.find((c) => c.id === s.activeSpeaker)?.thinkingPortrait
+      ?? null;
+  });
+  // During warm-up every character gets an animated face, even ones without a
+  // thinking GIF of their own — fall back to the shared transparent one.
+  const speakerThinkingPortrait = baseThinkingPortrait ?? (warming ? "/portraits/inception-thinking.gif" : null);
+  const agentCaption = useLiveStore((s) => s.agentCaption);
+  const agentCaptionAt = useLiveStore((s) => s.agentCaptionAt);
+  const agentCaptionStart = useLiveStore((s) => s.agentCaptionStart);
+  const agentCaptionMs = useLiveStore((s) => s.agentCaptionMs);
+  const savedPipeline = useVoicePrefs((s) => s.pipeline);
+  const lipsync = useMemo(() => (savedPipeline ? mergePipelineConfig(savedPipeline).lipsync : false), [savedPipeline]);
+  const mouthSpansList = useMemo(() => {
+    if (!lipsync || !agentCaption) return [];
+    const finite = agentCaptionAt.filter((n) => Number.isFinite(n));
+    if (finite.length < 2) return [];
+    const endMs = agentCaptionMs > 0 ? agentCaptionMs : (finite.at(-1)! + 1000);
+    return mouthSpans(timedWords(agentCaption, agentCaptionAt, endMs));
+  }, [lipsync, agentCaption, agentCaptionAt, agentCaptionMs]);
   const root = useRef<HTMLDivElement>(null);
   const sharing = cameraOn || screenOn; // orb shrinks into the bar while a visual source is on
 
@@ -264,7 +294,7 @@ export function InCall(props: InCallProps) {
           {!sharing && (
             <div className="openlive-scroll flex min-h-0 w-full flex-1 flex-col items-center justify-center-safe overflow-y-auto">
               <div ref={orbBox} className="flex min-h-0 w-[13.75rem] max-w-full shrink grow-0 basis-[13.75rem] items-center justify-center">
-                {orbSize > 0 && <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={orbSize} portrait={speakerPortrait} portraits={speakerPortraits} />}
+                {orbSize > 0 && <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={orbSize} portrait={speakerPortrait} portraits={speakerPortraits} thinkingPortrait={speakerThinkingPortrait} warming={warming} mouthSpans={mouthSpansList} mouthStart={agentCaptionStart} lipSync={lipsync} character={speakerCharacter} />}
               </div>
               <Caption phase={phase} />
               {!textOnly && <div className="mt-3 min-h-[1.875rem] shrink-0"><HoldToSend sendNow={sendNow} /></div>}
@@ -278,7 +308,7 @@ export function InCall(props: InCallProps) {
               like the camera/screen tiles (draggable). The cast lives in the
               dock now, so guests can still be added mid-share. */}
           {sharing && (
-            <OrbPiP phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} portrait={speakerPortrait} portraits={speakerPortraits} />
+            <OrbPiP phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} portrait={speakerPortrait} portraits={speakerPortraits} thinkingPortrait={speakerThinkingPortrait} warming={warming} mouthSpans={mouthSpansList} mouthStart={agentCaptionStart} lipSync={lipsync} character={speakerCharacter} />
           )}
 
           <div className="absolute inset-x-0 top-3 z-20 mx-auto flex w-fit max-w-[min(28rem,calc(100%-7rem))] flex-col gap-2">
@@ -302,9 +332,6 @@ export function InCall(props: InCallProps) {
         <div className="hidden max-sm:block shrink-0 border-t border-hairline bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">{renderDock(false)}</div>
       </div>
 
-      <SpotlightTour id="call" steps={[
-        { target: "controls", title: "Your call controls", body: `Mute, camera,${BACKGROUND_BLUR_ENABLED ? " background blur," : ""} screen share, and hang up. In push to talk, hold your push-to-talk key or the hand on the left while you speak. Press ? anytime for all shortcuts.` },
-      ]} />
     </div>
   );
 }

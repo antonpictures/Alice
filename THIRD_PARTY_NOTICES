@@ -1,6 +1,22 @@
 OpenLive includes code adapted from the projects below. Each is used under its
 license, reproduced here as that license requires.
 
+────────────────────────────────────────────────────────────────────────────
+Chatterbox-Turbo (https://github.com/resemble-ai/chatterbox, ONNX export
+https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX) and chatterbox-rs
+(https://github.com/dmanuel64/chatterbox-rs)
+
+Voice cloning in the agent service (services/agent/src/voice/) and the Rust
+addon (native/ol-tts). The model weights are downloaded by the user on demand
+(pinned revision, SHA-256 verified in engine.ts) and are not bundled.
+
+MIT License
+
+Copyright (c) 2025 Resemble AI, Inc. (Chatterbox model and code)
+The Rust port (chatterbox-rs) is dual-licensed Apache-2.0 / MIT.
+
+────────────────────────────────────────────────────────────────────────────
+
 The libraries bundled in the installer (the web and agent servers and the native
 code) are listed with their licenses in THIRD_PARTY_LICENSES.txt, next to this
 file in the app's resources.

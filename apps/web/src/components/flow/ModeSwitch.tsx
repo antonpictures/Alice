@@ -10,7 +10,7 @@ import { desktopPlatform, isDesktop } from "@/lib/platform";
 import { isHosted } from "@/lib/hosted";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
-import { hotkeyKeys, keyName, liveKeys, silenceLabel, type Talk } from "@/lib/dictate/hotkey";
+import { hotkeyKeys, keyName, liveKeys, silenceLabel, type Talk } from "@/lib/flow/hotkey";
 import { Keycaps, Segmented } from "@/components/ui";
 
 // The app-level switch, and what each mode is. Flow's and Dictate's keys stay
@@ -30,16 +30,11 @@ const COPY = {
     tagline: "Ask your computer, from any app.",
     body: "Your AI listens, answers out loud, and can act for you: open apps, click, type, run commands. Thinks with your API key or a coding agent.",
   },
-  dictate: {
-    tagline: "Voice typing into any text box.",
-    body: "Double-tap a key and talk: your words are typed at the cursor. Runs on this machine. No AI, nothing spoken back, unless you turn on AI polish or edit a selection by voice.",
-  },
 } as const satisfies Record<AppMode, { tagline: string; body: string }>;
 
 const MODES = ([
   { id: "chat" as const, label: MODE_LABEL.chat, icon: MessageSquare },
   { id: "flow" as const, label: MODE_LABEL.flow, icon: Waves },
-  { id: "dictate" as const, label: MODE_LABEL.dictate, icon: Mic },
 ]).map((m) => ({ ...m, ...COPY[m.id], title: `${m.label}: ${COPY[m.id].tagline}` }));
 export const modeCopy = (id: AppMode) => COPY[id];
 
@@ -83,17 +78,15 @@ export function ModeStart({ mode, on = false }: { mode: AppMode; on?: boolean })
   if (mode === "flow") {
     return <>{on ? "Double-tap" : "Turn it on, double-tap"} {cap(keys.flow)} in any app, then {ptt ? <>hold {cap(keys.ptt)} to talk</> : "just talk"}. Double-tap again to close.{quiet}</>;
   }
-  return (
-    <>{on ? "Click" : "Turn it on, click"} into a text box, double-tap {cap(keys.dictate)} and {ptt ? <>hold {cap(keys.ptt)} while you talk</> : "talk"}. Double-tap again to stop.{quiet}</>
-  );
+  return null;
 }
 /** `ModeStart` for Flow's and Dictate's homes: open, talk and close as three tiles, so
  *  no key ever sits in a sentence that wraps. Side by side when the room allows,
  *  stacked when it does not. Settings holds the rest (close after silence). */
-export function ModeSteps({ mode, on = false }: { mode: "flow" | "dictate"; on?: boolean }) {
+export function ModeSteps({ mode, on = false }: { mode: "flow"; on?: boolean }) {
   const talk = useFlowConfig().config?.talk ?? DEFAULT_TALK;
   const keys = liveKeys(talk);
-  const toggle = mode === "flow" ? keys.flow : keys.dictate;
+  const toggle = keys.flow;
   const ptt = talk.mode === "ptt";
   const steps = [
     { name: mode === "flow" ? "Open" : "Start", how: "Double-tap", cue: cap(toggle) },
@@ -118,7 +111,7 @@ export function ModeSteps({ mode, on = false }: { mode: "flow" | "dictate"; on?:
   );
 }
 /** The counter a switch to each mode counts, shared with the command palette. */
-const MODE_COUNTER = { chat: "n_mode_to_chat", flow: "n_mode_to_flow", dictate: "n_mode_to_dictate" } as const satisfies Record<AppMode, string>;
+const MODE_COUNTER = { chat: "n_mode_to_chat", flow: "n_mode_to_flow" } as const satisfies Record<AppMode, string>;
 // A narrow window keeps the icons and drops the words; the tooltips and the
 // accessible names still say them.
 const ICONS_WHEN_NARROW = "max-sm:[&_[role=radio]>span]:sr-only max-sm:[&_[role=radio]]:px-2";

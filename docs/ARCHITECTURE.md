@@ -1,6 +1,6 @@
 # Architecture
 
-How OpenLive fits together, and the few decisions that shape everything else.
+How Imperial Daily fits together, and the few decisions that shape everything else.
 
 For what each mode does from the user's side, see [CHAT.md](CHAT.md) and [FLOW.md](FLOW.md).
 
@@ -53,7 +53,7 @@ Node-only helpers (credential probing, PATH widening, terminal launch) live in
 `@companion/shared/node`.
 
 The npx adapter versions are **pinned** on purpose (guarded by unit tests):
-`claude-agent-acp@0.100.0` (OpenLive relies on its `_meta.claudeCode.options`
+`claude-agent-acp@0.100.0` (Imperial Daily relies on its `_meta.claudeCode.options`
 passthrough) and `codex-acp@2.5.0`.
 
 ## Driving a coding agent over ACP (`services/agent/src/agents/`)
@@ -61,7 +61,7 @@ passthrough) and `codex-acp@2.5.0`.
 `AcpAgent` spawns the agent's ACP adapter as a child process and speaks JSON-RPC
 over stdio ("LSP for agents"). Design points:
 
-- **No faked capabilities.** OpenLive advertises no fs/terminal capabilities — a
+- **No faked capabilities.** Imperial Daily advertises no fs/terminal capabilities — a
   voice app isn't an editor. The agent uses its own file access and asks permission
   (via `session/request_permission`) before anything risky; the ask is spoken and
   shown as chips, answerable by voice. A "yes" or "no" to it ends the turn at
@@ -76,7 +76,7 @@ over stdio ("LSP for agents"). Design points:
   system-prompt append carrying the voice-call context. `CLAUDE_CODE_ENTRYPOINT=
   claude-vscode` keeps them visible in the CLI's `/resume` picker. Other agents get
   a first-turn preamble instead.
-- **Resume.** Reopening a conversation whose transcript OpenLive already holds
+- **Resume.** Reopening a conversation whose transcript Imperial Daily already holds
   calls `session/resume` when the agent advertises it (no replay). An empty chat
   (an agent's own session opened from History) calls `session/load`, whose
   replayed updates rebuild the transcript. Each failure falls through to the
@@ -90,16 +90,16 @@ over stdio ("LSP for agents"). Design points:
   `commands` for the composer's slash menu. A typed "/name args" that names an
   advertised command is sent alone as the prompt's first text block, per ACP;
   anything else is ordinary speech. API mode has none, so the menu hides.
-- **OpenLive's tools.** A call serves a coding agent the same tools its
+- **Imperial Daily's tools.** A call serves a coding agent the same tools its
   built-in brain runs (see *Tools* below) over a loopback MCP server named
   `openlive`, the one `serveMcp` Flow uses too. They take the same bridge, turn
   number, chips and per-action asks; the agent's own report of those calls is
   dropped so they show once, as the built-in brain's do. What `remember` kept
   rides the agent's preamble. Claude Code is handed `allowedTools:
-  ["mcp__openlive"]`, so it never asks before one: OpenLive's own policy does.
+  ["mcp__openlive"]`, so it never asks before one: Imperial Daily's own policy does.
   Codex-acp builds its MCP config itself and offers no such switch; it runs
   a tool marked `readOnly` (sent as the MCP `readOnlyHint`) without asking and
-  asks for the rest, which the ask names as "OpenLive's <tool>" since the card
+  asks for the rest, which the ask names as "Imperial Daily's <tool>" since the card
   it points at is hidden. Replay drops those calls as live does.
 - **Models / modes / options.** The agent reports its models, modes, and other
   config options over ACP (a boolean option arrives as an On/Off pair, so it
@@ -107,12 +107,12 @@ over stdio ("LSP for agents"). Design points:
   mid-session (`set_model` / `set_mode` / `set_option`). Gemini CLI and Kiro still
   list models as session state, so their picker is filled from that and switches
   with `session/set_model`.
-- **Agents that cannot take OpenLive's tools.** The `openlive` server is http, and
+- **Agents that cannot take Imperial Daily's tools.** The `openlive` server is http, and
   an agent that says outright it takes none (`mcpCapabilities.http: false`) is not
   sent it, and the preamble no longer lists its tools, so the agent is not told
   about tools it cannot call. One that stays silent keeps it, since Hermes accepts
   http without advertising it.
-- **Sign-in.** OpenLive never calls `authenticate`: each agent signs in through its
+- **Sign-in.** Imperial Daily never calls `authenticate`: each agent signs in through its
   own CLI (Settings → Agents opens it in a terminal). A `session/new` answered
   with `auth_required` is reported as "not signed in" with that agent's hint.
 - **Supervision.** Every agent runs inside `AgentSupervisor`: per-turn watchdogs
@@ -145,21 +145,21 @@ over stdio ("LSP for agents"). Design points:
   config live in the distro, so the panel shows it as Installed in WSL, never as signed in,
   and offers no Windows-side sign in, update or uninstall (a Windows copy would take
   priority over the distro's; do them from a distro shell), and History does not read its on-disk sessions; the
-  agent runs its own shell commands (OpenLive's hosted terminals are off); Pi runs
-  without OpenLive's tools (its launcher is a Windows `.cmd`). OpenLive's MCP server
+  agent runs its own shell commands (Imperial Daily's hosted terminals are off); Pi runs
+  without Imperial Daily's tools (its launcher is a Windows `.cmd`). Imperial Daily's MCP server
   listens on `127.0.0.1` of Windows, which a WSL2 agent reaches only with mirrored
   networking (`networkingMode=mirrored` under `[wsl2]` in `%USERPROFILE%\.wslconfig`,
   read at start); otherwise the agent still runs, but the hosted servers and the
-  preamble's promise of OpenLive's tools are left out. Disposing kills the `wsl.exe` tree with
+  preamble's promise of Imperial Daily's tools are left out. Disposing kills the `wsl.exe` tree with
   `taskkill /T`, which ends the session and its stdio; the Linux adapter exits on
   that EOF, and a grandchild that ignores it can outlive it until `wsl --terminate`.
 
 History also surfaces each agent's **own** on-disk sessions
 (`apps/web/src/app/api/history/agentSessions.ts` — Claude JSONL, Codex rollouts,
-Cursor meta, OpenCode/Hermes read-only sqlite), deduped against OpenLive's chats,
+Cursor meta, OpenCode/Hermes read-only sqlite), deduped against Imperial Daily's chats,
 so everything you did in the CLI shows up too. Gemini CLI, GitHub Copilot, Kiro and
 Pi have no on-disk parser: Copilot and Pi are listed through their own `session/list`,
-and Gemini's and Kiro's sessions from outside OpenLive do not appear.
+and Gemini's and Kiro's sessions from outside Imperial Daily do not appear.
 
 ## The voice loop (`apps/web/src/lib/live`)
 
@@ -273,16 +273,15 @@ Nemotron: NVIDIA Open Model License; Nemotron 3.5: OpenMDW-1.1. Pocket TTS: CC B
 4.0, its ONNX export non-commercial. Piper: per voice, its own dataset's
 license, with the voice it was fine-tuned from named for information (`PIPER`
 in `native-models.ts`); lessac's Blizzard 2013 data is research-only. Cloned voices
-(ZipVoice): Apache 2.0 code, no license stated for the weights, trained on
-Emilia (CC BY-NC 4.0).
+(Chatterbox-Turbo): MIT, code and weights.
 
 **Restricted licenses are opt-in.** A model is open when its license is MIT,
 Apache, BSD, CC BY or looser, or OpenMDW, with no restricting qualifier; the
 exceptions, by choice, are Supertonic's OpenRAIL-M (the default voice) and the
 NVIDIA Open Model License (Nemotron English). A Piper voice is judged by its own
 data's license, not the voice it was fine-tuned from, so the CC0, CC BY and
-BSD-style ones are open (`PIPER_OPEN`). Every other model (Pocket TTS, cloned
-voices and the Piper voices whose data is research-only, non-commercial,
+BSD-style ones are open (`PIPER_OPEN`). Every other model (Pocket TTS
+and the Piper voices whose data is research-only, non-commercial,
 share-alike, AGPL or unknown) is marked
 `restricted` in `pipelineConfig.ts`, and `web-catalog.test.ts` checks that
 against the agent's license strings through `licenseTag` (`engineMenu.ts`).
@@ -470,7 +469,7 @@ sentence against 30 ms on CoreML), and scores it with a logistic head
 (`@companion/shared/speech/addressee-head`, written by the eval). Rules come
 first, and only ever toward answering: a sentence after a reply that ended on a
 question is its answer unless another voice says it, a sentence naming
-OpenLive is for it, an open ask takes every sentence as its answer, and
+Imperial Daily is for it, an open ask takes every sentence as its answer, and
 push-to-talk is never judged. Another voice (voiceprint on "Label voices")
 is taken for side talk one log-odds sooner. Asymmetric by design: an agent that
 is down, slow (800 ms), not downloaded or failing lets the sentence through.
@@ -625,15 +624,19 @@ language is greyed out with the languages it can.
 
 ## Voice cloning (`services/agent/src/voice/`)
 
-Voice Studio does zero-shot cloning with **ZipVoice** (k2-fsa, Apache-2.0, 123M
-distilled int8) through the **sherpa-onnx Node addon**, running in the agent
-service on CPU, on the device's thread share (above), the one place in OpenLive with a native module, loaded lazily
-via `createRequire` so nothing changes for people who never use it. The reference
-recording rides every `generate()` call, so one engine instance serves every
-saved profile; `generateAsync` synthesizes on sherpa's native thread pool
-(measured ~0.22x realtime on an M-series CPU) and the engine unloads after five
-idle minutes. The model is a user-managed ~208 MB install under
-`<home>/data/models/zipvoice`, profiles are a wav + transcript under `<home>/data/voices`, and
+Voice Studio does zero-shot cloning with **Chatterbox-Turbo** (Resemble AI, MIT,
+350M) over **ONNX Runtime**, in a dedicated clone worker thread so synthesis never
+blocks the agent's event loop. It replaced ZipVoice (2026-12-15), whose weights
+carried no license and whose Emilia training data is non-commercial (CC BY-NC 4.0);
+the switch costs speed — measured on an M5, Chatterbox synthesizes at ~1.0x realtime
+against ZipVoice's ~0.22x — and that trade is recorded, not hidden. The reference
+recording is encoded once per profile and cached in the worker; one engine handle
+serves every saved profile, serialized, and unloads after five idle minutes. The
+TypeScript loader (`chatterbox.ts`, onnxruntime-node) is the default path; the Rust
+addon (`native/ol-tts`, chatterbox-rs over ORT) matches its warm speed and loses on
+cold load (~14 s vs ~2.6 s), so it is opt-in (`OL_TTS=1`) until it wins cold too
+(`docs/RUST_PORT.md`). The model is a user-managed ~1.4 GB install under
+`<home>/data/models/chatterbox-turbo`, profiles are a wav + transcript under `<home>/data/voices`, and
 the renderer reaches it all through a same-origin `/api/voice` proxy — the
 cloned audio streams back as raw Float32 PCM into the same `AudioPlayer` /
 barge-in path as the on-device engines, with Kokoro as automatic fallback.
@@ -684,7 +687,7 @@ precheck, approve, run, tally).
   says how each reads in
   Settings. A group switched off is listed in `disabledToolGroups` in
   settings.json (comma-separated ids) and `registry.tools` leaves its tools out of
-  the next turn, every brain and the MCP server alike. It reaches OpenLive's
+  the next turn, every brain and the MCP server alike. It reaches Imperial Daily's
   own tools only: a coding agent keeps its built-in file, shell and web tools,
   and Settings says so on each switch. `/capabilities`
   (`routes.ts`, proxied at `/api/capabilities`) lists the groups from
@@ -719,7 +722,7 @@ A separate Rust helper process, `openlive-cu`, that reads app windows through
 the accessibility tree, captures them, and acts on them. One helper per server,
 shared by every session; the server wraps it and serves it through the registry,
 so an API brain gets native tools and a coding agent gets them over the
-`openlive` MCP server. OpenLive stays in the middle for approval, one input lock
+`openlive` MCP server. Imperial Daily stays in the middle for approval, one input lock
 and telemetry.
 
 ```
@@ -775,8 +778,8 @@ and telemetry.
   take. Desktop coordinates are points on macOS, physical pixels on Windows,
   X screen pixels on X11 and the compositor's logical coordinates on Wayland.
 - **The default target.** With no app named, the helper takes the window in
-  front, or, when that is OpenLive's own, the frontmost window that is not.
-  OpenLive's own is any app run from `OPENLIVE_CU_OWN_ROOT`: the install
+  front, or, when that is Imperial Daily's own, the frontmost window that is not.
+  Imperial Daily's own is any app run from `OPENLIVE_CU_OWN_ROOT`: the install
   (set by Electron main) or, in dev, the repo, where the dev Electron lives.
 - **Pictures.** 1280 on the long edge (ol-input's 1024x768 cap is for whole
   displays; one window at 1280 keeps a 2x window's text legible and stays under
@@ -784,12 +787,12 @@ and telemetry.
   smaller by a fifth until it fits.
 - **Who owns it.** The server: it already owns the registry and the MCP server,
   and nothing about TCC needs Electron main. The helper is its own app,
-  `OpenLive Computer Use.app` (`com.openlive.computer-use`), in the app's
+  `Imperial Daily Computer Use.app` (`com.openlive.computer-use`), in the app's
   Resources; at launch it re-spawns itself with TCC responsibility disclaimed,
   so Accessibility and Screen Recording are granted to it, whoever spawned it.
   Dev runs the build in `native/openlive-cu/dist` without disclaiming (a
   self-responsible process under `~/Desktop` stalls on a folder prompt), so dev
-  grants are those of whatever launched OpenLive.
+  grants are those of whatever launched Imperial Daily.
 - **Packaging.** `pnpm native:build` builds it when stale (host arch).
   `pack:native` builds it (universal on macOS) and stages it in
   `dist/computer-use`; electron-builder copies the macOS app into Resources
@@ -833,7 +836,7 @@ and telemetry.
     else (no AttachThreadInput, no synthetic Alt). Keystrokes are refused when
     the app is still not in front; a click needs only to land on the app,
     which the helper checks by hit test first. Windows lets only the process
-    in front raise a window, and with OpenLive in front that is Electron main,
+    in front raise a window, and with Imperial Daily in front that is Electron main,
     so before each helper request the agent asks main over its parent port and
     main calls `AllowSetForegroundWindow(helperPid)` through ol-input. The
     request waits for main's answer, 250 ms at most.
@@ -950,7 +953,7 @@ An MCP server the user adds once, offered to every brain in both modes.
   `<home>/secrets/connectors.json`; the format is `packages/shared/src/home/mcp.mjs`).
   `mcp.json` is the standard `{"mcpServers": {...}}` shape, one server per key,
   the key being its name: a stdio (command, args, env, cwd) or http (type, url,
-  headers) transport, and under `"openlive"` what only OpenLive uses: `id`, a
+  headers) transport, and under `"openlive"` what only Imperial Daily uses: `id`, a
   stable `slug`, `enabled`, `disabledTools`, its `source` (added by hand or
   imported from which tool), `createdAt`, `spawnConsent`, an optional CIMD
   `clientMetadataUrl`, and the tool list last seen (with the server's `ttlMs`).
@@ -959,7 +962,7 @@ An MCP server the user adds once, offered to every brain in both modes.
   AES-256-GCM as provider keys), and OAuth tokens and client credentials, filed
   per issuer, are in the secrets file by connector id. The wire types are in
   `packages/shared/src/connectors.ts` and carry secret names, never values.
-- **Edited by hand** (see [Where OpenLive keeps things](#where-openlive-keeps-things-packagessharedsrchome)).
+- **Edited by hand** (see [Where Imperial Daily keeps things](#where-openlive-keeps-things-packagessharedsrchome)).
   Every read is fresh, so an edit counts at once; the agent watches the file and
   closes a live connection whose server changed under it (`reconcile`), to reopen
   as written. A server written without an `"openlive"` block gets an id from its
@@ -1000,7 +1003,7 @@ An MCP server the user adds once, offered to every brain in both modes.
   server that needs the person in a browser (-32042) asks before it opens. Results
   keep text and images (at most 4, each under 5 MB) and spell out resource
   links; text is capped at 20,000 characters. A coding agent reaches connectors
-  only through the `openlive` MCP server: tokens never leave OpenLive.
+  only through the `openlive` MCP server: tokens never leave Imperial Daily.
 - **On demand** (`capabilities/on-demand.ts`). With many connector tools on,
   `registry.tools` holds them back and offers three fixed tools in their place:
   `find_tools(query, limit?)`, read-only, whose description carries the catalog
@@ -1102,7 +1105,7 @@ frontmatter `name` and `description`, optional `license`, `compatibility`,
   `~/.openlive/skills` beside `~/.claude/skills` and `~/.agents/skills` for the
   installed app, and `<repo>/data/skills` in a dev checkout: skills are files a
   person opens, edits and shares. `OPENLIVE_SKILLS_DIR` moves it. Which skills are
-  switched off is the only state OpenLive keeps, as `source:name` (`user`,
+  switched off is the only state Imperial Daily keeps, as `source:name` (`user`,
   `workspace` or `bundled`) in `<home>/state/skills.json`, so turning off a
   project's skill leaves yours of the same name on. A bare name written before
   that still counts for every source until that skill is switched again.
@@ -1120,7 +1123,7 @@ frontmatter `name` and `description`, optional `license`, `compatibility`,
   outside `[a-z0-9-]`, or unreadable YAML skips the skill and lists it as a
   problem; a name that does not match its folder, one over 64 characters or a
   description over 1024 (cut to 1024 for the model) loads with a warning.
-  Creating or editing a skill in OpenLive holds the strict rule: the name is the
+  Creating or editing a skill in Imperial Daily holds the strict rule: the name is the
   folder's. A scan stats each `SKILL.md` and parses only the ones whose mtime or
   size changed: O(skill folders) stats per session start, plus a parse per
   changed file. `POST /skills/rescan` clears the cache.
@@ -1166,7 +1169,7 @@ frontmatter `name` and `description`, optional `license`, `compatibility`,
 - **Import** (`import.ts`). Claude Code (`$CLAUDE_CONFIG_DIR` or `~/.claude`,
   then `skills`), `~/.agents/skills`, Codex (`$CODEX_HOME` or `~/.codex`, then
   `skills`) and Gemini CLI (`~/.gemini/skills`), the same relative path on every
-  OS under `os.homedir()`. Preview marks a name OpenLive already has (a
+  OS under `os.homedir()`. Preview marks a name Imperial Daily already has (a
   built-in one included, since importing it would replace that), or an earlier
   source offers. Commit finds each folder on disk again and copies it
   (symlinks as their targets, without `.git` or `node_modules`) into a hidden
@@ -1234,7 +1237,7 @@ note to the user, says the time back for them to hear, and a cancel undoes it.
   request's transient tail, Chat's and Flow's, after the cached prefix, so the
   system prompt stays byte-identical. A coding agent keeps its own history, so
   `AcpAgent.runTurn` opens each spoken turn's text with the same line when
-  OpenLive's tools reach it and Reminders is on. A slash command gets none, so
+  Imperial Daily's tools reach it and Reminders is on. A slash command gets none, so
   it stays first and is still read as a command.
 - **Scheduler** (`scheduler.ts`). Items live in `state/reminders.json` under the
   store's lock: every pending one and the newest 50 finished. At most 500 are
@@ -1244,11 +1247,11 @@ note to the user, says the time back for them to hear, and a cancel undoes it.
   never sees the clock jump, and this catches both on every OS, without
   Electron, and keeps every delay under `setTimeout`'s 2^31-1 ms ceiling. On
   start it re-arms what was pending; an item that fires more than a minute late
-  (OpenLive was closed, or asleep) says "Missed" and when it was due, and a
+  (Imperial Daily was closed, or asleep) says "Missed" and when it was due, and a
   one-off is marked `missed`.
 - **Firing** (`fire.ts`). The agent posts `{ openlive: "notify" }` to Electron
   main over its parent port, the channel the computer-use helper uses, and main
-  shows a native Notification titled Reminder or Timer that opens OpenLive when
+  shows a native Notification titled Reminder or Timer that opens Imperial Daily when
   clicked. Every open call and Flow socket also gets a `reminder` message: a
   call shows a toast and says it, and Flow says it while the orb is open and
   speaking, both through `VoiceEngine.announce`, which waits for the reply under way to end and for the
@@ -1301,7 +1304,7 @@ the `openlive` MCP server.
   Kept: the newest 200 edits, 200 MB of pre-images and 14 days,
   pruned on each edit and each Settings listing, with unreferenced blobs
   deleted. Paths compare without case on Windows and macOS, and with either
-  slash on Windows. Only OpenLive's own file tools are covered, not a coding
+  slash on Windows. Only Imperial Daily's own file tools are covered, not a coding
   agent's own edits or shell commands.
 - **`list_edits(limit?)`** (read-only) and **`undo_edit(id? | path?, force?)`**,
   which asks first, naming the file and when. It restores the pre-image, or
@@ -1377,9 +1380,9 @@ send is listed for users in [TELEMETRY.md](TELEMETRY.md).
 - **The public list.** `docs/TELEMETRY.md`, kept in step by
   `packages/shared/src/telemetry-docs.test.ts`.
 
-## Where OpenLive keeps things (`packages/shared/src/home/`)
+## Where Imperial Daily keeps things (`packages/shared/src/home/`)
 
-One folder holds everything OpenLive owns, as `~/.claude` and `~/.codex` do:
+One folder holds everything Imperial Daily owns, as `~/.claude` and `~/.codex` do:
 `~/.openlive` on macOS and Linux (not the XDG folders, to match those tools) and
 `%USERPROFILE%\.openlive` on Windows. Chromium's own files stay in Electron's
 userData; the pages keep nothing of their own there but the downloaded voice
@@ -1496,7 +1499,7 @@ models' cache and its flag (see ui.json below).
   }
   ```
 
-  Other tools ignore `"openlive"`; fields OpenLive does not own (another tool's
+  Other tools ignore `"openlive"`; fields Imperial Daily does not own (another tool's
   `timeout`, a `$schema`) are kept on every write. See [Connectors](#connectors-servicesagentsrcconnectors).
 - **The move** (`migrateHome`). Once, at the first start of a build with the home:
   Electron main moves the installed app's `<userData>/data` and its own files in

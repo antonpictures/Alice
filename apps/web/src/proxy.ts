@@ -41,7 +41,7 @@ const hostedRun = (): boolean =>
 /** The write checks every browser write owes, whoever hosts: same-site, typed body. */
 function writeRefusal({ method, headers }: { method: string; headers: Headers }): { status: number; error: string } | null {
   if (READS.includes(method)) return null;
-  const forbidden = { status: 403, error: "This request did not come from OpenLive." };
+  const forbidden = { status: 403, error: "This request did not come from Imperial Daily." };
   const host = headers.get("host") ?? "";
   const site = headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return forbidden;
@@ -56,7 +56,7 @@ function writeRefusal({ method, headers }: { method: string; headers: Headers })
 /** Why a request to /api is refused, or null to let it through. */
 export function refusal({ method, headers }: { method: string; headers: Headers }): { status: number; error: string } | null {
   const host = headers.get("host") ?? "";
-  const forbidden = { status: 403, error: "This request did not come from OpenLive." };
+  const forbidden = { status: 403, error: "This request did not come from Imperial Daily." };
   if (!LOOPBACK.includes(parse(`http://${host}`)?.hostname ?? "")) return forbidden;
   return writeRefusal({ method, headers });
 }

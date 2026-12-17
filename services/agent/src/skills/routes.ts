@@ -9,7 +9,7 @@ import { bundledSkillsDir, catalog, rescan, resources, scanRoot, type SkillEntry
 import { parseSkill } from "./parse.js";
 import { copySkill, previewSkills, skillImportSources } from "./import.js";
 
-// The /skills REST surface, behind the agent's shared-secret gate. OpenLive's
+// The /skills REST surface, behind the agent's shared-secret gate. Imperial Daily's
 // own skills can be created, edited and removed; a workspace's are listed for
 // a `?workspace=` folder and only ever read, as are the built-in ones. One
 // skill's routes sit under /skill/:name, because a skill may well be named "import".
@@ -35,12 +35,12 @@ function list(workspace = ""): SkillListWire {
 }
 
 const workspaceOf = (c: { req: { query(k: string): string | undefined } }) => c.req.query("workspace") ?? "";
-/** OpenLive's own skill by name, the only kind these routes change. */
+/** Imperial Daily's own skill by name, the only kind these routes change. */
 const own = (name: string) => scanRoot(skillsDir(), "user").skills.find((s) => s.name === name);
-/** A skill OpenLive ships, by name. */
+/** A skill Imperial Daily ships, by name. */
 export const builtIn = (name: string) => scanRoot(bundledSkillsDir(), "bundled").skills.find((s) => s.name === name);
 const locked = (name: string, what: string) =>
-  `${name} is built into OpenLive, so it cannot be ${what}. Turn it off instead, or make a skill of your own named ${name} to replace it.`;
+  `${name} is built into Imperial Daily, so it cannot be ${what}. Turn it off instead, or make a skill of your own named ${name} to replace it.`;
 
 async function body<T>(c: { req: { json(): Promise<unknown> } }, schema: z.ZodType<T>): Promise<T | null> {
   try { const r = schema.safeParse(await c.req.json()); return r.success ? r.data : null; }
@@ -76,7 +76,7 @@ export function newSkillProblem(name: string, description: string): string {
   return "";
 }
 
-/** A new skill in OpenLive's own folder, for this route and the save_skill tool. */
+/** A new skill in Imperial Daily's own folder, for this route and the save_skill tool. */
 export function createSkill(raw: { name: string; description: string; body: string }): { skill: SkillWire } | { error: string; status: 400 | 409 | 500 } {
   const name = raw.name.trim(), description = raw.description.trim();
   const bad = newSkillProblem(name, description);

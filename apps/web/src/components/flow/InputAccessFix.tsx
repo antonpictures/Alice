@@ -8,7 +8,7 @@ import { cliToggle, cliToggleExamples, inputFix, type InputAccess } from "@/lib/
 import { toast } from "@/lib/toast";
 
 // Linux only: the key listener cannot read /dev/input. Said with the exact fix,
-// a copy for the command (OpenLive never runs sudo), and a Check again that
+// a copy for the command (Imperial Daily never runs sudo), and a Check again that
 // reads the devices anew and starts the listener when they open. A shortcut in
 // the desktop that runs the app with a flag needs none of it, so that is said too.
 

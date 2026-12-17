@@ -30,7 +30,7 @@ const AGENT_DOWN: ReadonlySet<ErrorClass> = new Set(["agent_start_failed", "agen
 
 // The `code` on an error says which fix applies; the words are the fallback for a brain that sent none.
 function errorHint(error: string, code: ErrorClass | undefined, agent: boolean): Hint | null {
-  const openAgents = () => useUi.getState().openSettingsTab("agents");
+  const openAgents = () => useUi.getState().openSettingsTab("models");
   const agentDown = code ? AGENT_DOWN.has(code) || (code === "auth" && agent)
     : /installed|signed in|sign in|exited before connecting|isn't running|not running/i.test(error);
   if (agentDown) return { id: "err-agent", text: error, action: { label: "Open Agents settings", run: openAgents } };

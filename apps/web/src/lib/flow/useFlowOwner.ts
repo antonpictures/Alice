@@ -24,7 +24,7 @@ import { CameraCapture } from "@/lib/live/cameraCapture";
 import { desktopPlatform } from "@/lib/platform";
 import { createDictate, HISTORY_CHANNEL, readRewrite, wordsBucket, type Focus, type Typing } from "@/lib/dictate/run";
 import type { SpokenCommand } from "@/lib/dictate/words";
-import { hotkeyKeys } from "@/lib/dictate/hotkey";
+import { hotkeyKeys } from "@/lib/flow/hotkey";
 import { recentFor, rememberDictation } from "@/lib/dictate/recent";
 import { flowBridge, valueOr, type Guarded } from "./bridge";
 import { createTalk } from "./talk";
@@ -1031,7 +1031,7 @@ export function useFlowOwner(): void {
         if (!turnActive.current) return;
         // Said while the link was down: it is still queued and goes out right after this.
         if (client.current?.queued) return setPhase("thinking");
-        loseTurn("The connection dropped mid-answer", "The reply was on its way when the link to OpenLive went down. Just ask again.", "link");
+        loseTurn("The connection dropped mid-answer", "The reply was on its way when the link to Imperial Daily went down. Just ask again.", "link");
       },
       // Every failed retry after a drop is the same outage: only open to reconnecting is a drop.
       onReconnecting: () => { if (linkUp) { linkUp = false; fact.linkDrops++; } },

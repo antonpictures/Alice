@@ -52,7 +52,7 @@ function renderFacts(facts: Fact[]): void {
   dir(MEMORY_DIR);
   const byKind = new Map<Fact["kind"], Fact[]>();
   for (const f of facts) byKind.set(f.kind, [...(byKind.get(f.kind) ?? []), f]);
-  const out = ["# What OpenLive remembers", "", "One fact per line in `facts.jsonl`. This file is a readable view of it.", ""];
+  const out = ["# What Imperial Daily remembers", "", "One fact per line in `facts.jsonl`. This file is a readable view of it.", ""];
   for (const [kind, list] of byKind) {
     out.push(`## ${kind}`, ...list.map((f) => `- ${f.text}${f.at ? `  \`${stamp(f.at)}\`` : ""}`), "");
   }
@@ -146,7 +146,7 @@ export function purgeChatMemory(chatId: string): void {
 }
 
 // ─── People roster + explorer journal ──────────────────────────────────────
-// The roster is who OpenLive knows a human by: name, handles, works, local
+// The roster is who Imperial Daily knows a human by: name, handles, works, local
 // face prints, sightings. Plain JSON a person can read, grep and delete.
 
 export type PersonKind = "owner" | "named" | "public";

@@ -1,5 +1,49 @@
+import { getSetting } from "@companion/db";
+import { parseCallLines } from "@companion/shared";
 import { characterCards, HOST_ID, isAgentCard, isInviteableCard, type CharacterCard } from "./catalog.js";
+
+/** The served name for a card: the Cast line name for its operator, else the
+ *  card's own — renaming the line renames her everywhere, automatically. */
+export function servedName(card: CharacterCard): string {
+  return parseCallLines(getSetting("callLines")).find((l) => l.operator === card.id)?.name ?? card.name;
+}
+
+/** Card-name literals that can linger in a persona body/greeting after the
+ *  owner renamed the Cast line; swapped to the served name automatically. */
+const NAME_ALIASES: Record<string, readonly string[]> = {
+  alice: ["Alice"],
+  opencode: ["OpenCode"],
+  kiro: ["Carlton"],
+  copilot: ["Octocat"],
+  cursor: ["Auto Cursor Free"],
+};
+
+/** A card as the served character: its Cast name everywhere, with old card
+ *  name literals in body/greeting/description swapped for the new name. */
+export function servedCard(card: CharacterCard): CharacterCard {
+  const name = servedName(card);
+  if (name === card.name) return card;
+  const aliases = [...new Set([card.name, ...(NAME_ALIASES[card.id] ?? [])])].filter(Boolean);
+  const swap = (s: string) => {
+    let out = s;
+    for (const a of aliases) {
+      if (!a || a === name) continue;
+      out = out.replace(new RegExp(`\\b${escapeRegExp(a)}\\b`, "gi"), (m) => (m[0] === m[0]!.toUpperCase() ? name : name.toLowerCase()));
+    }
+    return out;
+  };
+  return { ...card, name, body: swap(card.body), greeting: swap(card.greeting), description: swap(card.description) };
+}
 export { HOST_ID };
+
+/** The newcomer greeting instruction, with the actual people on the call
+ *  named: a solo call is just the owner and the guest, never "everyone".
+ *  Camera/screen state is the server's tracked truth, told plainly because
+ *  the greeting turn itself carries no picture. Pure: unit-tested. */
+export function newcomerGreeting(name: string, targets: readonly string[], cameraOn: boolean, screenOn: boolean): string {
+  const who = targets.length ? targets.join(" and ") : "the owner";
+  return `[${name} just joined this call. Say one short spoken sentence in character, first person, greeting ${who} by name. It's just you and ${who} on this call — never say "everyone", "you all", or address a room. No picture came with this greeting; the camera is currently ${cameraOn ? "on" : "off"} and screen sharing is currently ${screenOn ? "on" : "off"} — don't claim to see anything unless he asks. Speak only the line itself: no preamble, no notes, no analysis, never think out loud.]`;
+}
 
 // Who speaks next on a multi-character call, and what persona layer the
 // answering character gets. Pure functions: no model call in the routing
@@ -35,7 +79,9 @@ export function fuzzyNameOk(heard: string, cand: string): boolean {
   if (!h || !c || h[0] !== c[0]) return false;
   if (c.length < 4 || h.length < 4) return false;
   const d = editDistance(h, c);
-  const budget = c.length >= 7 ? 3 : c.length >= 5 ? 2 : 1;
+  // Short names get a tighter budget: "alone" is two edits from "Alice" and
+  // must never pull Alice onto a call; "Nikole" (1 edit) still reaches Nicole.
+  const budget = c.length >= 7 ? 3 : c.length >= 6 ? 2 : 1;
   return d <= budget;
 }
 
@@ -47,7 +93,7 @@ export interface NameMention<T> { card: T; at: number; score: number }
  * too). Earliest mention wins; ties go to the closer hear, then the longer
  * name. Pure, shared by the roster tool, the floor pick and auto-join.
  */
-export function findCharacterInText<T extends { id: string; name: string }>(
+export function findCharacterInText<T extends { id: string; name: string; aliases?: string[] }>(
   cards: readonly T[],
   text: string,
 ): NameMention<T> | undefined {
@@ -62,7 +108,7 @@ export function findCharacterInText<T extends { id: string; name: string }>(
     if (!best || at < best.at || (at === best.at && score < best.score)) best = { card, at, score };
   };
   for (const card of cards) {
-    for (const n of [card.name, card.id]) {
+    for (const n of [card.name, card.id, ...(card.aliases ?? [])]) {
       const cand = normName(n);
       if (!cand) continue;
       for (const { w, at } of words) {
@@ -88,10 +134,11 @@ export function mentionedSpeaker(
   text: string,
   participants: readonly CharacterCard[],
   hostName: string,
+  hostId: string = HOST_ID,
 ): string | undefined {
   let best: { id: string; at: number; len: number } | undefined;
   for (const card of participants) {
-    const names = card.id === HOST_ID ? [hostName, card.name, card.id] : [card.name, card.id];
+    const names = card.id === hostId ? [hostName, card.name, card.id, ...(card.aliases ?? [])] : [card.name, card.id, ...(card.aliases ?? [])];
     for (const name of names) {
       if (!name) continue;
       const m = new RegExp(`\\b${escapeRegExp(name)}\\b`, "i").exec(text);
@@ -104,7 +151,7 @@ export function mentionedSpeaker(
   // Heard through speech-to-text: a near name still addresses its owner
   // ("Corouton, and the price?"). Exact mentions above always win first.
   const heard = findCharacterInText(
-    participants.map((c) => (c.id === HOST_ID ? { ...c, name: hostName } : c)),
+    participants.map((c) => (c.id === hostId ? { ...c, name: hostName } : c)),
     text,
   );
   if (heard && heard.score >= 2) return heard.card.id;
@@ -116,9 +163,10 @@ export function pickSpeaker(
   participants: readonly CharacterCard[],
   stickyId: string,
   hostName: string,
+  hostId: string = HOST_ID,
 ): string {
-  return mentionedSpeaker(text, participants, hostName)
-    ?? (participants.some((c) => c.id === stickyId) ? stickyId : HOST_ID);
+  return mentionedSpeaker(text, participants, hostName, hostId)
+    ?? (participants.some((c) => c.id === stickyId) ? stickyId : hostId);
 }
 
 /**
@@ -126,7 +174,7 @@ export function pickSpeaker(
  * name first, then a loose prefix either way ("Carl", "carlton" all land on
  * Carlton). Pure, so the tool and the tests share it.
  */
-export function findCharacter<T extends { id: string; name: string }>(
+export function findCharacter<T extends { id: string; name: string; aliases?: string[] }>(
   cards: readonly T[],
   query: string,
 ): T | undefined {
@@ -139,7 +187,7 @@ export function findCharacter<T extends { id: string; name: string }>(
   if (mention) return mention.card;
   // A fragment with words around it ("call Carl to come on") still counts.
   return cards.find((c) => {
-    for (const n of [c.name, c.id]) {
+    for (const n of [c.name, c.id, ...(c.aliases ?? [])]) {
       const cand = normName(n);
       if (cand && cand.length >= 4 && q.includes(cand)) return true;
     }
@@ -157,15 +205,16 @@ export function addressedGuest<T extends { id: string; name: string }>(
   cards: readonly T[],
   onCallIds: readonly string[],
   text: string,
+  hostId: string = HOST_ID,
 ): T | undefined {
   const mention = findCharacterInText(cards, text);
-  if (!mention || mention.card.id === HOST_ID) return undefined;
+  if (!mention || mention.card.id === hostId) return undefined;
   // An agent character joins only on its exact name: "open" is a verb every
   // day ("open the docs"), not an address to OpenCode — a prefix hear would
   // steal those turns for a character nobody called.
   if (isAgentCard(mention.card.id) && mention.score !== 0) return undefined;
   if (onCallIds.includes(mention.card.id)) return undefined;
-  const asks = /[?]|^|\b(?:what|how|much|price|when|why|tell|explain)\b/i.test(text);
+  const asks = /[?]|\b(?:what|how|much|price|when|why|tell|explain|bring|call|get|come|join|ask|invite|add)\b/i.test(text);
   const atFront = mention.at <= 40;
   return asks && (atFront || text.includes("?")) ? mention.card : undefined;
 }
@@ -180,14 +229,16 @@ export function addressedGuest<T extends { id: string; name: string }>(
  *  Agent characters wait here only with a brain of their own to answer with;
  *  `excludeId` is the agent bound right now — it holds the floor itself, so
  *  it is never also waiting to be invited. */
-function waitingCast(onCall: readonly CharacterCard[], excludeId?: string): CharacterCard[] {
+function waitingCast(onCall: readonly CharacterCard[], excludeId?: string, hostId: string = HOST_ID): CharacterCard[] {
   const on = new Set(onCall.map((c) => c.id));
-  return characterCards().filter((c) => c.id !== HOST_ID && c.id !== excludeId && !on.has(c.id) && isInviteableCard(c));
+  return characterCards()
+    .filter((c) => c.id !== hostId && c.id !== excludeId && !on.has(c.id) && isInviteableCard(c))
+    .map((c) => servedCard(c));
 }
 
-export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[], excludeId?: string): string {
+export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[], excludeId?: string, hostId: string = HOST_ID): string {
   if (!hasRoster) return "";
-  const waiting = waitingCast(onCall, excludeId);
+  const waiting = waitingCast(onCall, excludeId, hostId);
   if (!waiting.length) return "";
   return `\n\n---\nCast you can bring on with bring_character: ${waiting.map((c) => `${c.name} (${c.desk} desk)`).join(", ")}. A guest is a voice and a face in the orb, not a video feed.`;
 }
@@ -199,16 +250,19 @@ export function castNote(hasRoster: boolean, onCall: readonly CharacterCard[], e
  * person in WhatsApp or contacts. Factual only: who is on, who waits, and
  * that a guest holds their own turns.
  */
-export function boundCastNote(onCall: readonly CharacterCard[], label: string, boundId?: string): string {
-  const guests = onCall.filter((c) => c.id !== HOST_ID);
-  const waiting = waitingCast(onCall, boundId);
-  if (!guests.length && !waiting.length) return "";
-  const names = (cs: readonly CharacterCard[]) => cs.map((c) => `${c.name} (${c.desk} desk)`).join(", ");
+export function boundCastNote(onCall: readonly CharacterCard[], label: string, boundId?: string, hostId: string = HOST_ID): string {
+  // Everyone on the call but the agent answering it — the host included. The
+  // host is a character too (a line lead like Codex, not just Alice), and
+  // leaving it out made the agent deny the very chip the app was showing.
+  const others = onCall.filter((c) => c.id !== boundId);
+  const waiting = waitingCast(onCall, boundId, hostId);
+  if (!others.length && !waiting.length) return "";
+  const names = (cs: readonly CharacterCard[]) => cs.map((c) => `${servedName(c)} (${c.desk} desk${c.id === hostId ? ", host" : ""})`).join(", ");
   return [
     "",
     "",
     `[Call cast — facts for this turn: you are answering this call yourself as ${label} — say that name, plainly, when asked who you are; it is the name this call knows you by. ${
-      guests.length ? `On the call now: ${names(guests)}.` : "Nobody is on the call yet besides the host."
+      others.length ? `On the call now: ${names(others)}.` : "Nobody is on the call yet besides the host."
     }${waiting.length ? ` Waiting in the cast, to be brought on with bring_character: ${names(waiting)}.` : ""} Cast members are characters in this app — a voice and a face — never real people: never look them up in WhatsApp, contacts or the web. A guest speaks in their own voice on their own turns; do not answer for a guest — if a turn is addressed to one, say so in a word and hand back.]`,
   ].join("\n");
 }
@@ -226,12 +280,13 @@ export function personaLayer(
   participants: readonly CharacterCard[],
   hostName: string,
   memory: string = "",
+  hostId: string = HOST_ID,
 ): string {
   if (participants.length <= 1) return "";
-  const guests = participants.filter((c) => c.id !== HOST_ID);
+  const guests = participants.filter((c) => c.id !== hostId);
   const roster = guests.map((c) => `${c.name} (${c.desk} desk)`).join(", ");
   const speaker = participants.find((c) => c.id === speakerId);
-  if (!speaker || speaker.id === HOST_ID) {
+  if (!speaker || speaker.id === hostId) {
     return `\n\n---\nAlso on this call: ${roster}. The person may address a colleague by name; a turn addressed to them is routed to them, so answer only when addressed to you or unnamed. Never answer for a colleague. Stay in character as ${hostName} yourself: if asked who you are or whether a colleague is really them/you, answer only as ${hostName}, never as a model or as the colleague.`;
   }
   return [

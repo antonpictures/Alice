@@ -14,7 +14,6 @@ import { LinkRow, useSettingsNav } from "./nav";
 import { AnswerSummary, useDefaultBrain } from "./WhoAnswers";
 import { HistorySection } from "./HistorySection";
 import { SharedSettings } from "./SharedSettings";
-import { CastSettings } from "./CastSettings";
 
 // The Chat tab, in the skeleton Flow's and Dictate's share. The project folder,
 // camera, screen and who answers one call are picked in Set up your call, per
@@ -40,13 +39,12 @@ export function ChatSettings() {
         </ListGroup>
       </Section>
       <SharedSettings id="set-chat-shared" speaks />
-      <CastSettings />
       <ChatHistory />
     </div>
   );
 }
 
-/** How long OpenLive's own conversations stay, and Clear all. Agents' CLI sessions are theirs and never touched. */
+/** How long Imperial Daily's own conversations stay, and Clear all. Agents' CLI sessions are theirs and never touched. */
 function ChatHistory() {
   const qc = useQueryClient();
   const onScreen = useUi(chatOnScreen);
@@ -57,11 +55,11 @@ function ChatHistory() {
   const open = !!onScreen && !!own?.some((c) => c.id === onScreen);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["settings"] }), qc.invalidateQueries({ queryKey: ["history", "v2"] })]);
   return (
-    <HistorySection id="set-chat-history" mode="chat" noun="conversations" desc="Your conversations in OpenLive, kept on this machine only."
+    <HistorySection id="set-chat-history" mode="chat" noun="conversations" desc="Your conversations in Imperial Daily, kept on this machine only."
       keep={historyKeep(settings?.chatHistory)} count={count} held={open ? "open" : undefined} offDetail="Each one goes once it ends"
       onKeep={(chatHistory) => void api.updateSettings({ chatHistory }).then(refresh, () => toast("Couldn't save that setting. Try again."))}
       onClear={() => api.clearChats(onScreen).then(refresh).then(() => true, () => false)}>
-      Only conversations started in OpenLive. Sessions from the agents&apos; own CLIs stay as they are.
+      Only conversations started in Imperial Daily. Sessions from the agents&apos; own CLIs stay as they are.
     </HistorySection>
   );
 }

@@ -5,7 +5,7 @@ import { skillsDir } from "@companion/db";
 import type { SkillSource } from "@companion/shared";
 import { parseSkill, type Parsed, type Skill } from "./parse.js";
 
-// Finding skills: the ones OpenLive ships, OpenLive's own folder, and a bound
+// Finding skills: the ones Imperial Daily ships, Imperial Daily's own folder, and a bound
 // workspace's .agents/skills and .claude/skills, read in place and never copied. A scan
 // stats every SKILL.md and parses only the ones that changed, so running one
 // at every session start costs a stat per skill.
@@ -71,7 +71,7 @@ export function scanRoot(root: string, source: SkillSource): Catalog {
 }
 
 /**
- * Where OpenLive ships its skills. In dev this module is src/skills/catalog.ts
+ * Where Imperial Daily ships its skills. In dev this module is src/skills/catalog.ts
  * and they sit at services/agent/skills; in the bundled agent
  * (dist/agent/agent.mjs, and resources/agent/agent.mjs in the packaged app)
  * pack-agent.cjs copies them to skills/ beside it.

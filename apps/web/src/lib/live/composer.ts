@@ -5,7 +5,7 @@ import type { AgentCommandWire, SkillWire } from "@companion/shared";
 // "/name " becomes a command chip, which files attach, and the text a send
 // puts on the wire (ACP wants a command as "/name args").
 
-/** An agent's command, or an OpenLive skill, which a typed "/name" loads. */
+/** An agent's command, or an Imperial Daily skill, which a typed "/name" loads. */
 export type Command = AgentCommandWire & { skill?: true };
 
 export const MAX_ATTACHMENTS = 4;

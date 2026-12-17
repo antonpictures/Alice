@@ -71,6 +71,8 @@ export async function* streamOpenAIChat(opts: {
   /** Keep a local model loaded between turns (Ollama `keep_alive`).
    *  Only sent when set; other providers must never see this field. */
   keepAlive?: string
+  /** Inception deprecated `max_tokens` in favour of `max_completion_tokens`. */
+  maxCompletionTokens?: boolean
 }): AsyncGenerator<ProviderEvent> {
   const { baseURL, apiKey, req, signal } = opts
   // Inline reasoning some local templates emit inside content as
@@ -88,7 +90,7 @@ export async function* streamOpenAIChat(opts: {
   // `reasoning_effort`, and reasoning models here are always-on (they emit
   // reasoning_content regardless), so we don't send the mapped Effort.
   if (req.reasoningEffort) body.reasoning_effort = req.reasoningEffort
-  if (req.maxTokens) body.max_tokens = req.maxTokens
+  if (req.maxTokens) body[opts.maxCompletionTokens ? "max_completion_tokens" : "max_tokens"] = req.maxTokens
   if (opts.keepAlive) body.keep_alive = opts.keepAlive
 
   const res = await fetchWithRetry(

@@ -48,7 +48,7 @@ describe("fromLocalStorage", () => {
     expect(remove.sort()).toEqual(Object.keys(OLD).sort());
   });
 
-  it("keeps the model cache flag, the debug switch and keys that are not OpenLive's", () => {
+  it("keeps the model cache flag, the debug switch and keys that are not Imperial Daily's", () => {
     const { patch, remove } = run({ "openlive-models-ready-v1": "wasm:tiny", "takt-live-models-ready-v1": "wasm", "openlive-debug": "tts", other: "1" });
     expect(patch).toEqual({});
     expect(remove).toEqual([]);

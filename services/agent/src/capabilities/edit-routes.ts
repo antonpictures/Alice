@@ -4,7 +4,7 @@ import type { EditsWire } from "@companion/shared";
 import { recentEdits, undoById } from "./checkpoints.js";
 
 // The /edits REST surface, behind the agent's shared-secret gate: the recent
-// edits OpenLive's file tools made, for Settings, and undoing one.
+// edits Imperial Daily's file tools made, for Settings, and undoing one.
 
 export const editRoutes = new Hono();
 

@@ -25,7 +25,7 @@ look, act once, read what came back, then decide the next step.
 
 Call `get_app_state` with the app before any action. Name the app by its name
 or its id from `list_apps`. Without one you get the window in front that is
-not OpenLive's own.
+not Imperial Daily's own.
 
 - More than one window? `list_windows`, then pass `window_id`.
 - Only need the controls? Pass `screenshot: false`. The tree alone is faster.
@@ -101,7 +101,7 @@ takes as `x` and `y`.
 
 ## Per system
 
-**macOS.** The helper needs Accessibility and Screen Recording for "OpenLive
+**macOS.** The helper needs Accessibility and Screen Recording for "Imperial Daily
 Computer Use". Without Screen Recording there is no picture, but the tree still
 works.
 

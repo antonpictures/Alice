@@ -8,7 +8,7 @@ import type { SkillImportSource, SkillImportSourceId } from "@companion/shared";
 import { catalog, scanRoot, type SkillEntry } from "./catalog.js";
 
 // Bringing skills over from the other tools on this machine, by copying their
-// folders into OpenLive's. Copied, never linked, so OpenLive never writes into
+// folders into Imperial Daily's. Copied, never linked, so Imperial Daily never writes into
 // another tool's folder and an edit on either side stays on that side. Each
 // tool keeps its skills at the same place under the home folder on every OS
 // (os.homedir() is %USERPROFILE% on Windows), checked 2026-10-01: Codex reads
@@ -29,12 +29,12 @@ export function skillImportSources(env: Env = process.env, home: string = homedi
 }
 
 /**
- * Every source's skills, each marked when OpenLive already has one by that
+ * Every source's skills, each marked when Imperial Daily already has one by that
  * name, built in or yours, or an earlier source offers it. O(skills) with a map of names taken.
  */
 export function previewSkills(sources: SkillSourceSpec[]): SkillImportSource[] {
   // A built-in name is marked too: importing it replaces the built-in skill, which should never happen unnoticed.
-  const taken = new Map(catalog().skills.map((s) => [s.name, s.source === "bundled" ? "OpenLive's built-in skills" : "your OpenLive skills"]));
+  const taken = new Map(catalog().skills.map((s) => [s.name, s.source === "bundled" ? "Imperial Daily's built-in skills" : "your Imperial Daily skills"]));
   return sources.map((spec) => {
     const found = scanRoot(spec.path, "user");
     return {

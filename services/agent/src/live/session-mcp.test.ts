@@ -49,11 +49,11 @@ const allAccepted = () => sent.every((m) => {
   return !!clean && Object.keys(clean).sort().join() === Object.keys(m.props).sort().join();
 });
 
-/** A stub ACP agent that, on each prompt, calls OpenLive's tools over the MCP
+/** A stub ACP agent that, on each prompt, calls Imperial Daily's tools over the MCP
  *  server it was handed, reports those calls and one of its own as tool calls,
  *  and says what came back. Asked to open something, it asks permission for
- *  OpenLive's open_url as Codex does and says the answer. A loaded session
- *  replays a look of OpenLive's and a read of its own. */
+ *  Imperial Daily's open_url as Codex does and says the answer. A loaded session
+ *  replays a look of Imperial Daily's and a read of its own. */
 async function stubAgent(id = "codex") {
   const req = createRequire(import.meta.url);
   const url = (m: string) => JSON.stringify(pathToFileURL(req.resolve(m)).href);
@@ -132,7 +132,7 @@ function connect(chatId: string, agentId: string | null = "codex", resumeSession
   return { ws, say, done, started };
 }
 
-const CALL_TOOLS = "delegate, update_todos, remember, forget, publish_file, make_document, look, clipboard_read, clipboard_write, open_url, list_dir, read_file, write_file, edit_file, delete_path, move_path, make_dir, run_command, run_shell, skill_list, skill_read, skill_match, skill_resource, bring_character, set_timer, remind, list_reminders, cancel_reminder, find_files, list_edits, undo_edit, save_skill, list_connectors, add_connector, connector_sign_in, reconnect_connector";
+const CALL_TOOLS = "delegate, update_todos, remember, forget, publish_file, make_document, look, clipboard_read, clipboard_write, open_url, list_dir, read_file, write_file, edit_file, delete_path, move_path, make_dir, run_command, run_shell, skill_list, skill_read, skill_match, skill_resource, bring_character, set_timer, remind, list_reminders, cancel_reminder, whatsapp_sync, whatsapp_chats, whatsapp_messages, whatsapp_send, whatsapp_send_file, find_files, list_edits, undo_edit, save_skill, list_connectors, add_connector, connector_sign_in, reconnect_connector";
 
 test("a coding agent in a call uses look, the clipboard and remember as the built-in brain does", async () => {
   const prompts = await stubAgent();
@@ -143,13 +143,13 @@ test("a coding agent in a call uses look, the clipboard and remember as the buil
   await done();
 
   expect(prompts()[0]!.server).toBe("openlive");
-  expect(readFileSync(join(dir, "prompts.jsonl"), "utf8")).toContain('{"reads":["delegate","look","clipboard_read","list_dir","read_file","skill_list","skill_read","skill_match","skill_resource","list_reminders","find_files","list_edits","list_connectors"]}');
+  expect(readFileSync(join(dir, "prompts.jsonl"), "utf8")).toContain('{"reads":["delegate","look","clipboard_read","list_dir","read_file","skill_list","skill_read","skill_match","skill_resource","list_reminders","whatsapp_chats","whatsapp_messages","find_files","list_edits","list_connectors"]}');
   expect(prompts()[0]!.text).toContain(`a server called "openlive": ${CALL_TOOLS}.`);
   expect(ws.sent.find((m) => m.t === "tool_bridge")).toMatchObject({ op: "clipboard_write", arg: "copied", turn: 7 });
   expect(ws.sent.some((m) => m.t === "need_frame")).toBe(true);
   expect(readNotes().map((n) => n.text)).toEqual(["Likes tea."]);
   // The built-in brain's chips, and the agent's own tool as a card; the agent's
-  // report of OpenLive's tools is not a second copy of them.
+  // report of Imperial Daily's tools is not a second copy of them.
   const chips = ws.sent.filter((m) => m.event?.type === "tool_start");
   expect(chips.map((m) => m.event.tool)).toEqual(["clipboard_write", "remember", "look"]);
   expect(chips[1]).toMatchObject({ event: { summary: "Likes tea." }, turn: 7 });
@@ -180,7 +180,7 @@ test("a coding agent is told what the built-in brain remembered", async () => {
   ws.emit("close");
 }, 20_000);
 
-test("a coding agent hears on its next turn that a switch changed OpenLive's tools", async () => {
+test("a coding agent hears on its next turn that a switch changed Imperial Daily's tools", async () => {
   const { setGroupEnabled } = await import("../capabilities/groups.ts");
   const prompts = await stubAgent();
   const { ws, say, done, started } = connect("call-switch");
@@ -193,27 +193,27 @@ test("a coding agent hears on its next turn that a switch changed OpenLive's too
     ws.sent.length = 0;
     say({ t: "user_text", text: "Again." });
     await done();
-    const told = /\[OpenLive's own tools changed\. They are now: ([^\]]*?)\. If/.exec(prompts().at(-1)!.text)?.[1] ?? "";
+    const told = /\[Imperial Daily's own tools changed\. They are now: ([^\]]*?)\. If/.exec(prompts().at(-1)!.text)?.[1] ?? "";
     expect(told).toContain("remember");
     expect(told).not.toContain("set_timer");
   } finally { await setGroupEnabled("reminders", true); }
   ws.emit("close");
 }, 20_000);
 
-test("a coding agent keeps what it learns about the user in OpenLive's memory, which every brain reads", async () => {
+test("a coding agent keeps what it learns about the user in Imperial Daily's memory, which every brain reads", async () => {
   const { callPreamble } = await import("../agents/acp-agent.ts");
   expect(callPreamble(["look", "remember"])).toContain(`save it with ${DEFAULT_ASSISTANT_NAME}'s remember tool, never your own memory`);
   expect(callPreamble(["look"])).not.toContain("remember tool");
 });
 
-test("an agent that asks before one of OpenLive's tools gets a proper ask, and the answer", async () => {
+test("an agent that asks before one of Imperial Daily's tools gets a proper ask, and the answer", async () => {
   await stubAgent();
   const { ws, say, done, started } = connect("call-ask");
   await started;
   say({ t: "user_text", text: "Open the docs.", turn: 3 });
   while (!ws.sent.some((m) => m.t === "permission")) await new Promise((r) => setTimeout(r, 10));
   const ask = ws.sent.find((m) => m.t === "permission")!;
-  expect(ask).toMatchObject({ question: "Codex wants permission: OpenLive's open url. Allow it?", toolCallId: "ask", turn: 3 });
+  expect(ask).toMatchObject({ question: "Codex wants permission: Imperial Daily's open url. Allow it?", toolCallId: "ask", turn: 3 });
   expect(ask.options.map((o: { kind: string }) => o.kind)).toEqual(["allow_once", "reject_once"]);
   say({ t: "permission_response", reqId: ask.reqId, optionId: "declined" });
   await done();
@@ -225,7 +225,7 @@ test("an agent that asks before one of OpenLive's tools gets a proper ask, and t
   ws.emit("close");
 }, 20_000);
 
-test("a resumed session replays OpenLive's tools as it showed them live", async () => {
+test("a resumed session replays Imperial Daily's tools as it showed them live", async () => {
   await stubAgent();
   const { ws, say, done, started } = connect("call-replay", "codex", "old");
   await started;
@@ -315,7 +315,7 @@ test("on the desktop a call reaches the machine, and asks before a command runs"
   say({ t: "user_text", text: "List my home folder.", turn: 4 });
   await done();
   model.close();
-  expect(ws.sent.find((m) => m.t === "permission")).toMatchObject({ question: "OpenLive wants to run this command: ls. Allow it?", turn: 4 });
+  expect(ws.sent.find((m) => m.t === "permission")).toMatchObject({ question: "Imperial Daily wants to run this command: ls. Allow it?", turn: 4 });
   // Refused before it reached the machine.
   expect(ws.sent.some((m) => m.t === "tool_bridge" && m.op === "flow_device")).toBe(false);
   expect(["perm_asks", "perm_denied", "perm_allowed"].map(total)).toEqual([1, 1, 0]);

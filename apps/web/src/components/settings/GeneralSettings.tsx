@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { Monitor, Sun, Moon, Keyboard, FolderOpen } from "lucide-react";
 import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { isHosted } from "@/lib/hosted";
 import { api } from "@/lib/api";
 import { useUi } from "@/lib/uiStore";
 import { bridge, desktopPlatform, isDesktop, MOD } from "@/lib/platform";
@@ -19,7 +20,6 @@ import { Section } from "./Section";
 import { OneLine, QueryState, StatusDot } from "./common";
 import { HowYouTalk } from "./HowYouTalk";
 import { ProviderKeyField } from "./ProviderKeyField";
-import { HostedCast } from "./HostedCast";
 
 const THEMES = [
   { id: "system", label: "System", icon: Monitor },
@@ -110,7 +110,7 @@ function EndOnLockToggle() {
  *  website (visitors get what she said, not how); dig here to turn it back on.
  *  Unset means on everywhere else, off on the hosted site. */
 function ReasoningToggle() {
-  const hosted = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
+  const hosted = isHosted();
   const qc = useQueryClient();
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const rec = (settings ?? {}) as Record<string, string>;
@@ -365,7 +365,7 @@ function HostedInference() {
 
 export function GeneralSettings() {
   const openShortcuts = useUi((s) => s.setShortcutsOpen);
-  const hosted = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
+  const hosted = isHosted();
   return (
     <div className="flex flex-col gap-7">
       {hosted && (
@@ -376,7 +376,11 @@ export function GeneralSettings() {
         </Section>
       )}
       {hosted && <HostedInference />}
-      {hosted && <HostedCast />}
+      {/* The website's own setup — call lines and each character's face and
+          voice — is the owner's, written from the app: a visitor reached the
+          site by its public name and sets neither who answers nor the model.
+          The site reads what this app saves. */}
+
       <Section id="set-general-appearance" title="Appearance" desc="Applies everywhere, instantly.">
         <ListGroup>
           <ListRow label="Theme"><ThemePicker /></ListRow>
@@ -406,12 +410,18 @@ export function GeneralSettings() {
         </Section>
       )}
 
-      <Section id="set-general-style" title="Assistant style" desc="Her name, your name, and your words, passed to whoever answers.">
-        <AssistantName />
-        <YourName />
-        <CustomInstructions />
-        <ReasoningToggle />
-      </Section>
+      {/* Her name, your name and your words are the owner's: on the website they
+          are ours to set, and she learns the visitor from their own data rather
+          than from a form. The site's visitors get no box that renames her for
+          everyone. */}
+      {!hosted && (
+        <Section id="set-general-style" title="Assistant style" desc="Her name, your name, and your words, passed to whoever answers.">
+          <AssistantName />
+          <YourName />
+          <CustomInstructions />
+          <ReasoningToggle />
+        </Section>
+      )}
 
       {!hosted && (
         <Section id="set-general-workspace" title="Working folder" desc="Where Alice puts files she makes when you don’t name a place.">

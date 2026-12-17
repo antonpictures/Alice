@@ -1,6 +1,6 @@
-# Contributing to OpenLive
+# Contributing to Imperial Daily
 
-Thanks for wanting to help. OpenLive is a small, focused codebase, and it stays
+Thanks for wanting to help. Imperial Daily is a small, focused codebase, and it stays
 that way on purpose. This guide gets you running and shows where things live.
 
 ## Setup
@@ -95,7 +95,7 @@ settings.json and connectors.json as they were).
 - `OPENLIVE_QA_KEYS=1`, for testing a packaged build by hand or by script only:
   Flow opens on a double tap of F19, Dictate on F20, and push to talk holds F18,
   whatever the settings say, and a page may fire `openlive:flow-trigger`. Any other
-  OpenLive running on the same machine (a `pnpm desktop:dev` build, say) listens to
+  Imperial Daily running on the same machine (a `pnpm desktop:dev` build, say) listens to
   its own keys too (Control, Option, and Fn or Right Ctrl, unless changed), so
   synthesizing those would drive it as well; F18 to F20 reach only the build under test. Never set it in a shell profile: it overrides
   every key you picked.
@@ -294,4 +294,4 @@ provider already filled in.
 
 ## License
 
-By contributing you agree that your work ships under the [Apache License 2.0](LICENSE), as section 5 of that license provides.
+By contributing you agree that your work ships under the [MIT License](LICENSE).

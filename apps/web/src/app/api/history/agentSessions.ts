@@ -5,7 +5,7 @@ import { AGENT_LIST, type AgentDef } from "@companion/shared";
 
 // Discover each coding agent's OWN prior sessions from its on-disk storage (the
 // same ones its `/resume` would show), so History can surface them alongside
-// OpenLive's. Read-only + best-effort: a format change or unreadable file is
+// Imperial Daily's. Read-only + best-effort: a format change or unreadable file is
 // skipped, never fatal. Agents that support ACP `session/list` are asked too
 // (readListedAgentSessions, laid over this scan by mergeListed); disk stays the
 // base for the ones that don't, or that answer too slowly.
@@ -23,7 +23,7 @@ const clip = (s: string, n = 64) => { const t = s.replace(/\s+/g, " ").trim(); r
 const iso = (ms: number) => new Date(ms).toISOString();
 
 // Skip the machine-generated preambles injected as the "first" user message — XML
-// context blocks, slash-command echoes, and OpenLive's own voice preamble/seed —
+// context blocks, slash-command echoes, and Imperial Daily's own voice preamble/seed —
 // so the title reads as the user's actual first words.
 const isBoilerplate = (t: string) => !t || /^\s*(<[a-z-]+|\[(you're being used|context —|image #)|base directory for this skill|# files mentioned|caveat:)/i.test(t);
 
@@ -236,7 +236,7 @@ export async function readListedAgentSessions(agentIds: string[]): Promise<Exter
 
 // Permanently delete a coding agent's OWN on-disk session file/dir (History →
 // external session → Delete). Destructive and irreversible — it removes the session
-// from the agent itself, not just OpenLive. The id comes from our own history feed;
+// from the agent itself, not just Imperial Daily. The id comes from our own history feed;
 // still, refuse anything with path separators as defense-in-depth.
 export function deleteExternalSession(agentId: string, id: string): boolean {
   if (!id || id.includes("/") || id.includes("\\") || id.includes("..")) return false;

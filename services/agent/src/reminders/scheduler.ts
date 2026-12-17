@@ -31,7 +31,7 @@ export interface SchedulerDeps {
   read: () => ReminderWire[];
   /** Change the stored items under the store's lock; resolves to what was written. */
   update: (fn: (cur: ReminderWire[]) => ReminderWire[]) => Promise<ReminderWire[]>;
-  /** Show and say one item. `late`: it came due while OpenLive was closed or asleep. Must not throw. */
+  /** Show and say one item. `late`: it came due while Imperial Daily was closed or asleep. Must not throw. */
   fire: (item: ReminderWire, late: boolean) => void;
 }
 
@@ -54,7 +54,7 @@ export class Scheduler {
 
   constructor(private readonly deps: SchedulerDeps) {}
 
-  /** Re-arm what was pending when OpenLive last ran. What came due meanwhile fires now, as missed. */
+  /** Re-arm what was pending when Imperial Daily last ran. What came due meanwhile fires now, as missed. */
   start(): Promise<void> {
     try { this.items = this.deps.read(); } catch (e) { log.warn("reminders", "read:", e); }
     return this.tick();
@@ -74,7 +74,7 @@ export class Scheduler {
       createdAt: new Date().toISOString(), tz: n.tz, repeat: n.repeat, status: "pending",
     };
     await this.change((cur) => {
-      if (pending(cur).length >= PENDING_MAX) throw new Error(`${PENDING_MAX} timers and reminders are already pending, the most OpenLive keeps. Cancel some first.`);
+      if (pending(cur).length >= PENDING_MAX) throw new Error(`${PENDING_MAX} timers and reminders are already pending, the most Imperial Daily keeps. Cancel some first.`);
       return [...cur, item];
     });
     return item;

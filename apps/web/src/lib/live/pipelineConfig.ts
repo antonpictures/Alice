@@ -42,6 +42,7 @@ export interface PipelineConfig {
   voiceprint: VoiceprintMode;                                    // who may start turns: anyone, or only the enrolled user
   sideTalk: SideTalk;                                            // whether a sentence said to someone else is dropped
   sideTalkLog: boolean;                                          // keep each side talk judgment on the agent, to train the user's own head
+  lipsync: boolean;                                              // mouth shaping from word timings on the agent's voice (experimental)
   pronunciations: LexiconEntry[];                                // the user's dictionary: how the voice says a word or name
   allowRestricted: boolean;                                      // the user's OK to pick models under a restricted license (`restricted`)
 }
@@ -50,14 +51,18 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   language: "en",
   stt: { family: "whisper", variant: "whisper", variants: { whisper: "whisper" }, whisperSize: "base" },
   tts: { family: "kokoro", variant: "kokoro", variants: { kokoro: "kokoro" }, voice: "af_heart", speed: 1 },
-  // Backchannels are off by default: they are new to the call (tools/converse measures them).
-  turn: { engine: "smart-turn", threshold: 0.5, holdMs: 4000, backchannels: false },
+  // Backchannels are ON by default: a held pause gets a quiet “mm-hmm” in the
+  // reply's voice, which is what makes a call feel listened to. The call is the
+  // product; the switch stays for anyone who wants it silent (app only — the
+  // website shows no turn-taking table).
+  turn: { engine: "smart-turn", threshold: 0.5, holdMs: 4000, backchannels: true },
   vad: { model: "v6", speechThreshold: 0.5, redemptionMs: 550 },
   voiceprint: "off",
   // Off by default: on the eval's synthetic set it caught 23% of English side
   // talk, far short of the 60% aimed for (tools/addressee, docs/ARCHITECTURE.md).
   sideTalk: "off",
   sideTalkLog: false,
+  lipsync: true,
   pronunciations: [],
   allowRestricted: false,
 };
@@ -255,13 +260,12 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
     defaultVariant: "supertonic", voices: SUPERTONIC_VOICES, defaultVoice: "M1", onAgent: true,
   },
   // Cloned voices (Voice Studio): synthesis runs in the local agent service
-  // (ZipVoice via sherpa-onnx, English and Chinese); `voice` holds a profile
-  // id, and the runtime falls back to a browser voice if it is missing.
-  // ZipVoice's code is Apache 2.0; its weights state no license (checked 2026-09-25).
+  // (Chatterbox-Turbo, English); `voice` holds a profile id, and the runtime
+  // falls back to a browser voice if it is missing. MIT — code and weights —
+  // so no restricted-model OK stands in front of a core feature.
   {
-    id: "clone", stage: "tts", name: "Your voice", native: false, note: "ZipVoice, weights' license unstated", licenseUrl: "https://github.com/k2-fsa/ZipVoice",
-    restriction: "ZipVoice's weights state no license, and it was trained on Emilia, which is for non-commercial use (CC BY-NC 4.0)",
-    variants: restrict(one("clone", langs("en zh"))), defaultVariant: "clone", defaultVoice: "",
+    id: "clone", stage: "tts", name: "Your voice", native: false, note: "Chatterbox-Turbo (MIT)", licenseUrl: "https://github.com/resemble-ai/chatterbox",
+    variants: one("clone", EN), defaultVariant: "clone", defaultVoice: "",
   },
   // Native engines: synthesized on the local agent and streamed as it goes, so
   // speech starts before the sentence is finished.
@@ -546,7 +550,8 @@ export function mergePipelineConfig(partial: unknown): PipelineConfig {
       engine: oneOf(turn.engine, ["smart-turn", "silence"], d.turn.engine),
       threshold: clamp(num(turn.threshold, d.turn.threshold), 0, 1),
       holdMs: clamp(Math.round(num(turn.holdMs, d.turn.holdMs)), 1000, 8000),
-      backchannels: turn.backchannels === true,
+      // Absent means the default (on); an explicit false is the person's choice.
+      backchannels: turn.backchannels !== false,
     },
     vad: {
       model: oneOf(vad.model, VAD_MODEL_IDS, d.vad.model),
@@ -556,6 +561,8 @@ export function mergePipelineConfig(partial: unknown): PipelineConfig {
     voiceprint: oneOf(p.voiceprint, VOICEPRINT_MODES, d.voiceprint),
     sideTalk: oneOf(p.sideTalk, ["off", "shadow", "ignore"], d.sideTalk),
     sideTalkLog: p.sideTalkLog === true,
+    // Absent means the default; an explicit false is the person's choice.
+    lipsync: p.lipsync !== false,
     pronunciations: pronunciations(p.pronunciations),
     allowRestricted: p.allowRestricted === true,
   };

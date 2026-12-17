@@ -247,9 +247,10 @@ export async function spendTurn(owner: string): Promise<number> {
   return next;
 }
 
-/** Turns left today, or null when unbounded (the machine owner). */
+/** Turns left today, or null when unbounded (the machine owner, or the
+ *  launch-period `unlimitedTurns` setting: no visitor cap for anyone). */
 export function turnsLeft(owner: string, kind: string): number | null {
-  if (owner === LOCAL_OWNER || kind === "local") return null;
+  if (owner === LOCAL_OWNER || kind === "local" || getSetting("unlimitedTurns") === "1") return null;
   const cap = FREE_TURNS_PER_DAY[kind] ?? FREE_TURNS_PER_DAY.anon!;
   return Math.max(0, cap - quotaFor(owner).turns);
 }
@@ -278,7 +279,7 @@ export async function setChatContext(chatId: string, agentId: string | null, cwd
 }
 
 /** Link this chat to the agent's OWN ACP session id (captured on connect). This is
- *  what makes the round-trip work: History dedups the OpenLive chat against the
+ *  what makes the round-trip work: History dedups the Imperial Daily chat against the
  *  agent's on-disk session by this id, and it's the id `claude --resume` reopens. */
 export async function setChatAgentSession(chatId: string, agentSessionId: string): Promise<void> {
   withBusyRetry(() => getDb().prepare(
@@ -312,7 +313,7 @@ export async function deleteChat(id: string): Promise<void> {
   await updateJson<Record<string, string>>(SETTINGS, {}, (s) => Object.fromEntries(Object.entries(s).filter(([k]) => !k.endsWith(`:${id}`))));
 }
 
-/** Deletes OpenLive's own chats last active before `before` (an ISO time), all
+/** Deletes Imperial Daily's own chats last active before `before` (an ISO time), all
  *  but `except` (the one open now), with their settings. Agents' own CLI
  *  sessions never live here, so they are never touched. Returns how many went.
  *  O(chats + settings): one delete, one settings pass with a set lookup per key. */

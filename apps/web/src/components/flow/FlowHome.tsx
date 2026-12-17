@@ -17,8 +17,8 @@ import {
 } from "@/lib/flow/sessions";
 import { flowBridge, type FlowCapabilities } from "@/lib/flow/bridge";
 import { usePendingDeletes } from "@/lib/deferredDelete";
-import { desktopPlatform, isMac } from "@/lib/platform";
-import { keyName, liveKeys } from "@/lib/dictate/hotkey";
+import { desktopPlatform } from "@/lib/platform";
+import { keyName, liveKeys } from "@/lib/flow/hotkey";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { clock, dayLabel, duration } from "@/lib/flow/format";
@@ -31,7 +31,6 @@ import { ModeSteps, modeCopy } from "./ModeSwitch";
 import { PowerPill } from "./PowerPill";
 import { FlowSessionModal, RenameInput, RUNNING_TIP } from "./FlowSessionModal";
 import { cn } from "@/lib/cn";
-import { SpotlightTour, type TourStep } from "@/components/SpotlightTour";
 import { AgentIcon } from "@/components/live/AgentIcon";
 import { staggerDelay, useMotionTokens } from "@/lib/motion";
 
@@ -87,17 +86,8 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
   // What it still needs from this machine has its fix right here, as Dictate's home does.
   const missing = caps?.armed && !hookError ? missingGrants(caps) : [];
   const all = deletable.length > 0 && deletable.every((s) => picked.has(s.id));
-  const hasPower = !!caps && !caps.addonError;
   const voiceGap = voiceSetup.step !== "reading" && voiceSetup.step !== "ready";
-  const hasStatus = missing.length > 0 || (!!caps?.armed && !caps.addonError);
-  // Only the controls on screen right now get a step.
-  const tour: TourStep[] = [
-    ...hasPower ? [{ target: "flow-power", concept: "flowPower" as const, title: "Turn Flow on and off",
-      body: `Double-tap ${flowKey} in any app to open Flow. This switch, or the ${isMac ? "menu bar" : "tray"} icon, turns that key off.` }] : [],
-    { target: "flow-brain", title: "Who answers in Flow", body: "The default from Settings, or Flow's own. Tap it to change." },
-    ...hasStatus ? [{ target: "flow-status", title: "Ready means it hears you", body: "When something's missing, this chip turns into the fix." }] : [],
-    { target: "flow-history", title: "Everything you asked", body: "Search it, open a session to read it or carry on, and delete what you don't need. It stays on this machine." },
-  ];
+
 
   const toggle = (id: string) => setPicked((prev) => {
     const next = new Set(prev);
@@ -215,7 +205,6 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
         </div>
       </section>
 
-      <SpotlightTour id="flow" active={!sessionId && !!caps} steps={tour} />
       <AnimatePresence>
         {sessionId && (
           <FlowSessionModal key={sessionId} id={sessionId} live={sessions.some((s) => s.id === sessionId && s.state === "active")} onClose={() => onOpen(null)} />

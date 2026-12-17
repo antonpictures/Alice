@@ -186,7 +186,8 @@ test("languageSupport: by config, by variant, by family", () => {
   assert.equal(languageSupport("parakeet", "es"), true); // v3 does
   assert.equal(languageSupport("supertonic", "ja"), true);
   assert.equal(languageSupport("supertonic", "zh"), false);
-  assert.equal(languageSupport("clone", "zh"), true);
+  assert.equal(languageSupport("clone", "en"), true);
+  assert.equal(languageSupport("clone", "zh"), false); // English only since the Chatterbox swap
   assert.equal(languageSupport("kokoro-native", "ko"), false);
   assert.equal(languageSupport("nemotron", "de"), false);
   assert.equal(languageSupport("nemotron-3.5", "hi"), true);
@@ -260,9 +261,9 @@ test("pickCompatible: from native engines, every curated language, with and with
 // ── restricted licenses ──────────────────────────────────────────────────────
 
 test("restricted: the audited catalog marks the non-open models and nothing a default leans on", () => {
-  for (const id of ["pocket-int8", "clone", "piper-en_US-lessac-medium-int8", "piper-en_US-amy-medium-int8", "piper-es_AR-daniela-high-int8",
+  for (const id of ["pocket-int8", "piper-en_US-lessac-medium-int8", "piper-en_US-amy-medium-int8", "piper-es_AR-daniela-high-int8",
     "piper-fr_FR-tom-medium-int8", "piper-it_IT-paola-medium-int8", "piper-hi_IN-rohan-medium-int8", "piper-zh_CN-xiao_ya-medium-int8", "piper-zh_CN-huayan-medium"]) assert.ok(isRestricted(id), id);
-  for (const id of ["supertonic", "kokoro", "whisper", "nemotron-en-160ms-int8", "nemotron-3.5-160ms-int8", "piper-de_DE-ramona-low-int8", "piper-de_DE-thorsten-medium-int8",
+  for (const id of ["supertonic", "kokoro", "clone", "whisper", "nemotron-en-160ms-int8", "nemotron-3.5-160ms-int8", "piper-de_DE-ramona-low-int8", "piper-de_DE-thorsten-medium-int8",
     "piper-de_DE-kerstin-low-int8", "piper-en_US-libritts_r-medium-int8", "piper-fr_FR-siwis-low-int8", "piper-zh_CN-chaowen-medium-int8", "kitten-nano-int8", "matcha-en-ljspeech"]) assert.equal(isRestricted(id), false, id);
   for (const f of [...STT_FAMILIES, ...TTS_FAMILIES]) if (f.variants.some((v) => v.restricted)) assert.ok(f.restriction && f.licenseUrl, f.id);
   assert.equal(isRestricted(DEFAULT_PIPELINE_CONFIG.stt.variant) || isRestricted(DEFAULT_PIPELINE_CONFIG.tts.variant), false);
@@ -279,7 +280,7 @@ test("restricted: the audited catalog marks the non-open models and nothing a de
 test("restricted: never chosen without the user's OK, by a pick, a family switch or a language switch", () => {
   const d = DEFAULT_PIPELINE_CONFIG;
   assert.equal(chooseVariant(d, "tts", "pocket-int8"), d);
-  assert.equal(chooseVariant(d, "tts", "clone"), d);
+  assert.equal(chooseVariant(d, "tts", "clone").tts.variant, "clone"); // MIT since the Chatterbox swap: no OK needed
   assert.equal(chooseVariant(d, "tts", "piper-en_US-lessac-medium-int8"), d);
   const hi = { ...d, language: "hi" as const };
   assert.equal(chooseFamily(hi, "tts", "piper"), hi); // no open Hindi voice

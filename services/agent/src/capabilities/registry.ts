@@ -11,6 +11,7 @@ import { WORKER_TOOLS } from "./web.js";
 import { saveSkill } from "../skills/tools.js";
 import { CONNECTOR_SETUP_TOOLS } from "../connectors/setup.js";
 import { REMINDER_TOOLS } from "../reminders/tools.js";
+import { whatsappTools } from "./whatsapp.js";
 import { disabledGroups, HOSTED_ALLOWED_GROUPS, isHostedProfile } from "./groups.js";
 import type { OnDemandMode } from "@companion/shared";
 import { onDemandActive, onDemandMode, onDemandTools } from "./on-demand.js";
@@ -18,7 +19,7 @@ import type { DevicePort } from "./device.js";
 import { computer, type ComputerPort } from "../computer/helper.js";
 import type { Session, Tool } from "./types.js";
 
-// Every tool OpenLive has, in one place. A mode does not own tools: a profile
+// Every tool Imperial Daily has, in one place. A mode does not own tools: a profile
 // orders what a session can reach, and both loops and the MCP server serve the
 // same answer, so neither mode nor brain can drift from the other.
 
@@ -41,12 +42,13 @@ function machine(s: Session): Tool[] {
   return [...computerTools({ computer: s.computer, device: s.device }), ...deviceTools({ device: s.device, omit: SUPERSEDED })];
 }
 
-/** OpenLive's own tools. The machine's are built per session: they remember the last picture they showed. */
+/** Imperial Daily's own tools. The machine's are built per session: they remember the last picture they showed. */
 const builtins: ToolProvider = (s) => [
   ...TEXT_TOOLS,
   ...machine(s),
   ...ASSISTANT_TOOLS,
   ...REMINDER_TOOLS,
+  ...whatsappTools(),
   ...FILE_TOOLS,
   ...ACTION_TOOLS,
   findFilesTool,

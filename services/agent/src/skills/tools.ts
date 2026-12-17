@@ -81,7 +81,7 @@ function saveProblem(a: SaveArgs): string {
   const name = a.name.trim();
   const bad = newSkillProblem(name, a.description.trim());
   if (bad) return bad;
-  if (builtIn(name) && !a.replace_built_in) return `${name} is a skill built into OpenLive. Pick another name. Only if the user said they want their own version to replace the built-in one, call again with replace_built_in set to true.`;
+  if (builtIn(name) && !a.replace_built_in) return `${name} is a skill built into Imperial Daily. Pick another name. Only if the user said they want their own version to replace the built-in one, call again with replace_built_in set to true.`;
   return "";
 }
 
@@ -115,7 +115,7 @@ export const saveSkill: Tool<SaveArgs, { skill: string; dir: string }> = {
 };
 
 /**
- * The skill tools for one session, from a scan at its start: OpenLive's
+ * The skill tools for one session, from a scan at its start: Imperial Daily's
  * folder, plus the workspace's when the session has one. Activations are
  * remembered per session, so a second load of one skill is a short note.
  */
@@ -130,7 +130,7 @@ export function skillTools(): ToolProvider {
 }
 
 /**
- * A typed `/skill-name ...`, loaded by OpenLive before the turn rather than
+ * A typed `/skill-name ...`, loaded by Imperial Daily before the turn rather than
  * left for the model to decide. Null unless the name is a skill this session
  * offers, so anything else goes on exactly as typed.
  */

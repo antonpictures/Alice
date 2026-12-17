@@ -17,10 +17,12 @@ export function CallRow({ chat, cwd, now, title, onDial }: {
   const span = spanLabel(chat.createdAt, chat.updatedAt);
   const external = chat.source === "external";
   return (
-    <div className="group/row relative flex items-center rounded-lg transition-colors after:absolute after:bottom-0 after:left-[3.125rem] after:right-2 after:h-px after:bg-hairline last:after:hidden hover:bg-foreground/[0.05] focus-within:bg-foreground/[0.05] active:bg-foreground/[0.08]">
+    <div className="ol-call-row group/row relative flex items-center rounded-lg transition-colors after:absolute after:bottom-0 after:left-[3.125rem] after:right-2 after:h-px after:bg-hairline last:after:hidden hover:bg-foreground/[0.05] focus-within:bg-foreground/[0.05] active:bg-foreground/[0.08]">
+      {/* Green alien hover: a bioluminescent glow and one scanning sheen across the row. */}
+      <span aria-hidden className="ol-call-row-glow" />
       <button type="button" data-dial onClick={onDial} aria-label={`Call back ${title} — ${recentsWhere(cwd, agentLabel(chat.agentId), external)}, ${relativeTime(chat.updatedAt, now)}`}
         className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-2 pr-1 text-left">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.06]">
+        <span aria-hidden className="ol-call-row-orb grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.06]">
           {chat.agentId && isAgentId(chat.agentId) ? <AgentIcon id={chat.agentId} className="size-3.5" /> : <OpenLiveOrb size={18} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
@@ -36,7 +38,7 @@ export function CallRow({ chat, cwd, now, title, onDial }: {
           {span && <span className="text-faint">{span}</span>}
         </span>
       </button>
-      <span aria-hidden className="grid w-7 shrink-0 place-items-center pr-1.5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+      <span aria-hidden className="ol-call-row-phone grid w-7 shrink-0 place-items-center pr-1.5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
         <Phone className="size-3.5" />
       </span>
     </div>

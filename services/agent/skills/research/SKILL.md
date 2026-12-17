@@ -10,7 +10,7 @@ and says plainly what is still uncertain.
 
 ## Your tools
 
-- **`delegate(task)`**: hands one task to OpenLive's research assistant, who
+- **`delegate(task)`**: hands one task to Imperial Daily's research assistant, who
   has `web_search` and `fetch_url` and reports back a short summary. It works
   while you keep talking and takes a few search steps at most, so give it one
   focused question per call.

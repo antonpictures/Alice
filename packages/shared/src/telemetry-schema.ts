@@ -1,4 +1,4 @@
-// Everything OpenLive may report about its own use, in one place. The desktop
+// Everything Imperial Daily may report about its own use, in one place. The desktop
 // main process is plain CJS and cannot import this, so
 // `node apps/desktop/scripts/gen-telemetry-schema.cjs` writes it to
 // `apps/desktop/telemetry/schema.json`, and a test fails when the two drift.
@@ -28,6 +28,7 @@ const samples = <const I extends { p50: string; p95?: string }>(into: I) =>
 const PROVIDER_IDS = [
   "anthropic", "openai", "minimax", "ollama", "ollama-cloud", "groq", "openrouter", "deepseek",
   "mistral", "xai", "google", "together", "fireworks", "cerebras", "perplexity", "opencode-go", "opencode-zen", "nvidia",
+  "radius", "inception", "nous",
 ] as const;
 const AGENT_IDS = ["codex", "cursor", "opencode", "hermes", "copilot", "kiro"] as const;
 const BRAIN_IDS = [...PROVIDER_IDS, ...AGENT_IDS] as const;
@@ -140,8 +141,8 @@ const COUNTER_KEYS = [
   "n_flow_history_search", "n_flow_carry_on", "n_chat_history_clear", "n_flow_history_clear", "n_dictate_history_clear",
   "n_dictate_history_search", "n_dictate_history_copy", "n_dictate_insert_again", "n_mode_to_flow", "n_mode_to_chat", "n_mode_to_dictate", "n_lobby_open", "n_camera_on",
   "n_screen_on", "n_typed_msg", "n_not_for_you", "n_send_aside", "n_call_shortcut",
-  "n_settings_tab_general", "n_settings_tab_models", "n_settings_tab_voice", "n_settings_tab_engine",
-  "n_settings_tab_agents", "n_settings_tab_capabilities", "n_settings_tab_tools", "n_settings_tab_connectors", "n_settings_tab_skills", "n_settings_tab_memory", "n_settings_tab_chat", "n_settings_tab_flow", "n_settings_tab_dictate", "n_settings_tab_privacy", "n_settings_tab_about",
+  "n_settings_tab_general", "n_settings_tab_models", "n_settings_tab_voice",
+  "n_settings_tab_capabilities", "n_settings_tab_tools", "n_settings_tab_connectors", "n_settings_tab_skills", "n_settings_tab_memory", "n_settings_tab_chat", "n_settings_tab_flow", "n_settings_tab_privacy", "n_settings_tab_about",
 ] as const;
 
 /** When the app may ask how it is doing, enforced in one place (telemetry/feedback.cjs). Days are whole days, hours whole hours. */

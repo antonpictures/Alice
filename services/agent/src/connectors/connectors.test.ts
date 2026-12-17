@@ -1,6 +1,6 @@
 // End to end against a real stdio MCP server: the store, one shared connection,
 // the registry provider, and an ACP-style agent reaching the connector only
-// through OpenLive's own MCP server.
+// through Imperial Daily's own MCP server.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,7 +43,7 @@ afterAll(async () => {
 const names = () => registry.tools(CHAT, {}).list.map((t) => t.name);
 const started = () => readFileSync(pids, "utf8").trim().split("\n").filter(Boolean).map(Number);
 
-/** An agent session as an ACP agent sees it: OpenLive's MCP server, nothing else. */
+/** An agent session as an ACP agent sees it: Imperial Daily's MCP server, nothing else. */
 async function agentSession(elicit?: (r: unknown) => Promise<{ action: "accept" | "decline" | "cancel"; content?: Record<string, unknown> }>) {
   const served = await serveMcp({ tools: registry.tools(CHAT, {}), ctx: () => ({ signal: new AbortController().signal, context: null, ...(elicit && { elicit }) }) });
   const agent = new AgentClient({ name: "agent", version: "1" });
@@ -76,7 +76,7 @@ describe("a stdio connector", () => {
     expect(by.fixture__echo!.parameters).toMatchObject({ type: "object", required: ["text"] });
   });
 
-  it("is reached by an agent only through OpenLive's MCP server, with its secret env applied", async () => {
+  it("is reached by an agent only through Imperial Daily's MCP server, with its secret env applied", async () => {
     const { agent, done } = await agentSession();
     const r = await agent.callTool({ name: "fixture__echo", arguments: { text: "hi" } });
     expect(r.content).toEqual([{ type: "text", text: "echo: hi (s3cret)" }]);

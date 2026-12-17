@@ -1,6 +1,6 @@
 // Platform helpers shared across components (was re-defined per file).
 
-/** Running inside the OpenLive desktop (Electron) shell. Module-level constant is
+/** Running inside the Imperial Daily desktop (Electron) shell. Module-level constant is
  *  safe for components that only render client-side; for SSR'd components that
  *  need hydration-stable markup, gate on mount instead (see AgentControls). */
 export const isDesktop = typeof navigator !== "undefined" && /Electron/i.test(navigator.userAgent);
@@ -71,7 +71,7 @@ export const bridge: ((op: string, arg?: string) => Promise<string>) | undefined
     : undefined;
 
 /** OS notification via the desktop shell — main process shows it only when the
- *  app isn't focused; a click brings OpenLive forward. No-op in the browser. */
+ *  app isn't focused; a click brings Imperial Daily forward. No-op in the browser. */
 export function notifyDesktop(title: string, body?: string): void {
   if (typeof window === "undefined") return;
   (window as unknown as { openlive?: { notify?: (t: string, b?: string) => void } }).openlive?.notify?.(title, body);

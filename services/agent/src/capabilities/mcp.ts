@@ -15,7 +15,7 @@ import type { Approve, ToolCtx } from "./types.js";
 // serves the SAME ToolSet the session's loop runs, through the SAME dispatch
 // path. There is no second tool table to drift.
 
-/** The one server OpenLive publishes its tools as, in every mode. Every
+/** The one server Imperial Daily publishes its tools as, in every mode. Every
  *  harness namespaces a tool under this, so the preambles say it out loud. */
 export const MCP_SERVER_NAME = "openlive";
 

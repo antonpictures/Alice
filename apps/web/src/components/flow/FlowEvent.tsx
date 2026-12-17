@@ -31,8 +31,8 @@ export function brainLine(header: FlowSessionDetail["header"] | undefined): stri
   if (!raw || typeof raw !== "object") return "Not recorded";
   const b = raw as { kind?: string; id?: string; model?: string; effort?: string };
   const name = b.kind === "acp"
-    ? (isAgentId(b.id ?? "") ? AGENT_REGISTRY[b.id as keyof typeof AGENT_REGISTRY].label : b.id || "A coding agent")
-    : "Your API key";
+    ? (isAgentId(b.id ?? "") ? AGENT_REGISTRY[b.id as keyof typeof AGENT_REGISTRY].label : b.id || "Agent")
+    : "Model";
   return [name, b.model, b.effort && `${b.effort} effort`].filter(Boolean).join(" · ");
 }
 

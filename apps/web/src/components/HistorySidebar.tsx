@@ -21,7 +21,6 @@ import { isDesktop, isMacDesktop, isNonMacDesktop, basename } from "@/lib/platfo
 import { agentLabel, isAgentId } from "@companion/shared";
 import type { HistoryChat } from "@companion/shared";
 import { canDelete, flattenHistory, folderSessions, groupHistory, relativeTime, spanLabel } from "@/lib/historyList";
-import { SpotlightTour } from "@/components/SpotlightTour";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";
 import { deferDelete, usePendingDeletes } from "@/lib/deferredDelete";
 import { isHosted } from "@/lib/hosted";
@@ -34,7 +33,7 @@ type ResumeFn = (c: HistoryChat, cwd: string) => void;
 // `data-profile`, which is not available when this module is first evaluated.
 const hostedSite = () => isHosted();
 const callWord = () => (hostedSite() ? "calls" : "conversations");
-const siteName = () => (hostedSite() ? "Imperial Daily" : "OpenLive");
+const siteName = () => "Imperial Daily";
 
 // Rows rendered at first and per "Show more": a long agent history stays quick to open.
 const PAGE = 120;
@@ -69,7 +68,7 @@ export function HistorySidebar() {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   // "all" = every session, including ones the agents' own CLIs created;
-  // "openlive" = only sessions started from OpenLive.
+  // "openlive" = only sessions started from Imperial Daily.
   const filter = useUi((s) => s.sessionsFilter);
   const setFilter = (f: "all" | "openlive") => useUi.setState({ sessionsFilter: f });
   const onScreen = useUi(chatOnScreen);
@@ -110,7 +109,7 @@ export function HistorySidebar() {
   useFocusTrap(root, open, close);
 
   const resume: ResumeFn = (c, cwd) => {
-    // OpenLive chat → reopen it. External agent session → a fresh OpenLive
+    // Imperial Daily chat → reopen it. External agent session → a fresh Imperial Daily
     // conversation that loadSession-s the agent's own prior thread. Either way
     // dial straight in (the lobby only opens to name a real gap), like the
     // phone home's recents.
@@ -244,9 +243,6 @@ export function HistorySidebar() {
       )}
     </AnimatePresence>
 
-      {open && <SpotlightTour id="history" steps={[
-        { target: "history-actions", title: `All your ${callWord()}`, body: `Your ${siteName()} ${callWord()}, newest first. Search by title or folder. Switch to All to see sessions from agents' own CLIs; deleting one removes what it added to memory.` },
-      ]} />}
     </>
   );
 }
@@ -254,7 +250,7 @@ export function HistorySidebar() {
 // One conversation: the agent's mark, title, folder and agent; when and how long
 // on the right, swapped for its options on hover, focus, or while it is the
 // open one. Title = an OpenLive-side override (external sessions) or the
-// real title (OpenLive sessions).
+// real title (Imperial Daily sessions).
 function ChatRow({ c, cwd, folder, now, selected, resume, rise }: { c: HistoryChat; cwd: string; folder?: HistoryChat[]; now: Date; selected: boolean; resume: ResumeFn; rise?: CSSProperties }) {
   const qc = useQueryClient();
   const override = useHistoryOverrides((st) => st.titles[c.id]);
@@ -274,7 +270,7 @@ function ChatRow({ c, cwd, folder, now, selected, resume, rise }: { c: HistoryCh
   const external = c.source === "external";
   const hiddenKey = `${c.agentId ?? ""}:${c.resumeSessionId ?? c.id}`;
 
-  // Nothing is deleted until the Undo toast is gone. An OpenLive conversation
+  // Nothing is deleted until the Undo toast is gone. An Imperial Daily conversation
   // takes everything it contributed — transcript, search index, facts, memory
   // lines, watermarks. No Undo for a hidden CLI session's tab; hide stays
   // reversible and touches nothing on disk.
@@ -321,9 +317,9 @@ function ChatRow({ c, cwd, folder, now, selected, resume, rise }: { c: HistoryCh
           <Tooltip label={cwd}><span className="truncate text-caption text-muted-foreground">{where}</span></Tooltip>
         </span>
       </button>
-      {/* Delete on sight for OpenLive; CLI rows only hide, deletion from the
+      {/* Delete on sight for Imperial Daily; CLI rows only hide, deletion from the
           agent's own files stays inside the options menu. */}
-      <Tooltip label={external ? "Hide from OpenLive" : "Delete thread & its memory"}>
+      <Tooltip label={external ? "Hide from Imperial Daily" : "Delete thread & its memory"}>
         <Button variant="ghost" size="sm" icon onClick={external ? hide : del}
           aria-label={external ? `Hide ${title}` : `Delete ${title}`}
           className={cn(external ? "text-muted-foreground" : "text-destructive-text")}>
@@ -371,7 +367,7 @@ function SkeletonRows() {
 function useDeleteFolder() {
   const qc = useQueryClient();
   return (name: string, chats: HistoryChat[]) => {
-    // Only OpenLive conversations; a folder's CLI sessions stay on disk.
+    // Only Imperial Daily conversations; a folder's CLI sessions stay on disk.
     chats = chats.filter((c) => c.source !== "external");
     if (!chats.length) return;
     return deferDelete(chats.map((c) => `chat:${c.id}`),
@@ -415,7 +411,7 @@ function RowMenu({ title, selected, onRename, onDelete, external, folder }: {
             <>
               <div role="separator" className="-mx-1.5 my-1.5 border-t border-hairline" />
               <button type="button" role="menuitem" onClick={() => { requestClose(); external.onHide(); }} className={cn(menuItem, "text-label font-medium")}>
-                Hide from OpenLive
+                Hide from Imperial Daily
               </button>
               {external.canDelete && (
                 <ConfirmButton role="menuitem" label={`Delete from ${external.name}`} confirm="Really delete?"

@@ -15,7 +15,7 @@ const said = (final: string) => ({ raw: final, cleaned: final, final });
 const disk = () => (existsSync(dictationsPath()) ? readFileSync(dictationsPath(), "utf8") : "");
 const lines = () => disk().split("\n").filter(Boolean).length;
 
-test("dictations read back newest first, under the OpenLive home", async () => {
+test("dictations read back newest first, under the Imperial Daily home", async () => {
   await addDictation(said("first"), "week", 1000);
   await addDictation({ ...said("second"), app: "Slack" }, "week", 2000);
   expect(dictationsPath().startsWith(dir)).toBe(true);

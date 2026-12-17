@@ -1,6 +1,6 @@
-# What OpenLive shares
+# What Imperial Daily shares
 
-OpenLive can share anonymous usage data with the project: which features get used, what fails and how fast things run. This page lists every event the app can send and every field inside one. If a value is not on this page, the app does not send it. For what this means for your data in plain English (why, where it is stored, your choices), read the [privacy policy](PRIVACY.md).
+Imperial Daily can share anonymous usage data with the project: which features get used, what fails and how fast things run. This page lists every event the app can send and every field inside one. If a value is not on this page, the app does not send it. For what this means for your data in plain English (why, where it is stored, your choices), read the [privacy policy](PRIVACY.md).
 
 ```
  stays on your machine                   can be sent
@@ -19,7 +19,7 @@ OpenLive can share anonymous usage data with the project: which features get use
 - On by default, with a notice on first run. Nothing is sent until that notice has been shown.
 - Turn it off in Settings > Privacy, or set `OPENLIVE_TELEMETRY=0` or `DO_NOT_TRACK=1`.
 - Turning it off in the app sends one last anonymous event, then nothing. An environment variable sends nothing at all.
-- Now and then a small card asks how a session went or how likely you are to recommend OpenLive. It is rare, takes one tap, has no text box and can be silenced for good. See [Feedback prompts](#feedback-prompts).
+- Now and then a small card asks how a session went or how likely you are to recommend Imperial Daily. It is rare, takes one tap, has no text box and can be silenced for good. See [Feedback prompts](#feedback-prompts).
 - Development builds, builds you compile yourself and any build without release settings send nothing.
 
 ## What is never sent
@@ -30,7 +30,7 @@ The provider or coding agent you picked goes out as a fixed id such as `anthropi
 
 ## When sending starts
 
-The first time the app shows its window, it shows a short notice about this page. Nothing is sent until that notice has been on screen. Until then, events wait in memory and are never queued on disk. Before the notice the app writes only a small state file, `telemetry.json` in the `state` folder of the OpenLive folder (`~/.openlive/state/` on macOS and Linux, `%USERPROFILE%\.openlive\state\` on Windows): a random install ID, when it first ran, its version, your on or off choice, what the feedback prompts remember (when one last showed and whether you said don't ask again, kept on your computer and never sent), and the two labels `app_first_open` still owes so it can go out after a restart. No event is queued. A launch at login with no window does not count as showing the notice.
+The first time the app shows its window, it shows a short notice about this page. Nothing is sent until that notice has been on screen. Until then, events wait in memory and are never queued on disk. Before the notice the app writes only a small state file, `telemetry.json` in the `state` folder of the Imperial Daily folder (`~/.openlive/state/` on macOS and Linux, `%USERPROFILE%\.openlive\state\` on Windows): a random install ID, when it first ran, its version, your on or off choice, what the feedback prompts remember (when one last showed and whether you said don't ask again, kept on your computer and never sent), and the two labels `app_first_open` still owes so it can go out after a restart. No event is queued. A launch at login with no window does not count as showing the notice.
 
 ## How long it is kept
 
@@ -71,9 +71,9 @@ Events wait in a small queue on disk, `telemetry-queue.jsonl` beside the state f
 
 ## Where events go, and location
 
-Events go over HTTPS to the OpenLive analytics server. Its address is set when a release is built, not written in the source code.
+Events go over HTTPS to the Imperial Daily analytics server. Its address is set when a release is built, not written in the source code.
 
-OpenLive does not ask for your location. Each event carries a placeholder address (`127.0.0.1`) in place of an IP address, so the server does not store a city or coordinates for it. The request still travels over the internet like any other, so the server and the networks in between can see that your connection made it, along with the ordinary request headers, such as a user agent.
+Imperial Daily does not ask for your location. Each event carries a placeholder address (`127.0.0.1`) in place of an IP address, so the server does not store a city or coordinates for it. The request still travels over the internet like any other, so the server and the networks in between can see that your connection made it, along with the ordinary request headers, such as a user agent.
 
 ## Builds that send nothing
 
@@ -81,14 +81,14 @@ A development build, a build you compile yourself, a build made without the rele
 
 ## Crashes and bug reports
 
-OpenLive has no crash reporter and never uploads logs. The crash events below only count that a crash happened. For detail, use Settings > Privacy > Report a problem. It opens a GitHub issue that you write and submit yourself, with only the OpenLive version, your OS name and version, the provider id and the last Flow failure code filled in.
+Imperial Daily has no crash reporter and never uploads logs. The crash events below only count that a crash happened. For detail, use Settings > Privacy > Report a problem. It opens a GitHub issue that you write and submit yourself, with only the Imperial Daily version, your OS name and version, the provider id and the last Flow failure code filled in.
 
 ## Feedback prompts
 
-OpenLive sometimes asks how it is doing, so the project can tell whether a change helped. There are two prompts, both a small card in the corner of the main window, never a dialog. Neither takes focus, blocks anything or asks during a Flow session or a call, and each goes away by itself if ignored.
+Imperial Daily sometimes asks how it is doing, so the project can tell whether a change helped. There are two prompts, both a small card in the corner of the main window, never a dialog. Neither takes focus, blocks anything or asks during a Flow session or a call, and each goes away by itself if ignored.
 
 - **How was that?** A thumbs up or down after a Flow session or a call in which at least two turns were answered. A thumbs down offers one row of fixed reasons to tap. There is no text box. After a call it appears when you are back on the main window. After Flow it appears the next time the main window is shown, within 12 hours of the session.
-- **How likely are you to recommend OpenLive to a friend?** One question, 0 to 10, on the main window only. Asked once the install has been used on at least 7 different days and has had its first answered request, then at most every 90 days.
+- **How likely are you to recommend Imperial Daily to a friend?** One question, 0 to 10, on the main window only. Asked once the install has been used on at least 7 different days and has had its first answered request, then at most every 90 days.
 
 Every limit is enforced in one place in the app and remembered in a small file on your computer:
 
@@ -123,7 +123,7 @@ Added to every event.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `app_version` | The OpenLive version. | version number, like 1.2.3 or 1.2.3-beta.1 | always |
+| `app_version` | The Imperial Daily version. | version number, like 1.2.3 or 1.2.3-beta.1 | always |
 | `platform` | The OS family: `darwin` is macOS, `win32` is Windows. | `darwin`, `win32`, `linux` | always |
 | `arch` | The CPU architecture the app runs on. | `arm64`, `x64` | always |
 | `arch_translated` | True when the app runs under translation on an ARM computer, such as Rosetta on a Mac. | true or false | always |
@@ -142,7 +142,7 @@ Limit: once per install.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `origin` | `fresh` for a new install. `existing_install` when OpenLive was already on this computer before it could share usage, so upgrades can be told from new installs. The app only checks whether its own data files exist, never what is in them. | `fresh`, `existing_install` | always |
+| `origin` | `fresh` for a new install. `existing_install` when Imperial Daily was already on this computer before it could share usage, so upgrades can be told from new installs. The app only checks whether its own data files exist, never what is in them. | `fresh`, `existing_install` | always |
 | `launch_kind` | `login` when the app started by itself at login, `manual` when you opened it. | `manual`, `login` | always |
 
 ### `app_launch`
@@ -154,13 +154,13 @@ Limit: at most 1 per launch.
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
 | `launch_kind` | `login` when the app started by itself at login, `manual` when you opened it. | `manual`, `login` | always |
-| `boot_result` | `ok`, `ports_blocked` when another program held a port OpenLive needs, or `servers_timeout` when its local servers did not come up in time. | `ok`, `ports_blocked`, `servers_timeout` | always |
+| `boot_result` | `ok`, `ports_blocked` when another program held a port Imperial Daily needs, or `servers_timeout` when its local servers did not come up in time. | `ok`, `ports_blocked`, `servers_timeout` | always |
 | `boot_ms` | Time from the app starting until both local servers answered, to 100 ms. Only sent after a good start. | whole number, 0 to 600000, rounded to 100 | sometimes |
 | `agent_port_moved` | True when the local agent server had to use a different port than usual. | true or false | sometimes |
-| `prev_exit` | How the previous run ended: `clean`, `os_restart` (the computer restarted, shut down or lost power), `killed` (OpenLive was ended while its servers kept running), or `unknown` (it left no trace of a normal quit). | `clean`, `os_restart`, `killed`, `unknown` | sometimes |
+| `prev_exit` | How the previous run ended: `clean`, `os_restart` (the computer restarted, shut down or lost power), `killed` (Imperial Daily was ended while its servers kept running), or `unknown` (it left no trace of a normal quit). | `clean`, `os_restart`, `killed`, `unknown` | sometimes |
 | `prev_exit_clean` | False when the previous run ended as `killed` or `unknown`. A restart of the computer counts as clean. | true or false | sometimes |
-| `gpu_blocklist_kept` | True when OpenLive kept Chromium's graphics blocklist because the graphics process crashed on this version. Only sent when true; voice models then run on the CPU. | true or false | sometimes |
-| `login_item` | Whether OpenLive is set to open at login. | true or false | sometimes |
+| `gpu_blocklist_kept` | True when Imperial Daily kept Chromium's graphics blocklist because the graphics process crashed on this version. Only sent when true; voice models then run on the CPU. | true or false | sometimes |
+| `login_item` | Whether Imperial Daily is set to open at login. | true or false | sometimes |
 | `linux_session` | The display server on Linux. `n/a` on other systems. | `x11`, `wayland`, `n/a` | sometimes |
 | `look` | The window look in use. | `glass`, `flat` | sometimes |
 | `glass_blocked_by` | Why the glass look is not available. `none` when nothing blocks it. | `none`, `unsupported-os`, `no-gpu`, `reduce-transparency`, `slow` | sometimes |
@@ -168,7 +168,7 @@ Limit: at most 1 per launch.
 
 ### `app_active_day`
 
-The first real action of each local day: focusing the OpenLive window, opening Flow, opening the window from the tray or dock, or starting a call. A launch at login with no interaction does not count. The date itself is not sent.
+The first real action of each local day: focusing the Imperial Daily window, opening Flow, opening the window from the tray or dock, or starting a call. A launch at login with no interaction does not count. The date itself is not sent.
 
 Limit: at most 1 per day.
 
@@ -224,7 +224,7 @@ Limit: at most 1 per day for each combination of `stage` and `error_kind` and `m
 
 ### `app_quit`
 
-When OpenLive quits.
+When Imperial Daily quits.
 
 Limit: at most 1 per launch.
 
@@ -297,7 +297,7 @@ Limit: none.
 | `agent_restarts` | Times a coding agent had to be restarted. | whole number, 0 to 999 | sometimes |
 | `stt_ms_p50` | Median time to turn your speech into text and decide you had finished, to 10 ms. Left out when no turn was measured. | whole number, 0 to 600000, rounded to 10 | sometimes |
 | `tts_ms_p50` | Median time from the first word of the reply to the first sound, to 10 ms. | whole number, 0 to 600000, rounded to 10 | sometimes |
-| `v2v_ms_p50` | Median voice to voice time, from you finishing to the reply starting, to 10 ms. Pauses OpenLive waits on purpose are not counted. | whole number, 0 to 600000, rounded to 10 | sometimes |
+| `v2v_ms_p50` | Median voice to voice time, from you finishing to the reply starting, to 10 ms. Pauses Imperial Daily waits on purpose are not counted. | whole number, 0 to 600000, rounded to 10 | sometimes |
 | `v2v_turns` | How many turns those medians were measured over. | whole number, 0 to 999 | sometimes |
 | `stt_family` | The speech-to-text engine family in use. Never the variant or a voice. | one of the [speech-to-text families](#speech-to-text-families) | sometimes |
 | `tts_family` | The text-to-speech engine family in use. Never the variant or a voice. | one of the [text-to-speech families](#text-to-speech-families) | sometimes |
@@ -329,17 +329,17 @@ Limit: none.
 | `screen_used` | True if screen sharing was on at any point. | true or false | sometimes |
 | `ptt_used` | True if push to talk was used. | true or false | sometimes |
 | `has_folder` | Whether a project folder was set for the call. Never the path. | true or false | sometimes |
-| `mic_lost` | Times the microphone went away during the call, and OpenLive switched to the default one. | whole number, 0 to 999 | sometimes |
+| `mic_lost` | Times the microphone went away during the call, and Imperial Daily switched to the default one. | whole number, 0 to 999 | sometimes |
 | `camera_failed` | Times turning the camera on did not work, because access was refused or no camera could be opened. | whole number, 0 to 999 | sometimes |
 | `screen_failed` | Times turning screen sharing on did not work, because it was cancelled or refused. | whole number, 0 to 999 | sometimes |
 | `t_look` | Uses of the look tool, which grabs a sharp frame on demand. | whole number, 0 to 999 | sometimes |
 | `t_clipboard` | Clipboard reads and writes. | whole number, 0 to 999 | sometimes |
 | `t_open_url` | Links opened. | whole number, 0 to 999 | sometimes |
 | `t_files` | File tools: list, read, write and edit files in the project folder. | whole number, 0 to 999 | sometimes |
-| `t_web` | Web research handed to OpenLive's helper: searches and page fetches. | whole number, 0 to 999 | sometimes |
-| `t_plan` | Updates to OpenLive's to-do list. | whole number, 0 to 999 | sometimes |
+| `t_web` | Web research handed to Imperial Daily's helper: searches and page fetches. | whole number, 0 to 999 | sometimes |
+| `t_plan` | Updates to Imperial Daily's to-do list. | whole number, 0 to 999 | sometimes |
 | `t_memory` | Things saved to remember. | whole number, 0 to 999 | sometimes |
-| `perm_asks` | Permission questions asked in the call, by a coding agent or by OpenLive before one of its tools changes something. | whole number, 0 to 999 | sometimes |
+| `perm_asks` | Permission questions asked in the call, by a coding agent or by Imperial Daily before one of its tools changes something. | whole number, 0 to 999 | sometimes |
 | `perm_allowed` | Asks that were allowed. | whole number, 0 to 999 | sometimes |
 | `perm_denied` | Asks that were denied. | whole number, 0 to 999 | sometimes |
 | `perm_timeout` | Asks that timed out. | whole number, 0 to 999 | sometimes |
@@ -357,7 +357,7 @@ Limit: none.
 | `agent_restarts` | Times a coding agent had to be restarted. | whole number, 0 to 999 | sometimes |
 | `stt_ms_p50` | Median time to turn your speech into text and decide you had finished, to 10 ms. Left out when no turn was measured. | whole number, 0 to 600000, rounded to 10 | sometimes |
 | `tts_ms_p50` | Median time from the first word of the reply to the first sound, to 10 ms. | whole number, 0 to 600000, rounded to 10 | sometimes |
-| `v2v_ms_p50` | Median voice to voice time, from you finishing to the reply starting, to 10 ms. Pauses OpenLive waits on purpose are not counted. | whole number, 0 to 600000, rounded to 10 | sometimes |
+| `v2v_ms_p50` | Median voice to voice time, from you finishing to the reply starting, to 10 ms. Pauses Imperial Daily waits on purpose are not counted. | whole number, 0 to 600000, rounded to 10 | sometimes |
 | `v2v_turns` | How many turns those medians were measured over. | whole number, 0 to 999 | sometimes |
 | `stt_family` | The speech-to-text engine family in use. Never the variant or a voice. | one of the [speech-to-text families](#speech-to-text-families) | sometimes |
 | `tts_family` | The text-to-speech engine family in use. Never the variant or a voice. | one of the [text-to-speech families](#text-to-speech-families) | sometimes |
@@ -376,7 +376,7 @@ Limit: the same `class` and `brain_id` and `start_reason` is not sent again with
 | `brain_kind` | `api` for a model provider, `acp` for a coding agent. | `api`, `acp` | sometimes |
 | `brain_id` | Which provider or coding agent. Never the model. | one of the [provider ids](#provider-ids) or [coding agent ids](#coding-agent-ids) | sometimes |
 | `class` | The kind of failure. Values starting with `agent_` are coding agent failures, the rest are model provider failures. | `no_key`, `no_model`, `auth`, `model_not_found`, `quota`, `rate_limited`, `unreachable`, `server_error`, `bad_request`, `stream_error`, `other`, `agent_no_folder`, `agent_start_failed`, `agent_start_timeout`, `agent_no_output`, `agent_stalled`, `agent_crashed`, `agent_rejected`, `agent_refused` | always |
-| `recovered` | For a coding agent: true when OpenLive restarted it and it came back. | true or false | sometimes |
+| `recovered` | For a coding agent: true when Imperial Daily restarted it and it came back. | true or false | sometimes |
 | `http_class` | `4xx` or `5xx` when the provider answered with an HTTP error, otherwise `none`. | `4xx`, `5xx`, `none` | sometimes |
 | `start_reason` | For a coding agent that would not start: a coarse reason read from its exit code and what it printed, never the text. | `not_installed`, `auth_needed`, `personal_account`, `outdated`, `timeout`, `exited` | sometimes |
 | `http_status` | The HTTP status the provider answered with, when there was one. | whole number, 100 to 599 | sometimes |
@@ -398,7 +398,7 @@ Limit: the same `code` is not sent again within 10 minutes.
 
 ### `crash_detected`
 
-When one of OpenLive's windows or helper processes crashes, and on the next launch after a run that did not exit cleanly. A normal quit is not a crash. `unclean_exit` shows up after a force quit or a run that left no trace; a restart or shutdown of the computer is not counted.
+When one of Imperial Daily's windows or helper processes crashes, and on the next launch after a run that did not exit cleanly. A normal quit is not a crash. `unclean_exit` shows up after a force quit or a run that left no trace; a restart or shutdown of the computer is not counted.
 
 Limit: at most 3 per launch.
 
@@ -406,12 +406,12 @@ Limit: at most 3 per launch.
 | --- | --- | --- | --- |
 | `source` | What crashed: a window's page process (`renderer`), the `gpu` process, another helper (`utility`), or the previous run of the app itself (`main_previous_run`). | `renderer`, `gpu`, `utility`, `main_previous_run` | always |
 | `reason` | Electron's crash reason, or `unclean_exit` for a previous run that did not quit cleanly. | `crashed`, `oom`, `killed`, `abnormal-exit`, `launch-failed`, `integrity-failure`, `memory-eviction`, `unclean_exit` | always |
-| `target` | Which window crashed, when it was a window: the OpenLive window, Flow's hidden voice window, the orb, the cursor overlay or the splash screen. `none` for other processes. | `main_window`, `flow_owner`, `flow_orb`, `cursor_overlay`, `splash`, `other`, `none` | sometimes |
+| `target` | Which window crashed, when it was a window: the Imperial Daily window, Flow's hidden voice window, the orb, the cursor overlay or the splash screen. `none` for other processes. | `main_window`, `flow_owner`, `flow_orb`, `cursor_overlay`, `splash`, `other`, `none` | sometimes |
 | `exit_code` | The process exit code, or -1 when it is not known. | whole number, -1 to 999 | sometimes |
 
 ### `service_crashed`
 
-When one of OpenLive's two local servers, the web server or the agent server, exits unexpectedly.
+When one of Imperial Daily's two local servers, the web server or the agent server, exits unexpectedly.
 
 Limit: at most 12 per launch.
 
@@ -420,7 +420,7 @@ Limit: at most 12 per launch.
 | `service` | Which server. | `agent`, `web` | always |
 | `exit_code` | The exit code, or -1 when it is not known. | whole number, -1 to 999 | sometimes |
 | `respawn_n` | Which restart attempt this was in a row, counted again once the server has run for a minute. | whole number, 0 to 99 | sometimes |
-| `outcome` | `respawning` (OpenLive restarts it), `gave_up` (it crashed six times in a row, and OpenLive asked whether to retry), or `port_taken_by_other` (another program now holds its port). | `respawning`, `gave_up`, `port_taken_by_other` | always |
+| `outcome` | `respawning` (Imperial Daily restarts it), `gave_up` (it crashed six times in a row, and Imperial Daily asked whether to retry), or `port_taken_by_other` (another program now holds its port). | `respawning`, `gave_up`, `port_taken_by_other` | always |
 | `uptime_s` | How long the server had been running, in seconds. | whole number, 0 to 604800 | sometimes |
 
 ### `main_exception`
@@ -436,13 +436,13 @@ Limit: at most 3 per launch for each `process`.
 
 ### `renderer_error`
 
-When a page in OpenLive hits a JavaScript error, an unhandled promise rejection or a render crash. Only the kind is sent, never the message, stack or file name. Only the OpenLive window and Flow's hidden voice window report.
+When a page in Imperial Daily hits a JavaScript error, an unhandled promise rejection or a render crash. Only the kind is sent, never the message, stack or file name. Only the Imperial Daily window and Flow's hidden voice window report.
 
 Limit: at most 3 per launch for each `surface`; the same `kind` is not sent again within 10 minutes.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `surface` | `main` is the OpenLive window. `owner` is Flow's hidden voice window. | `main`, `owner` | always |
+| `surface` | `main` is the Imperial Daily window. `owner` is Flow's hidden voice window. | `main`, `owner` | always |
 | `kind` | What happened. | `render_crash`, `uncaught`, `unhandled_rejection` | always |
 | `during` | What was going on: a call, Flow, or something else. | `call`, `flow`, `other` | sometimes |
 
@@ -506,14 +506,14 @@ Limit: at most 6 per launch.
 | `from` | The last state reported, or `unknown` if there was none. | `unknown`, `ready`, `stopped`, `access`, `off` | always |
 | `to` | `ready`, `stopped` (the key listener stopped), `access` (a permission is missing), or `off` (switched off or not available). | `ready`, `stopped`, `access`, `off` | always |
 | `perm_accessibility` | Whether the OS has granted Accessibility access. | true or false | sometimes |
-| `perm_post_events` | Whether the OS lets OpenLive send key presses and clicks. | true or false | sometimes |
+| `perm_post_events` | Whether the OS lets Imperial Daily send key presses and clicks. | true or false | sometimes |
 | `perm_screen` | Whether the OS has granted screen recording. | true or false | sometimes |
 | `perm_microphone` | The OS's microphone permission state. | `granted`, `denied`, `undetermined`, `restricted`, `unknown` | sometimes |
 | `linux_session` | The display server on Linux. `n/a` on other systems. | `x11`, `wayland`, `n/a` | sometimes |
 
 ### `os_permission_request`
 
-When OpenLive asks the operating system for a permission Flow needs. Sent when the outcome is known, up to two minutes after the prompt; quitting before then sends nothing.
+When Imperial Daily asks the operating system for a permission Flow needs. Sent when the outcome is known, up to two minutes after the prompt; quitting before then sends nothing.
 
 Limit: at most 3 per day for each `permission`.
 
@@ -575,7 +575,7 @@ Limit: at most 5 per day for each `agent_id`.
 | --- | --- | --- | --- |
 | `agent_id` | Which coding agent. | one of the [coding agent ids](#coding-agent-ids) | always |
 | `action` | What you asked for. | `install`, `uninstall`, `update`, `login`, `logout` | always |
-| `result` | How it ended: `terminal_opened` means a terminal was opened for you to finish in, `npm_eacces` means npm lacked permission to install, `signed_in` means a sign-in was seen completing, `wait_timeout` means OpenLive gave up waiting for it. | `ok`, `failed`, `terminal_opened`, `terminal_launch_failed`, `npm_eacces`, `error`, `signed_in`, `wait_timeout` | always |
+| `result` | How it ended: `terminal_opened` means a terminal was opened for you to finish in, `npm_eacces` means npm lacked permission to install, `signed_in` means a sign-in was seen completing, `wait_timeout` means Imperial Daily gave up waiting for it. | `ok`, `failed`, `terminal_opened`, `terminal_launch_failed`, `npm_eacces`, `error`, `signed_in`, `wait_timeout` | always |
 | `duration_s` | How long it took, in seconds. | whole number, 0 to 3600 | sometimes |
 
 ### `remote_ollama_prompt`
@@ -614,7 +614,7 @@ Limit: at most 3 per day for each combination of `kind` and `action`.
 
 | Property | Meaning | Values | Sent |
 | --- | --- | --- | --- |
-| `kind` | What it was: a memory note, a skill, a connector you added, or one of OpenLive's own tool groups. Web search by Exa is the Web research tool group, so its switch counts as `tool` wherever Settings shows it. | `memory`, `skill`, `connector`, `tool` | always |
+| `kind` | What it was: a memory note, a skill, a connector you added, or one of Imperial Daily's own tool groups. Web search by Exa is the Web research tool group, so its switch counts as `tool` wherever Settings shows it. | `memory`, `skill`, `connector`, `tool` | always |
 | `action` | What you did: `add` includes creating and importing, `enable` and `disable` are a switch, `remove` includes clearing all memory, `connect` is finishing a connector's sign-in. | `add`, `enable`, `disable`, `remove`, `connect` | always |
 
 ### `tray_action`
@@ -660,9 +660,7 @@ Limit: at most 3 per day.
 | `n_call_shortcut` | Times an in-call keyboard shortcut was used. | whole number, 0 to 999 | sometimes |
 | `n_settings_tab_general` | Times the General page of Settings was shown. | whole number, 0 to 999 | sometimes |
 | `n_settings_tab_models` | Times the Models page of Settings was shown. | whole number, 0 to 999 | sometimes |
-| `n_settings_tab_voice` | Times the Voice page of Settings was shown. | whole number, 0 to 999 | sometimes |
-| `n_settings_tab_engine` | Times the Speech engine page of Settings was shown. | whole number, 0 to 999 | sometimes |
-| `n_settings_tab_agents` | Times the Agents page of Settings was shown. | whole number, 0 to 999 | sometimes |
+| `n_settings_tab_voice` | Times the Audio page of Settings was shown. | whole number, 0 to 999 | sometimes |
 | `n_settings_tab_capabilities` | Times the Capabilities page of Settings was shown. | whole number, 0 to 999 | sometimes |
 | `n_settings_tab_tools` | Times the Tools part of the Capabilities page was shown. | whole number, 0 to 999 | sometimes |
 | `n_settings_tab_connectors` | Times the Connectors part of the Capabilities page was shown. | whole number, 0 to 999 | sometimes |
@@ -758,7 +756,7 @@ These are the settings `setting_changed` can report, with the values each one ca
 | `talk_mode` | How you talk in Flow and calls: hands-free or push to talk. | `hands_free`, `ptt` | none |
 | `ptt_key` | The push-to-talk key: one of the two defaults, or another key, never which. | `fn`, `ctrl_right`, `other` | none |
 | `flow_key` | The key double-tapped to open Flow: a key group by name, or `other` for one side of a key or a spare key, never which. | `ctrl`, `option`, `shift`, `command`, `fn`, `other` | none |
-| `chat_history_keep` | How long OpenLive's own conversations are kept. Agents' own CLI sessions are never touched. | `off`, `day`, `week`, `month`, `forever` | none |
+| `chat_history_keep` | How long Imperial Daily's own conversations are kept. Agents' own CLI sessions are never touched. | `off`, `day`, `week`, `month`, `forever` | none |
 | `flow_history_keep` | How long Flow's sessions and their screenshots are kept. | `off`, `day`, `week`, `month`, `forever` | none |
 
 ## Lists used above
@@ -767,7 +765,7 @@ The Values cells link here for the long lists.
 
 ### Provider ids
 
-`anthropic`, `openai`, `minimax`, `ollama`, `ollama-cloud`, `groq`, `openrouter`, `deepseek`, `mistral`, `xai`, `google`, `together`, `fireworks`, `cerebras`, `perplexity`
+`anthropic`, `openai`, `minimax`, `ollama`, `ollama-cloud`, `groq`, `openrouter`, `deepseek`, `mistral`, `xai`, `google`, `together`, `fireworks`, `cerebras`, `perplexity`, `opencode-go`, `opencode-zen`, `nvidia`, `radius`, `inception`, `nous`
 
 ### Coding agent ids
 
@@ -802,16 +800,16 @@ The Values cells link here for the long lists.
 | Code | Meaning |
 | --- | --- |
 | `no_provider` | No model provider key or coding agent is set up. |
-| `no_accessibility` | The OS has not given OpenLive Accessibility or input access, so Flow cannot type. |
+| `no_accessibility` | The OS has not given Imperial Daily Accessibility or input access, so Flow cannot type. |
 | `secure_input` | A password field has the keyboard, so key presses are hidden. |
 | `offline` | There is no network connection. |
 | `models_missing` | The on-device voice models are not downloaded yet. |
 | `hook_failed` | Flow's key listener stopped. |
-| `addon_missing` | The native part of OpenLive that Flow needs did not load. |
+| `addon_missing` | The native part of Imperial Daily that Flow needs did not load. |
 | `mic_failed` | The microphone did not open, or was lost. |
 | `answer_lost` | An answer never arrived, or the connection dropped while it was coming. |
 | `brain_setup` | The brain refused the turn for a reason that is fixed in Settings, such as a missing key or model. |
-| `turn_failed` | The brain failed the turn, and nothing in OpenLive fixes it. |
+| `turn_failed` | The brain failed the turn, and nothing in Imperial Daily fixes it. |
 
 ### Onboarding steps
 

@@ -44,7 +44,7 @@ export function SharedSettings({ id, insertion, speaks }: { id: string; insertio
             value={settings?.narrateProgress === "0" ? "Off" : "On"} />
         )}
         <LinkRow icon={Cpu} label="Speech engine" detail={speaks ? "Speech to text, and the voice" : "Speech to text"}
-          value={speaks ? `${stt} · ${tts}` : stt} onGo={() => go("engine")} />
+          value={speaks ? `${stt} · ${tts}` : stt} onGo={() => go("voice")} />
       </ListGroup>
     </Section>
   );

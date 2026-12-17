@@ -14,9 +14,14 @@ export const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "ma
  * passthrough accepts it — Ollama's /v1/responses included. It is a picker/setting
  * value, not an `Effort`: adapters that take an `Effort` never see it.
  */
-export function allowedEfforts(protocol?: Protocol, reasoning = true): readonly string[] {
+export function allowedEfforts(protocol?: Protocol, reasoning = true, providerId?: string): readonly string[] {
   if (!reasoning) return []
-  // Chat Completions providers are always-on-reasoning (no per-request effort knob).
+  // Inception is the one Chat Completions provider whose endpoint takes
+  // `reasoning_effort`: instant/low/medium/high. `instant` is the voice-friendly
+  // lowest setting, so auto maps to it; the picker offers low/medium/high
+  // because `instant` is not an Effort the rest of the app can store.
+  if (providerId === "inception" && protocol === "openai-chat") return ["low", "medium", "high"]
+  // Other Chat Completions providers are always-on-reasoning (no per-request knob).
   if (protocol === "openai-chat") return []
   if (protocol === "openai") return ["none", "low", "medium", "high"]
   return EFFORTS
@@ -62,9 +67,10 @@ export interface ChatRequest {
   messages: Message[]
   tools: ToolDef[]
   effort?: Effort
-  /** Raw reasoning-effort override for the OpenAI Responses API (e.g. "minimal"
-   *  for GPT-5, which the Effort enum doesn't expose). Takes precedence over
-   *  `effort`; ignored by other providers. Used by live mode for lowest latency. */
+  /** Raw reasoning-effort override: OpenAI Responses (e.g. "minimal" for GPT-5,
+   *  which the Effort enum doesn't expose) and Inception Chat Completions
+   *  ("instant"/"low"/"medium"/"high"). Takes precedence over `effort`;
+   *  ignored by other providers. Used by live mode for lowest latency. */
   reasoningEffort?: string
   maxTokens?: number
   /** "none" keeps the tools defined (history may hold tool calls) but forbids
@@ -97,6 +103,8 @@ export interface ProviderQuirks {
   userAgent?: string
   /** send the request's stable `sessionId` as `x-opencode-session` */
   sessionHeader?: boolean
+  /** use `max_completion_tokens` on /chat/completions (Inception deprecates `max_tokens`) */
+  maxCompletionTokens?: boolean
 }
 
 /** A configured provider the user can connect to. */

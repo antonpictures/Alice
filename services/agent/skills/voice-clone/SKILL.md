@@ -33,7 +33,7 @@ ask first and say so.
 - Or over the local API: `POST /api/voice/profiles` with
   `{ name, transcript, wavBase64, consent: true }`. The reply carries the
   profile `id`.
-- The clone runs on this machine (ZipVoice via the local agent), nothing is
+- The clone runs on this machine (Chatterbox-Turbo, MIT, via the local agent), nothing is
   uploaded.
 
 ## Attaching a voice to a character

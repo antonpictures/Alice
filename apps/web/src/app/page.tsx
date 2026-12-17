@@ -9,16 +9,15 @@ import { LiveDock } from "@/components/live/LiveDock";
 import { PhoneHome } from "@/components/live/PhoneHome";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 import { HistorySidebar } from "@/components/HistorySidebar";
-import { SpotlightTour, useTourGate } from "@/components/SpotlightTour";
+import { useTourGate } from "@/components/SpotlightTour";
 import { useAppVersion } from "@/lib/useAppVersion";
-import { useAssistantName } from "@/lib/assistantName";
 import { useHydrated } from "@/lib/useHydrated";
 import { setConversationBind } from "@/lib/live/useLiveSession";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";
 import { loadModels, modelsCached, modelsReady } from "@/lib/live/models";
 import { wirePanelCmdRouter } from "@/lib/live/panelBridge";
-import { ModeSwitch, SwitchHole, useSwitchModes } from "@/components/flow/ModeSwitch";
+import { ModeSwitch, SwitchHole } from "@/components/flow/ModeSwitch";
 import { flowBridge } from "@/lib/flow/bridge";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -26,8 +25,7 @@ import { ShortcutsSheet } from "@/components/ShortcutsSheet";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
-import { DictateHome } from "@/components/dictate/DictateHome";
-import { Welcome } from "@/components/Welcome";
+
 import { isHosted } from "@/lib/hosted";
 
 // One home for the mode switch: top centre of the window, clear of the traffic
@@ -50,7 +48,6 @@ const VIEW = {
 
 export default function Home() {
   const appVersion = useAppVersion();
-  const assistantName = useAssistantName();
   const liveOpen = useUi((s) => s.liveOpen);
   const setLiveOpen = useUi((s) => s.setLiveOpen);
   const openSettings = useUi((s) => s.openSettings);
@@ -61,15 +58,12 @@ export default function Home() {
   const hydrated = useHydrated();
   // The first-run notice goes first: two overlays would contend for the same first look.
   const [noticePending, setNoticePending] = useState(false);
-  const [welcomePending, setWelcomePending] = useState(false);
+  const [welcomePending] = useState(false);
   // Every tour, in any mode, waits for both.
   useEffect(() => useTourGate.setState({ firstRun: noticePending || welcomePending }), [noticePending, welcomePending]);
   // The home's "Who answers" is what the next new chat talks to: the default each
   // time the home comes back, and whenever the default changes.
   const defaultAgent = useDefaultAgent();
-  // What the switch offers, Chat alone at first: the home tour's mode step
-  // appears only when there is a choice to explain.
-  const switchModes = useSwitchModes();
   // Before paint, so the chip never renders the old bind beside a default that has loaded.
   // The website starts on Alice: a coding agent there is bound by name (and is the
   // owner's alone), never inherited from the desktop default.
@@ -152,10 +146,6 @@ export default function Home() {
           <motion.main key="flow" custom={dir} {...VIEW} className="relative flex min-h-dvh flex-col text-left">
             {hydrated && <FlowShell />}
           </motion.main>
-        ) : view === "dictate" ? (
-          <motion.main key="dictate" custom={dir} {...VIEW} className="relative flex min-h-dvh flex-col text-left">
-            {hydrated && <DictateHome />}
-          </motion.main>
         ) : (
           <motion.main key="chat" custom={dir} {...VIEW} className="openlive-scroll fade-top fade-under-switch relative h-dvh overflow-y-auto">
             <div className="relative flex min-h-full flex-col">
@@ -170,12 +160,6 @@ export default function Home() {
                 <PhoneHome version={appVersion} onNewCall={startNew} onOpenSettings={openSettings} />
               </div>
 
-              <SpotlightTour id="home" active={!liveOpen && !isHosted()} steps={[
-                ...(switchModes.length > 1 ? [{ target: "mode" as const, concept: "modes" as const, title: "Two ways to talk", body: `${switchModes.map((m) => `${m.label}: ${m.tagline}`).join(" ")} Switch here any time.` }] : []),
-                { target: "talk-to", concept: "whoAnswers", title: "Pick who answers", body: `${assistantName} voice-drives the coding agent you already use, locally, under your own login. Pick one here, or keep your API key. New chats start with the default from Settings.` },
-                { target: "new", title: "One press to talk", body: "New Call dials with the mic and camera picked here, and the setup only opens when something needs you: a key, a download, a sign-in." },
-                { target: "resume", title: "Every call stays here", body: "Your calls, newest first, by date or by name. Press one to call it back; hanging up brings you back to this list." },
-              ]} />
             </div>
           </motion.main>
         )}
@@ -187,7 +171,6 @@ export default function Home() {
       <CommandPalette onNewChat={() => startNew({ dial: true })} />
       <ShortcutsSheet />
       <ConnectionBanner />
-      {!isHosted() && <Welcome onPending={setWelcomePending} />}
       <PrivacyNotice onPending={setNoticePending} />
       <FeedbackPrompt hold={noticePending || welcomePending || liveOpen} />
     </div>

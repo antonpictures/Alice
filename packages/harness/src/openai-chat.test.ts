@@ -76,6 +76,20 @@ describe("streamOpenAIChat", () => {
     expect(out.map((m) => m.role)).toEqual(["assistant", "tool", "assistant"])
   })
 
+  it("sends the token budget under the field the provider accepts", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response("data: [DONE]\n\n", { status: 200 }))
+    vi.stubGlobal("fetch", fetch)
+    const req = { model: "m", tools: [], messages: [{ role: "user" as const, text: "hi" }], maxTokens: 64, reasoningEffort: "instant" }
+    for await (const _ of streamOpenAIChat({ baseURL: "http://x/v1", req, signal: new AbortController().signal })) { /* drain */ }
+    expect(JSON.parse(String(fetch.mock.calls[0]![1].body))).toMatchObject({ max_tokens: 64, reasoning_effort: "instant" })
+
+    fetch.mockClear()
+    for await (const _ of streamOpenAIChat({ baseURL: "http://x/v1", req, signal: new AbortController().signal, maxCompletionTokens: true })) { /* drain */ }
+    const body = JSON.parse(String(fetch.mock.calls[0]![1].body))
+    expect(body.max_completion_tokens).toBe(64)
+    expect(body.max_tokens).toBeUndefined()
+  })
+
   it("forbids a tool call with toolChoice none, keeping the tools", async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response("data: [DONE]\n\n", { status: 200 }))
     vi.stubGlobal("fetch", fetch)

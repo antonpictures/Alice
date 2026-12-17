@@ -21,7 +21,7 @@ export interface BusEvent {
   payload?: Record<string, unknown>;
 }
 
-/** The primary socket path (env override, else the OpenLive home). */
+/** The primary socket path (env override, else the Imperial Daily home). */
 export function busSocketPath(): string {
   const env = process.env.ALICE_BUS_SOCK?.trim();
   if (env) return env;
@@ -33,7 +33,7 @@ export function busSocketPath(): string {
 }
 
 /** Every path worth trying, in order: the env override wins alone; otherwise
- *  the OpenLive home, then ~/.openlive, then the dev checkout's data/ — so a
+ *  the Imperial Daily home, then ~/.openlive, then the dev checkout's data/ — so a
  *  daemon started with defaults meets the agent in both layouts. */
 function busSocketCandidates(): string[] {
   const env = process.env.ALICE_BUS_SOCK?.trim();

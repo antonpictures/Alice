@@ -53,7 +53,7 @@ export function PrivacyNotice({ onPending }: { onPending: (pending: boolean) => 
             <div className="flex flex-col gap-1.5">
               <p className="text-body font-medium text-foreground">Anonymous usage data</p>
               <p className="break-words text-label leading-relaxed text-muted-foreground">
-                OpenLive shares anonymous usage: which features get used, errors and speed. Never what you say or type, your files, names or keys.
+                Imperial Daily shares anonymous usage: which features get used, errors and speed. Never what you say or type, your files, names or keys.
                 You can turn it off any time in Settings &gt; Privacy. Turning it off sends one last anonymous event saying so.
                 Now and then it may also ask how a session went, with one tap to answer or say no.{" "}
                 <a href={EVENTS_URL} target="_blank" rel="noreferrer" className={linkClass}>See every event</a>

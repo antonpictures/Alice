@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("dialHistoryChat", () => {
-  it("reopens an OpenLive chat and dials it in one move", () => {
+  it("reopens an Imperial Daily chat and dials it in one move", () => {
     const id = dialHistoryChat(chat({}), "/work");
     expect(id).toBe("c1");
     expect(ui.activeChatId).toBe("c1");

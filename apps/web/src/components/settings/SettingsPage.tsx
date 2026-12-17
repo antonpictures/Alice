@@ -2,19 +2,16 @@
 
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { animate, motion, stagger } from "motion/react";
-import { ChevronLeft, Settings2, SlidersHorizontal, Waves, AudioWaveform, Cpu, Bot, MessageSquare, Info, Search, Link2, ShieldCheck, Blocks, Brain } from "lucide-react";
+import { ChevronLeft, Settings2, SlidersHorizontal, Waves, AudioWaveform, MessageSquare, Info, Search, Link2, ShieldCheck, Blocks, Brain } from "lucide-react";
 import { useUi } from "@/lib/uiStore";
-import { useOnboarding } from "@/lib/prefs";
 import { featureUsed } from "@/lib/featureUse";
 import { useAppVersion } from "@/lib/useAppVersion";
 import { GeneralSettings } from "./GeneralSettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { VoiceSettings } from "./VoiceSettings";
-import { PipelineSettings } from "./PipelineSettings";
 import { ChatSettings } from "./ChatSettings";
 import { SettingsNav, type SettingsGo } from "./nav";
 import { Chip, Input, Tooltip, groupLabel } from "@/components/ui";
-import { AgentsRecheck, AgentsSettings } from "./AgentsSettings";
 import { CapabilitiesSettings } from "./CapabilitiesSettings";
 import { MemoryClearAll, MemorySettings } from "./MemorySettings";
 import { AboutSettings } from "./AboutSettings";
@@ -25,29 +22,27 @@ import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useAssistantName } from "@/lib/assistantName";
 import { animateAll, EXIT, FADE, GENTLE, SMOOTH, useMotionTokens } from "@/lib/motion";
 import { cn } from "@/lib/cn";
-import { desktopPlatform, isDesktop, isMacDesktop, isNonMacDesktop, MOD } from "@/lib/platform";
-import { SpotlightTour } from "@/components/SpotlightTour";
-import { capabilityTab, resolveSettingsTab, searchSettings, type SettingsEntry, type SettingsTabId } from "@/lib/settingsSearch";
+import { desktopPlatform, isDesktop, isMacDesktop, isNonMacDesktop } from "@/lib/platform";
+import { isHosted } from "@/lib/hosted";
+import { capabilityTab, resolveSettingsTab, searchSettings, SETTINGS_INDEX, type SettingsEntry, type SettingsTabId } from "@/lib/settingsSearch";
 
 // `group` names the run of the nav a section belongs to; a heading opens each
 // run. `desc` is the page's own line when it says more than `sub`.
 const SECTIONS = [
-  { id: "general", label: "General", sub: "Look, how you talk, keys", desc: "Look, startup, how you talk and typing.", icon: Settings2, Comp: GeneralSettings },
+  { id: "general", label: "General", icon: Settings2, Comp: GeneralSettings },
   { id: "chat", label: "Chat", sub: "Who answers, history", desc: modeCopy("chat").tagline, icon: MessageSquare, Comp: ChatSettings, group: "Modes" },
   { id: "flow", label: "Flow", sub: "Trigger, who answers", desc: modeCopy("flow").tagline, icon: Waves, Comp: FlowSettings, group: "Modes" },
-  { id: "models", label: "Models", sub: "Who answers, API key", desc: "Who answers you, and the model your own key runs.", icon: SlidersHorizontal, Comp: ModelsSettings, group: "Intelligence", shared: true },
-  { id: "agents", label: "Agents", sub: "Install, sign in", desc: "Coding agents that can think for Chat, Flow and Dictate.", icon: Bot, Comp: AgentsSettings, Action: AgentsRecheck, group: "Intelligence", shared: true, wide: true },
+  { id: "models", label: "Cortex", sub: "Model, Agent, API key", desc: "Who answers you, the model your own key runs, and your agents.", icon: SlidersHorizontal, Comp: ModelsSettings, group: "Intelligence", shared: true },
   { id: "capabilities", label: "Capabilities", sub: "Tools, skills, connectors", desc: "What whoever answers can use, your API key's model and coding agents alike.", icon: Blocks, Comp: CapabilitiesSettings, group: "Intelligence", shared: true, wide: true },
   { id: "memory", label: "Memory & People", sub: "Facts and people", desc: "Facts and people carried into every conversation, whoever answers.", icon: Brain, Comp: MemorySettings, Action: MemoryClearAll, group: "Intelligence", shared: true, wide: true },
-  { id: "voice", label: "Voice", sub: "Language, voice, pace", desc: "How OpenLive hears and speaks, in every mode.", icon: AudioWaveform, Comp: VoiceSettings, group: "Voice", shared: true },
-  { id: "engine", label: "Speech engine", sub: "VAD · STT · TTS", desc: "Your whole voice pipeline runs on-device. Nothing here leaves your machine.", icon: Cpu, Comp: PipelineSettings, group: "Voice", shared: true },
-  { id: "privacy", label: "Privacy", sub: "Anonymous usage", desc: "What OpenLive shares about its own use.", icon: ShieldCheck, Comp: PrivacySettings, group: "App", desktop: true },
+  { id: "voice", label: "Audio", sub: "Language, voice, speech engine", desc: "How Imperial Daily hears and speaks, in every mode. Your whole voice pipeline runs on-device.", icon: AudioWaveform, Comp: VoiceSettings, group: "Audio", shared: true },
+  { id: "privacy", label: "Privacy", sub: "Anonymous usage", desc: "What Imperial Daily shares about its own use.", icon: ShieldCheck, Comp: PrivacySettings, group: "App", desktop: true },
   { id: "about", label: "About", sub: "Version, links", desc: "Version, your data and links.", icon: Info, Comp: AboutSettings, group: "App" },
 ] as const satisfies readonly Sec[];
 type TabId = (typeof SECTIONS)[number]["id"];
 interface Sec {
-  id: SettingsTabId; label: string; sub: string; icon: typeof Info; Comp: () => React.ReactNode;
-  group?: "Modes" | "Intelligence" | "Voice" | "App"; desc?: string; shared?: boolean;
+  id: SettingsTabId; label: string; sub?: string; icon: typeof Info; Comp: () => React.ReactNode;
+  group?: "Modes" | "Intelligence" | "Audio" | "App"; desc?: string; shared?: boolean;
   /** The one action beside the page's title. */
   Action?: () => React.ReactNode;
   /** Cards side by side: a wider column than the reading width. */
@@ -55,15 +50,23 @@ interface Sec {
   /** Needs the desktop shell: left out of a browser tab. */
   desktop?: boolean;
 }
-/** The tabs this window offers. Hosted (the public website) keeps only
- *  General, Voice and About: a visitor trades no API keys, installs no agents
- *  and opens no capability panels. The server-side hosted wall is the real
- *  fence; this just stops showing knobs that do nothing here. */
+/** The tabs this window offers, decided at runtime (build-time
+ *  NEXT_PUBLIC_PROFILE or the server-stamped data-profile): hosted (the
+ *  public website) keeps only General, Audio and About — no Flow, Chat or
+ *  Cortex for visitors. A bundle built without the public var must not leak
+ *  the desktop tabs onto the website. The server-side hosted wall is the
+ *  real fence; this just stops showing knobs that do nothing here. */
 export const shownSections = () =>
-  process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted"
+  isHosted()
     ? SECTIONS.filter((s: Sec) => s.id === "general" || s.id === "voice" || s.id === "about")
     : SECTIONS.filter((s: Sec) => !s.desktop || isDesktop);
 const tabLabel = (t: SettingsTabId) => SECTIONS.find((s) => s.id === t)!.label;
+/** What a hosted visitor may search: only the panels this window shows, and no
+ *  entry marked app-only — a query must never surface the owner's tables. */
+const hostedIndex = () => {
+  const shown = new Set<string>(shownSections().map((s) => s.id));
+  return SETTINGS_INDEX.filter((e) => shown.has(e.tab) && !e.app);
+};
 const HIT_MS = 1600;
 
 // Full-screen Settings — macOS-style side nav + a centered content column. Kept
@@ -74,15 +77,13 @@ const HIT_MS = 1600;
 export function SettingsPage() {
   const appVersion = useAppVersion();
   const openStore = useUi((s) => s.settingsOpen);
-  // Welcome is still owed (a first launch, or Show me around again from About): its tour waits for it.
-  const welcomeOwed = useOnboarding((s) => !s.welcomed && !s.tours.includes("home"));
   const closeStore = useUi((s) => s.closeSettings);
   const wantTab = useUi((s) => s.settingsTab);
   const originRaw = useUi((s) => s.settingsOrigin);
   // Settings opened over a call says "Back to <her name>", not the product's
   // old name: the assistant is Alice (or whatever she was renamed to).
   const assistantName = useAssistantName();
-  const origin = originRaw === "OpenLive" ? assistantName : originRaw;
+  const origin = originRaw === "Imperial Daily" ? assistantName : originRaw;
   const [visible, setVisible] = useState(false);
   const [tab, setTab] = useState<TabId>("general");
   const root = useRef<HTMLDivElement>(null);
@@ -103,7 +104,8 @@ export function SettingsPage() {
   const listId = useId();
   const navMark = useId();
   const t = useMotionTokens();
-  const results = useMemo(() => searchSettings(query, tabLabel, isDesktop, undefined, desktopPlatform), [query]);
+  const index = useMemo(() => (isHosted() ? hostedIndex() : undefined), []);
+  const results = useMemo(() => searchSettings(query, tabLabel, isDesktop, index, desktopPlatform), [query, index]);
   const current = results[Math.min(active, results.length - 1)];
 
   // Store open → show. (Close is driven through requestClose so the exit animates;
@@ -315,7 +317,7 @@ export function SettingsPage() {
                     {rail && <span aria-hidden className="mx-auto hidden h-px w-6 bg-border @max-3xl/settings:block" />}
                   </p>
                 )}
-                <Tooltip label={`${s.label} · ${s.sub}`} truncated className="flex w-full">
+                <Tooltip label={s.sub ? `${s.label} · ${s.sub}` : s.label} truncated className="flex w-full">
                   <button onClick={() => setTab(s.id)} aria-current={on ? "page" : undefined}
                     className={cn("ol-set-navitem group relative isolate flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition",
                       !on && "hover:bg-foreground/[0.04]")}>
@@ -329,7 +331,7 @@ export function SettingsPage() {
                       <span className={cn("flex flex-wrap items-center gap-x-1.5 text-body font-medium", on ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>
                         {s.label}
                       </span>
-                      <span className="block truncate text-caption text-faint">{s.sub}</span>
+                      {s.sub && <span className="block truncate text-caption text-faint">{s.sub}</span>}
                     </span>
                   </button>
                 </Tooltip>
@@ -355,9 +357,11 @@ export function SettingsPage() {
                     </Tooltip>
                   )}
                 </h1>
-                <Tooltip label={Active.desc ?? Active.sub} truncated className="mt-1.5 flex min-w-0 max-w-full">
-                  <span className="min-w-0 truncate text-body text-muted-foreground">{Active.desc ?? Active.sub}</span>
-                </Tooltip>
+                {(Active.desc ?? Active.sub) && (
+                  <Tooltip label={Active.desc ?? Active.sub} truncated className="mt-1.5 flex min-w-0 max-w-full">
+                    <span className="min-w-0 truncate text-body text-muted-foreground">{Active.desc ?? Active.sub}</span>
+                  </Tooltip>
+                )}
               </div>
               {Active.Action && <Active.Action />}
             </div>
@@ -368,10 +372,6 @@ export function SettingsPage() {
         </main>
       </div>
 
-      <SpotlightTour id="settings" active={!welcomeOwed} steps={[
-        { target: "settings-nav", title: "Set once, used everywhere", body: "Modes keeps what Chat, Flow and Dictate each need for themselves. Intelligence and Voice are set once and every mode uses them." },
-        { target: "settings-search", title: "Search any setting", body: `Type what you are after and jump straight to it. ${MOD === "⌘" ? "⌘F" : "Ctrl+F"} gets you here from anywhere in Settings.` },
-      ]} />
     </div>
   );
 }

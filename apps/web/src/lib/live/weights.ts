@@ -142,4 +142,4 @@ export function offerStep(o: { open: boolean; plan: DownloadPlan | null; downloa
 export const listed = (xs: string[]): string => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0] ?? "";
 
 /** Where the weights live, said wherever the download is offered. */
-export const WEIGHTS_WHERE = "They are kept in OpenLive's storage on this device and run fully offline after. Remove them any time in Settings > Speech engine.";
+export const WEIGHTS_WHERE = "They are kept in Imperial Daily's storage on this device and run fully offline after. Remove them any time in Settings > Speech engine.";

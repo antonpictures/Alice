@@ -11,7 +11,8 @@ vi.mock("@companion/harness", async (importOriginal) => ({
   streamProvider: (_p: unknown, _k: unknown, req: ChatRequest) => { asked.push(req); return req; },
 }));
 const asked: ChatRequest[] = [];
-vi.mock("../providers.js", () => ({
+vi.mock("../providers.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../providers.js")>()),
   resolveLive: () => ({ provider: { keyless: true, protocol: "anthropic" }, model: "m", apiKey: null }),
   liveReasoning: () => ({}),
 }));

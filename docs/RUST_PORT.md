@@ -45,6 +45,18 @@ native C++) and in model/network calls — tens to hundreds of ms. Porting
 the TypeScript glue to Rust would save under 0.1% of a voice turn. **Keep
 TypeScript there.** (Proven by measurement, not opinion.)
 
+## Voice cloning step (2026-12-15)
+
+`native/ol-tts` wraps chatterbox-rs (Apache-2.0/MIT) over ONNX Runtime for
+Chatterbox-Turbo cloning, behind the agent's clone worker with the TypeScript
+loader (`services/agent/src/voice/chatterbox.ts`, onnxruntime-node) as the
+default path. Measured on this M5, one short sentence, warm: TypeScript loads
+in ~2.6 s and synthesizes at ~1.0x realtime; Rust warms to ~0.93x but its cold
+load is ~14 s. Same graphs, same manifest — so Rust stays opt-in (`OL_TTS=1`)
+until it wins cold too. Both are slower than the ZipVoice (sherpa-onnx) they
+replaced (~0.22x): the swap bought MIT weights, and the speed cost is recorded
+here rather than smoothed over.
+
 ## Roadmap
 
 1. **Phase 0 — restore + baseline: DONE.** native/ back, built, git
@@ -52,7 +64,7 @@ TypeScript there.** (Proven by measurement, not opinion.)
    when asked, and confirm it types where the cursor is.
 2. **Phase 1 — measure the voice worker boundary: MEASURED, parked.**
    `pnpm --filter @companion/agent bench:voice` on this M5 reports "No
-   native engines installed in this OpenLive home" — speech runs through
+   native engines installed in this Imperial Daily home" — speech runs through
    kokoro-js / onnxruntime-web in the browser, which is already native
    inference. There is no Node worker boundary to port today. Revisit only
    if a sherpa engine gets installed; then bench it first, and gate any
@@ -115,7 +127,7 @@ breaking changes possible; Zed keeps merge rights). Two takeaways:
 
 - **Dual-target precedent (validates our current structure).** Delta
   compiles the same Rust GPUI renderer to desktop and to WASM in a browser
-  tab — the same split OpenLive already has (Electron window + web on
+  tab — the same split Imperial Daily already has (Electron window + web on
   47834), which we serve from one TypeScript codebase, the cheap correct
   answer today. The precedent matters only if the orb renderer ever moves
   to Rust+wgpu: then one Rust renderer serves both surfaces instead of

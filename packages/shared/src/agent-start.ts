@@ -50,7 +50,7 @@ export function startMessage(id: AgentId, reason: StartReason, o: { command?: st
     case "personal_account":
       return `${label} can't use your personal Google account: Google ended Gemini Code Assist for individuals and refuses the sign-in. Use a Gemini API key instead: create one at aistudio.google.com/apikey, set GEMINI_API_KEY (for example in ~/.gemini/.env), then retry. If it still asks for Google sign-in, run \`gemini\` once and pick the API key option.`;
     case "outdated":
-      return `${label} is too old to talk to OpenLive. Update it, then retry. ${startHint}${tail}`;
+      return `${label} is too old to talk to Imperial Daily. Update it, then retry. ${startHint}${tail}`;
     case "timeout":
       return `${label} didn't answer within ${o.seconds ?? 0}s. It may still be starting; retry, and if it keeps happening run it in a terminal to see what it says.`;
     case "exited":

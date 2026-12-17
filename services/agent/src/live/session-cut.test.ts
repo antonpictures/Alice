@@ -76,7 +76,7 @@ test("a barge-in after the reply was saved cuts it back to what was voiced, and 
   await started;
   await done(1);
   say({ t: "cancel", spoken: "One." });
-  expect(lastReply("cut-chat")).toEqual([{ type: "text", text: "One.", speakerName: "Alice" }]);
+  expect(lastReply("cut-chat")).toEqual([{ type: "text", text: "One.", speakerName: "Alice of SIFTA Free" }]);
 
   say({ t: "user_text", text: "Go on." });
   await done(2);
@@ -95,7 +95,7 @@ test("a barge-in before any of the reply was voiced keeps none of it", async () 
   await started;
   await done(1);
   say({ t: "cancel", spoken: "" });
-  expect(lastReply("cut-empty")).toEqual([{ type: "text", text: "", speakerName: "Alice" }]);
+  expect(lastReply("cut-empty")).toEqual([{ type: "text", text: "", speakerName: "Alice of SIFTA Free" }]);
   say({ t: "user_text", text: "Go on." });
   await done(2);
   expect(inputs.at(-1)!.map((m) => `${m.role}:${JSON.stringify(m.content)}`)).toEqual(['user:"Count to three."', 'user:"Go on."']);
@@ -142,7 +142,8 @@ test("a cut mid-turn with nothing voiced yet saves none of the reply", async () 
   await until(() => ws.sent.some((m) => m.event?.type === "text_delta"));
   say({ t: "cancel" });
   await done(1);
-  expect(lastReply("cut-mid")).toEqual([{ type: "text", text: "", speakerName: "Alice" }]);
+  // Nothing was voiced, so nothing is saved: no empty bubble with a name over it.
+  expect(lastReply("cut-mid")).toBeUndefined();
   ws.emit("close");
 });
 
@@ -417,19 +418,19 @@ test("a turn addressed to a guest is answered by that guest while a coding agent
   await a.done(1);
   // Maria answered through the built-in runner (stub Ollama), not the agent.
   expect(count()).toBe(before);
-  expect(lastReply("cast-route")).toEqual([{ type: "text", text: "One. Two. Three.", speakerName: "Maria" }]);
+  expect(lastReply("cast-route")).toEqual([{ type: "text", text: "One. Two. Three.", speakerName: "Jensen's Girlfriend Free" }]);
   // The next agent-addressed turn tells the agent what Maria said.
   a.say({ t: "user_text", text: "Codex, fix the bug please." });
   await a.done(2);
   expect(count()).toBe(before + 1);
-  expect(prompts().at(-1)).toContain("Maria answered a turn addressed to Maria");
+  expect(prompts().at(-1)).toContain("Jensen's Girlfriend Free answered a turn addressed to Jensen's Girlfriend Free");
   expect(prompts().at(-1)).toContain("One. Two. Three.");
   // Auto-join: an addressed off-call guest joins and answers in one turn.
-  a.say({ t: "user_text", text: "Carlton, what is the price of Ethereum?" });
+  a.say({ t: "user_text", text: "Radius, what is the price of Ethereum?" });
   await a.done(3);
   expect(count()).toBe(before + 1);
-  expect(lastReply("cast-route")?.[0]).toMatchObject({ speakerName: "Carlton" });
-  expect(a.ws.sent.some((m) => m.t === "participants_changed" && m.ids?.includes("carlton"))).toBe(true);
+  expect(lastReply("cast-route")?.[0]).toMatchObject({ speakerName: "Radius" });
+  expect(a.ws.sent.some((m) => m.t === "participants_changed" && m.ids?.includes("radius"))).toBe(true);
   a.ws.emit("close");
 }, 20_000);
 

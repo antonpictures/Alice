@@ -1,14 +1,12 @@
-import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync, readFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { join, resolve } from "node:path";
+import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync, readFileSync, statSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { extract } from "tar";
-import unbzip2 from "unbzip2-stream";
 import { PATHS, listVoiceProfiles, createVoiceProfile, deleteVoiceProfile, renameVoiceProfile } from "@companion/db";
-import { modelInstalled, modelDiskBytes, synthesize, unloadEngine, VOICE_MODEL_DIR, VOICE_PROFILE_DIR } from "./engine.js";
+import { modelInstalled, modelDiskBytes, synthesize, unloadEngine, VOICE_MODEL_DIR, VOICE_PROFILE_DIR, MODEL_BASE_URL, MODEL_FILES, DOWNLOAD_BYTES } from "./engine.js";
 import { NATIVE_ENGINES, NATIVE_FAMILIES, nativeEngine, onOrt, engineInstalled, engineDiskBytes, engineDir, downloadEngine, langCode, speakable, type EngineVoice, type NativeEngine } from "./native-models.js";
 import { pcmBytes, pcmFromBytes, SAMPLE_RATE } from "./pcm.js";
 import { benchState, rebench, speak, transcribe, unloadNative } from "./native.js";
@@ -24,11 +22,10 @@ import { log } from "../log.js";
 // proxy). Model download/delete is user-managed; profiles are a wav + its
 // transcript; /tts streams raw Float32 PCM for the renderer's AudioPlayer.
 
-const MODEL_TAR = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-zipvoice-distill-int8-zh-en-emilia.tar.bz2";
-const VOCODER = "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx";
-// Verified 2026-07-16 against the release assets. Shown to the user BEFORE
-// downloading; the stream reports live progress against these.
-const DOWNLOAD_BYTES = 163_320_194; // 109,162,785 (tar.bz2) + 54,157,409 (vocoder)
+// The pinned Chatterbox-Turbo download (engine.ts MODEL_FILES): each file is
+// fetched under its pinned revision, hashed as it streams, and only renamed
+// into place when the sum matches — a mismatch removes the whole install, so
+// the next attempt starts clean. Sizes are shown before downloading.
 
 let downloading = false;
 
@@ -50,30 +47,24 @@ voiceRoutes.post("/model/download", (c) => {
       const enc = new TextEncoder();
       let loaded = 0;
       let lastPush = 0;
-      const progress = (n: number) => {
-        loaded += n;
-        if (Date.now() - lastPush > 200) { lastPush = Date.now(); try { controller.enqueue(enc.encode(JSON.stringify({ loaded, total: DOWNLOAD_BYTES }) + "\n")); } catch { /* client gone; keep downloading */ } }
-      };
-      const counted = () => new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, ctrl) { progress(chunk.byteLength); ctrl.enqueue(chunk); } });
       try {
-        mkdirSync(VOICE_MODEL_DIR, { recursive: true });
-
-        // 1) model tarball → extracted into the model dir (strip the top folder)
-        const tarRes = await fetch(MODEL_TAR, { redirect: "follow" });
-        if (!tarRes.ok || !tarRes.body) throw new Error(`model download HTTP ${tarRes.status}`);
-        await pipeline(
-          Readable.fromWeb(tarRes.body.pipeThrough(counted()) as never),
-          unbzip2(),
-          extract({ cwd: VOICE_MODEL_DIR, strip: 1 }),
-        );
-
-        // 2) vocoder → .part then atomic rename
-        const vocRes = await fetch(VOCODER, { redirect: "follow" });
-        if (!vocRes.ok || !vocRes.body) throw new Error(`vocoder download HTTP ${vocRes.status}`);
-        const part = join(VOICE_MODEL_DIR, "vocos_24khz.onnx.part");
-        await pipeline(Readable.fromWeb(vocRes.body.pipeThrough(counted()) as never), createWriteStream(part));
-        renameSync(part, join(VOICE_MODEL_DIR, "vocos_24khz.onnx"));
-
+        for (const f of MODEL_FILES) {
+          const dest = join(VOICE_MODEL_DIR, f.path);
+          if (existsSync(dest) && statSync(dest).size === f.size) { loaded += f.size; continue; }
+          mkdirSync(dirname(dest), { recursive: true });
+          const res = await fetch(`${MODEL_BASE_URL}/${f.path}`, { redirect: "follow", signal: AbortSignal.timeout(15 * 60_000) });
+          if (!res.ok || !res.body) throw new Error(`${f.path}: download HTTP ${res.status}`);
+          const h = createHash("sha256");
+          const part = `${dest}.part`;
+          await pipeline(
+            Readable.fromWeb(res.body as never),
+            new Transform({ transform(chunk: Buffer, _enc, cb) { h.update(chunk); loaded += chunk.length; if (Date.now() - lastPush > 200) { lastPush = Date.now(); try { controller.enqueue(enc.encode(JSON.stringify({ loaded, total: DOWNLOAD_BYTES }) + "\n")); } catch { /* client gone; keep downloading */ } } cb(null, chunk); } }),
+            createWriteStream(part),
+          );
+          const got = h.digest("hex");
+          if (got !== f.sha256) { rmSync(part, { force: true }); throw new Error(`${f.path}: sha256 ${got}, expected ${f.sha256}`); }
+          renameSync(part, dest);
+        }
         controller.enqueue(enc.encode(JSON.stringify({ loaded: DOWNLOAD_BYTES, total: DOWNLOAD_BYTES, done: true }) + "\n"));
       } catch (e) {
         log.error("voice", "model download:", e);
@@ -128,7 +119,7 @@ voiceRoutes.post("/profiles", async (c) => {
 voiceRoutes.post("/profiles/import", async (c) => {
   const body = await c.req.json().catch(() => null) as { openliveVoiceProfile?: number; name?: string; transcript?: string; wavBase64?: string } | null;
   if (body?.openliveVoiceProfile !== 1 || !body.name || !body.transcript || !body.wavBase64) {
-    return c.json({ error: "not an OpenLive voice profile file" }, 400);
+    return c.json({ error: "not an Imperial Daily voice profile file" }, 400);
   }
   const wav = Buffer.from(body.wavBase64, "base64");
   if (wav.length < 32_000 || wav.length > 30_000_000) return c.json({ error: "the profile's recording looks invalid" }, 400);

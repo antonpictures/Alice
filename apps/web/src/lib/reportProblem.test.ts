@@ -22,10 +22,10 @@ describe("report a problem", () => {
   it("fills the environment from closed fields", () => {
     noteLastFailure("mic_failed");
     const url = reportProblemUrl({ appVersion: "0.2.0", osName: "macOS", osMajor: "15", brainId: "codex" });
-    expect(url.startsWith("https://github.com/katipally/openlive/issues/new?labels=bug&body=")).toBe(true);
+    expect(url.startsWith("https://github.com/antonpictures/imperialdaily.com/issues/new?labels=bug&body=")).toBe(true);
     expect(environment(url)).toBe([
       "- OS and version: macOS 15",
-      "- OpenLive version: 0.2.0",
+      "- Imperial Daily version: 0.2.0",
       "- Model provider: codex",
       "- Last failure: mic_failed",
     ].join("\n"));
@@ -36,12 +36,12 @@ describe("report a problem", () => {
     const url = reportProblemUrl({
       appVersion: "0.2.0\nsecret", osName: "Ubuntu 24.04 of someone", osMajor: "15 and my name", brainId: "my-own-model-name",
     });
-    expect(environment(url)).toBe(["- OS and version: ", "- OpenLive version: ", "- Model provider: "].join("\n"));
+    expect(environment(url)).toBe(["- OS and version: ", "- Imperial Daily version: ", "- Model provider: "].join("\n"));
     expect(url).not.toMatch(/secret|someone|private|Ubuntu/);
   });
 
   it("accepts a dev build's version and Linux's bare name", () => {
-    expect(environment(reportProblemUrl({ appVersion: "0.2.0-dev", osName: "Linux", osMajor: "linux" }))).toContain("- OS and version: Linux\n- OpenLive version: 0.2.0-dev");
+    expect(environment(reportProblemUrl({ appVersion: "0.2.0-dev", osName: "Linux", osMajor: "linux" }))).toContain("- OS and version: Linux\n- Imperial Daily version: 0.2.0-dev");
   });
 
   it("stays well under GitHub's address limit even with every field filled", () => {
@@ -63,13 +63,13 @@ describe("report a problem", () => {
     await reportProblem("codex");
     expect(open).toHaveBeenCalledOnce();
     const [url, target, features] = open.mock.calls[0]!;
-    expect(environment(url)).toBe("- OS and version: Windows 11\n- OpenLive version: 1.0.0\n- Model provider: codex");
+    expect(environment(url)).toBe("- OS and version: Windows 11\n- Imperial Daily version: 1.0.0\n- Model provider: codex");
     expect([target, features]).toEqual(["_blank", "noopener"]);
     expect(url).not.toContain("abcd");
 
     open.mockClear();
     vi.stubGlobal("window", { open });
     await reportProblem();
-    expect(environment(open.mock.calls[0]![0])).toBe("- OS and version: \n- OpenLive version: \n- Model provider: ");
+    expect(environment(open.mock.calls[0]![0])).toBe("- OS and version: \n- Imperial Daily version: \n- Model provider: ");
   });
 });

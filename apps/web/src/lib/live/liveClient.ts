@@ -143,7 +143,7 @@ export class LiveClient {
         // The server closes with a reason (e.g. "agent HTTP 401"). Surface it once
         // so the user learns why, instead of only a spinner.
         const why = ev?.reason?.trim();
-        this.h.onError?.(why ? `Live disconnected: ${why}. Still trying.` : "Lost the connection to OpenLive. Still trying to reconnect.");
+        this.h.onError?.(why ? `Live disconnected: ${why}. Still trying.` : "Lost the connection to Imperial Daily. Still trying to reconnect.");
       }
       this.h.onReconnecting?.();
       this.publish("reconnecting");

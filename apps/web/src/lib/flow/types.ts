@@ -24,7 +24,7 @@ export type FlowFailureCode =
   | "answer_lost"
   /** The brain refused this turn for a reason that is fixed in settings. */
   | "brain_setup"
-  /** The brain failed this turn, and nothing in OpenLive fixes it. */
+  /** The brain failed this turn, and nothing in Imperial Daily fixes it. */
   | "turn_failed";
 
 export interface FlowFailure {
@@ -50,7 +50,7 @@ export interface FlowFailure {
 export type FlowFixId = "use_agent" | "add_key" | "pick_brain";
 
 /** The settings pages a failure's fix can live on. */
-export type FlowSettingsPage = "models" | "flow" | "agents";
+export type FlowSettingsPage = "models" | "flow";
 
 export interface FlowSnapshot {
   phase: FlowPhase;

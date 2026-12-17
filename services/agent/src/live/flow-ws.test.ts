@@ -624,7 +624,7 @@ describe("a coding agent as the brain", () => {
   });
 });
 
-describe("OpenLive's memory in Flow", () => {
+describe("Imperial Daily's memory in Flow", () => {
   it("is offered to either brain, through chat's own remember tool, with what it already holds", async () => {
     await updateMemory(() => ["Their name is Ada."]);
     // The built-in brain: the tool in its list, the notes in its prompt, and a call saves.

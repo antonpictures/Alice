@@ -46,7 +46,7 @@ export function LoadingRows({ rows = 3 }: { rows?: number }) {
 }
 
 /** Loading, or why it failed with a way to try again; nothing once there is data. */
-export function QueryState({ loading, error, retrying, onRetry, what = "reach OpenLive's agent" }: {
+export function QueryState({ loading, error, retrying, onRetry, what = "reach Imperial Daily's agent" }: {
   loading: boolean; error: unknown; retrying: boolean; onRetry: () => void; what?: string;
 }) {
   if (loading) return <LoadingRows />;
@@ -88,7 +88,7 @@ export function BuiltInBadge() {
 }
 
 /** Whether Flow or Dictate is on, as Settings says it: the switch is on the mode's home, one press away. */
-export function ModeOnLine({ id, mode, on }: { id: string; mode: "flow" | "dictate"; on: boolean }) {
+export function ModeOnLine({ id, mode, on }: { id: string; mode: "flow"; on: boolean }) {
   const name = MODE_LABEL[mode];
   // A call keeps Chat on screen, so there is no home to go to until it ends.
   const inCall = useUi((s) => s.liveOpen);

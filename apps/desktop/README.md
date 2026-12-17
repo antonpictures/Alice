@@ -1,6 +1,6 @@
-# OpenLive Desktop (Electron)
+# Imperial Daily Desktop (Electron)
 
-The low-latency OpenLive as a native macOS + Windows app. It runs the web + agent
+The low-latency Imperial Daily as a native macOS + Windows app. It runs the web + agent
 servers locally (warm, persistent WebSocket — no cold starts, no network hop) and
 shows the UI in its own window. The voice models run in the renderer
 (Chromium/WebGPU); the LLM call goes out from the local agent.
@@ -17,7 +17,7 @@ pnpm desktop:dev      # runs web + agent (dev) and opens the Electron window
 ```
 
 Dev uses its own ports, `47833` (agent) / `47834` (web), so it runs alongside an
-installed OpenLive.
+installed Imperial Daily.
 
 ## Build
 

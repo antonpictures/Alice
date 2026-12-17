@@ -1,5 +1,5 @@
 // Guards the agent registry — the single source of agent identity everything
-// (driver, API routes, UI) reads. The claude pin test is load-bearing: OpenLive
+// (driver, API routes, UI) reads. The claude pin test is load-bearing: Imperial Daily
 // relies on claude-agent-acp@0.100.0's `_meta.claudeCode.options` passthrough, and
 // a drifted pin silently breaks native session persistence / `claude --resume`.
 import assert from "node:assert";
@@ -77,7 +77,7 @@ test("hermes cred patterns match real setups and reject pre-setup defaults", () 
 test("only file-backed session stores are externally deletable", () => {
   for (const a of AGENT_LIST) {
     const readOnly = a.sessionParser.endsWith("sqlite") || a.sessionParser === "none";
-    assert.equal(a.externalDeletable, !readOnly, `${a.id}: never delete inside a live sqlite db or a store OpenLive does not parse`);
+    assert.equal(a.externalDeletable, !readOnly, `${a.id}: never delete inside a live sqlite db or a store Imperial Daily does not parse`);
   }
 });
 
@@ -117,8 +117,8 @@ test("helpers: isAgentId / agentLabel", () => {
   assert.ok(isAgentId("codex"));
   assert.ok(!isAgentId("emacs"));
   assert.equal(agentLabel("codex"), "Codex");
-  assert.equal(agentLabel(null), "Your API key");
-  assert.equal(agentLabel("nope"), "Your API key");
+  assert.equal(agentLabel(null), "Model");
+  assert.equal(agentLabel("nope"), "Model");
 });
 
 test("an agent's --version output reads as its version alone", () => {

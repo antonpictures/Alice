@@ -257,7 +257,7 @@ export class FlowLiveSession {
   /** What the coding agent says it can be set to, as of its last session. */
   private agentMeta: AgentMeta | null = null;
   /** The effort already pushed to `agent`, kept apart from the model for the
-   *  same reason: it is an option the agent names, not one OpenLive knows. */
+   *  same reason: it is an option the agent names, not one Imperial Daily knows. */
   private agentEffort = "";
   /** What the coding agent took to start, 0 in API mode. */
   private agentStartMs = 0;

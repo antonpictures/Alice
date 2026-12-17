@@ -4,7 +4,7 @@
 
 import { SKILL_DESCRIPTION_MAX, skillNameProblem, type SkillImportSource, type SkillSource, type SkillWire } from "@companion/shared";
 
-/** What a skill's card offers. Only OpenLive's own folder is edited or removed;
+/** What a skill's card offers. Only Imperial Daily's own folder is edited or removed;
  *  a built-in one and a project's are read in place, and every one switches. */
 export const skillRole = (source: SkillSource) => ({ builtIn: source === "bundled", own: source === "user" });
 

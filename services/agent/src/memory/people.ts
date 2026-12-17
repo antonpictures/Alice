@@ -1,4 +1,4 @@
-// Who is that? Answered from OpenLive's own roster, in code, from evidence:
+// Who is that? Answered from Imperial Daily's own roster, in code, from evidence:
 // the words on screen (handles, names) and local face prints. One signal is
 // a hunch; two independent signals are a name. Biometrics only ever match
 // people who were enrolled on purpose — public figures, or a human the

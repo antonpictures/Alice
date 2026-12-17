@@ -94,13 +94,14 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
   const parts: string[] = [];
   for (const img of images.slice(0, 2)) {
     const bytes = Buffer.from(img.data, "base64");
+    const mine: string[] = [];
     let quality: string | undefined;
     let mirageText: string | undefined;
     try {
       const mirage = await mirageRead(bytes, compact);
       if (mirage) {
         mirageText = mirage.text;
-        parts.push(mirage.text);
+        mine.push(mirage.text);
         // The measurement rides regardless of which reader won (one push at
         // the end, below): it is what makes "I can't see you" verifiable.
         quality = mirage.quality;
@@ -124,7 +125,7 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
         const ocrTokens = new Set((ocrText.match(/[A-Za-z0-9]{2,}/g) ?? []).map((t) => t.toUpperCase()));
         const shared = candidates.some((c) => ocrTokens.has(c.toUpperCase()));
         if (!shared) {
-          parts.push(
+          mine.push(
             `[Text reading uncertain: vision read "${mirageStrings(mirageText).join(" ").slice(0, 160)}", ` +
             `OCR read "${ocrText.slice(0, 160).replace(/\s+/g, " ")}". If asked for a brand or exact wording, ` +
             `say it is unclear rather than naming one.]`,
@@ -132,9 +133,16 @@ export async function readPictures(images: ImagePart[], compact = false): Promis
         }
       }
     } else if (ocrText) {
-      parts.push(ocrText);
+      mine.push(ocrText);
     }
-    if (quality) parts.push(`[Picture measurement: ${quality}]`);
+    if (quality) mine.push(`[Picture measurement: ${quality}]`);
+    // A labelled frame (live webcam vs shared screen) keeps its source on its
+    // reading, so a blind model never mixes the camera scene into the screen
+    // or vice versa. Nothing readable stays empty (never an invented label),
+    // so the caller's honest "can't see it" note still stands. Unlabelled
+    // pictures read exactly as before.
+    const body = mine.join("\n\n");
+    parts.push(img.label && body ? `${img.label} Vision reader read: ${body}` : body);
   }
   return parts.join("\n\n");
 }

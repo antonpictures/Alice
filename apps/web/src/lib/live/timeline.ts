@@ -6,10 +6,12 @@ import type { Part } from "@/lib/chatStore";
 // tool) standing on their own. Pure, so the grouping is unit-tested.
 
 export type ToolPart = Extract<Part, { kind: "tool" } | { kind: "acp_tool" }>;
+export type FilePart = Extract<Part, { kind: "file" }>;
 export type Segment =
   | { kind: "text"; text: string }
   | { kind: "work"; parts: Part[]; startedAt?: number; endedAt?: number }
-  | { kind: "step"; part: ToolPart };
+  | { kind: "step"; part: ToolPart }
+  | { kind: "file"; part: FilePart };
 
 // Edits change the user's files: never folded away where they can't be seen.
 const STANDALONE = new Set(["edit", "delete", "move"]);
@@ -22,12 +24,14 @@ export function segmentTurn(parts: Part[], endedAt?: number): Segment[] {
   const flush = (next?: number) => {
     if (!work.length) return;
     const only = work[0]!;
-    if (work.length === 1 && only.kind !== "reasoning" && only.kind !== "text") out.push({ kind: "step", part: only });
+    if (work.length === 1 && only.kind !== "reasoning" && only.kind !== "text" && only.kind !== "file") out.push({ kind: "step", part: only });
     else out.push({ kind: "work", parts: work, startedAt: work[0]!.at, endedAt: next });
     work = [];
   };
   for (const p of parts) {
     if (p.kind === "text") { flush(p.at); out.push({ kind: "text", text: p.text }); continue; }
+    // Files the caller downloaded are never folded into work: always visible.
+    if (p.kind === "file") { flush(p.at); out.push({ kind: "file", part: p }); continue; }
     if (p.kind === "acp_tool" && STANDALONE.has(p.call.kind)) { flush(p.at); out.push({ kind: "step", part: p }); continue; }
     work.push(p);
   }

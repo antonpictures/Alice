@@ -501,7 +501,7 @@ export function warmNativeEngines() {
   if (isNativeVariant(s.variant) && s.variant !== sttFallback && warmDue(s.variant)) {
     void fetch(`/api/voice/stt?engine=${s.variant}&lang=${lang}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Float32Array(1600) }).catch(() => {});
   }
-  // A cloned voice runs on the agent too (ZipVoice), with the same cold start,
+  // A cloned voice runs on the agent too (Chatterbox-Turbo), with the same cold start,
   // as does a browser voice the agent runs. The warm-up line is English: it is
   // never played, and every voice reads it.
   const warm = (body: object) => {
@@ -664,11 +664,11 @@ export async function stt(audio: Float32Array, signal?: AbortSignal, strict = fa
   return timedOn(m, audio, lang);
 }
 
-// Cloned-voice synthesis runs in the LOCAL agent service (ZipVoice via
-// sherpa-onnx), reached through the same-origin /api/voice proxy. A one-off
-// failure is tried again in the same voice; one that would repeat (no model, the
-// profile gone, no agent) rests that voice for a short while and is tried again
-// after it, so one hiccup never silences a guest for the whole call.
+// Cloned-voice synthesis runs in the LOCAL agent service (Chatterbox-Turbo),
+// reached through the same-origin /api/voice proxy. A one-off failure is tried
+// again in the same voice; one that would repeat (no model, the profile gone,
+// no agent) rests that voice for a short while and is tried again after it, so
+// one hiccup never silences a guest for the whole call.
 let cloneRestUntil = 0;
 const CLONE_REST_MS = 20_000;
 async function cloneTts(text: string, voice: string, speed?: number): Promise<{ audio: Float32Array; sampleRate: number } | null> {
@@ -753,7 +753,7 @@ let hungSentences = 0;
  *  would repeat. Resolves once every piece is handed over; aborting `signal`
  *  ends it quietly. */
 export async function ttsStream(text: string, opts: TtsOpts | undefined, onChunk: (audio: Float32Array, sampleRate: number, source?: TtsSource) => void, signal?: AbortSignal): Promise<void> {
-  // A cloned voice runs on the agent too (ZipVoice) and arrives in one piece:
+  // A cloned voice runs on the agent too (Chatterbox-Turbo) and arrives in one piece:
   // the streaming path below never saw it, so a guest's reply streamed in the
   // host's voice instead of their own. One piece, through the same clone route
   // `tts()` uses.

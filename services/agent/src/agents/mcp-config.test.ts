@@ -33,7 +33,7 @@ test("caps the server count at 20", () => {
   expect(parseMcpJson(JSON.stringify({ mcpServers: servers }), CAPS)).toHaveLength(20);
 });
 
-test("a tool call is told apart as OpenLive's by the server its title names, in either harness's spelling", () => {
+test("a tool call is told apart as Imperial Daily's by the server its title names, in either harness's spelling", () => {
   expect(hostedBy("mcp__openlive__look", "openlive")).toBe(true);
   expect(hostedBy("mcp.openlive-flow.screenshot", "openlive-flow")).toBe(true);
   expect(hostedBy("mcp__openlive-flow__screenshot", "openlive")).toBe(false);

@@ -43,7 +43,7 @@ describe("the /api proxy", () => {
   it("answers a refusal in the shape every /api error has", async () => {
     const res = proxy(new Request(`${APP}/api/dictate/rewrite`, { method: "POST", headers: { host: "localhost:47824", origin: "https://evil.example" } }));
     expect(res?.status).toBe(403);
-    expect(await res?.json()).toEqual({ error: "This request did not come from OpenLive." });
+    expect(await res?.json()).toEqual({ error: "This request did not come from Imperial Daily." });
     expect(proxy(new Request(`${APP}/api/history`, { headers: { host: "localhost:47824" } }))).toBeUndefined();
   });
 });

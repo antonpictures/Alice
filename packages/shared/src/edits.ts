@@ -1,4 +1,4 @@
-// What the agent's /edits routes send: the edits OpenLive's own file tools made,
+// What the agent's /edits routes send: the edits Imperial Daily's own file tools made,
 // each kept with the file as it was before, in cache/checkpoints.
 
 export interface EditWire {

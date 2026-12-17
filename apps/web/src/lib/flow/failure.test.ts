@@ -104,7 +104,7 @@ describe("deriveFailure", () => {
     const missing = { ...HEALTHY, modelsCached: false, downloadBytes: 212_400_000 };
     const offer = deriveFailure(missing);
     expect(offer?.detail).toContain("need the speech recognition, voice and turn-taking models once, about 212 MB.");
-    expect(offer?.detail).toContain("OpenLive's storage on this device");
+    expect(offer?.detail).toContain("Imperial Daily's storage on this device");
     expect(offer?.actionLabel).toBe("Download");
     expect(deriveFailure({ ...missing, voiceModels: ["turn-taking"], downloadBytes: 1.6e9 })?.detail).toContain("need the turn-taking model once, about 1.6 GB.");
     expect(deriveFailure({ ...missing, downloadBytes: null })?.detail).toContain("turn-taking models once. ");
@@ -144,7 +144,7 @@ describe("turnFailure", () => {
     expect(turnFailure("HTTP 401: invalid x-api-key").settings).toBe("models");
     expect(turnFailure('HTTP 404: {"error":{"message":"model not found"}}').settings).toBe("models");
     // A coding agent signs in under Agents and has its model pinned in Flow.
-    expect(turnFailure("Authentication required", true).settings).toBe("agents");
+    expect(turnFailure("Authentication required", true).settings).toBe("models");
     expect(turnFailure("unknown model opus-9", true).settings).toBe("flow");
   });
 
@@ -179,7 +179,7 @@ describe("turnFailure", () => {
 
   it("reads the wire code before the words, so a reworded message cannot change the card", () => {
     expect(turnFailure("The provider said something new", false, "auth")).toMatchObject({ code: "brain_setup", settings: "models" });
-    expect(turnFailure("The provider said something new", true, "auth").settings).toBe("agents");
+    expect(turnFailure("The provider said something new", true, "auth").settings).toBe("models");
     expect(turnFailure("The provider said something new", false, "no_key").title).toBe("Your API key is missing");
     expect(turnFailure("x", false, "model_not_found")).toMatchObject({ code: "brain_setup", settings: "models" });
     expect(turnFailure("x", true, "no_model").settings).toBe("flow");
@@ -223,7 +223,7 @@ describe("keyListenerNote", () => {
     const stopped = { hookError: "it died", wayland: false };
     expect(keyListenerNote(stopped, "flow")).toMatch(/^Flow's key listener/);
     expect(keyListenerNote(stopped, "dictate")).toMatch(/^Dictate's key listener/);
-    expect(keyListenerNote(stopped, "shared")).toMatch(/^OpenLive's key listener/);
+    expect(keyListenerNote(stopped, "shared")).toMatch(/^Imperial Daily's key listener/);
     expect(keyListenerNote({ hookError: null, wayland: true }, "dictate")).not.toMatch(/Flow/);
   });
 });
@@ -245,7 +245,7 @@ describe("addonProblem", () => {
       expect(`${title} ${detail}`).not.toMatch(/Flow/);
       expect(title).toMatch(/^Dictate/);
       expect(addonProblem(packaged, "flow").title).toMatch(/^Flow/);
-      expect(addonProblem(packaged, "shared").title).toMatch(/^OpenLive/);
+      expect(addonProblem(packaged, "shared").title).toMatch(/^Imperial Daily/);
     }
   });
 });

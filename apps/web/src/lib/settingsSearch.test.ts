@@ -51,19 +51,18 @@ describe("settings search", () => {
   });
 
   it("finds who answers by the words the screens use, every place it is set ahead of the rest", () => {
-    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers you", "Who answers in Chat", "Who answers in Flow"]));
-    for (const q of ["coding agent", "api key"]) expect(find(q)).toContain("Who answers you");
-    expect(find("brain")).toEqual(expect.arrayContaining(["Who answers you", "Who answers in Flow"]));
+    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers new calls", "Who answers in Chat", "Who answers in Flow"]));
+    for (const q of ["coding agent", "api key"]) expect(find(q)).toContain("Who answers new calls");
+    expect(find("brain")).toEqual(expect.arrayContaining(["Who answers new calls", "Who answers in Flow"]));
   });
 
   it("finds how you talk and its three keys under General, by the words people use", () => {
     for (const q of ["push to talk", "hands-free", "ptt"]) expect(find(q)[0]).toBe("How you talk");
     expect(find("fn")).toContain("Push to talk key");
-    expect(find("double tap")).toEqual(expect.arrayContaining(["Open Flow key", "Open Dictate key"]));
+    expect(find("double tap")).toContain("Open Flow key");
     expect(find("idle")).toContain("Close after silence");
-    expect(find("command mode")).toContain("Edit by voice");
-    const rows = SETTINGS_INDEX.filter((e) => ["How you talk", "Close after silence", "Open Flow key", "Open Dictate key", "Push to talk key"].includes(e.label));
-    expect(rows.map((e) => e.tab)).toEqual(["general", "general", "general", "general", "general"]);
+    const rows = SETTINGS_INDEX.filter((e) => ["How you talk", "Close after silence", "Open Flow key", "Push to talk key"].includes(e.label));
+    expect(rows.map((e) => e.tab)).toEqual(["general", "general", "general", "general"]);
     expect(find("push to talk", false)).toEqual(["How you talk"]);
   });
 
@@ -74,7 +73,7 @@ describe("settings search", () => {
 
   it("forgives one typo in a longer word, only when nothing matches as typed", () => {
     expect(find("memmory")).toContain("Memory");
-    expect(find("dicate hotkey")).toContain("Open Dictate key");
+    expect(find("opem flow hotkey")).toContain("Open Flow key");
     expect(find("pirvacy")[0]).toBe(find("privacy")[0]);
     expect(find("xyzw")).toEqual([]);
   });
@@ -113,13 +112,13 @@ describe("settings search", () => {
     expect(find("wait")).toEqual(["Wait before answering", "Flow's own wait"]);
   });
 
-  it("files Chat's own rows under Chat, narration under Voice, and the engine under Speech engine", () => {
+  it("files Chat's own rows under Chat, narration and the engine under Audio", () => {
     // Calls and Flow narrate the same way, so it is set once, in Voice.
     expect(SETTINGS_INDEX.find((e) => e.label === "Narrate agent progress")!.tab).toBe("voice");
     for (const a of ["set-chat-status", "set-chat-brain", "set-chat-history", "set-chat-shared"]) expect(SETTINGS_INDEX.find((e) => e.anchor === a)!.tab).toBe("chat");
     // How a call listens is How you talk, under General, no longer Chat's own.
     expect(SETTINGS_INDEX.some((e) => e.anchor === "set-chat-ptt")).toBe(false);
-    expect(SETTINGS_INDEX.find((e) => e.label === "Speech-to-text")!.tab).toBe("engine");
+    expect(SETTINGS_INDEX.find((e) => e.label === "Speech-to-text")!.tab).toBe("voice");
     expect(SETTINGS_INDEX.find((e) => e.label === "Listening sounds")!.tab).toBe("voice");
   });
 
@@ -137,7 +136,7 @@ describe("settings search", () => {
     const staged = SETTINGS_INDEX.filter((e) => e.reveal && e.tab !== "capabilities");
     expect(staged.map((e) => e.label)).toEqual(expect.arrayContaining(["Voiceprint", "Side talk"]));
     for (const e of staged) {
-      expect(e.tab).toBe("engine");
+      expect(e.tab).toBe("voice");
       expect(e.reveal).toMatch(/^set-engine-stage-(mic|stt|turn|tts)$/);
       expect(SETTINGS_INDEX.filter((o) => o.anchor === e.anchor)).toHaveLength(1);
     }
@@ -179,8 +178,11 @@ describe("privacy settings", () => {
 describe("resolveSettingsTab", () => {
   it("keeps current ids and maps old ones to the tab that holds them now", () => {
     expect(resolveSettingsTab("models")).toBe("models");
-    for (const id of ["engine", "chat", "flow", "dictate", "voice", "privacy"]) expect(resolveSettingsTab(id)).toBe(id);
-    expect(resolveSettingsTab("pipeline")).toBe("engine");
+    for (const id of ["chat", "flow", "voice", "privacy"]) expect(resolveSettingsTab(id)).toBe(id);
+    expect(resolveSettingsTab("dictate")).toBe("general");
+    expect(resolveSettingsTab("agents")).toBe("models");
+    expect(resolveSettingsTab("engine")).toBe("voice");
+    expect(resolveSettingsTab("pipeline")).toBe("voice");
     expect(resolveSettingsTab("voices")).toBe("voice");
   });
   it("lands the old Connectors and Skills pages, the orb's links included, on their Capabilities subtab", () => {

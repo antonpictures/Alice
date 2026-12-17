@@ -16,7 +16,7 @@ import type { CallEndedBy } from "@/lib/live/callFact";
 import { usePtt } from "@/lib/live/usePtt";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { keysListen, useFlowCapabilities } from "@/lib/flow/useCapabilities";
-import { keyName } from "@/lib/dictate/hotkey";
+import { keyName } from "@/lib/flow/hotkey";
 import { desktopPlatform } from "@/lib/platform";
 import { isHosted } from "@/lib/hosted";
 import { downloadUrl } from "@/lib/download";

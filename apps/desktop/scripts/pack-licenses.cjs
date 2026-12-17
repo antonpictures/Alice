@@ -260,11 +260,11 @@ const sections = [...groups].sort(([, a], [, b]) => byText(a[0].id, b[0].id))
   .map(([body, pkgs]) => `${rule("=")}\n${pkgs.map(label).join("\n")}\n${rule("-")}\n${body}\n`);
 fs.mkdirSync(dist, { recursive: true });
 fs.writeFileSync(out, [
-  "OpenLive third-party licenses",
+  "Imperial Daily third-party licenses",
   "",
   "The open-source libraries inside this installer, with the license each is",
   "distributed under. Generated at build time from the files that ship. The code",
-  "OpenLive adapted from other projects is credited in THIRD_PARTY_NOTICES.",
+  "Imperial Daily adapted from other projects is credited in THIRD_PARTY_NOTICES.",
   "",
   `${records.size} libraries, ${groups.size} license and notice texts.`,
   "",

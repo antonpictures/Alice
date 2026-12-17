@@ -40,7 +40,7 @@ function loginShellPath(): string[] {
 /** GUI-spawned processes get a skeletal PATH (especially on macOS) — the user's
  *  agent binaries (homebrew/npm/local/version-managed node) live outside it.
  *  Prefer the real login-shell PATH, then append the usual bins as a fallback,
- *  so `npx`/`claude`/`agent`/`uvx` resolve regardless of how OpenLive launched. */
+ *  so `npx`/`claude`/`agent`/`uvx` resolve regardless of how Imperial Daily launched. */
 export function widenedPath(): string {
   const home = homedir();
   const extra = process.platform === "win32"
@@ -49,7 +49,7 @@ export function widenedPath(): string {
         join(home, ".local", "bin"),
         join(home, "bin"),
         // hermes' Windows installer persists this to User PATH, which processes
-        // already running (like OpenLive) don't see until restart.
+        // already running (like Imperial Daily) don't see until restart.
         join(process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "hermes", "hermes-agent", "venv", "Scripts"),
       ]
     : ["/usr/local/bin", "/opt/homebrew/bin", `${home}/.local/bin`, `${home}/bin`, `${home}/.npm-global/bin`, `${home}/.opencode/bin`];

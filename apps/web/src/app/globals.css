@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ─── OpenLive design tokens ───────────────────────────────────────────────
+/* ─── Imperial Daily design tokens ───────────────────────────────────────────────
    Token *names* are mapped to CSS custom properties via @theme inline, so the
    Tailwind utilities (bg-card, text-accent, …) resolve to var() at runtime.
    The actual values live in :root (warm-paper light) and .dark (near-black),
@@ -838,6 +838,233 @@ summary:focus-visible,
 /* Off-screen transcript messages skip layout+paint (native lazy rendering —
    no virtualization lib). The intrinsic-size estimate keeps scrollHeight sane. */
 .ol-cv { content-visibility: auto; contain-intrinsic-size: auto 80px; }
+
+/* Recents row hover — a green alien bioluminescence: soft emerald aura,
+   scanning sheen, pulsing orb halo. Tokens keep it legible in both themes. */
+.ol-call-row { isolation: isolate; }
+.ol-call-row > * { position: relative; z-index: 1; }
+.ol-call-row-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(120% 180% at 0% 50%, color-mix(in srgb, var(--call) 24%, transparent) 0%, color-mix(in srgb, var(--call) 8%, transparent) 36%, transparent 72%),
+    linear-gradient(90deg, color-mix(in srgb, var(--call) 10%, transparent), color-mix(in srgb, var(--call) 2%, transparent));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--call) 40%, transparent),
+    inset 0 0 26px color-mix(in srgb, var(--call) 9%, transparent),
+    0 0 22px color-mix(in srgb, var(--call) 14%, transparent);
+  transition: opacity 220ms ease-out;
+}
+.ol-call-row-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 28%, color-mix(in srgb, var(--call) 18%, transparent) 44%, color-mix(in srgb, var(--call) 78%, white) 50%, color-mix(in srgb, var(--call) 18%, transparent) 56%, transparent 72%);
+  transform: translateX(-130%);
+}
+.ol-call-row:hover .ol-call-row-glow,
+.ol-call-row:focus-within .ol-call-row-glow { opacity: 1; }
+.ol-call-row:hover .ol-call-row-glow::after,
+.ol-call-row:focus-within .ol-call-row-glow::after { animation: alien-scan 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.ol-call-row-orb {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease-out, background-color 260ms ease-out;
+}
+.ol-call-row:hover .ol-call-row-orb,
+.ol-call-row:focus-within .ol-call-row-orb {
+  transform: scale(1.08);
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--call) 44%, transparent), color-mix(in srgb, var(--call) 10%, var(--card)) 68%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--call) 64%, transparent),
+    0 0 14px color-mix(in srgb, var(--call) 58%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--call) 35%, transparent);
+  animation: alien-orb-pulse 2.2s ease-in-out infinite;
+}
+.ol-call-row:hover .ol-call-row-orb > *,
+.ol-call-row:focus-within .ol-call-row-orb > * { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--call) 72%, transparent)); }
+.ol-call-row:hover [data-truncates],
+.ol-call-row:focus-within [data-truncates] { color: color-mix(in srgb, var(--call) 22%, var(--foreground)); text-shadow: 0 0 14px color-mix(in srgb, var(--call) 28%, transparent); }
+.ol-call-row:hover .ol-call-row-phone,
+.ol-call-row:focus-within .ol-call-row-phone { color: var(--call); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--call) 62%, transparent)); }
+@keyframes alien-scan {
+  0% { transform: translateX(-130%); opacity: 0; }
+  15% { opacity: 1; }
+  70%, 100% { transform: translateX(130%); opacity: 0; }
+}
+@keyframes alien-orb-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--call) 60%, transparent), 0 0 12px color-mix(in srgb, var(--call) 48%, transparent), inset 0 0 8px color-mix(in srgb, var(--call) 28%, transparent); }
+  50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--call) 80%, transparent), 0 0 20px color-mix(in srgb, var(--call) 68%, transparent), inset 0 0 12px color-mix(in srgb, var(--call) 40%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ol-call-row:hover .ol-call-row-glow::after,
+  .ol-call-row:focus-within .ol-call-row-glow::after { animation: none; opacity: 0; }
+  .ol-call-row:hover .ol-call-row-orb,
+  .ol-call-row:focus-within .ol-call-row-orb { animation: none; transform: none; }
+}
+
+/* New Call button hover — a green alien bioluminescence, matching the
+   Recents row but tuned for a capsule: sweeping sheen + pulsing green glow. */
+.ol-call-button { position: relative; isolation: isolate; overflow: hidden; }
+.ol-call-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(120% 180% at 0% 50%, color-mix(in srgb, var(--call) 24%, transparent) 0%, color-mix(in srgb, var(--call) 8%, transparent) 36%, transparent 72%),
+    linear-gradient(90deg, color-mix(in srgb, var(--call) 10%, transparent), color-mix(in srgb, var(--call) 2%, transparent));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--call) 40%, transparent),
+    inset 0 0 26px color-mix(in srgb, var(--call) 9%, transparent),
+    0 0 22px color-mix(in srgb, var(--call) 14%, transparent);
+  transition: opacity 220ms ease-out;
+}
+.ol-call-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 28%, color-mix(in srgb, var(--call) 18%, transparent) 44%, color-mix(in srgb, var(--call) 78%, white) 50%, color-mix(in srgb, var(--call) 18%, transparent) 56%, transparent 72%);
+  transform: translateX(-130%);
+}
+.ol-call-button > * { position: relative; z-index: 1; }
+.ol-call-button:hover::before,
+.ol-call-button:focus-visible::before { opacity: 1; }
+.ol-call-button:hover::after,
+.ol-call-button:focus-visible::after { animation: alien-scan 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.ol-call-button:hover,
+.ol-call-button:focus-visible {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--call) 72%, transparent),
+    0 0 18px color-mix(in srgb, var(--call) 58%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--call) 26%, transparent);
+}
+.ol-call-button:hover > *,
+.ol-call-button:focus-visible > * { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--call) 65%, transparent)); }
+@media (prefers-reduced-motion: reduce) {
+  .ol-call-button:hover::after,
+  .ol-call-button:focus-visible::after { animation: none; opacity: 0; }
+  .ol-call-button:hover,
+  .ol-call-button:focus-visible { transform: none; }
+}
+
+/* The Cast ticker under the dial row: faces and one-liners drift past like a
+   transmission from the characters. The track holds two identical groups, so
+   translating it by half its width loops with no seam. Pauses on hover/focus;
+   reduced motion turns it into a plain scrollable strip. */
+.ol-ticker {
+  position: relative;
+  overflow: hidden;
+  padding: 6px 0 2px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+}
+.ol-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: alien-marquee 52s linear infinite;
+  will-change: transform;
+}
+.ol-ticker:hover .ol-ticker-track,
+.ol-ticker:focus-within .ol-ticker-track { animation-play-state: paused; }
+.ol-ticker-group { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding-right: 4px; }
+.ol-ticker-item {
+  --i: 0;
+  display: flex;
+  max-width: 17rem;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 12px 4px 4px;
+  text-align: left;
+  color: var(--foreground);
+  background: transparent;
+  transition: background-color 220ms ease-out, border-color 220ms ease-out, box-shadow 220ms ease-out;
+  animation: alien-pop 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.ol-ticker-item:hover,
+.ol-ticker-item:focus-visible {
+  background: color-mix(in srgb, var(--call) 9%, transparent);
+  border-color: color-mix(in srgb, var(--call) 38%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--call) 26%, transparent), inset 0 0 10px color-mix(in srgb, var(--call) 8%, transparent);
+  outline: none;
+}
+.ol-ticker-item.is-active {
+  border-color: color-mix(in srgb, var(--call) 55%, transparent);
+  background: color-mix(in srgb, var(--call) 8%, transparent);
+}
+.ol-ticker-face {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--call) 45%, transparent), 0 0 10px color-mix(in srgb, var(--call) 22%, transparent);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease-out;
+}
+.ol-ticker-face img { width: 100%; height: 100%; object-fit: cover; }
+.ol-ticker-initial {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--call) 80%, var(--foreground));
+  background: color-mix(in srgb, var(--call) 14%, var(--card));
+}
+.ol-ticker-item:hover .ol-ticker-face,
+.ol-ticker-item:focus-visible .ol-ticker-face {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--call) 75%, transparent), 0 0 14px color-mix(in srgb, var(--call) 55%, transparent);
+}
+.ol-ticker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--foreground);
+}
+.ol-ticker-msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--muted-foreground);
+}
+.ol-ticker-item:hover .ol-ticker-msg,
+.ol-ticker-item:focus-visible .ol-ticker-msg { color: color-mix(in srgb, var(--call) 55%, var(--muted-foreground)); }
+@keyframes alien-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes alien-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ol-ticker { overflow-x: auto; }
+  .ol-ticker-track { animation: none; }
+  .ol-ticker-track > [aria-hidden="true"] { display: none; }
+  .ol-ticker-item { animation: none; }
+}
 
 /* iPhone and other touch devices: iOS zooms the whole page when a focused
    field is under 16px, which makes the composer unreadable mid-call. Fields

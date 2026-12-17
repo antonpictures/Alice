@@ -30,6 +30,13 @@ describe("segmentTurn", () => {
     expect(segmentTurn([think("so")])[0]!.kind).toBe("work");
   });
 
+  it("keeps a delivered file link visible outside the folded work block", () => {
+    const file: Part = { kind: "file", url: "/api/files/0123456789abcdef0123456789abcdef", name: "News.pdf", at: 3000 };
+    const segs = segmentTurn([tool("web_search", 1000), file, say("Done.", 4000)], 5000);
+    expect(segs.map((s) => s.kind)).toEqual(["step", "file", "text"]);
+    expect(segs[1]).toEqual({ kind: "file", part: file });
+  });
+
   it("leaves a still-running trailing group open-ended and an empty turn empty", () => {
     expect(segmentTurn([tool("web_search", 5), tool("fetch_url", 6)])[0]).toMatchObject({ kind: "work", startedAt: 5, endedAt: undefined });
     expect(segmentTurn([])).toEqual([]);

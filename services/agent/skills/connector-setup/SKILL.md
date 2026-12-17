@@ -5,7 +5,7 @@ description: Use when the user wants to add, connect, sign in to or fix an MCP c
 
 # Setting up connectors
 
-A connector is an MCP server that gives every brain in OpenLive more tools.
+A connector is an MCP server that gives every brain in Imperial Daily more tools.
 Its tools show up as `<connector>__<tool>` once it is connected. You help the
 user add one, sign in, and fix one that is not working.
 

@@ -58,7 +58,7 @@ describe("times", () => {
   it("refuses what is not a real date and time", () => {
     expect(parseAt("2026-02-30T10:00", NOW, LA)).toEqual({ ok: false, error: '"2026-02-30T10:00" is not a real date and time.' });
     expect(parseAt("25:00", NOW, LA).ok).toBe(false);
-    expect(parseAt("tomorrow at six", NOW, LA)).toMatchObject({ ok: false, error: expect.stringContaining("is not a time OpenLive reads") });
+    expect(parseAt("tomorrow at six", NOW, LA)).toMatchObject({ ok: false, error: expect.stringContaining("is not a time Imperial Daily reads") });
     expect(parseAt("2026-10-02", NOW, LA).ok).toBe(false);
   });
 

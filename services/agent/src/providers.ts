@@ -1,3 +1,7 @@
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   listProviders, createProvider, updateProvider,
   getProviderApiKey, getSetting, getAllSettings,
@@ -6,14 +10,15 @@ import {
   BUILTIN_PROVIDERS, envKeyFor, isReasoningModel, resolveApiMode, withSettings,
   type ChatRequest, type ProviderInfo, type Effort,
 } from "@companion/harness";
-import { lineById, parseCallLines, type CallLine } from "@companion/shared";
+import { lineById, type CallLine } from "@companion/shared";
+import { effectiveCallLines } from "./provider-lines.js";
 
 // Provider-neutral resolution. Keys live in the DB `providers` table (kind =
 // harness provider id) or fall back to the provider's declared env vars.
 
 export function providerInfo(id: string): ProviderInfo | undefined {
   const p = BUILTIN_PROVIDERS.find((b) => b.id === id);
-  return p && withSettings(p, { ollamaBaseUrl: getSetting("ollamaBaseUrl") });
+  return p && withSettings(p, { ollamaBaseUrl: getSetting("ollamaBaseUrl"), nousBaseUrl: getSetting("nousBaseUrl") });
 }
 
 // Seed a DB provider row for every builtin whose env key is present, so a host
@@ -35,13 +40,39 @@ export async function ensureSeedProviders(): Promise<void> {
   }
 }
 
-// Decrypted key for a provider id: DB row first, then the provider's env vars.
+/** OpenCode Go's subscription credential lives in the local OpenCode CLI store
+ *  (`opencode auth login`). Its active OAuth access token is accepted by the
+ *  Go inference endpoint the same way as an API key (Bearer), so the app uses
+ *  the owner's GO subscription for Iceman Contributor Free without asking
+ *  for a second key. Read-only; never copied into app settings. */
+function opencodeGoSubscriptionKey(): string | null {
+  // Tests use temp homes and assert key-less behavior: never read the real CLI store there.
+  if (process.env.VITEST) return null;
+  const dbPath = join(homedir(), ".local", "share", "opencode", "opencode.db");
+  if (!existsSync(dbPath)) return null;
+  try {
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      const row = db.prepare("SELECT value FROM credential WHERE integration_id = 'opencode' AND active = 1 ORDER BY time_updated DESC LIMIT 1").get() as { value?: string } | undefined;
+      if (!row?.value) return null;
+      const v = JSON.parse(row.value) as { type?: string; access?: unknown; expires?: unknown };
+      if (v.type !== "oauth" || typeof v.access !== "string" || !v.access.trim()) return null;
+      if (typeof v.expires === "number" && v.expires > 0 && v.expires <= Date.now()) return null;
+      return v.access.trim();
+    } finally { db.close(); }
+  } catch { return null; }
+}
+
+// Decrypted key for a provider id: DB row first, then the provider's env vars,
+// then (for OpenCode Go) the signed-in OpenCode CLI subscription token.
 function getProviderKey(providerId: string): string | null {
   const row = listProviders().find((p) => p.kind === providerId);
   const dbKey = row ? getProviderApiKey(row.id) : null;
   if (dbKey) return dbKey;
   const info = providerInfo(providerId);
-  return info?.envKeys?.map((k) => process.env[k]?.trim()).find(Boolean) || null;
+  const envKey = info?.envKeys?.map((k) => process.env[k]?.trim()).find(Boolean) || null;
+  if (envKey) return envKey;
+  return providerId === "opencode-go" ? opencodeGoSubscriptionKey() : null;
 }
 
 export interface ResolvedLive {
@@ -77,6 +108,15 @@ export function liveReasoning({ provider, model, effort, reasoningOff }: Resolve
   }
   if (!isReasoningModel(model)) return {};
   if (provider.protocol === "openai") return { reasoningEffort: reasoningOff ? "none" : effort ?? "minimal" };
+  // Inception's /chat/completions is the one Chat Completions endpoint that
+  // takes reasoning_effort: instant/low/medium/high. Auto picks "instant" —
+  // the lowest-latency setting, made for voice — and a picker choice lands as
+  //-is. "none" is not in the API enum, so an inherited off/none falls back to
+  // auto instead of sending a value Inception would reject.
+  if (provider.id === "inception") {
+    const level = effort === "low" || effort === "medium" || effort === "high" ? effort : "instant";
+    return { reasoningEffort: level };
+  }
   return reasoningOff ? {} : effort ? { effort } : {};
 }
 
@@ -116,9 +156,10 @@ export interface HostedBrain {
   portrait?: string; ttsVoice?: string; ttsMode?: "browser" | "server";
 }
 
-/** The call lines the website offers (Settings → Website), seeds included. */
+/** The call lines a call can run on: the owner's Cast lines plus one automatic
+ *  line for every configured API key that has no line of its own. */
 export function callLines(): CallLine[] {
-  return parseCallLines(getSetting("callLines"));
+  return effectiveCallLines();
 }
 
 /** The line a call runs on when none was picked for it. */
@@ -140,15 +181,37 @@ export function hostedBrains(): Record<string, HostedBrain> {
     const m = typeof model === "string" ? model.trim() : "";
     const img = typeof portrait === "string" ? portrait.trim() : "";
     const voice = typeof ttsVoice === "string" ? ttsVoice.trim() : "";
-    if (!p && !m && !img && !voice) continue;
+    const lbl = typeof label === "string" ? label.trim() : "";
+    if (!p && !m && !img && !voice && !lbl) continue;
     out[id] = {
       provider: p, model: m,
-      ...(typeof label === "string" && label.trim() ? { label: label.trim() } : {}),
+      ...(lbl ? { label: lbl } : {}),
       ...(typeof portrait === "string" && portrait.trim() ? { portrait: portrait.trim() } : {}),
       ...(typeof ttsVoice === "string" && ttsVoice.trim() ? { ttsVoice: ttsVoice.trim() } : {}),
     };
   }
   return out;
+}
+
+/** The cloned voice profile the owner assigned to this character
+ *  (Settings → Audio → Use this voice → character), if any. */
+export function characterVoiceFor(characterId: string): string | undefined {
+  let raw: unknown;
+  try { raw = JSON.parse(getSetting("characterVoices") || "{}"); } catch { return undefined; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const v = (raw as Record<string, unknown>)[characterId];
+  return typeof v === "string" && v.trim() ? v.trim() : undefined;
+}
+
+/** The speaking-rate multiplier the owner assigned to this character
+ *  (Settings → Cast, beside the name), if any: 1.13 speaks 13% faster. */
+export function characterSpeedFor(characterId: string): number | undefined {
+  let raw: unknown;
+  try { raw = JSON.parse(getSetting("characterSpeeds") || "{}"); } catch { return undefined; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const v = (raw as Record<string, unknown>)[characterId];
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0.5 && n <= 2 && n !== 1 ? n : undefined;
 }
 
 /** The brain the website gave this character, if any: resolved like any other

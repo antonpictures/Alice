@@ -38,8 +38,8 @@ export interface VoiceEngineHandlers {
   onPartial: (text: string) => void;      // interim user caption (greyed)
   onUserText: (text: string, wordsAtMs: number[], speaker?: string, judged?: string, aside?: boolean) => void; // final user turn → send to server: each captionWords word's onset, ms into the turn's audio (its segments back to back); `speaker` "you" or "other N" when the voiceprint is on; `judged` its side talk judgment's id in the agent's log, when that is on; `aside` it was taken for side talk and sent on by hand
 
-  onAgentText: (sentence: string, wordsAtMs: number[]) => void; // agent caption chunk, now voicing: each captionWords word's onset from now
-  onAgentTiming?: (wordsAtMs: number[]) => void; // the chunk on screen, timed again once more of its audio is in
+  onAgentText: (sentence: string, wordsAtMs: number[], totalMs?: number) => void; // agent caption chunk, now voicing: each captionWords word's onset from now (totalMs = synthesized duration of the chunk)
+  onAgentTiming?: (wordsAtMs: number[], totalMs?: number) => void; // the chunk on screen, timed again once more of its audio is in
   onBargeIn: (spoken?: string) => void;     // cancel the LLM stream; `spoken` = what was actually voiced so far, undefined before this reply arrived
   // A mid-thought pause is being held: `until` = when it auto-sends (UI shows a
   // "waiting for you… tap to send" affordance); null = hold resolved/cancelled.
@@ -143,38 +143,40 @@ type Job = { text: string; epoch: number; chars: number; sec: number };
 type ReplyVoice = { engine: string; family: string; voice: string; speed: number; lang: LanguageCode; lexicon: Lexicon | null; guest?: boolean };
 /** A voice picked for one reply: a voice id, and the engine that speaks it
  *  when it is not the user's own (a guest's cloned voice). */
-export type ReplyVoiceSel = { voice: string; engine?: string };
+export type ReplyVoiceSel = { voice: string; engine?: string; speed?: number };
 const voiceNow = (speedFactor = 1, sel?: ReplyVoiceSel | null): ReplyVoice => {
   const { tts, language, pronunciations } = loadPipelineConfig();
   // A named engine the app knows routes the reply to it (a guest's clone);
   // anything else stays on the user's own engine.
   const engine = sel?.engine && variantInfo(sel.engine) ? sel.engine : tts.variant;
-  return { engine, family: tts.family, voice: sel?.voice || tts.voice, speed: tts.speed * speedFactor, lang: language, lexicon: compileLexicon(pronunciations, language), ...(sel && { guest: true }) };
+  return { engine, family: tts.family, voice: sel?.voice || tts.voice, speed: tts.speed * speedFactor * (sel?.speed ?? 1), lang: language, lexicon: compileLexicon(pronunciations, language), ...(sel && { guest: true }) };
 };
 
 /**
  * Which voice a speaker's reply uses: the card's own voice when the reply
  * can speak it — its own engine (a clone) whatever the user's engine is, or
  * a stock id the user's engine family lists — else the user's own voice.
+ * A Kokoro stock voice on another family (Alice's af_heart under a cloned
+ * global) routes to Kokoro instead of borrowing the global voice: every
+ * card speaks as herself, never as the previous speaker.
  * Pure, so it is unit-tested without audio or a browser.
  */
-export function resolveSpeakerVoice(voice: string | undefined, engine: string | undefined): ReplyVoiceSel | null {
+export function resolveSpeakerVoice(voice: string | undefined, engine: string | undefined, speed?: number): ReplyVoiceSel | null {
   if (!voice) return null;
+  // The owner's per-character rate rides along with whatever voice wins: it
+  // scales the app's own speed rather than replacing it.
+  const rate = speed && speed !== 1 ? { speed } : {};
   if (engine) {
-    // A clone profile only speaks on the engine that holds it (the desktop
-    // agent's ZipVoice). On the website there is no clone engine, so a profile
-    // id is not speakable: fall back to the user's own voice instead of
-    // producing silence.
-    if (engine === "clone") {
-      const { tts } = loadPipelineConfig();
-      const family = familyInfo("tts", tts.family);
-      if (!family?.voices?.some((v) => v.id === voice)) return null;
-    }
-    return variantInfo(engine) ? { voice, engine } : null;
+    // A clone profile is synthesized by the agent service (/api/voice/tts —
+    // cloneTts in models.ts) wherever the browser runs, so it passes through
+    // as-is; a failure there rests the voice instead of borrowing another.
+    if (engine === "clone") return { voice, engine, ...rate };
+    return variantInfo(engine) ? { voice, engine, ...rate } : null;
   }
   const { tts } = loadPipelineConfig();
   const family = familyInfo("tts", tts.family);
-  return family?.voices?.some((v) => v.id === voice) ? { voice } : null;
+  if (family?.voices?.some((v) => v.id === voice)) return { voice, ...rate };
+  return familyInfo("tts", "kokoro")?.voices?.some((v) => v.id === voice) ? { voice, engine: "kokoro", ...rate } : null;
 }
 
 /** `b`, heard after `a`'s `aSamples` of audio, joined onto it. */
@@ -265,7 +267,7 @@ export class VoiceEngine {
   private spokenText = "";                         // what the agent has actually VOICED this reply (for barge-in cutoff)
   // The reply sentence playing now: the reply before it, its caption words' onsets, when it began.
   // `lag`: how long pauses have held it, added to every onset.
-  private voicing: { before: string; text: string; at: number[]; t0: number; lag: number } | null = null;
+  private voicing: { before: string; text: string; at: number[]; t0: number; lag: number; total: number } | null = null;
   // Until this reply's first delta, a barge-in has nothing of it to cut: the server
   // may not even have the utterance yet, and an empty cut would wipe the reply before.
   private replyFed = false;
@@ -275,12 +277,20 @@ export class VoiceEngine {
   /** The speaking character's card voice, consumed by the next reply's first
    *  sentence. Null = the user's configured voice (host, or a card without one). */
   private pendingVoice: ReplyVoiceSel | null = null;
+  /** The current speaker's voice, kept across turns: the listening sounds
+   *  ("mm-hmm" cues) speak in it between turns, when no reply is pending —
+   *  Cleopatra's cues are Tiffany's, not the global voice's. */
+  private speakerVoice: ReplyVoiceSel | null = null;
 
   /** A multi-character call routed this turn to another voice: the reply now
    *  forming speaks in it (its own engine when the card names one — a guest's
    *  clone plays whatever the user's engine is). A new user turn discards an
-   *  unconsumed override. */
-  setReplyVoice(sel: ReplyVoiceSel | null) { this.pendingVoice = sel; }
+   *  unconsumed override (pendingVoice), never the speaker's own voice. */
+  setReplyVoice(sel: ReplyVoiceSel | null) {
+    this.pendingVoice = sel;
+    this.speakerVoice = sel;
+    if (sel && this.cueing()) void this.renderCues(voiceNow(this.tempo, sel));
+  }
   // Per voice (voiceKey) on this machine: synthesis seconds and audio seconds per character.
   private paces = new Map<string, { synth: number; audio: number }>();
   // A voice's first synthesis carries its cold start (Kokoro native: 6 s against 1-2 s warm),
@@ -845,7 +855,7 @@ export class VoiceEngine {
     this.stallFired = true;
     // In the voice that is about to answer: a guest's pending clone selection
     // when the speaker already changed, else the host's own voice.
-    const v = this.replyVoice ?? voiceNow(this.tempo, this.pendingVoice), key = voiceKey(v);
+    const v = this.replyVoice ?? voiceNow(this.tempo, this.pendingVoice ?? this.speakerVoice), key = voiceKey(v);
     const pool = STALL_LINES[v.lang] ?? STALL_LINES.en;
     // Feeling: a recall or a "what/why/how" turn gets the pondering non-word,
     // an easy question the softer one. Rotation keeps one from coming back twice running.
@@ -872,7 +882,7 @@ export class VoiceEngine {
    *  turn's samples so far. */
   private cue(text: string, heard: number) {
     if (!this.cueing() || this.ptt || this.hearing || this.replyOpen || this.tentative || this.player.playing() || this.h.holdBargeIn?.()) return;
-    const v = voiceNow(), now = performance.now();
+    const v = voiceNow(this.tempo, this.speakerVoice ?? this.pendingVoice), now = performance.now();
     if (heard < 16 * CUE_AFTER_MS || now - this.cuedAt < CUE_GAP_MS || asksQuestion(text, v.lang)) return;
     const set = this.cues.get(voiceKey(v));
     if (!set) { void this.renderCues(v); return; } // the voice changed: the next pause has it
@@ -1419,10 +1429,10 @@ export class VoiceEngine {
               // `spokenText` is exactly what was voiced, and the unspoken (still-queued)
               // tail is excluded from the saved history.
               const onsets = captionOnsets(spoken, words, at);
-              this.voicing = { before: this.spokenText, text: spoken, at: onsets, t0: performance.now(), lag: 0 };
+              this.voicing = { before: this.spokenText, text: spoken, at: onsets, t0: performance.now(), lag: 0, total: 0 };
               this.spokenText += (this.spokenText ? " " : "") + spoken;
               shownAs = ++this.captionSeq;
-              this.h.onAgentText(spoken, onsets);
+              this.h.onAgentText(spoken, onsets, 0);
             } : undefined;
             first = false;
             const played = this.player.play(audio, epoch, sampleRate, onStart);
@@ -1438,7 +1448,7 @@ export class VoiceEngine {
             if (!outOfBand) {
               wrote = true;
               this.spokenText += (this.spokenText ? " " : "") + piece;
-              this.h.onAgentText(piece, captionOnsets(piece, words, at));
+              this.h.onAgentText(piece, captionOnsets(piece, words, at), 0);
             }
             continue;
           }
@@ -1456,14 +1466,14 @@ export class VoiceEngine {
           ];
           if (shownAs && shownAs === this.captionSeq) {
             const onsets = captionOnsets(spoken, words, at);
-            if (this.voicing) { this.voicing.at = onsets; this.h.onAgentTiming?.(this.shownAt(this.voicing)); }
+            if (this.voicing) { this.voicing.at = onsets; this.voicing.total = (samples / rate) * 1000; this.h.onAgentTiming?.(this.shownAt(this.voicing), this.voicing.total); }
           }
         }
         // No voice speaks the language: the words still reach the caption and transcript.
         if (first && !wrote && !outOfBand && this.epoch === epoch && !abort.signal.aborted) {
           this.voicing = null;
           this.spokenText += (this.spokenText ? " " : "") + spoken;
-          this.h.onAgentText(spoken, captionOnsets(spoken, words, at));
+          this.h.onAgentText(spoken, captionOnsets(spoken, words, at), 0);
         }
       } finally {
         if (this.ttsAbort === abort) this.ttsAbort = null;
@@ -1530,7 +1540,7 @@ export class VoiceEngine {
     this.tentative = this.phase;
     this.pausedAt = performance.now();
     this.player.hold();
-    if (this.voicing) this.h.onAgentTiming?.(this.shownAt(this.voicing)); // the caption waits with the voice
+    if (this.voicing) this.h.onAgentTiming?.(this.shownAt(this.voicing), this.voicing.total); // the caption waits with the voice
   }
 
   /** Nothing in the paused-over sound asked the agent to stop: go on from the
@@ -1541,7 +1551,7 @@ export class VoiceEngine {
     const shown = this.tentative!;
     this.tentative = null;
     this.phase = shown; // never reported as listening
-    if (this.voicing) { this.voicing.lag += performance.now() - this.pausedAt; this.h.onAgentTiming?.(this.shownAt(this.voicing)); }
+    if (this.voicing) { this.voicing.lag += performance.now() - this.pausedAt; this.h.onAgentTiming?.(this.shownAt(this.voicing), this.voicing.total); }
     this.player.release();
     const playing = this.player.playing();
     if (playing) this.speakingStartAt = Date.now(); // its first syllable back is echo, as at the reply's start

@@ -36,6 +36,14 @@ test("terminal output snapshots into the owning tool call at finalize; unfinishe
   expect(b.call.status).toBe("canceled"); // never completed → settled, not stuck "pending"
 });
 
+test("file_link folds into one persisted file block per URL", () => {
+  const blocks: MessageBlock[] = [];
+  const url = "/api/files/0123456789abcdef0123456789abcdef";
+  foldBlock(blocks, { type: "file_link", url, name: "News.pdf", mime: "application/pdf", bytes: 100 });
+  foldBlock(blocks, { type: "file_link", url, name: "News.pdf", mime: "application/pdf", bytes: 100 });
+  expect(blocks).toEqual([{ type: "file", url, name: "News.pdf", mime: "application/pdf", bytes: 100 }]);
+});
+
 test("oversized terminal output keeps the tail and is marked truncated", () => {
   const blocks: MessageBlock[] = [];
   const ctx = newFoldCtx();

@@ -15,6 +15,7 @@ declare global {
         id: {
           initialize: (cfg: { client_id: string; callback: (r: { credential: string }) => void }) => void;
           renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+          prompt: (listener?: (n: { isNotDisplayed: () => boolean; isSkippedMoment: () => boolean; getNotDisplayedReason?: () => string; getSkippedReason?: () => string }) => void) => void;
         };
       };
     };
@@ -57,6 +58,20 @@ export default function SignIn() {
         text: "signin_with",
         shape: "pill",
         width: 280,
+      });
+      // The button can fail silently (origin not authorized for this client,
+      // FedCM blocked, cooldown): ask for the One Tap prompt too and say
+      // why when Google refuses to show either.
+      window.google.accounts.id.prompt((n) => {
+        if (cancelled) return;
+        if (n.isNotDisplayed()) {
+          const reason = n.getNotDisplayedReason?.() ?? "";
+          setError(reason === "opt_out_or_no_session"
+            ? "Google sign-in isn't showing — this browser may be blocking it. Continue without signing in below, or reload and try again."
+            : "Google sign-in isn't showing on this browser. Continue without signing in below, or reload and try again.");
+        } else if (n.isSkippedMoment()) {
+          setError("Google sign-in was skipped. Use the button above when you're ready, or continue without signing in.");
+        }
       });
     };
     if (window.google) return start();

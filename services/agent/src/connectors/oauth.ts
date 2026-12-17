@@ -5,7 +5,7 @@ import { clearConnectorOAuth, getConnectorOAuth, getConnectorRow, saveConnectorD
 // OAuth for http connectors: authorization code with PKCE, the redirect landing
 // on this server's own loopback port. Tokens and client credentials live in the
 // connector store, encrypted and filed by issuer; they never leave this process,
-// not even to an ACP agent, which reaches the tools only through OpenLive's MCP.
+// not even to an ACP agent, which reaches the tools only through Imperial Daily's MCP.
 
 export const OAUTH_CALLBACK_PATH = "/connectors/oauth/callback";
 
@@ -26,7 +26,7 @@ export class ConnectorOAuth implements OAuthClientProvider {
 
   get clientMetadata(): OAuthClientMetadata {
     return {
-      client_name: "OpenLive",
+      client_name: "Imperial Daily",
       redirect_uris: [this.redirectUrl],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
@@ -102,7 +102,7 @@ export async function startSignIn(id: string, serverUrl: string, fetchFn?: Fetch
  */
 export async function finishSignIn(params: URLSearchParams, serverUrl: (id: string) => string | undefined, fetchFn?: FetchLike): Promise<string> {
   const flow = flows.get(params.get("state") ?? "");
-  if (!flow || Date.now() - flow.at > FLOW_TTL_MS) throw new Error("This sign-in link has expired. Start again from OpenLive.");
+  if (!flow || Date.now() - flow.at > FLOW_TTL_MS) throw new Error("This sign-in link has expired. Start again from Imperial Daily.");
   flows.delete(params.get("state")!);
   const url = serverUrl(flow.id);
   if (!url) throw new Error("That connector was removed.");

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getMemory } from "@companion/db";
+import { nameFromFact } from "@companion/shared";
 import { isHosted } from "@/lib/auth";
 import { sessionFromCookieHeader, verifySession } from "@/lib/authSession";
 
@@ -23,8 +24,8 @@ export async function GET(req: Request) {
         const n = arr[i];
         const t = typeof n === "string" ? n : (n as { text?: unknown })?.text;
         if (typeof t !== "string") continue;
-        const m = t.match(/\b(?:my|their|the user'?s?)\s+name\s+is\s+([A-Z][\w'-]+)/i);
-        if (m?.[1]) { name = m[1]; break; }
+        const found = nameFromFact(t);
+        if (found) { name = found; break; }
       }
     } catch { /* memory read failures keep the session name */ }
   }

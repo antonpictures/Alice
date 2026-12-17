@@ -21,7 +21,7 @@ export const CONFIG_V7_FIXTURE: unknown = Object.freeze({
     polish: { enabled: true, tone: "casual" },
     commandHotkey: "shift+option_right",
     commands: { enter: true, newLine: true, newParagraph: true, undo: true, stop: true },
-    words: ["OpenLive"],
+    words: ["Imperial Daily"],
     snippets: [],
     history: "month",
   },

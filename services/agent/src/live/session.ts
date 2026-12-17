@@ -18,12 +18,13 @@ import { MCP_SERVER_NAME, serveMcp } from "../capabilities/mcp.js";
 import { slashSkill } from "../skills/tools.js";
 import { finalizeToolBlocks, foldBlock, newFoldCtx, type FoldCtx } from "../block-emit.js";
 import { LiveTurnRunner } from "./turn-runner.js";
-import { addressedGuest, boundCastNote, HOST_ID, mentionedSpeaker } from "../characters/participants.js";
+import { addressedGuest, boundCastNote, HOST_ID, mentionedSpeaker, newcomerGreeting, servedCard } from "../characters/participants.js";
 import { characterById, characterCards, charactersEnabled, isInviteableCard, type CharacterCard } from "../characters/catalog.js";
 import { assistantName } from "../prompt.js";
 import { looksPasted, rememberedName } from "../memory/notes.js";
 import { echoGate } from "./nativeSay.js";
 import { isContinuation } from "./reaction.js";
+import { callArgsKey, FILE_TOOLS, fileLinkOf } from "./file-links.js";
 import { isExistingDir, resolveWorkspaceRoot } from "./workspace.js";
 import { discoverLocalModel } from "./localFallback.js";
 import { narrationEnabled, wrapEmitWithNarration, createCommentaryGate } from "./narrator.js";
@@ -32,7 +33,7 @@ import { isClosedPipe } from "../agents/acp-agent.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
 import { emitFact, type AgentFactProps } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent, type PermissionOutcome } from "../telemetry/facts.js";
-import { callLines, defaultLineId, resolveLive } from "../providers.js";
+import { callLines, characterVoiceFor, defaultLineId, resolveLive } from "../providers.js";
 import { log } from "../log.js";
 import { cancelledText, sentAside } from "../turn.js";
 import { REASONING_OPEN } from "../memory/recall.js";
@@ -66,13 +67,13 @@ function scrubControlTokens(blocks: MessageBlock[]): void {
   }
 }
 
-// Strip OpenLive's OWN injected context out of a replayed user message so a resumed
+// Strip Imperial Daily's OWN injected context out of a replayed user message so a resumed
 // transcript reads as what the user actually said — not the voice/vision preamble,
 // the "[Context — earlier…]" recap, or the "[The user is sharing…]" frame note. Each
 // is a single `[…]` block with no internal `]`, so we match its opening marker and
 // cut to the block's close — wherever it sits, and robust even if an agent's replay
 // collapses the blank lines between blocks (a paragraph split would then over-strip).
-const OPENLIVE_INJECTED = /\[(You're being used through OpenLive|How the user wants you to behave|Context \u2014 earlier in this voice conversation|The user is sharing their|A vision model is looking at the user's|Always reply in|The user cut you off|The user cancelled|This was first taken for the user talking)[^\]]*\]/g;
+const OPENLIVE_INJECTED = /\[(You're being used through Imperial Daily|How the user wants you to behave|Context \u2014 earlier in this voice conversation|The user is sharing their|A vision model is looking at the user's|Always reply in|The user cut you off|The user cancelled|This was first taken for the user talking)[^\]]*\]/g;
 export function stripInjectedContext(blocks: MessageBlock[]): MessageBlock[] {
   return blocks
     .map((b) => (b.type === "text"
@@ -220,6 +221,11 @@ export class LiveSession {
   private mcp: ReturnType<typeof serveMcp> | null = null;
   /** The running turn's emit, so a tool shows its chip in that turn. */
   private toolEmit: Emit = () => {};
+  /** File links already surfaced this turn (one visible link per file). */
+  private turnFileUrls = new Set<string>();
+  /** File-tool results already produced this turn, by tool+arguments: an
+   *  identical retry returns the first result without writing another file. */
+  private turnFileCalls = new Map<string, unknown>();
   /** A timer or reminder that went off, for the client to show and say. */
   private readonly hear = (m: ReminderMsg) => this.send(m);
 
@@ -259,6 +265,7 @@ export class LiveSession {
         // a brain of its own — except the agent bound right now, which
         // holds the floor itself and is never also invited.
         cast: () => characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId).map((c) => ({ id: c.id, name: c.name, desk: c.desk, description: c.description })),
+        hostId: () => this.runner.host(),
         participants: () => this.runner.participantIds(),
         set: (ids) => {
           const before = new Set(this.runner.participantIds());
@@ -286,7 +293,7 @@ export class LiveSession {
         if (alwaysAllowDefault()) return {};
         if (alwaysAllowed.has(tool.name)) return {};
         if (signal.aborted) return { block: true, reason: "cancelled" };
-        const id = await this.askPermission(`OpenLive wants to ${tool.confirm(args, ctx)}. Allow it?`, ALLOW_OR_DENY);
+        const id = await this.askPermission(`Imperial Daily wants to ${tool.confirm(args, ctx)}. Allow it?`, ALLOW_OR_DENY);
         if (id === "allow") return {};
         if (id === "allow_always") {
           alwaysAllowed.add(tool.name);
@@ -301,12 +308,7 @@ export class LiveSession {
       tally: toolTally("call"),
       chatId,
       owner: this.identity.id,
-      onSpeaker: (id) => {
-        const card = id === HOST_ID ? undefined : characterById(id);
-        this.turnSpeakerName = card?.name ?? assistantName();
-        this.toolSession.speakerId = id;
-        if (!this.closed) this.send(card?.ttsVoice ? { t: "speaker_changed", id, voice: card.ttsVoice, ...(card.ttsEngine ? { engine: card.ttsEngine } : {}) } : { t: "speaker_changed", id });
-      },
+      onSpeaker: (id) => this.announceSpeaker(id),
     });
 
     ws.on("message", (data: Buffer, isBinary: boolean) => {
@@ -463,6 +465,9 @@ export class LiveSession {
       // on. The operator (the line's lead) is what the caller hears first.
       case "set_line": {
         const line = lineById(callLines(), msg.lineId);
+        // A pending newcomer greeting belongs to the old line/roster; never
+        // let it fire as the newly chosen host with a stale "Alice" target.
+        this.greetNewcomer = null;
         this.runner.setLine(line.id);
         if (!this.closed) this.send({ t: "line_changed", lineId: line.id, name: line.name, operator: line.operator });
         return;
@@ -576,11 +581,7 @@ export class LiveSession {
       // machine owner shares one displayName setting; every other identity
       // reads their own remembered name, so visitors never stamp each
       // other's lines (the shared setting is one value for everybody).
-      const userName = !speaker || speaker === "you"
-        ? this.identity.id === LOCAL_OWNER
-          ? cleanDisplayName(getSetting("displayName")) || "Imperial Daily"
-          : cleanDisplayName(rememberedName(this.identity.id) ?? "") || this.identity.name || "Imperial Daily"
-        : "";
+      const userName = !speaker || speaker === "you" ? this.ownerDisplayName() : "";
       await addMessage(this.chatId, "user", [{ type: "text", text, ...(wordsAt && { wordsAt }), ...(speaker && { speaker }), ...(typed && { typed }), ...(pasted && { pasted }), ...(userName && { speakerName: userName }) }], true /* live */).catch((e) => log.error("live", "persist user turn:", e));
       // Auto-title the conversation from the first thing the user says.
       if (!this.titled) { this.titled = true; await renameChat(this.chatId, text.replace(/\s+/g, " ").trim().slice(0, 48) || "Live conversation").catch(() => {}); }
@@ -594,6 +595,8 @@ export class LiveSession {
     const narrated = narrationEnabled(getSetting("narrateProgress")) ? wrapEmitWithNarration(emit, ac.signal) : emit;
     const gate = createCommentaryGate(narrated, ac.signal);
     this.toolEmit = gate.emit;
+    this.turnFileUrls.clear();
+    this.turnFileCalls.clear();
     try {
       // The day's free turns are spent: say so plainly, with the way back,
       // instead of burning a model call the visitor cannot have. The machine
@@ -616,7 +619,7 @@ export class LiveSession {
       this.applyCardAgentModel();
       await this.cutSaved;
       if (this.chatId && getSetting(`agentCut:${this.chatId}`)) await setSetting(`agentCut:${this.chatId}`, "");
-      // A typed "/name" loads that OpenLive skill for the turn, unless the bound
+      // A typed "/name" loads that Imperial Daily skill for the turn, unless the bound
       // agent has a command by that name: the agent's own commands come first.
       this.refreshTools();
       const word = typed && !aside ? /^\/(\S+)/.exec(text.trim())?.[1] : undefined;
@@ -652,6 +655,7 @@ export class LiveSession {
               this.runner.participantIds().map((id) => characterById(id)).filter((c): c is CharacterCard => c !== undefined),
               this.boundId ? characterById(this.boundId)?.name ?? agentLabel(this.boundId) : "the coding agent",
               this.boundId ?? undefined,
+              this.runner.host(),
             )
           : "";
         const heard = this.pendingCastReply;
@@ -718,11 +722,21 @@ export class LiveSession {
       // Snapshot live terminal output into its tool calls + settle unfinished
       // statuses (pending/in_progress → canceled) before the turn is persisted.
       finalizeToolBlocks(blocks, foldCtx);
+      // A blank text block is never a reply: a provider that streamed only
+      // reasoning, or a barge-in that cut the turn before any word, must not
+      // leave an empty bubble with a name over it. Drop them whatever ended the
+      // turn (abort and proactive turns included), so nothing blank is saved.
+      for (let i = blocks.length - 1; i >= 0; i--) {
+        const b = blocks[i]!;
+        if (b.type === "text" && !b.text.trim()) blocks.splice(i, 1);
+      }
       // A turn that produced no words at all — an agent that returned end_turn
       // with nothing (out of quota, not signed in, no model picked), a model
-      // that thought and stopped — must not leave an empty bubble with a name
-      // over it. Say what happened in one line, and name the likely fix.
-      if (!proactive && !ac.signal.aborted && !turnErrorSig && !blocks.some((b) => b.type === "text" && b.text.trim())) {
+      // that thought and stopped, or a provider that streamed blank text — says
+      // what happened in one spoken line instead of going quiet. Not after a
+      // barge-in: the user cut in, and talking over them is worse than silence.
+      const hadWords = blocks.some((b) => b.type === "text" && b.text.trim().length > 0);
+      if (!proactive && !ac.signal.aborted && !hadWords) {
         const who = this.boundId ? characterById(this.boundId)?.name ?? agentLabel(this.boundId) : "";
         // A coding agent's own mode can be the reason it said nothing: plan /
         // ask / chat-only modes plan or ask instead of answering, and the reply
@@ -735,6 +749,7 @@ export class LiveSession {
             ? `${who} is in ${modeName} mode, so it ${/ask|chat/i.test(modeName) ? "asks instead of answering" : "plans instead of doing"}. Switch its mode in the top bar, or ask me instead.`
             : `${who} came back with no words. If that keeps happening, check it's signed in and has a model picked.`
           : "I don't have an answer for that one. Ask me again?";
+        log.warn("live", `empty reply${turnErrorSig ? ` after ${turnErrorSig}` : ""} — using the spoken fallback`);
         blocks.push({ type: "text", text: line });
         this.send({ t: "sse", event: { type: "text_delta", text: line }, turn: this.replyTurn });
         this.lastSpoken = [this.lastSpoken, line].filter(Boolean).join(" ");
@@ -754,7 +769,7 @@ export class LiveSession {
         // Characters off leaves older turns exactly as they were saved.
         if (charactersEnabled()) {
           const stamp = !castRouted && this.agent && this.boundId
-            ? characterById(this.boundId)?.name ?? agentLabel(this.boundId)
+            ? this.lineNameForOperator(this.boundId) ?? characterById(this.boundId)?.name ?? agentLabel(this.boundId)
             : this.turnSpeakerName;
           if (stamp) for (const b of blocks) if (b.type === "text" && !b.speakerName) b.speakerName = stamp;
         }
@@ -945,7 +960,7 @@ export class LiveSession {
     this.runner.setBoundAgentId(id);
     // A bind change resets the cast to the host alone: guests belong to the
     // built-in brain's call, and a coding agent holds its own conversation.
-    this.runner.setParticipants([HOST_ID]);
+    this.runner.setParticipants([this.runner.host()]);
     if (moved) { this.tools = this.callTools(); this.runner.tools = this.tools; }
     if (!id || this.closed || !this.chatId) return;
     // A coding agent needs a real folder. Don't spawn (then instantly kill) one with
@@ -1056,14 +1071,33 @@ export class LiveSession {
     catch { return {}; }
   }
 
+  /** Tell the client who is speaking and in which voice for this turn — the
+   *  same card voice / assigned clone every speaker uses. The host is named
+   *  by their Cast line, not their card. */
+  private announceSpeaker(id: string): void {
+    // Every speaker's own voice rides their card — Alice hosting included
+    // (af_heart): no speaker borrows the caller's TTS settings while their
+    // card names a voice.
+    const card = characterById(id);
+    this.turnSpeakerName = id === this.runner.host() ? this.runner.hostDisplayName() : (this.lineNameForOperator(id) ?? card?.name ?? assistantName());
+    this.toolSession.speakerId = id;
+    const assignedVoice = characterVoiceFor(id);
+    const voice = assignedVoice || card?.ttsVoice;
+    const engine = assignedVoice ? "clone" : card?.ttsEngine;
+    if (!this.closed) this.send(voice ? { t: "speaker_changed", id, voice, ...(engine ? { engine } : {}) } : { t: "speaker_changed", id });
+  }
+
   /** Out of free turns: the allowance note, spoken and persisted like any
    *  reply, without spending a model call. Anonymous visitors hear the
-   *  sign-in door; signed-in visitors hear the bring-your-own-key door. */
+   *  sign-in door; signed-in visitors hear the bring-your-own-key door. The
+   *  line's operator is announced first, so it speaks in their own voice
+   *  (Cleopatra's Tiffany clone, never the previous/general voice). */
   private async speakAllowanceNote(emit: Emit): Promise<void> {
+    this.announceSpeaker(this.runner.host());
     const anon = this.identity.kind === "anon";
     const said = anon
-      ? "That's the day's free sample — sign in with Google and you get 200 turns a day, connect your own model key in Settings for unlimited, download me to run on your own machine, or come back tomorrow and we'll pick up where we left off."
-      : "That's the day's 200 turns on the house — connect your own model key in Settings for unlimited, download me to run on your own machine, or come back tomorrow and we'll pick up where we left off.";
+      ? "That's today's free sample on Imperial Daily used up — sign in with Google right here on Imperial Daily and you get 200 turns a day, connect your own model key in Settings for unlimited, download me to run on your own machine, or come back tomorrow and we'll pick up where we left off."
+      : "That's the day's 200 turns on Imperial Daily — connect your own model key in Settings for unlimited, download me to run on your own machine, or come back tomorrow and we'll pick up where we left off.";
     await emit({ type: "text_delta", text: said });
   }
 
@@ -1089,15 +1123,28 @@ export class LiveSession {
     return {
       ...t,
       execute: async (args, ctx) => {
+        // Identical file-tool retries in one turn: return the first call's
+        // result — one document, one link, no duplicate file on disk.
+        const key = FILE_TOOLS.has(t.name) ? `${t.name}:${callArgsKey(args)}` : "";
+        if (key && this.turnFileCalls.has(key)) return this.turnFileCalls.get(key) as Awaited<ReturnType<typeof t.execute>>;
         const id = randomUUID();
         const summary = toolSummary(t.name, args);
         await this.toolEmit({ type: "tool_start", id, tool: t.name, ...(summary && { summary }) });
         try {
           const out = await t.execute(args, ctx);
+          if (key) this.turnFileCalls.set(key, out);
           // The transcript's work block carries the result's first lines, so a
           // published file's link survives in the thread as a download card.
           const first = out.content.filter((c) => c.type === "text").map((c) => c.text).join("\n").trim().slice(0, 600);
           await this.toolEmit({ type: "tool_done", id, ...(first ? { detail: first } : {}) });
+          // The delivered file is printed in the chat itself (visible link/card
+          // outside the collapsed work block), whoever is speaking on whichever
+          // line — the built-in brain and MCP/ACP agents share this wrapper.
+          const file = fileLinkOf(out);
+          if (file && !this.turnFileUrls.has(file.url)) {
+            this.turnFileUrls.add(file.url);
+            await this.toolEmit({ type: "file_link", ...file });
+          }
           return out;
         } catch (e) {
           await this.toolEmit({ type: "tool_done", id });
@@ -1261,26 +1308,40 @@ export class LiveSession {
     if (hit !== this.lastMeta?.currentModelId) void this.agent?.setModel?.(hit).catch(() => {});
   }
 
+  /** The served name for a line operator (the owner's Cast name), if any. */
+  /** The owner's own display name (the shared setting for the machine owner,
+   *  their remembered name for anyone else); "" when they never gave one. */
+  private ownerDisplayName(fallback = "Imperial Daily"): string {
+    return this.identity.id === LOCAL_OWNER
+      ? cleanDisplayName(getSetting("displayName")) || cleanDisplayName(rememberedName(LOCAL_OWNER) ?? "") || fallback
+      : cleanDisplayName(rememberedName(this.identity.id) ?? "") || this.identity.name || fallback;
+  }
+
+  private lineNameForOperator(id: string): string | undefined {
+    return id === HOST_ID ? undefined : callLines().find((l) => l.operator === id)?.name;
+  }
+
   private castRouteFor(text: string): string | undefined {
     const onCall = this.runner.participantIds();
-    const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId), onCall, text);
+    const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId).map(servedCard), onCall, text);
     if (guest) {
       this.runner.setParticipants([...onCall, guest.id]);
       if (this.greetNewcomer?.id === guest.id) this.greetNewcomer = null;
       if (!this.closed) this.send({ t: "participants_changed", ids: this.runner.participantIds() });
       this.runner.speakNextAs(guest.id);
-      return guest.name;
+      return this.lineNameForOperator(guest.id) ?? guest.name;
     }
     const cards = onCall.map((id) => characterById(id)).filter((c): c is CharacterCard => c !== undefined);
-    const id = mentionedSpeaker(text, cards, assistantName());
+    const hostId = this.runner.host();
+    const id = mentionedSpeaker(text, cards, hostId === HOST_ID ? assistantName() : (characterById(hostId)?.name ?? assistantName()), hostId);
     if (!id) return undefined;
     this.runner.speakNextAs(id);
-    return id === HOST_ID ? assistantName() : characterById(id)?.name;
+    return id === HOST_ID ? assistantName() : this.lineNameForOperator(id) ?? characterById(id)?.name;
   }
 
   private autoJoinAddressed(text: string): void {
     if (this.agent || !charactersEnabled()) return;
-    const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId), this.runner.participantIds(), text);
+    const guest = addressedGuest(characterCards().filter((c) => isInviteableCard(c) && c.id !== this.boundId).map(servedCard), this.runner.participantIds(), text, this.runner.host());
     if (!guest) return;
     this.runner.setParticipants([...this.runner.participantIds(), guest.id]);
     if (this.greetNewcomer?.id === guest.id) this.greetNewcomer = null;
@@ -1292,7 +1353,7 @@ export class LiveSession {
    *  they greet the room in their own voice once the floor frees. The host and
    *  a re-add never greet. Returns whether a greeting was armed. */
   private noteNewcomer(before: Set<string>): boolean {
-    const joined = this.runner.participantIds().find((id) => id !== HOST_ID && !before.has(id));
+    const joined = this.runner.participantIds().find((id) => id !== this.runner.host() && !before.has(id));
     if (!joined || !charactersEnabled() || this.agent) return false;
     this.greetNewcomer = { id: joined, at: Date.now() };
     return true;
@@ -1313,8 +1374,15 @@ export class LiveSession {
     if (!card || !this.runner.participantIds().includes(pending.id)) { this.greetNewcomer = null; return; }
     this.greetNewcomer = null;
     this.runner.speakNextAs(pending.id);
+    // Greet the actual people here by name — the owner and any other
+    // characters already on the call — never a faceless "everyone" on what
+    // is usually a two-person call, camera state told as tracked fact.
+    const others = this.runner.participantIds()
+      .filter((id) => id !== pending.id)
+      .map((id) => id === HOST_ID ? assistantName() : (this.lineNameForOperator(id) ?? characterById(id)?.name ?? assistantName()));
+    const targets = [...new Set([this.ownerDisplayName(""), ...others].filter(Boolean))];
     void this.runTurn(
-      `[${card.name} just joined this call. Say one short spoken sentence in character, first person, greeting everyone by name if it fits. Speak only the line itself: no preamble, no notes, no analysis, never think out loud.]`,
+      newcomerGreeting(this.lineNameForOperator(card.id) ?? card.name, targets, this.cameraOn, this.screenOn),
       [], this.lang, undefined, undefined, undefined, undefined, undefined, false, true,
     );
   }

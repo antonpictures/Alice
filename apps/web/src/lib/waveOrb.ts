@@ -9,8 +9,9 @@
 // the wave itself turns 90° (uFaceRot) so its flow runs vertically, from eyes
 // to mouth. Small marks keep the horizontal brand wave untouched.
 
-import { createFaceDriver, drawFace, type FaceDriver } from "./orbFace";
+import { characterLook, createFaceDriver, drawFace, drawMouth, type CharacterLook, type FaceDriver } from "./orbFace";
 import { ladderLevel, portraitFramesFor, smileFrame } from "./portraitFrames";
+import { mouthAt, type MouthSpan } from "@companion/shared/speech/mouth";
 
 const VERT = `#version 300 es
 void main() {
@@ -27,6 +28,10 @@ const GLOW_FALLOFF = "8.8", MAX_DEFORM = "0.09";
  *  extent the canvas already gave the round orb (height / width), so the orb's
  *  footprint and every layout that sized it stay exactly as they were. */
 export const ORB_OVAL = 1.18;
+
+/** How opaque a character's photo is over the glass: 0.6 leaves it 40%
+ *  transparent, so the orb's colours read through while the face stays clear. */
+const PORTRAIT_ALPHA = 0.6;
 
 // uW holds every time term already reduced to one period (see RATES), so the
 // shader never sees a large, float32-rounded time.
@@ -250,7 +255,7 @@ const LISTENING = { speed: 0.14, warp: 1.4, ridgeAmt: 0.45, exposure: 1.8, edgeG
 const THINKING = { speed: 1.35, edgeGlow: 0.25, braid: 1, pulse: 1 };
 
 export const WAVE_ORB_STATES = {
-  // The OpenLive logo: the speaking orb mid-sentence, a steady voice (hum) in
+  // The Imperial Daily logo: the speaking orb mid-sentence, a steady voice (hum) in
   // place of audio, the wave at half pace and breathing.
   mark: { ...SPEAKING, speed: 0.5, hum: 0.7, breathe: 0.5 },
   off: { ...CALM, speed: 0.12, amp: 0.05, core: 0.45, exposure: 0.9,
@@ -412,30 +417,86 @@ function imgSize(img: CanvasImageSource): { w: number; h: number } {
   return { w: w > 0 ? w : 1, h: h > 0 ? h : 1 };
 }
 
+/** A portrait with its cut-out mask punched through, cached by image: the
+ *  punch is a `destination-out`, which on the live canvas would also erase the
+ *  drawn face and the orb glass beneath the photo, leaving the hole as raw
+ *  backdrop. Compositing it once on an offscreen canvas keeps the hole
+ *  transparent, so the animated mouth drawn underneath shows through it. */
+const maskedPortraits = new WeakMap<CanvasImageSource, { mask: CanvasImageSource; canvas: HTMLCanvasElement }>();
+function maskedPortrait(img: CanvasImageSource, mask: CanvasImageSource): CanvasImageSource {
+  const hit = maskedPortraits.get(img);
+  if (hit && hit.mask === mask) return hit.canvas;
+  // No DOM canvas (a headless draw): fall back to the bare photo rather than
+  // ever punching the caller's canvas.
+  if (typeof document === "undefined") return img;
+  const { w, h } = imgSize(img);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  if (!g) return img;
+  g.drawImage(img, 0, 0, w, h);
+  g.globalCompositeOperation = "destination-out";
+  // The mask is authored on the portrait's own canvas, so it shares its box.
+  g.drawImage(mask, 0, 0, w, h);
+  maskedPortraits.set(img, { mask, canvas: c });
+  return c;
+}
+
+/** The opaque region of a mask, normalized (0..1) against the image box: the
+ *  mouth aperture. Read once per mask into a small canvas so the animated
+ *  mouth can be drawn exactly under the hole, whatever shape it is. */
+export interface MaskAnchor { x: number; y: number; w: number; h: number }
+const maskAnchors = new WeakMap<CanvasImageSource, MaskAnchor | null>();
+function maskAnchor(mask: CanvasImageSource): MaskAnchor | null {
+  const hit = maskAnchors.get(mask);
+  if (hit !== undefined) return hit;
+  const { w, h } = imgSize(mask);
+  const n = 128, s = n / Math.max(w, h, 1);
+  const cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  let out: MaskAnchor | null = null;
+  if (g) {
+    g.drawImage(mask, 0, 0, cw, ch);
+    try {
+      const d = g.getImageData(0, 0, cw, ch).data;
+      let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        if (d[(y * cw + x) * 4 + 3]! > 16) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+      if (x1 >= x0 && y1 >= y0) out = { x: (x0 + x1 + 1) / 2 / cw, y: (y0 + y1 + 1) / 2 / ch, w: (x1 - x0 + 1) / cw, h: (y1 - y0 + 1) / ch };
+    } catch { out = null; }
+  }
+  maskAnchors.set(mask, out);
+  return out;
+}
+
 /** The speaking character's photo inside the glass oval, cover-fit like a video
  *  tile. The oval clip also trims the photo's own crop, so a square or oval
  *  source both read as the glass. `mask`, when given, is punched out of the
- *  photo afterwards (`destination-out`, still inside the clip) — the animated
- *  eyes-and-mouth cut-out rides here as a second image, same cover-fit.
- *  Neither image may stretch; both cover. */
+ *  photo on an offscreen copy first (never on the caller's canvas, where the
+ *  punch would also erase what is under the photo) — the animated mouth
+ *  cut-out rides here as a second image, same cover-fit. Neither image may
+ *  stretch; both cover. */
 export function drawPortrait(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, img: CanvasImageSource, alpha: number, mask?: CanvasImageSource | null, oval = ORB_OVAL) {
   const rx = r / oval;
-  const draw = (im: CanvasImageSource) => {
-    const { w: iw, h: ih } = imgSize(im);
-    const { dx, dy, dw, dh } = portraitCover(cx, cy, rx, r, iw, ih);
-    ctx.drawImage(im, dx, dy, dw, dh);
-  };
+  const src = mask ? maskedPortrait(img, mask) : img;
+  const { w: iw, h: ih } = imgSize(src);
+  const { dx, dy, dw, dh } = portraitCover(cx, cy, rx, r, iw, ih);
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, r, 0, 0, Math.PI * 2);
   ctx.clip();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  draw(img);
-  if (mask) {
-    ctx.globalCompositeOperation = "destination-out";
-    draw(mask);
-    ctx.globalCompositeOperation = "source-over";
-  }
+  ctx.drawImage(src, dx, dy, dw, dh);
   ctx.restore();
 }
 
@@ -583,7 +644,7 @@ function paint(o: Orb, now: number, dt: number, live: boolean) {
 
 /** `still` draws one frame per change (size, state) and then costs nothing:
  *  for small marks that should look like the orb without running it. */
-export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as WaveOrbState, radius = WAVE_ORB_RADIUS, still = false, face = false } = {}) {
+export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as WaveOrbState, radius = WAVE_ORB_RADIUS, still = false, face = false, lipSync = false } = {}) {
   ensureGL();
   const ctx = canvas.getContext("2d")!;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -609,7 +670,12 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
   // The face rides the same smoothed bands as the wave (never the mark state's
   // hum: a logo orb's mouth stays a gentle, closed smile). Off by default.
   let faceOn = face, faceDriver: FaceDriver | null = null;
+  // The speaker's own look (colours, props): set from their character card.
+  let look: CharacterLook | null = null;
   let faceRot = face ? 1 : 0;
+  let lipSyncOn = lipSync;
+  let mouthSpansArr: MouthSpan[] = [];
+  let mouthClockMs = 0;
   // The speaking character's photo (null: the drawn face). portraitMix eases
   // 0→1 while they hold the floor so the swap cross-fades instead of popping;
   // portraitShown keeps the old photo up while it fades back out. portraitMask
@@ -635,20 +701,41 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
     let pose: ReturnType<FaceDriver["pose"]> | null = null;
     if (showing || portraitMix < 0.999) {
       faceDriver ??= createFaceDriver();
-      pose = faceDriver.pose({ dt, low: band.low, mid: band.mid, high: band.high, all: band.all, state: name, mood, reduced });
+      pose = faceDriver.pose({ dt, low: band.low, mid: band.mid, high: band.high, all: band.all, state: name, mood, reduced, gate: lipSyncOn });
+      // Word spans belong to her last utterance: while the person talks, they
+      // must not re-open the mouth the driver just shut.
+      const hearing = name === "listening" || (name as string) === "dictateListening";
+      if (lipSyncOn && !hearing && mouthSpansArr.length && mouthClockMs) {
+        pose = { ...pose, ...mouthAt(mouthSpansArr, performance.now() - mouthClockMs, pose) };
+      }
     }
+    // Drawn face first, photo on top: the crossfade then blends downward
+    // (face shows through the fading photo) and can never double-expose —
+    // the drawn eyes/mouth on top of a photo was the overlapping look. With a
+    // cut-out mask only the mouth is wanted: her real eyes stay in the photo,
+    // so the animated mouth is drawn under the hole (a backing fills it so a
+    // slack mouth never shows glass), aligned to the mask's own aperture.
+    const anchor = portraitMask ? maskAnchor(portraitMask) : null;
+    if (portraitMask && pose) {
+      if (anchor) {
+        const mx = cx + (anchor.x - 0.5) * 2 * r;
+        const my = cy + (anchor.y - 0.5) * 2 * r;
+        const hw = anchor.w * r, hh = anchor.h * r;
+        const backing = ctx.createRadialGradient(mx, my - hh * 0.2, hh * 0.05, mx, my, Math.max(hw, hh) * 1.05);
+        backing.addColorStop(0, "#571a20");
+        backing.addColorStop(0.55, "#6e2a30");
+        backing.addColorStop(1, "#a05a54");
+        ctx.beginPath();
+        ctx.ellipse(mx, my, hw * 1.02, hh * 1.02, 0, 0, Math.PI * 2);
+        ctx.fillStyle = backing;
+        ctx.fill();
+        drawMouth(ctx, mx, my - hh * 0.15, hw / 0.17, pose);
+      } else drawFace(ctx, cx, cy, r, pose, ORB_OVAL, look);
+    } else if (portraitMix < 0.999 && pose) drawFace(ctx, cx, cy, r, pose, ORB_OVAL, look);
     if (showing && frames.length) {
       const { a, b, mix } = smileFrame(frames.length, ladderLevel(pose!.smile));
-      drawPortrait(ctx, cx, cy, r, frames[a]!, portraitMix, portraitMask);
-      if (mix > 0.001 && b !== a) drawPortrait(ctx, cx, cy, r, frames[b]!, portraitMix * mix, portraitMask);
-    }
-    if (portraitMix < 0.999 && pose) {
-      if (portraitMix > 0.001) {
-        ctx.save();
-        ctx.globalAlpha = 1 - portraitMix;
-        drawFace(ctx, cx, cy, r, pose, ORB_OVAL);
-        ctx.restore();
-      } else drawFace(ctx, cx, cy, r, pose, ORB_OVAL);
+      drawPortrait(ctx, cx, cy, r, frames[a]!, portraitMix * PORTRAIT_ALPHA, portraitMask);
+      if (mix > 0.001 && b !== a) drawPortrait(ctx, cx, cy, r, frames[b]!, portraitMix * mix * PORTRAIT_ALPHA, portraitMask);
     }
   };
 
@@ -698,6 +785,13 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
       // Phase integrates speed over time, so a change of speed never makes the wave skip.
       advancePhase(w, dt * Math.max(speed, 0) * rate * (mood ? MOOD_TINTS[mood].speed : 1));
       for (let i = 0; i < 18; i++) cols[i] = srgb(c[i]!);
+      // A character's palette overrides the shared one, so the chef stays warm
+      // and the visionary stays indigo whatever the call state is.
+      if (look?.palette) for (let i = 0; i < 18; i++) {
+        const hex = look.palette[Math.floor(i / 3)]!;
+        const rgb = parseInt(hex.slice(1 + (i % 3) * 2, 3 + (i % 3) * 2), 16) / 255;
+        cols[i] = cols[i]! + (rgb - cols[i]!) * 0.75;
+      }
       // The quarter turn eases in with the face and back out without it.
       const faceTarget = faceOn ? 1 : 0;
       faceRot += (faceTarget - faceRot) * (1 - Math.exp(-dt / 0.35));
@@ -705,9 +799,12 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
       // Behind a face, colours go rainbow: the state palette gives way entirely
       // (the face's moods still show in the 2D drawing), hue wheeling.
       if (!reduced) hueT += dt;
-      if (faceRot > 0) {
+      // The hue wheel behind a face keeps only the share a character allows:
+      // a themed character keeps their identity colours.
+      const hueMix = faceRot * (look?.rainbow ?? 1);
+      if (hueMix > 0) {
         rainbowLinear(hueT, rainbow);
-        for (let i = 0; i < 18; i++) cols[i] = cols[i]! + (srgb(rainbow[i]!) - cols[i]!) * faceRot;
+        for (let i = 0; i < 18; i++) cols[i] = cols[i]! + (srgb(rainbow[i]!) - cols[i]!) * hueMix;
       }
       if (!live) { drawFlat(ctx, o.w, o.h, radius, cols, n[K.amp]!, n[K.envW]!, n[K.edgeGlow]!, faceRot > 0.5); paintFace(dt, reduced); return; }
       const g = gl!, l = loc!;
@@ -762,6 +859,15 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
       o.dirty = true;
       kick();
     },
+    /** The character whose face this is (their card id), or null for the
+     *  plain face. Their look's colours and props layer on the shared face. */
+    setCharacter(id: string | null) {
+      const next = characterLook(id);
+      if (next === look) return;
+      look = next;
+      o.dirty = true;
+      kick();
+    },
     setMood(next: WaveOrbMood | null) {
       if (next === mood) return;
       const now = performance.now();
@@ -811,6 +917,9 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
     setBands(b: Partial<WaveOrbBands>) {
       for (const k of BANDS) { const v = b[k]; target[k] = v !== undefined && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
     },
+    setMouth(spans: MouthSpan[]) { mouthSpansArr = [...spans]; o.dirty = true; kick(); },
+    setMouthClock(startMs: number) { mouthClockMs = startMs; },
+    setLipSync(on: boolean) { if (on === lipSyncOn) return; lipSyncOn = on; o.dirty = true; kick(); },
     destroy() {
       ro.disconnect();
       io.disconnect();

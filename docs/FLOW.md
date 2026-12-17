@@ -6,7 +6,7 @@ for you: open apps and links, click, type, scroll, read the screen, run
 commands. It works on macOS, Windows and Linux, on the same on-device voice loop
 as a call, and thinks with your API key or a coding agent you already use.
 
-Flow is not [Chat](CHAT.md), the call inside the OpenLive window: it acts on
+Flow is not [Chat](CHAT.md), the call inside the Imperial Daily window: it acts on
 the computer in front of you instead of talking through one.
 
 - [Flow's home](#flows-home)
@@ -75,13 +75,13 @@ Welcome already did:
    Accessibility    [ Allow ]     input access on Windows and Linux
    Screen           [ Allow ]
    Computer use, Act on this machine   where they apply
-   ▸ What OpenLive never does
+   ▸ What Imperial Daily never does
                                    [ Start using Flow → ]
 ```
 
 - Each row shows its state and the button to grant it. On macOS, a grant made
   in System Settings shows up when you come back.
-- **What OpenLive never does**: no keyboard listening beyond its own keys, no
+- **What Imperial Daily never does**: no keyboard listening beyond its own keys, no
   wake word, no audio kept, nothing sent except what whoever answers needs.
 - **Start using Flow** goes to Flow's home and its tour. **Skip** asks **Skip
   setup?** first, since setup doesn't come back on its own. Settings > About >
@@ -99,16 +99,16 @@ Welcome already did:
 |---|---|
 | Double tap `Control` (`Ctrl` on Windows and Linux), either side | Opens Flow. The same gesture closes it. The key is yours to change. |
 | Tray / menu bar > **Start Flow** | Opens Flow, or starts a fresh session if Flow is already open. Enabled only when Flow is ready. |
-| **Flow is on** on Flow's home | On/off switch for the key listener. Off closes Flow and ignores the gesture until you turn it back on, here or from the tray, and stays off when OpenLive restarts. Settings > Flow says which it is and links here. |
-| Command palette > **Start Flow** | The same as the tray's, from the OpenLive window. |
-| Flow tab in the OpenLive window | [Flow's home](#flows-home): the switch, readiness, who answers, and your history. |
+| **Flow is on** on Flow's home | On/off switch for the key listener. Off closes Flow and ignores the gesture until you turn it back on, here or from the tray, and stays off when Imperial Daily restarts. Settings > Flow says which it is and links here. |
+| Command palette > **Start Flow** | The same as the tray's, from the Imperial Daily window. |
+| Flow tab in the Imperial Daily window | [Flow's home](#flows-home): the switch, readiness, who answers, and your history. |
 
 The tray (menu bar) menu is short:
 
 ```
  Flow is ready  ·  Double-tap ⌃       status, in plain words
  ─────────────────────────────
- Open OpenLive
+ Open Imperial Daily
  New call                             Chat's call setup
  Start Flow
  Turn Flow off                        the switch on Flow's home
@@ -116,7 +116,7 @@ The tray (menu bar) menu is short:
                   ○ Push to talk  ·  Hold Fn
  Settings…                    ⌘,
  ─────────────────────────────
- Quit OpenLive
+ Quit Imperial Daily
 ```
 
 The status line reads **Flow is ready** (with the gesture, `Double-tap Ctrl`
@@ -149,9 +149,9 @@ Every key is editable in Settings > General: **Open Flow** (double-tap
 Control) and **Push to talk**, each with a picker, a clash check and **Reset**,
 and a change applies at once.
 
-Flow belongs to the machine, not to the OpenLive window. Closing the window (or
+Flow belongs to the machine, not to the Imperial Daily window. Closing the window (or
 `Cmd+Q`, which closes to the menu bar) keeps Flow running; only the tray's **Quit
-OpenLive** ends it. A login launch can start as just the tray with Flow ready.
+Imperial Daily** ends it. A login launch can start as just the tray with Flow ready.
 
 ## The orb
 
@@ -173,7 +173,7 @@ transcript, not on the orb.
 | Error | Dark red, with a failure card | The turn failed; the card says why. |
 
 **Hover controls.** Point at the orb and three buttons appear around it: close
-Flow on the left, open OpenLive on the right, and above it the mic. In push to
+Flow on the left, open Imperial Daily on the right, and above it the mic. In push to
 talk, a badge over
 the orb says which key to hold while Flow waits for it, **Getting ready** from
 the press until the microphone gives its first sound, then **Listening**.
@@ -206,8 +206,8 @@ answer you out loud, or do something on the machine.
 | Pointer and keys | `click`, `double_click`, `right_click`, `move`, `drag`, `scroll`, `mouse_down`, `mouse_up`, `type`, `keypress` |
 | Windows and apps | `window_activate`, `window_move`, `window_resize`, `window_minimize`, `window_close`, `open_app`, `open_url` |
 | Commands | `shell` (runs in your home folder through your login shell, 30 second limit) |
-| OpenLive's own | `delegate` (web research by a helper that searches and reads pages), `remember` (memory shared with calls, whoever answers) |
-| Files | `list_dir`, `read_file`, `write_file`, `edit_file` anywhere in your home folder, a relative path starting in Flow's own folder (`workspace/` in the OpenLive home); `find_files`, `list_edits`, `undo_edit`: every write and edit is kept, so it can be undone |
+| Imperial Daily's own | `delegate` (web research by a helper that searches and reads pages), `remember` (memory shared with calls, whoever answers) |
+| Files | `list_dir`, `read_file`, `write_file`, `edit_file` anywhere in your home folder, a relative path starting in Flow's own folder (`workspace/` in the Imperial Daily home); `find_files`, `list_edits`, `undo_edit`: every write and edit is kept, so it can be undone |
 | Reminders | `set_timer`, `remind` (at a local time or in a while, optionally daily, weekdays or weekly), `list_reminders`, `cancel_reminder`: they go off with a notification and a spoken line even after Flow closes, and work offline |
 
 Every action hands back a fresh screenshot, so the model checks that the step
@@ -227,12 +227,12 @@ permission up front; a call asks before each action that changes something.
 instead (**Same as default** or **Its own**):
 
 - **Your API key.** The provider, model, effort, vision model and Ollama
-  address you set in Settings > Models. Any provider OpenLive supports,
+  address you set in Settings > Models. Any provider Imperial Daily supports,
   including MiniMax, OpenAI, Anthropic, Google, Groq and Ollama.
 - **A coding agent** (Claude Code, Codex, Cursor, OpenCode, Hermes, Gemini CLI, GitHub Copilot, Kiro, Pi, whichever are
   installed), driven over ACP. You can pin its model and effort, or leave the
   agent's defaults. It starts in Flow's own folder, `workspace/` in the
-  OpenLive home, made on first use.
+  Imperial Daily home, made on first use.
 
 **Vision.** Screenshots reach models that can see on every provider. A model that
 cannot see gets a description from the vision model set in Settings > Models when
@@ -277,7 +277,7 @@ is one, a single button that fixes it.
 | Card | Cause | Fix |
 |---|---|---|
 | Flow's key listener stopped | The global key hook died or could not start. On Linux (X11 or Wayland) that usually means no read access to `/dev/input` | **Try again** restarts it. On Linux, first add yourself to the `input` group (`sudo usermod -aG input $USER`) and sign back in, or skip the keys: bind a shortcut to `<AppImage> --toggle-flow`. |
-| Flow hears you, but can't type for you | No Accessibility (macOS) or input access | **Open settings**, then allow OpenLive |
+| Flow hears you, but can't type for you | No Accessibility (macOS) or input access | **Open settings**, then allow Imperial Daily |
 | A password field has the keyboard | Secure input is on | Leave the password field |
 | Nothing is set to answer yet | No key for the chosen provider, and no agent | **Choose one** opens Settings > Flow |
 | You're offline | No network | **Try again** |
@@ -362,7 +362,7 @@ Settings > Flow > **History** sets how long:
 | Screenshots, OCR text, clipboard, command output | Whoever answers, when a tool that reads them runs. For a model that cannot see, pictures go to the vision model you set instead. |
 | Camera | Only when `camera_frame` runs, one frame, then the camera closes. |
 | Session history | On this machine, in `~/.openlive/flow/` (transcripts in `sessions/`, up to 60 screenshots per session in `assets/`), folders created private to your user, for as long as Settings > Flow > History keeps them (forever by default; a running session is never deleted). A dev checkout keeps its own in `<repo>/data/flow/`. |
-| Usage counts (session length, turns and tool calls by kind, failure card codes, timings) | OpenLive's analytics server, as numbers and fixed labels. Never words, window titles, file names, screen content or model ids. On by default, off in Settings > Privacy. Every event is listed in [TELEMETRY.md](TELEMETRY.md). |
+| Usage counts (session length, turns and tool calls by kind, failure card codes, timings) | Imperial Daily's analytics server, as numbers and fixed labels. Never words, window titles, file names, screen content or model ids. On by default, off in Settings > Privacy. Every event is listed in [TELEMETRY.md](TELEMETRY.md). |
 
 A coding agent uses its own provider under your own login. Its tools come
 from a local MCP server (`openlive`) bound to `127.0.0.1`.
@@ -390,11 +390,11 @@ machine can actually do, and Flow says when it cannot rather than guessing.
 
 **macOS permissions.** Microphone, Accessibility (the key listener, typing,
 clicking, reading the selection) and Screen Recording (screenshots). After
-granting Screen Recording, quit and reopen OpenLive: macOS gives the right to the
+granting Screen Recording, quit and reopen Imperial Daily: macOS gives the right to the
 app, not to the copy already running.
 
 **Computer use on macOS.** Reading and operating app windows goes through a
-separate helper app, **OpenLive Computer Use**, that ships inside OpenLive. It
+separate helper app, **Imperial Daily Computer Use**, that ships inside Imperial Daily. It
 works from each window's accessibility tree: Flow sees the window's controls,
 numbered, and a picture of it, presses a button by its number rather than by
 aiming at pixels, fills a field by setting its value, and reads every change
@@ -419,9 +419,9 @@ rows, each with a line on what it needs:
 - **Computer use: Screen.** On X11 there is nothing to allow. On Wayland,
   **Allow** shows the system's screen sharing dialog once: share every screen
   and allow remote control. The approval is kept (a restore token, in
-  the OpenLive folder's `state/portal-token`) until you revoke it in the system's
+  the Imperial Daily folder's `state/portal-token`) until you revoke it in the system's
   privacy settings or press Stop on the screen-sharing indicator, which also
-  makes OpenLive forget it. While Flow is using the screen, GNOME and KDE show
+  makes Imperial Daily forget it. While Flow is using the screen, GNOME and KDE show
   their screen-sharing indicator; it goes away two minutes after the last use.
 
 On Wayland an app cannot know where its window is, so for most apps the
@@ -446,11 +446,11 @@ PipeWire (installed by default on current GNOME and KDE), and pasting needs
 - **Flow hears me but never types.** Grant Accessibility, then press **Open
   settings** on the card. Windows running as administrator refuse input from a
   non-elevated app.
-- **"Granted, but this copy of OpenLive cannot capture".** Quit OpenLive from the
+- **"Granted, but this copy of Imperial Daily cannot capture".** Quit Imperial Daily from the
   tray and open it again.
-- **Flow says Accessibility or Screen Recording is not allowed for OpenLive
+- **Flow says Accessibility or Screen Recording is not allowed for Imperial Daily
   Computer Use (macOS).** Allow both **Computer use** rows under Access. They are
-  separate from OpenLive's own grants.
+  separate from Imperial Daily's own grants.
 - **Flow sees an app's window but none of its controls (Linux).** Restart the
   app after allowing **Computer use: Accessibility**. For a Chromium or
   Electron app, start it with `--force-renderer-accessibility`.
@@ -514,7 +514,7 @@ process, two hidden or floating renderers, and the agent service.
   ol-input's screenshot, pointer and keyboard tools; ol-input keeps text
   insertion, the selection, window tools, opening apps and URLs, the shell and
   OCR. With no app named it looks at the frontmost window that is not
-  OpenLive's own. On Windows it cannot drive an app running as administrator
+  Imperial Daily's own. On Windows it cannot drive an app running as administrator
   (UIPI; it says so), refuses keystrokes when Windows keeps the app in the
   background, and may flash WGC's yellow capture border for the frame a
   picture takes on Windows 10. On Linux it reads AT-SPI on X11 and Wayland;

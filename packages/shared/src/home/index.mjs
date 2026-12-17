@@ -1,4 +1,4 @@
-// OpenLive's home folder: where every file OpenLive owns lives, and the one-time
+// Imperial Daily's home folder: where every file Imperial Daily owns lives, and the one-time
 // move into it from the old places. Plain ESM on Node builtins only, because the
 // Electron main process loads this same file (as a packaged resource) as do the
 // db, flow-store, agent and web packages: one source of truth for every path.
@@ -93,7 +93,7 @@ export function loadKey(keyFile, env = process.env) {
   const fromEnv = env.OPENLIVE_ENC_KEY?.trim();
   if (fromEnv) {
     if (!/^[0-9a-fA-F]{64}$/.test(fromEnv)) {
-      throw new Error("OPENLIVE_ENC_KEY must be exactly 64 hex characters (a 32-byte key). Fix or unset it: OpenLive will not fall back to the auto-generated file key.");
+      throw new Error("OPENLIVE_ENC_KEY must be exactly 64 hex characters (a 32-byte key). Fix or unset it: Imperial Daily will not fall back to the auto-generated file key.");
     }
     return Buffer.from(fromEnv, "hex");
   }
@@ -131,11 +131,11 @@ export function decrypt(key, stored) {
 /**
  * Why `home` must not be emptied, or null when it may be. Refused: an empty or
  * relative path, a filesystem root, the user's own home folder or any folder
- * above it, since emptying one of those takes far more than OpenLive's files.
+ * above it, since emptying one of those takes far more than Imperial Daily's files.
  */
 export function wipeRefusal(home, { platform = process.platform, homedir = os.homedir() } = {}) {
   const p = pathFor(platform);
-  if (typeof home !== "string" || !home.trim() || !p.isAbsolute(home)) return "The OpenLive folder is not an absolute path.";
+  if (typeof home !== "string" || !home.trim() || !p.isAbsolute(home)) return "The Imperial Daily folder is not an absolute path.";
   const dir = p.resolve(home);
   if (p.parse(dir).root === dir) return `${dir} is the root of a drive.`;
   const rel = p.relative(dir, p.resolve(homedir));
@@ -313,7 +313,7 @@ function lock(dir) {
  * Bring the old layout into `home`, once. `from` is the old flat data folder
  * (default: `home` itself, reshaped in place, which is what a dev checkout's
  * `data/` and a legacy OPENLIVE_DATA_DIR need), `userData` Electron's, whose
- * OpenLive files move to state/. `~/.openlive` itself is never reshaped in
+ * Imperial Daily files move to state/. `~/.openlive` itself is never reshaped in
  * place: an old build left a stray openlive.db at its top that is not ours to move.
  *
  * Safe to stop at any point: every step is a rename, or a copy that is verified
@@ -353,7 +353,7 @@ export function migrateHome(home, { from, userData, env = process.env, platform 
           if (POSIX(platform)) fs.chmodSync(full, fs.statSync(full).isDirectory() ? 0o700 : 0o600);
         }
       }
-      const note = `OpenLive ${new Date().toISOString().slice(0, 10)}: what was here moved to ${home}\n` +
+      const note = `Imperial Daily ${new Date().toISOString().slice(0, 10)}: what was here moved to ${home}\n` +
         `(settings.json, mcp.json, memory.json, secrets/, data/, state/, cache/). See state/migration.json there for each file.\n`;
       for (const old of [src !== home && src, userData]) if (old && fs.existsSync(old) && report.moved.length) fs.writeFileSync(path.join(old, "MIGRATED.txt"), note);
       writeAtomic(P.migration, pretty(report));

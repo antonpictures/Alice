@@ -16,7 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return NextResponse.json(listMessages(id));
 }
 
-// Rename an OpenLive conversation (History → session → Rename).
+// Rename an Imperial Daily conversation (History → session → Rename).
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   try {

@@ -1,4 +1,4 @@
-// What the agent's /capabilities routes send: OpenLive's own tools, in the
+// What the agent's /capabilities routes send: Imperial Daily's own tools, in the
 // groups Settings turns on and off, and the built-in web search's key.
 
 /** One built-in tool, as Settings lists it. */

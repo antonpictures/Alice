@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import { AlertCircle, Brain, Check, ChevronRight, ClipboardPaste, Copy, Download, Image as ImageIcon, Keyboard, ListTodo, Loader2, PanelRightClose, Pencil, Rabbit } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cleanDisplayName } from "@companion/shared";
+import { isHosted } from "@/lib/hosted";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { useChat, type ChatMsg, type Part } from "@/lib/chatStore";
@@ -166,7 +167,7 @@ function YourNameRow({ name }: { name: string }) {
     const v = cleanDisplayName(draft);
     if (!v || v === name) return;
     useLiveStore.setState({ displayName: v });
-    if (process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted") {
+    if (isHosted()) {
       // Per-visitor memory, never the shared setting (see /api/auth/name).
       void fetch("/api/auth/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: v }) })
         .catch(() => toast("Couldn’t save your name. Try again."));
@@ -364,10 +365,11 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
     // long transcripts without a virtualization library.
     <div className={cn("ol-cv group/msg flex flex-col gap-beat", rise)}>
       {msg.speakerName && <span className="text-label font-medium text-muted-foreground">{msg.speakerName}:</span>}
-      {streaming && segs.length === 0 && <span className="arc-shimmer text-body font-medium">Thinking…</span>}
+      {streaming && segs.length === 0 && <span className="arc-shimmer text-body font-medium">Be quiet, I&apos;m thinking…</span>}
       {segs.map((seg, i) => {
         const live = streaming && i === segs.length - 1;
         if (seg.kind === "work") return <WorkBlock key={i} parts={seg.parts} active={live} startedAt={seg.startedAt} endedAt={seg.endedAt} />;
+        if (seg.kind === "file") return <FileLinkCard key={i} file={seg.part} />;
         if (seg.kind === "step") return seg.part.kind === "tool" ? <ToolRow key={i} part={seg.part} /> : <ToolCallCard key={seg.part.call.id} call={seg.part.call} standalone />;
         // The trailing segment updates every frame while the voice reveals it —
         // render it as plain text (spoken prose has no markdown by design) and
@@ -393,7 +395,7 @@ const WorkBlock = memo(function WorkBlock({ parts, active, startedAt, endedAt }:
   // away entirely. Unset means shown everywhere else.
   const { data: settingsData } = useQuery({ queryKey: ["settings"], queryFn: api.settings, staleTime: 60_000 });
   const rec = (settingsData ?? {}) as Record<string, string>;
-  const showReasoning = rec.showReasoning !== undefined ? rec.showReasoning === "1" : process.env.NEXT_PUBLIC_PROFILE?.trim() !== "hosted";
+  const showReasoning = rec.showReasoning !== undefined ? rec.showReasoning === "1" : !isHosted();
   const shown = showReasoning ? parts : parts.filter((p) => p.kind !== "reasoning");
   const [open, setOpen] = useState(false);
   // A pending permission targeting one of these calls must stay visible even
@@ -458,6 +460,23 @@ function ReasoningRow({ text, live }: { text: string; live: boolean }) {
         <div className="pb-1 pl-5.5"><MarkdownText text={text} muted /></div>
       </Disclosure>
     </div>
+  );
+}
+
+/** A file the caller downloaded: its clickable link printed directly in the
+ *  chat under the reply, outside the collapsed work block, for every character
+ *  and line. The URL text is visible (and clickable) — never read aloud. */
+function FileLinkCard({ file }: { file: { url: string; name: string; mime?: string; bytes?: number } }) {
+  return (
+    <a href={file.url} download={file.name} target="_blank" rel="noreferrer"
+      className="animate-fade-in flex w-full min-w-0 items-center gap-2 rounded-xl border border-hairline bg-float px-3 py-2 text-left text-body transition hover:border-strong">
+      <Download aria-hidden className="size-4 shrink-0 text-accent" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{file.name}</span>
+        <span className="block truncate font-mono text-caption text-link-foreground underline underline-offset-2">{file.url}</span>
+      </span>
+      <span className="shrink-0 text-caption text-faint">Download</span>
+    </a>
   );
 }
 

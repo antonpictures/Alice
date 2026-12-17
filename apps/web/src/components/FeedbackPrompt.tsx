@@ -114,7 +114,7 @@ export function FeedbackPrompt({ hold }: { hold: boolean }) {
                 <div className="flex items-start gap-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <p className="break-words text-body font-medium text-foreground">
-                      {phase === "why" ? "What went wrong?" : nps ? "How likely are you to recommend OpenLive to a friend?" : "How was that?"}
+                      {phase === "why" ? "What went wrong?" : nps ? "How likely are you to recommend Imperial Daily to a friend?" : "How was that?"}
                     </p>
                     {phase === "ask" && !nps && (
                       <p className="break-words text-label text-muted-foreground">{offer.surface === "flow" ? "Your last Flow session" : "Your last call"}</p>

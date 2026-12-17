@@ -7,7 +7,7 @@ import { useUi } from "@/lib/uiStore";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { desktopPlatform, isDesktop, isMac, MOD } from "@/lib/platform";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
-import { hotkeyKeys, liveKeys } from "@/lib/dictate/hotkey";
+import { hotkeyKeys, liveKeys } from "@/lib/flow/hotkey";
 import { Keycap, Button, Tooltip, groupLabel, SidePanelHeader, sidePanel } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { useMotionTokens } from "@/lib/motion";
@@ -19,7 +19,7 @@ type Group = { title: string; note?: string; rows: Row[] };
 // desktop shell's, and the talk keys live there too, so the browser build leaves them out.
 // Flow's, Dictate's and push to talk's groups come from the person's own keys.
 const APP_GROUPS: Group[] = [
-  { title: "Anywhere in OpenLive", rows: [
+  { title: "Anywhere in Imperial Daily", rows: [
     { label: "Command palette", keys: [MOD, "K"] },
     ...(isDesktop ? [{ label: "Settings", keys: [MOD, ","] }] : []),
     { label: "Keyboard shortcuts", keys: ["?"] },
@@ -97,10 +97,6 @@ function Groups() {
   const twice = (k: string) => [...caps(k), ...caps(k)];
   const anyApp: Group[] = isDesktop && live && config ? [
     { title: "Flow, from any app", rows: [{ label: "Double-tap to open, again to close", keys: twice(live.flow) }] },
-    // Dictate's key is bound only while it is on.
-    { title: "Dictate, from any app", note: config.dictate.enabled ? undefined : "Off now. Turn it on in Dictate.", rows: [
-      { label: "Double-tap to start, again to stop", keys: twice(live.dictate) },
-    ] },
   ] : [];
   // Push to talk's key works in Flow, Dictate and a call alike, wherever the key listener runs.
   const talking: Group = { title: "Talking", note: config?.talk.mode === "ptt" ? undefined : "Holding a key to talk needs How you talk set to Push to talk, in Settings > General.", rows: [

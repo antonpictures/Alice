@@ -32,6 +32,22 @@ test("the PDF is a real one: header, trailer, the title and the words", () => {
   expect(raw).toContain("/Count 1");
 });
 
+test("every body line is drawn inside the page below the title (no off-page Td drift)", () => {
+  const raw = new TextDecoder("latin1").decode(buildPdf("Today's Brief", "# U.S. Politics\n* Judge blocks the plan.\nBitcoin held its ground."));
+  expect(raw).toContain("(U.S. Politics) Tj");
+  expect(raw).toContain("Judge blocks the plan.");
+  // Absolute text matrices: all baselines live inside the A4 page, below the title.
+  const ys = [...raw.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm/g)].map((m) => Number(m[2]));
+  expect(ys.length).toBeGreaterThanOrEqual(4); // title + heading + bullet + paragraph
+  for (const y of ys) { expect(y).toBeGreaterThan(56); expect(y).toBeLessThan(842 - 56); }
+  const ordered = [...raw.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm\n\((.*)\) Tj/g)];
+  const titleY = Number(ordered.find((m) => m[3] === "Today's Brief")![2]);
+  const firstBodyY = Number(ordered.find((m) => m[3] === "U.S. Politics")![2]);
+  expect(firstBodyY).toBeLessThan(titleY);
+  // The old relative-Td bug never emits a second absolute Td jump.
+  expect(raw).not.toContain(" Td\n");
+});
+
 test("long text becomes more pages, and the xref matches the objects", () => {
   const long = Array.from({ length: 120 }, (_, i) => `Line ${i} of the brief.`).join("\n");
   const raw = new TextDecoder("latin1").decode(buildPdf("Brief", long));

@@ -185,7 +185,7 @@ connectorRoutes.post("/:id/oauth/signout", async (c) => {
   return c.json(one(id));
 });
 
-const page = (title: string, detail: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenLive</title>
+const page = (title: string, detail: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Imperial Daily</title>
 <body style="font:16px system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:Canvas;color:CanvasText;color-scheme:light dark">
 <main style="max-width:32rem;text-align:center"><h1 style="font-size:1.25rem">${esc(title)}</h1><p>${esc(detail)}</p></main>`;
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
@@ -197,7 +197,7 @@ connectorRoutes.get(OAUTH_CALLBACK_PATH.slice("/connectors".length), async (c) =
       return t?.type === "http" ? t.url : undefined;
     });
     await settle(id);
-    return c.html(page("Signed in", `${getConnectorRow(id)?.name ?? "The connector"} is connected. You can close this tab and go back to OpenLive.`));
+    return c.html(page("Signed in", `${getConnectorRow(id)?.name ?? "The connector"} is connected. You can close this tab and go back to Imperial Daily.`));
   } catch (e) {
     log.warn("connectors", "sign-in callback:", e);
     return c.html(page("Sign-in did not finish", errText(e)), 400);

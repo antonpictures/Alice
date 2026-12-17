@@ -1,0 +1,50 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { useUi } from "@/lib/uiStore";
+import { isHosted } from "@/lib/hosted";
+import { useLiveStore } from "@/lib/live/liveStore";
+import { setConversationBind } from "@/lib/live/useLiveSession";
+import { castPick, lineChoiceWrites, type PickRow } from "@/lib/live/castPick";
+import { effectiveCallLines } from "@/lib/live/effectiveLines";
+
+// One pick for every place the Cast is chosen — the menu and the drifting
+// ticker: the live switch (set_line, or local lobby state) plus the desktop
+// choice it stands for, so the line and model pills always name the pick.
+// Two pick paths drifting apart is how a ticker press left the pills on the
+// previous character.
+
+export function useCallLines({ enabled = true }: { enabled?: boolean } = {}) {
+  const activeChatId = useUi((s) => s.activeChatId);
+  const qc = useQueryClient();
+  const saveChoice = useMutation({
+    mutationFn: (b: Record<string, string>) => api.updateSettings(b),
+    // A provider and its model are one choice: clearing liveModel lets that
+    // provider's recommended model apply instead of a stale id from the old one.
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["models"] }); },
+    onError: () => toast("Couldn’t save that choice. Try again."),
+  });
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled });
+  const { data: configuredProviders = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers, enabled });
+  // Saved Cast lines plus the automatic one per saved API key: the same roster
+  // the agent serves over the socket, so a pick resolves the same everywhere.
+  const savedLines = effectiveCallLines(settings?.callLines, configuredProviders, settings?.providerDisplayNames);
+  const savedById = new Map(savedLines.map((l) => [l.id, l]));
+
+  const pick = (row: PickRow) => {
+    const dest = castPick(useLiveStore.getState().active, row);
+    if (dest.server) useLiveStore.getState().sendLine?.(dest.server);
+    else if (dest.local) useLiveStore.setState(dest.local);
+    const writes = lineChoiceWrites(row, {
+      hosted: isHosted(),
+      savedModel: savedById.get(row.id)?.model,
+      inCall: !!useLiveStore.getState().sendLine,
+    });
+    if (writes.bind !== undefined && activeChatId) setConversationBind(activeChatId, writes.bind);
+    if (writes.settings) saveChoice.mutate(writes.settings);
+  };
+
+  return { settings, savedLines, savedById, saveChoice, pick };
+}

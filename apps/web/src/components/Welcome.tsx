@@ -21,7 +21,7 @@ import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useFlowCapabilities } from "@/lib/flow/useCapabilities";
 import { afterWelcome, allGranted } from "@/lib/flow/onboarding";
 import { useOnboarding } from "@/lib/prefs";
-import { keyName } from "@/lib/dictate/hotkey";
+import { keyName } from "@/lib/flow/hotkey";
 import { desktopPlatform, isDesktop, isMac, isMacDesktop, isNonMacDesktop } from "@/lib/platform";
 import { useUi, type AppMode } from "@/lib/uiStore";
 import { useAssistantName } from "@/lib/assistantName";
@@ -190,9 +190,6 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
             <ListGroup>
               <Try label="Chat" onGo={() => finish("welcome_done", "chat")}><ModeStart mode="chat" /> Say &ldquo;What can you do?&rdquo;</Try>
               <Try label="Flow" onGo={() => finish("welcome_done", "flow")}><ModeStart mode="flow" on /> Say &ldquo;Summarize this page&rdquo;</Try>
-              <Try label="Dictate" onGo={() => finish("welcome_done", "dictate")}>
-                <ModeStart mode="dictate" on={config?.dictate.enabled} /> Say &ldquo;Running five minutes late&rdquo;
-              </Try>
             </ListGroup>
           </>
         )}

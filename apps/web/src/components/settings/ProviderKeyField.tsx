@@ -33,6 +33,9 @@ export function ProviderKeyField({ kind }: { kind: string }) {
     qc.invalidateQueries({ queryKey: ["providers"] }),
     qc.invalidateQueries({ queryKey: ["models"] }),
     qc.invalidateQueries({ queryKey: ["flow-config"] }),
+    // The Cast roster is derived from the saved keys: add/clear must refresh
+    // the character list the top bar, ticker and voice picker read.
+    qc.invalidateQueries({ queryKey: ["characters"] }),
   ]);
   // A key pasted while the old one waits out its Undo replaces it; the pending
   // clear must not land afterwards and wipe the new one.
@@ -106,7 +109,7 @@ function OllamaAddressField({ name }: { name: string }) {
     mutationFn: async (value: string) => {
       if (!value || isLoopbackUrl(value)) return api.updateSettings({ ollamaBaseUrl: value });
       const confirm = confirmOllamaUrl();
-      if (!confirm) throw new Error("An address off this computer can only be set in the OpenLive desktop app.");
+      if (!confirm) throw new Error("An address off this computer can only be set in the Imperial Daily desktop app.");
       const r = await confirm(value);
       if (r.error) throw new Error(r.error);
       return r.settings ?? null;

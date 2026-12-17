@@ -35,6 +35,22 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
     { model: "iceman-free", label: "OpenCode Cleopatra Free", note: "Zen's free stealth model, text only", vision: false, default: true },
     { model: "deepseek-v4.1-flash-free", label: "DeepSeek V4.1 Flash Free", note: "free on Zen, fast", vision: false },
   ],
+  radius: [
+    { model: "tycho-1.0", label: "Tycho 1.0", note: "the cheapest Radius row, quick replies", vision: false, default: true },
+    { model: "hal-2.0", label: "Hal 2.0", note: "the newest Hal, stronger answers", vision: false },
+  ],
+  // Mercury Voice is enterprise-gated: it is absent from the account's
+  // /v1/models and Inception's API rejects the guessed "mercury-voice" id.
+  // Do not offer a model the key cannot call. Add it only once Inception
+  // enables it and publishes the real model id.
+  inception: [
+    { model: "mercury-3", label: "Mercury 3", note: "1M context, 50% off at launch — the cheapest Mercury chat row", vision: false, default: true },
+    { model: "mercury-2.5", label: "Mercury 2.5", note: "previous-gen reasoning, fast chat", vision: false },
+    { model: "mercury-2", label: "Mercury 2", note: "earlier reasoning model", vision: false },
+  ],
+  nous: [
+    { model: "upstage/solar-mini-4-5:free", label: "Solar Mini 4.5 Free", note: "Nous Portal free tier — Hermes' own default model", vision: false, default: true },
+  ],
 };
 
 /** Recommended live models for a provider (empty if none curated). */

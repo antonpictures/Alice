@@ -3,7 +3,7 @@ import { FLOW_ONBOARDED_KEY } from "./flow/onboarding";
 import { CAPABILITY_TABS } from "./settingsSearch";
 
 // Before ui.json, the renderer kept its state in the browser's localStorage,
-// outside the OpenLive folder: missed by backups and the home's own migration,
+// outside the Imperial Daily folder: missed by backups and the home's own migration,
 // and gone whenever Chromium's profile was. Once per key, its value moves into
 // the file (only where the file has nothing for it), then the key is removed.
 // Left on purpose: "openlive-models-ready-v1" and its pre-rebrand
@@ -54,7 +54,7 @@ const DISCLOSURE = "openlive:disclosure";
 const TOUR = "openlive-tour-";
 
 /**
- * What the old keys hold that the file does not, and every key that is OpenLive's
+ * What the old keys hold that the file does not, and every key that is Imperial Daily's
  * to remove (one holding garbage too). Pure; O(keys + size of their values).
  */
 export function fromLocalStorage(keys: string[], get: (key: string) => string | null, saved: (group: string) => Fields): { patch: Saved; remove: string[] } {

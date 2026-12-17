@@ -4,6 +4,7 @@ import { sessionOwner } from "@/lib/sessionOwner";
 import { historyKeep, KEEP_MS } from "@companion/flow-store";
 import { AGENT_LIST, type HistoryChat, type HistoryWorkspace } from "@companion/shared";
 import { mergeListed, readExternalAgentSessions, readListedAgentSessions } from "./agentSessions";
+import { historyHeaders } from "./conditional";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,11 +15,11 @@ const isHidden = (id: string | null) => !!id && getSetting(`agentHidden:${id}`) 
 
 // History grouped workspace → chats: all agents' chats for the same project live
 // together, newest first; each chat carries its agent for the row's brand mark.
-// Merges OpenLive's own sessions (from our DB) with each coding agent's OWN
+// Merges Imperial Daily's own sessions (from our DB) with each coding agent's OWN
 // external sessions read from disk (source:"external", resumable via ACP
 // loadSession). Only truly empty chats (never spoken in) are hidden — folderless
 // conversations show under a "No folder" workspace, always sorted last.
-// OpenLive's own chats are pruned to what Settings > Chat keeps on every read,
+// Imperial Daily's own chats are pruned to what Settings > Chat keeps on every read,
 // as Dictate's history is. `?open=` is the conversation on screen, never pruned.
 const openOf = (req: Request) => new URL(req.url).searchParams.get("open") ?? "";
 
@@ -33,13 +34,13 @@ export async function GET(req: Request) {
     byCwd.set(cwd, ws);
   };
 
-  // OpenLive's own sessions (folderless ones grouped under "" → "No folder").
+  // Imperial Daily's own sessions (folderless ones grouped under "" → "No folder").
   // Anonymous visitors see only their own chats, never anyone's CLI sessions.
   const counts = chatMessageCounts();
   for (const c of listChats(owner)) {
     if ((counts[c.id] ?? 0) === 0) continue; // hide empty (a lobby connect never spoken in)
     if (isHidden(c.agentId ?? null)) continue;
-    // Carry the agent's own session id so this OpenLive chat dedups against its
+    // Carry the agent's own session id so this Imperial Daily chat dedups against its
     // on-disk agent session (below) — and so the UI can "continue in the CLI".
     add(c.cwd ?? "", { id: c.id, title: c.title || "Conversation", updatedAt: c.updatedAt ?? c.createdAt, createdAt: c.createdAt, agentId: c.agentId ?? null, source: "openlive", resumeSessionId: c.agentSessionId });
   }
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
     const l = listed.get(a.id);
     const sessions = l ? mergeListed(disk.get(a.id) ?? [], l, `${a.label} session`) : disk.get(a.id) ?? [];
     for (const s of sessions) {
-      if (seen.has(s.id)) continue; // already surfaced as an OpenLive resume of this session
+      if (seen.has(s.id)) continue; // already surfaced as an Imperial Daily resume of this session
       add(s.cwd, { id: s.id, title: s.title, updatedAt: s.updatedAt, agentId: a.id, source: "external", resumeSessionId: s.id });
     }
   }
@@ -70,10 +71,14 @@ export async function GET(req: Request) {
     // Most-recent workspace first; the folderless bucket always last.
     .sort((x, y) => (x.cwd === "" ? 1 : y.cwd === "" ? -1 : recent(x) < recent(y) ? 1 : -1));
 
-  return NextResponse.json(workspaces);
+  // The 5s title poll re-reads the same list; a validator lets it pay for
+  // headers only when nothing has changed. Pruning/discovery still run above.
+  const { notModified, headers } = historyHeaders(workspaces, req.headers.get("if-none-match"));
+  if (notModified) return new Response(null, { status: 304, headers });
+  return NextResponse.json(workspaces, { headers });
 }
 
-/** Clear all: every OpenLive chat but the open one. Agents' own CLI sessions stay. */
+/** Clear all: every Imperial Daily chat but the open one. Agents' own CLI sessions stay. */
 export async function DELETE(req: Request) {
   const { id: owner } = sessionOwner(req);
   return NextResponse.json({ deleted: await deleteChatsBefore(new Date(Date.now() + 1000).toISOString(), openOf(req), owner) });

@@ -124,7 +124,7 @@ const ACCESS_BLOCKED = {
   not_in_group: "permission denied reading /dev/input: this user is not in the input group.",
   needs_relogin: "permission denied reading /dev/input: the input group was added, but this session started before it.",
   no_devices: "no keyboard devices were found under /dev/input.",
-  sandboxed: "this sandbox does not let OpenLive read /dev/input.",
+  sandboxed: "this sandbox does not let Imperial Daily read /dev/input.",
 };
 
 function initialize() {

@@ -98,6 +98,11 @@ describe("owner namespaces", () => {
     expect(await q.spendTurn("anon-x")).toBe(1);
     expect(await q.spendTurn("anon-x")).toBe(2);
     expect(q.turnsLeft("anon-x", "anon")).toBe(18);
+    // Launch period: the unlimitedTurns switch removes the cap for everyone.
+    await q.setSetting("unlimitedTurns", "1");
+    expect(q.turnsLeft("anon-x", "anon")).toBeNull();
+    expect(q.turnsLeft("g@x.com", "google")).toBeNull();
+    await q.setSetting("unlimitedTurns", "");
   });
 
   it("prunes only the given owner's old chats", async () => {

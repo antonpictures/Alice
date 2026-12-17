@@ -3,10 +3,10 @@ import { toolCallDeltaSchema, toolCallStateSchema } from "./tool-call";
 import { errorClassSchema } from "./error-class";
 
 // The wire protocol between the agent service and the browser. One JSON object
-// per SSE `data:` line. In OpenLive these are wrapped by the live WS server
+// per SSE `data:` line. In Imperial Daily these are wrapped by the live WS server
 // (`{t:"sse", event}`) and decoded into the chat store on the client. This is the
 // LIVE subset — no canvas / source / ask_user events (those belonged to the full
-// chat app OpenLive was ported from, which it drops).
+// chat app Imperial Daily was ported from, which it drops).
 
 /** The moods a brain may show the orb. A tag, never spoken: the guard strips
  *  it from the words and sends it here instead. */
@@ -20,6 +20,11 @@ export const sseEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reasoning_delta"), text: z.string() }),
   z.object({ type: z.literal("tool_start"), id: z.string(), tool: z.string(), summary: z.string().optional() }),
   z.object({ type: z.literal("tool_done"), id: z.string(), detail: z.string().optional() }),
+  // A downloadable file a tool produced for the caller (make_document /
+  // publish_file): shown as a clickable link/card in the chat itself, for
+  // every character and every line, never buried inside collapsed work steps
+  // and never spoken aloud.
+  z.object({ type: z.literal("file_link"), url: z.string(), name: z.string(), mime: z.string().optional(), bytes: z.number().optional() }),
   // Rich ACP tool calls (coding agents): a full snapshot on tool_call, then
   // sparse deltas that merge via mergeToolCall. The legacy tool_start/tool_done
   // pair above stays for the built-in brain and old persisted transcripts.

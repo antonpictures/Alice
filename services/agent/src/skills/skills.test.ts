@@ -211,7 +211,7 @@ describe("importing from other tools", () => {
     skill(join(home, ".codex", "skills"), "broken", "---\nname: broken\n---\n");
     const sources = previewSkills(skillImportSources({}, home));
     expect(sources.map((s) => [s.source, s.found, s.skills.map((k) => [k.name, k.duplicateOf ?? null])])).toEqual([
-      ["claude-code", true, [["notes", "your OpenLive skills"], ["pdf", null]]],
+      ["claude-code", true, [["notes", "your Imperial Daily skills"], ["pdf", null]]],
       ["agents", true, [["pdf", "Claude Code"]]],
       ["codex", true, []],
       ["gemini", false, []],

@@ -7,13 +7,14 @@ import { addNote, deleteNote, readNotes } from "../memory/notes.js";
 import { runWorker } from "../live/worker.js";
 import { charactersEnabled } from "../characters/catalog.js";
 import { findCharacter, HOST_ID } from "../characters/participants.js";
+import { isAgentCard } from "../characters/catalog.js";
 import { appendCharacterMemory } from "../characters/memory.js";
 import { params } from "./web.js";
 import { buildHtml, buildPdf } from "./pdf.js";
 import { noParams } from "./text.js";
 import type { Tool, ToolResult } from "./types.js";
 
-// What OpenLive itself does for the user, whatever the mode: research through a
+// What Imperial Daily itself does for the user, whatever the mode: research through a
 // helper, a checklist, a memory every brain shares, and a look at what a call is
 // sharing.
 
@@ -61,13 +62,14 @@ const updateTodos: Tool<{ items: { text: string; done: boolean }[] }, null> = {
 const remember: Tool<{ note: string }, null> = {
   name: "remember",
   group: "assistant",
-  description: "Save a short fact worth keeping across turns and future calls: the user's name, a preference, an ongoing goal. Use sparingly, one clear fact at a time. You'll know remembered facts next time.",
+  description: "Save a short fact worth keeping across turns and future calls: the user's name, a preference, an ongoing goal. Use sparingly, one clear fact at a time. You'll know remembered facts next time. If you save the user's name, phrase it as \"My name is X.\" (that exact phrasing is what makes it stick as their name everywhere — transcript, prompt, and their profile).",
   parameters: params({ note: z.string().describe("The fact to remember, as one short sentence") }),
   promptGuidelines: [
     "`remember`: save a lasting fact about the user.",
     "Only save what the user themselves said, typed, or explicitly asked to save. Never save overheard audio (TV, another voice) or pasted material unless they explicitly ask in that turn — the tool itself refuses those turns, so ask first.",
     "A name, a company or a fact the user pasted for you to summarize or read is NOT a memory of them. Summarize it, answer about it, and save nothing about it.",
     "On a call, a colleague who is not the host saves to their OWN memory: one short fact worth carrying into their next call with this person.",
+    "When the user tells you their name, save it as \"My name is X.\" (exact phrasing) so it becomes their name everywhere — transcript, prompt and profile. The app also picks it up automatically from any phrasing, but the canonical form is safest.",
   ],
   async execute(args, ctx) {
     // Provenance gate: this turn's words came from pasted material or
@@ -81,7 +83,7 @@ const remember: Tool<{ note: string }, null> = {
     // A guest holding the floor remembers in their OWN memory, kept beside
     // their card — continuity for them, not another line in the owner's notes.
     const speaker = ctx.speakerId;
-    if (speaker && speaker !== HOST_ID) {
+    if (speaker && speaker !== (ctx.callRoster?.hostId?.() ?? HOST_ID)) {
       const saved = appendCharacterMemory(speaker, String(args.note ?? ""));
       return text(saved ? "Remembered." : "Already remembered.");
     }
@@ -132,7 +134,7 @@ const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: str
     label: z.string().optional().describe("Display name for the download card (defaults to the file name)"),
   }),
   promptGuidelines: [
-    "`publish_file`: publish a file the visitor asked for, then tell them it is on their screen — NEVER read the link aloud, letter by letter it is nonsense out loud.",
+    "`publish_file`: publish a file the visitor asked for, then tell them it's ready and its download link/card is shown right under your reply in the chat — NEVER read a URL aloud, letter by letter it is nonsense out loud. Call it once for that file; after it succeeds, never publish or remake the same file again in this turn.",
   ],
   async execute(args, ctx) {
     const owner = ctx?.owner ?? LOCAL_OWNER;
@@ -157,7 +159,7 @@ const publishFileTool: Tool<{ path: string; label?: string }, { file: { url: str
     const url = `/api/files/${token}`;
     registerFile({ token, owner, path: join(dir, `${token}-${basename(src)}`), name, mime, bytes: size });
     return {
-      content: [{ type: "text", text: `Saved "${name}" (${size} bytes). Download: ${url} — tell them it is on their screen, never read the link aloud.` }],
+      content: [{ type: "text", text: `Saved "${name}" (${size} bytes). Download: ${url} — the link/card is shown in the chat under your reply automatically; tell them it's ready there, never read the link aloud, and do not publish it again.` }],
       details: { file: { url, name, bytes: size, mime } },
     };
   },
@@ -178,7 +180,8 @@ const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | 
   }),
   promptGuidelines: [
     "`make_document` is how a document becomes real: when they ask for a PDF, a file, a report, or 'send me' something, write it with this tool rather than describing it in the reply.",
-    "After it succeeds, say it's on their screen — never read the link aloud.",
+    "Write the whole document in one call: a real title and the complete body with headings and bullets, not just a headline list.",
+    "After it succeeds, say it's ready and the download link is shown right under your reply in the chat — never read a URL aloud, and never call make_document again for the same document in this turn.",
   ],
   async execute(args, ctx) {
     const owner = ctx?.owner ?? LOCAL_OWNER;
@@ -202,7 +205,7 @@ const makeDocument: Tool<{ title: string; text: string; format?: "pdf" | "md" | 
     const url = `/api/files/${token}`;
     registerFile({ token, owner, path, name, mime, bytes: bytes.length });
     return {
-      content: [{ type: "text", text: `Made "${title}" (${bytes.length} bytes). Download: ${url} — tell them it is on their screen, never read the link aloud.` }],
+      content: [{ type: "text", text: `Made "${title}" (${bytes.length} bytes). Download: ${url} — the link/card is shown in the chat under your reply automatically; tell them it's ready there, never read the link aloud, and do not call make_document again for this document.` }],
       details: { file: { url, name, bytes: bytes.length, mime } },
     };
   },
@@ -265,16 +268,25 @@ const bringCharacter: Tool<{ name: string; action?: "add" | "remove" }, null> = 
     const removing = args.action === "remove";
     if (!q) return text(removing ? "Nobody named — who should I take off the call?" : "Nobody named — who should I bring on?");
     const cast = roster.cast();
-    const hit = findCharacter(cast, q);
+    const hostId = roster.hostId?.() ?? HOST_ID;
+    let hit = findCharacter(cast, q);
+    // An agent's card can share a name with a cast character (OpenCode's aliases
+    // are Cleopatra's too): the plain character wins an ambiguous name, since
+    // inviting the agent is the rarer intent and never what "bring Cleopatra on"
+    // means.
+    if (hit && isAgentCard(hit.id)) {
+      const other = findCharacter(cast.filter((c) => c.id !== hit!.id), q);
+      if (other && !isAgentCard(other.id)) hit = other;
+    }
     if (!hit) {
-      const names = cast.filter((c) => c.id !== HOST_ID).map((c) => `${c.name} (${c.desk} desk)`);
+      const names = cast.filter((c) => c.id !== hostId).map((c) => `${c.name} (${c.desk} desk)`);
       return text(names.length
         ? `I don't have a ${q} on the cast. I can bring: ${names.join(", ")}.`
         : `I don't have a ${q} on the cast, and nobody else is on it right now.`);
     }
     const on = roster.participants();
     if (removing) {
-      if (hit.id === HOST_ID) return text("I host the call, so I can't take myself off it.");
+      if (hit.id === hostId) return text("I host the call, so I can't take myself off it.");
       if (!on.includes(hit.id)) return text(`${hit.name} isn't on the call right now.`);
       roster.set(on.filter((id) => id !== hit.id));
       return text(`${hit.name} is off the call.`);

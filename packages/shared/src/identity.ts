@@ -43,6 +43,24 @@ export function guestDisplayName(rand: () => number = Math.random): string {
   return `Imperial Daily #${n}`;
 }
 
+/** Read a person's name out of a saved fact/note, however it was phrased:
+ *  "My name is George", "User's name is George", "The user's name is George",
+ *  "name: George", "George, 30 years old". Returns null when the text is not
+ *  a name fact, so callers can tell a name from any other remembered fact. */
+export function nameFromFact(text: string): string | null {
+  if (typeof text !== "string" || !text.trim()) return null;
+  const patterns = [
+    /\b(?:my|their|the\s+user'?s?|user'?s?)\s+name\s+is\s+([A-Za-z][\w'-]{0,30})/i,
+    /\bname\s*[:=]\s*([A-Za-z][\w'-]{0,30})/i,
+    /^([A-Za-z][a-z][\w'-]*)\s*,\s*\d{1,3}\s*years?\s+old\b/i,
+  ];
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m?.[1]) return m[1];
+  }
+  return null;
+}
+
 export function cleanAssistantName(v: unknown): string {
   if (typeof v !== "string") return DEFAULT_ASSISTANT_NAME;
   const t = v

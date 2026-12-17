@@ -9,13 +9,13 @@ import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { useFlowCapabilities } from "@/lib/flow/useCapabilities";
 import { flowBridge, valueOr } from "@/lib/flow/bridge";
 import { cliToggle, keyListenerNote } from "@/lib/flow/failure";
-import { bindingOf, hotkeyKeys, keyIssue, keyName, KEY_OWNER, mayBeAltGr, narrowNote, pickKey, silenceLabel, type Talk, type TalkKey } from "@/lib/dictate/hotkey";
+import { bindingOf, hotkeyKeys, keyIssue, keyName, KEY_OWNER, mayBeAltGr, narrowNote, pickKey, silenceLabel, type Talk, type TalkKey } from "@/lib/flow/hotkey";
 import { desktopPlatform, isDesktop } from "@/lib/platform";
 import { QueryState, StatusDot } from "./common";
 
-// How you talk, once for Flow, Dictate and calls: hands-free or push to talk,
-// when Flow and Dictate close on their own, and the three keys. Every change is
-// written to Flow's config, which main re-registers the keys from at once.
+// How you talk, once for Flow and calls: hands-free or push to talk, when Flow
+// closes on its own, and the two keys. Every change is written to Flow's config,
+// which main re-registers the keys from at once.
 
 const SILENCE = [30_000, 90_000, 300_000];
 /** What a press of Fn does on a Mac when it is not Do Nothing (com.apple.HIToolbox AppleFnUsageType). */
@@ -41,13 +41,13 @@ export function HowYouTalk() {
       <ListGroup>
         <ListRow label="How you talk"
           detail={ptt ? (isDesktop ? `Hold ${pttName} while you talk` : "Hold the Hold to talk button while you talk") : "Just talk. A pause ends what you said."}
-          info="In Flow, Dictate and calls alike. Push to talk hears nothing until you hold the key, so a noisy room or someone beside you is never taken for you.">
+          info="In Flow and calls alike. Push to talk hears nothing until you hold the key, so a noisy room or someone beside you is never taken for you. In a call, the Hold to talk button works without the key listener.">
           <Segmented label="How you talk" anchor="set-general-talk-mode" value={talk.mode ?? "handsFree"} options={modes} onChange={(mode) => save({ talk: { mode } })} />
         </ListRow>
         {isDesktop && (
           <div id="set-general-silence">
-            <ListRow label="Close after silence" detail="Flow and Dictate. A call stays open."
-              info={ptt ? "In push to talk, a stretch without a hold counts as silence." : "Nothing said and nothing being answered for this long closes Flow or Dictate."}>
+            <ListRow label="Close after silence" detail="Flow. A call stays open."
+              info={ptt ? "In push to talk, a stretch without a hold counts as silence." : "Nothing said and nothing being answered for this long closes Flow."}>
               <Select aria-label="Close after silence" value={silence === null ? "never" : known ? String(silence) : "custom"}
                 onChange={(e) => e.target.value !== "custom" && save({ talk: { closeAfterSilenceMs: e.target.value === "never" ? null : Number(e.target.value) } })}>
                 {!known && silence !== null && <option value="custom">{silenceLabel(silence)}</option>}
@@ -62,7 +62,7 @@ export function HowYouTalk() {
       {isDesktop && (
         <ListGroup>
           <KeyRow role="flowKey" id="set-general-flow-key" label="Open Flow" detail="Double-tap. Again to close." fallback="ctrl" talk={talk} save={save} />
-          <KeyRow role="dictateKey" id="set-general-dictate-key" label="Open Dictate" detail={config.dictate.enabled ? "Double-tap. Again to stop." : "Double-tap, once Dictate is on"} fallback="option" talk={talk} save={save} />
+
           <KeyRow role="pttKey" id="set-general-ptt-key" label="Push to talk" detail={ptt ? "Hold while you talk" : "Held to talk, in Push to talk"} fallback={defaultPttKey(desktopPlatform)} talk={talk} save={save} />
         </ListGroup>
       )}

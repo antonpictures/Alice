@@ -5,6 +5,13 @@ import { isReasoningModel } from "./effort"
 const NON_CHAT =
   /(embedding|embed|whisper|tts|text-to-speech|\baudio\b|speech|dall-?e|\bimage\b|moderation|rerank|guard|stable-diffusion|\bsora\b|realtime|transcribe|\bclip\b|reranker)/i
 
+// Vendors sometimes list non-chat models in /v1/models. Inception serves these
+// on /v1/decisions and /v1/edit|fim/completions — never on chat/completions —
+// so they must not appear in a picker whose only wire is chat/completions.
+const NON_CHAT_MODELS: Record<string, readonly string[]> = {
+  inception: ["mercury-decide", "mercury-edit-2"],
+}
+
 const TIMEOUT = 8000
 
 interface LiveModel {
@@ -47,8 +54,9 @@ function costFrom(meta: any, raw: any): { input: number; output: number } | unde
   return undefined
 }
 
-function isChat(id: string, meta: any): boolean {
+function isChat(id: string, meta: any, providerId?: string): boolean {
   if (NON_CHAT.test(id)) return false
+  if (providerId && NON_CHAT_MODELS[providerId]?.includes(id)) return false
   const out = meta?.modalities?.output
   if (Array.isArray(out) && out.length && !out.includes("text")) return false
   return true
@@ -87,11 +95,11 @@ export async function fetchModels(provider: ProviderInfo, apiKey?: string, onLiv
     onLiveError?.(e) // then fall through to catalog/snapshot
   }
 
-  if (!live.length) return (await getModels(provider.id, catalogId)).filter((m) => isChat(m.id, undefined))
+  if (!live.length) return (await getModels(provider.id, catalogId)).filter((m) => isChat(m.id, undefined, provider.id))
 
   const meta = await catalogModels(catalogId)
   return live
     .map((l) => enrich(l, meta[l.id], provider.id))
-    .filter((m) => isChat(m.id, meta[m.id]))
+    .filter((m) => isChat(m.id, meta[m.id], provider.id))
     .sort((a, b) => a.name.localeCompare(b.name))
 }

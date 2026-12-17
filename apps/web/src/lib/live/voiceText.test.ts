@@ -21,6 +21,18 @@ test("isJunk: silence artifacts dropped, real short answers kept", () => {
   assert.equal(isJunk("DCEN"), false);        // a real short answer / term
 });
 
+test("isJunk: a Whisper repetition loop is dropped, real repetition is kept", () => {
+  assert.equal(isJunk("YEE-YEE-YEE-YEE-YEE-YEE-YEE-YEE-YEE-YEE"), true);
+  assert.equal(isJunk("P-G-P-G-P-G-P-G-P-G-P-G-P-G-P-G"), true);
+  assert.equal(isJunk("Okay. thank you. thank you. thank you. thank you. thank you. thank you. thank you. thank you."), true);
+  // Short emphasis, a count, and a normal sentence with one repeated word survive.
+  assert.equal(isJunk("no no no"), false);
+  assert.equal(isJunk("no no no no no"), false);
+  assert.equal(isJunk("one two three four five six seven eight nine ten"), false);
+  assert.equal(isJunk("that that is is not not what what I I meant"), false);
+  assert.equal(isJunk("I really really really liked it"), false);
+});
+
 test("endsMidThought: trailing filler = keep listening; a complete clause = go", () => {
   assert.equal(endsMidThought("i want to"), true);
   assert.equal(endsMidThought("set it to 250"), false);

@@ -75,7 +75,7 @@ export function PrivacySettings() {
       <Section id="set-privacy-usage" title="Anonymous usage" desc="Never what you say or type, your files, names or keys.">
         <ListGroup>
           <ListRow asLabel label="Share anonymous usage" detail="Feature use, errors and speed"
-            info="Which features get used, errors and speed, so OpenLive can get better. Turning it off sends one last anonymous event saying so, then nothing.">
+            info="Which features get used, errors and speed, so Imperial Daily can get better. Turning it off sends one last anonymous event saying so, then nothing.">
             <Switch on={s.enabled} onFlip={flip} />
           </ListRow>
           <ExternalRow href={EVENTS_URL} label="What is shared" detail="The full list of events" />

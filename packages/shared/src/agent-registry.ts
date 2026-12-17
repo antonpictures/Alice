@@ -1,4 +1,4 @@
-// THE single source of truth for every coding agent OpenLive can drive.
+// THE single source of truth for every coding agent Imperial Daily can drive.
 // Everything that used to be scattered per-file (labels in six places, adapter
 // commands in two, install recipes, session dirs, brand marks) lives here; the
 // server driver, the API routes, and every UI surface read this one table — so
@@ -32,7 +32,7 @@ export interface AgentDef {
   brand: { color?: string; letter?: string };
   /** Bundled brand mark under /public/agents (when one exists). */
   logoSrc?: string;
-  /** The ACP adapter OpenLive spawns to talk to this agent (JSON-RPC over stdio). */
+  /** The ACP adapter Imperial Daily spawns to talk to this agent (JSON-RPC over stdio). */
   adapter: { command: string; args: string[] };
   /** Binaries whose PATH presence means "installed" (any one suffices). */
   bins: string[];
@@ -51,7 +51,7 @@ export interface AgentDef {
    *  format read from disk; History relies on the agent's own ACP session/list. */
   sessionParser: "claude-jsonl" | "codex-rollout" | "cursor-meta" | "opencode-sqlite" | "hermes-sqlite" | "none";
   /** External sessions are plain files we may delete; sqlite-backed stores are
-   *  the agent's live database — never written from OpenLive. */
+   *  the agent's live database — never written from Imperial Daily. */
   externalDeletable: boolean;
   credProbe: CredProbe;
   /** Extra "is it actually installed" probe ANDed with the PATH check — for
@@ -110,7 +110,7 @@ const CODEX_NO_TOOLS = {
 // Facts verified 2026-07-16 against each tool's CLI on this machine (auth
 // subcommands, credential store locations) and each ACP adapter's distribution.
 // The npx adapters are PINNED: an unpinned `npx -y` silently floats to whatever
-// ships next. claude-agent-acp because OpenLive relies on its
+// ships next. claude-agent-acp because Imperial Daily relies on its
 // `_meta.claudeCode.options` passthrough (native session persistence +
 // system-prompt append, read against 0.100.0's source); codex-acp so a release
 // can't change the call under the user. Bump both deliberately.
@@ -332,9 +332,9 @@ export const AGENT_LIST: AgentDef[] = AGENT_IDS.map((id) => AGENT_REGISTRY[id]);
 
 export const isAgentId = (x: unknown): x is AgentId => typeof x === "string" && (AGENT_IDS as readonly string[]).includes(x);
 
-/** Label for an agent id; null/unknown = the built-in OpenLive assistant. */
+/** Label for an agent id; null/unknown = the built-in Imperial Daily assistant. */
 export const agentLabel = (id: string | null | undefined): string =>
-  (id && isAgentId(id) && AGENT_REGISTRY[id].label) || "Your API key";
+  (id && isAgentId(id) && AGENT_REGISTRY[id].label) || "Model";
 
 /** A CLI's `--version` output as the version alone: "GitHub Copilot CLI 1.0.91."
  *  and "2.1.288 (Claude Code)" both read "1.0.91" / "2.1.288". Output with no

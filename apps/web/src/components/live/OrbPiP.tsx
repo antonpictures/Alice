@@ -9,13 +9,19 @@ import { Orb } from "./Orb";
 // button, draggable anywhere on the stage and corner-resizable, just like the
 // camera and screen tiles. Transparent (the orb brings its own glass and
 // glow), so it reads as a face floating over the call, not a boxed panel.
-export function OrbPiP({ phase, mood, getLevels, getBands, portrait, portraits }: {
+export function OrbPiP({ phase, mood, getLevels, getBands, portrait, portraits, thinkingPortrait, warming = false, mouthSpans, mouthStart, lipSync, character }: {
   phase: WaveOrbState;
   mood?: WaveOrbMood | null;
   getLevels?: () => { mic: number; agent: number };
   getBands?: () => { mic: number[]; agent: number[] };
   portrait?: string | null;
   portraits?: string[] | null;
+  thinkingPortrait?: string | null;
+  warming?: boolean;
+  mouthSpans?: import("@companion/shared/speech/mouth").MouthSpan[];
+  mouthStart?: number;
+  lipSync?: boolean;
+  character?: string | null;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: -1, y: -1 }); // -1 = not yet placed
@@ -71,7 +77,7 @@ export function OrbPiP({ phase, mood, getLevels, getBands, portrait, portraits }
     <div ref={boxRef} onPointerDown={onDrag} data-interactive role="presentation" aria-label="Agent face (drag to move)"
       style={{ left: pos.x < 0 ? undefined : pos.x, top: pos.y < 0 ? undefined : pos.y, width: size, height: size, right: pos.x < 0 ? 16 : undefined, opacity: pos.x < 0 ? 0 : 1 }}
       className="group absolute z-20 cursor-grab touch-none active:cursor-grabbing">
-      <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={size} portrait={portrait} portraits={portraits} />
+      <Orb phase={phase} mood={mood} getLevels={getLevels} getBands={getBands} size={size} portrait={portrait} portraits={portraits} thinkingPortrait={thinkingPortrait} warming={warming} mouthSpans={mouthSpans} mouthStart={mouthStart} lipSync={lipSync} character={character} />
       {/* resize handle */}
       <span data-resize onPointerDown={onResize}
         className="absolute bottom-1 right-1 size-5 cursor-nwse-resize opacity-0 grip transition group-hover:opacity-100" />

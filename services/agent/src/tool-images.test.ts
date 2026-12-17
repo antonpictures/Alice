@@ -61,6 +61,20 @@ describe("takesImages", () => {
 });
 
 describe("readPictures", () => {
+  it("keeps a frame's source label on its reading, per picture", async () => {
+    mirage.mockResolvedValue({ text: "A dark room." });
+    const out = await readPictures([
+      { data: "AAA", mime: "image/png", label: "This picture is the live webcam: the owner, in person, right now." },
+      { data: "BBB", mime: "image/png", label: "This picture is the shared screen: what you and the owner are watching together." },
+    ]);
+    expect(out).toContain("live webcam");
+    expect(out).toContain("shared screen");
+    expect(out).toContain("Vision reader read:");
+    // Unlabelled pictures read exactly as before (no prefix invented).
+    const plain = await readPictures([{ data: "AAA", mime: "image/png" }]);
+    expect(plain).not.toContain("Vision reader read:");
+  });
+
   it("carries Mirage's measurement line even when Mirage reads the picture", async () => {
     mirage.mockResolvedValue({ text: "A dark room.", quality: "very dark, little detail" });
     const out = await readPictures([{ data: "AAA", mime: "image/png" }]);

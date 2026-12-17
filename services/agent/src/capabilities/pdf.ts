@@ -7,12 +7,19 @@
 const PAGE_W = 595;           // A4 points
 const PAGE_H = 842;
 const MARGIN = 56;
-const TITLE_SIZE = 18;
+const TITLE_SIZE = 20;
+const TITLE_LEADING = 26;
+const HEADING_SIZE = 13;
+const HEADING_LEADING = 19;
 const BODY_SIZE = 11;
 const LEADING = 15;
+const PARAGRAPH_GAP = 6;
+const BULLET_INDENT = 14;
 const WIDTH = PAGE_W - MARGIN * 2;
 /** Helvetica averages about half an em per glyph, so this fits WIDTH at BODY_SIZE. */
 const WRAP = Math.floor(WIDTH / (BODY_SIZE * 0.5));
+const TITLE_WRAP = Math.floor(WIDTH / (TITLE_SIZE * 0.55));
+const HEADING_WRAP = Math.floor(WIDTH / (HEADING_SIZE * 0.52));
 
 /** WinAnsi-safe text: escape the three PDF delimiters and fold typography to
  *  ASCII. Anything outside 32..126 becomes "?" — never a broken document. */
@@ -23,11 +30,13 @@ function pdfText(s: string): string {
     .replace(/[\u2013\u2014\u2212]/g, "-")
     .replace(/[\u2026]/g, "...")
     .replace(/[\u00a0\u202f\u2007]/g, " ")
-    .replace(/[\u00b7\u2022]/g, "*");
+    .replace(/[\u00b7]/g, "*");
   let out = "";
   for (const ch of folded) {
     const code = ch.codePointAt(0) ?? 63;
     if (code === 9) { out += "    "; continue; }
+    // WinAnsiEncoding bullet (0x95): a proper list dot in every PDF reader.
+    if (code === 0x2022) { out += "\\225"; continue; }
     out += (code === 40 || code === 41 || code === 92) ? `\\${ch}` : code >= 32 && code <= 126 ? ch : "?";
   }
   return out;
@@ -53,41 +62,93 @@ export function wrapLine(line: string, width = WRAP): string[] {
   return out.length ? out : [""];
 }
 
-/** A document as PDF bytes: a bold title on page one, the body wrapped, one
- *  blank line per blank line in the source. */
-export function buildPdf(title: string, body: string): Uint8Array {
-  const t = pdfText(title.trim() || "Document");
-  const lines: string[] = [];
-  for (const raw of body.replace(/\r\n?/g, "\n").split("\n")) lines.push(...wrapLine(raw));
-  // Page one loses one body line to the title and its gap.
-  const perPage = Math.floor((PAGE_H - MARGIN * 2) / LEADING);
-  const firstPage = perPage - 2;
-  const pages: string[][] = [];
-  if (lines.length <= firstPage) pages.push(lines);
-  else {
-    pages.push(lines.slice(0, firstPage));
-    for (let i = firstPage; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
-  }
+/** One laid-out line: its text, font, size, left edge, flow leading and gap
+ *  from the line above. */
+type FlowLine = { text: string; font: "F1" | "F2"; size: number; x: number; leading: number; gapBefore: number };
 
-  const streamFor = (page: string[], first: boolean) => {
-    const parts = ["BT"];
-    let y = PAGE_H - MARGIN;
-    if (first) {
-      parts.push(`/F1 ${TITLE_SIZE} Tf`, `${MARGIN} ${y} Td`, `(${t}) Tj`);
-      y -= LEADING * 2;
-      parts.push(`/F2 ${BODY_SIZE} Tf`, `${MARGIN} ${y} Td`);
+/** Turn the body into styled lines: markdown headings and bold labels become
+ *  bold section lines, list markers become hanging-indent bullets, blank
+ *  lines become paragraph gaps. Pure. */
+function flowLines(body: string): FlowLine[] {
+  const out: FlowLine[] = [];
+  let gap = 0;
+  for (const raw of body.replace(/\r\n?/g, "\n").split("\n")) {
+    const trimmed = raw.trim();
+    if (!trimmed) { gap = Math.max(gap, PARAGRAPH_GAP); continue; }
+    let text = trimmed;
+    let heading = false;
+    const atx = /^#{1,6}\s+(.+)$/.exec(text);
+    const bold = /^\*\*([^*]+)\*\*:?$/.exec(text);
+    const label = /^([A-Z][A-Za-z0-9 &/'’\-]{1,40}):$/.exec(text);
+    if (atx) { text = atx[1]!; heading = true; }
+    else if (bold && text.length <= 100) { text = bold[1]!; heading = true; }
+    else if (label) { text = label[1]!; heading = true; }
+    const bullet = /^(?:[*\-•·])\s+(.+)$/.exec(text);
+    if (heading) {
+      for (const w of wrapLine(text.replace(/\*\*/g, ""), HEADING_WRAP)) {
+        out.push({ text: w, font: "F1", size: HEADING_SIZE, x: MARGIN, leading: HEADING_LEADING, gapBefore: gap });
+        gap = 0;
+      }
+      gap = Math.max(gap, 3);
+    } else if (bullet) {
+      const lines = wrapLine(bullet[1]!.replace(/\*\*/g, ""), WRAP - 2);
+      lines.forEach((w, i) => {
+        out.push({
+          text: i === 0 ? `• ${w}` : w, font: "F2", size: BODY_SIZE,
+          x: i === 0 ? MARGIN : MARGIN + BULLET_INDENT, leading: LEADING, gapBefore: i === 0 ? gap : 0,
+        });
+        if (i === 0) gap = 0;
+      });
+      gap = Math.max(gap, 2);
     } else {
-      parts.push(`/F2 ${BODY_SIZE} Tf`, `${MARGIN} ${y} Td`);
+      for (const w of wrapLine(text.replace(/\*\*/g, ""), WRAP)) {
+        out.push({ text: w, font: "F2", size: BODY_SIZE, x: MARGIN, leading: LEADING, gapBefore: gap });
+        gap = 0;
+      }
     }
-    page.forEach((line, i) => {
-      if (i) parts.push(`0 -${LEADING} Td`);
-      parts.push(`(${pdfText(line)}) Tj`);
-    });
+  }
+  return out;
+}
+
+/** A document as PDF bytes: a centered bold title on page one, styled section
+ *  headings and bullets, paragraphs wrapped across A4 pages. */
+export function buildPdf(title: string, body: string): Uint8Array {
+  type Draw = { font: "F1" | "F2"; size: number; x: number; y: number; text: string };
+  const pages: Draw[][] = [];
+  let page: Draw[] = [];
+  let cursorY = PAGE_H - MARGIN;
+  const newPage = () => { if (page.length) pages.push(page); page = []; cursorY = PAGE_H - MARGIN; };
+  const add = (font: "F1" | "F2", size: number, x: number, text: string, leading: number, gapBefore = 0) => {
+    if (cursorY - gapBefore - leading < MARGIN) { newPage(); gapBefore = 0; }
+    cursorY -= gapBefore;
+    page.push({ font, size, x, y: cursorY - size, text });
+    cursorY -= leading;
+  };
+
+  // Title wraps and centers on the first page.
+  const titleText = (title.trim() || "Document").replace(/\s+/g, " ");
+  for (const line of wrapLine(titleText, TITLE_WRAP)) {
+    const estWidth = Math.min(WIDTH, line.length * TITLE_SIZE * 0.54);
+    add("F1", TITLE_SIZE, MARGIN + Math.max(0, (WIDTH - estWidth) / 2), line, TITLE_LEADING);
+  }
+  cursorY -= 12; // breathing room under the title
+  for (const fl of flowLines(body)) add(fl.font, fl.size, fl.x, fl.text, fl.leading, fl.gapBefore);
+  if (page.length || !pages.length) pages.push(page);
+
+  // Absolute text matrix per line: no cumulative `Td` can walk text off-page.
+  const streamFor = (draws: Draw[]) => {
+    const parts = ["BT"];
+    let font = "";
+    for (const d of draws) {
+      const next = `/${d.font} ${d.size} Tf`;
+      if (next !== font) { parts.push(next); font = next; }
+      parts.push(`1 0 0 1 ${d.x.toFixed(1)} ${d.y.toFixed(1)} Tm`, `(${pdfText(d.text)}) Tj`);
+    }
     parts.push("ET");
     return parts.join("\n");
   };
 
-  // Object numbers: 1 catalog, 2 pages, 3 title font, 4 body font, then a page
+  // Object numbers: 1 catalog, 2 pages, 3 bold font, 4 body font, then a page
   // and its stream per page.
   const objects: string[] = [];
   const kids: string[] = [];
@@ -95,12 +156,12 @@ export function buildPdf(title: string, body: string): Uint8Array {
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
   objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
   let next = 5;
-  pages.forEach((page, i) => {
+  pages.forEach((draws) => {
     const pageNo = next++;
     const streamNo = next++;
     kids.push(`${pageNo} 0 R`);
     objects[pageNo] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${streamNo} 0 R >>`;
-    const stream = streamFor(page, i === 0);
+    const stream = streamFor(draws);
     objects[streamNo] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   });
   objects[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${pages.length} >>`;

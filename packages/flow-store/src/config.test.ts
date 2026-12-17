@@ -275,14 +275,14 @@ test("Dictate's extras keep only well-formed words and snippets, and a bad tone 
   const cfg = parseFlowConfig({
     dictate: {
       polish: { enabled: true, tone: "shouty" },
-      words: ["  OpenLive ", "", 7, "x".repeat(200)],
+      words: ["  Imperial Daily ", "", 7, "x".repeat(200)],
       snippets: [{ trigger: " my address ", text: "221B Baker Street" }, { trigger: "", text: "lost" }, { trigger: "empty", text: "" }, "junk"],
       commands: { enter: false },
       history: "decade",
     },
   });
   expect(cfg.dictate.polish).toEqual({ enabled: true, tone: "natural" });
-  expect(cfg.dictate.words).toEqual(["OpenLive", "x".repeat(80)]);
+  expect(cfg.dictate.words).toEqual(["Imperial Daily", "x".repeat(80)]);
   expect(cfg.dictate.snippets).toEqual([{ trigger: "my address", text: "221B Baker Street" }]);
   expect(cfg.dictate.commands).toEqual({ enter: false, newLine: true, newParagraph: true, undo: true, stop: true });
   expect(cfg.dictate.history).toBe("month");
@@ -312,7 +312,7 @@ test("the frozen v8 fixture loses its hold keys, waits for a renderer to pick ho
   // Everything else comes through as it was.
   expect(cfg.enabled).toBe(false);
   expect(cfg.dictate.enabled).toBe(true);
-  expect(cfg.dictate.words).toEqual(["OpenLive"]);
+  expect(cfg.dictate.words).toEqual(["Imperial Daily"]);
   expect(cfg.dictate.history).toBe("week");
   expect(cfg.consent.granted).toBe(true);
 });

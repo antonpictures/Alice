@@ -8,7 +8,7 @@ import { assetsDir, configPath, ensureDir, flowDir, flowHome, sessionAssetsDir, 
 const dir = mkdtempSync(join(tmpdir(), "flow-paths-"));
 afterAll(() => { delete process.env.OPENLIVE_FLOW_HOME; rmSync(dir, { recursive: true, force: true }); });
 
-test("falls back to the OpenLive home, read per call", () => {
+test("falls back to the Imperial Daily home, read per call", () => {
   delete process.env.OPENLIVE_FLOW_HOME;
   const home = process.env.OPENLIVE_HOME;
   process.env.OPENLIVE_HOME = dir;

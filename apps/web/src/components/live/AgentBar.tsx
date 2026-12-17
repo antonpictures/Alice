@@ -14,12 +14,10 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, pill, Tooltip } from "@/components/ui";
 import { isHosted } from "@/lib/hosted";
-import { isDesktop, basename, bridge } from "@/lib/platform";
+import { basename, bridge } from "@/lib/platform";
+import { useNoDrag } from "@/lib/useNoDrag";
 import { effortName } from "@/lib/live/effort";
 import { AntIcon } from "@/components/AntIcon";
-
-const noDrag = isDesktop ? "[-webkit-app-region:no-drag]" : "";
-
 
 type Item = { id: string; label: string; sub?: string };
 
@@ -30,15 +28,14 @@ function PillMenu({ icon: Icon, label, title, items, current, onPick, footer }: 
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { open, mounted, requestClose, toggle } = useMenu(ref, menuRef);
+  const noDrag = useNoDrag();
   return (
-    <div ref={ref} className={cn("relative min-w-0", noDrag)}>
-      <Tooltip label={title} className="flex max-w-full">
-        <button onClick={toggle} aria-label={`${title}: ${label}`} aria-haspopup="menu" aria-expanded={open}
-          className={cn(pill, "min-w-0")}>
-          <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" /> <span data-chip-label className="min-w-0 truncate">{label}</span>
-          <ChevronDown aria-hidden className={cn("size-3 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
-        </button>
-      </Tooltip>
+    <div ref={ref} className={cn("relative min-w-0 max-w-full", noDrag)}>
+      <button onClick={toggle} aria-label={`${title}: ${label}`} aria-haspopup="menu" aria-expanded={open}
+        className={cn(pill, "min-w-0 max-w-full")}>
+        <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" /> <span data-chip-label className="min-w-0 truncate">{label}</span>
+        <ChevronDown aria-hidden className={cn("size-3 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
+      </button>
       {mounted && (
         <div ref={menuRef} role="menu" aria-label={title} className={cn("absolute right-0 z-overlay mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden", menuPanel)}>
           <div className={menuLabel}>{title}</div>
@@ -99,6 +96,7 @@ export function AgentBar() {
   const activeChatId = useUi((s) => s.activeChatId);
   const boundAgent = useLiveStore((s) => s.boundAgent);
   const liveMeta = useLiveStore((s) => s.agentMeta);
+  const noDrag = useNoDrag();
   if (!boundAgent || !activeChatId) return null;
   // Live meta when the agent has reported in; otherwise the per-agent cache (same
   // fallback the lobby uses) — so the model/mode chips don't blink out whenever a
@@ -120,7 +118,7 @@ export function AgentBar() {
           current={agentMeta.currentModeId} onPick={setConversationMode} />
       )}
       {agentMeta.resumeAcrossRestart === false && (
-        <Tooltip label="This session works live, but this agent can't reopen it in its own CLI after it closes (an agent limitation, not OpenLive)." className="ml-0.5 shrink-0">
+        <Tooltip label="This session works live, but this agent can't reopen it in its own CLI after it closes (an agent limitation, not Imperial Daily)." className="ml-0.5 shrink-0">
           <span className="rounded-md bg-foreground/10 px-1.5 py-0.5 text-micro font-medium text-muted-foreground">live only</span>
         </Tooltip>
       )}
@@ -128,60 +126,41 @@ export function AgentBar() {
   );
 }
 
-/** The website's offer, in place of the model and effort menus: Alice of SIFTA
- *  (free, ours), or the person's own API key once they pasted one in Settings.
- *  What runs is what the site offers; there is nothing to pick. */
-function HostedOffer() {
+/** The API model menu on its own (no effort pill), shared by the live bar and
+ *  the lobby's chip row. */
+export function ApiModelPill() {
   const qc = useQueryClient();
-  const openSettingsTab = useUi((s) => s.openSettingsTab);
-  const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
-  const ref = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const { open, mounted, requestClose, toggle } = useMenu(ref, menuRef);
-  const own = providers.find((p) => p.hasKey);
-  const ownName = own ? BUILTIN_PROVIDERS.find((p) => p.id === own.kind)?.name ?? own.kind : null;
-  const freeName = (settings?.siteFreeName ?? "").trim() || "Alice of SIFTA Free";
+  const { providerId, model: running } = useApiModeChoice();
+  const { data: models = [] } = useQuery({ queryKey: ["models", providerId], queryFn: () => api.models(providerId), enabled: !!providerId, retry: false });
   const save = useMutation({
     mutationFn: (b: Record<string, string>) => api.updateSettings(b),
-    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["models"] }); },
-    onError: () => toast("Couldn\u2019t save that choice. Try again."),
+    onSuccess: (s) => qc.setQueryData(["settings"], s),
+    onError: () => toast("Couldn’t save that choice. Try again."),
   });
-  const pick = (id: string) => {
-    requestClose();
-    if (id === "key") { openSettingsTab("general", { anchor: "set-general-inference" }); return; }
-    if (own) save.mutate({ liveProviderId: "ollama", liveModel: "", liveEffort: "auto" });
-  };
+  const picked = settings?.liveModel ?? "";
+  const model = models.find((m) => m.id === (picked || running));
   return (
-    <div ref={ref} className={cn("relative min-w-0", noDrag)}>
-      <Tooltip label="Who answers on this website" className="flex max-w-full">
-        <button type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={open}
-          aria-label={`Who answers: ${ownName ?? freeName}`} className={cn(pill, "min-w-0")}>
-          <AntIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span data-chip-label className="min-w-0 truncate">{ownName ?? freeName}</span>
-          <ChevronDown aria-hidden className={cn("size-3 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
-        </button>
-      </Tooltip>
-      {mounted && (
-        <div ref={menuRef} role="menu" aria-label="Who answers" className={cn("absolute right-0 z-overlay mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden", menuPanel)}>
-          <div className={menuLabel}>Who answers</div>
-          <button type="button" role="menuitemradio" aria-checked={!ownName} onClick={() => pick("free")} className={menuItem}>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-label text-foreground">{freeName}</span>
-              <span className="block truncate text-caption text-muted-foreground">Free · provided by us</span>
-            </span>
-            {!ownName && <MenuCheck />}
-          </button>
-          <button type="button" role="menuitemradio" aria-checked={!!ownName} onClick={() => pick("key")} className={menuItem}>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-label text-foreground">Enter your API key</span>
-              <span className="block truncate text-caption text-muted-foreground">{ownName ? `Using ${ownName} · change in Settings` : "Use your own key · Settings"}</span>
-            </span>
-            {!!ownName && <MenuCheck />}
-          </button>
-        </div>
-      )}
-    </div>
+    <PillMenu icon={AntIcon} title="Model" label={model?.display_name ?? (picked || running || "Recommended")}
+      items={[{ id: "", label: "Recommended" }, ...models.map((m) => ({ id: m.id, label: m.display_name }))]}
+      current={picked} onPick={(id) => save.mutate({ liveModel: id })}
+      footer={<p className="px-2.5 pb-0.5 pt-1.5 text-caption text-faint">Applies from the next reply</p>} />
+  );
+}
+
+/** The lobby's model chip (desktop only): the bound agent's model when one is
+ *  bound, else the API model. The website never shows it: what runs there is
+ *  the operator's choice, not the visitor's. */
+export function HomeModelPill() {
+  const boundAgent = useLiveStore((s) => s.boundAgent);
+  const liveMeta = useLiveStore((s) => s.agentMeta);
+  if (!boundAgent) return <ApiModelPill />;
+  const meta = liveMeta ?? cachedAgentMeta(boundAgent);
+  if (!meta || meta.models.length <= 1) return null;
+  const model = meta.models.find((m) => m.id === meta.currentModelId);
+  return (
+    <PillMenu icon={AntIcon} title="Model" label={model?.name ?? "Model"} items={meta.models.map((m) => ({ id: m.id, label: m.name }))}
+      current={meta.currentModelId} onPick={setConversationModel} />
   );
 }
 
@@ -200,8 +179,11 @@ export function ApiBar() {
     onSuccess: (s) => qc.setQueryData(["settings"], s),
     onError: () => toast("Couldn’t save that choice. Try again."),
   });
+  const noDrag = useNoDrag();
   if (boundAgent) return null;
-  if (isHosted()) return <HostedOffer />;
+  // Website: the Cast picker in the dock is the only who-answers control —
+  // no second top-bar pill duplicating it.
+  if (isHosted()) return null;
 
   const picked = settings?.liveModel ?? "";
   const model = models.find((m) => m.id === (picked || running));
@@ -212,9 +194,7 @@ export function ApiBar() {
 
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5", noDrag)}>
-      <PillMenu icon={AntIcon} title="Model" label={model?.display_name ?? (picked || running || "Recommended")}
-        items={[{ id: "", label: "Recommended" }, ...models.map((m) => ({ id: m.id, label: m.display_name }))]}
-        current={picked} onPick={(id) => save.mutate({ liveModel: id })} footer={next} />
+      <ApiModelPill />
       {efforts.length > 1 && (
         <PillMenu icon={Gauge} title="Effort" label={effortName(effort)} items={efforts.map((e) => ({ id: e, label: effortName(e) }))}
           current={effort} onPick={(id) => save.mutate({ liveEffort: id })} footer={next} />

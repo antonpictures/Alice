@@ -222,9 +222,14 @@ export interface CharacterWire {
    *  any browser — the default) or "server" (the desktop agent synthesizes
    *  the card's cloned voice and streams it as audio — Path A for Carlton). */
   ttsMode?: "browser" | "server";
+  /** Speaking-rate multiplier for this seat (1 = normal): the owner's pick,
+   *  e.g. 1.13 for 13% faster. Absent: the app's own speed. */
+  ttsSpeed?: number;
   /** A smile ladder for the portrait, soft → brightest: the orb picks the
    *  frame the moment calls for. */
   portraits?: string[];
+  /** Animated GIF shown only while this character is thinking. */
+  thinkingPortrait?: string;
   /** Optional portrait shown in the orb while this character holds the floor
    *  (a same-origin image URL, e.g. /portraits/carlton.png). Absent for the
    *  host and anyone without a face yet — the drawn face shows instead. */

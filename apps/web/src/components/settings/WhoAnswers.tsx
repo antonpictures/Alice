@@ -26,8 +26,10 @@ import { StatusDot } from "./common";
 // itself, and the lowest effort is its default, because every extra thinking
 // token is silence on a spoken line.
 
-export const API_KEY = "Your API key";
-export const CODING_AGENT = "A coding agent";
+// The two answers, one for you to run both sides: "Model" is your own key,
+// "Agent" is a coding agent on this machine. No third wording anywhere.
+export const API_KEY = "Model";
+export const CODING_AGENT = "Agent";
 const SHOWN_MISSING = 2;
 
 /** An agent row's readiness in words. An unknown sign-in is not reported as missing. */
@@ -117,7 +119,7 @@ export function WhoAnswers({ id, label, value, onPick }: {
     if (picked) onPick({ kind: "acp", agentId: picked.id });
     else { const first = installed.find((a) => agentState(a).ready) ?? installed[0]; if (first) pickAgent(first.id); }
   };
-  const toAgents = () => openSettingsTab("agents");
+  const toAgents = () => openSettingsTab("models");
 
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-col divide-y divide-border rounded-lg bg-card px-4 shadow-card">

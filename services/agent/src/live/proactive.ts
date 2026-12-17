@@ -10,8 +10,10 @@ export const IDLE_MS = 90_000;
 /** Never more often than this, however interesting the screen gets. */
 export const PROACTIVE_COOLDOWN_MS = 180_000;
 
-/** Off unless explicitly on: presence is a choice, not a default. */
-export const proactiveEnabled = (setting: string | null | undefined): boolean => setting === "1";
+/** On unless explicitly off. Speaking up is what a companion does: noticing a
+ *  changed shared screen, or inviting the camera once on a call that has gone
+ *  warm. "0" is the only off; an unset value — a fresh install — is on. */
+export const proactiveEnabled = (setting: string | null | undefined): boolean => setting !== "0";
 
 /** What the brain is told, once, in place of a user turn. It is never stored
  * as something the owner said, and the reply guard caps it at two sentences. */

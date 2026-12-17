@@ -22,7 +22,7 @@ export const CONFIG_V8_FIXTURE: unknown = Object.freeze({
     polish: { enabled: false, tone: "natural" },
     commandHotkey: "shift+option_right",
     commands: { enter: true, newLine: true, newParagraph: true, undo: true, stop: true },
-    words: ["OpenLive"],
+    words: ["Imperial Daily"],
     snippets: [{ trigger: "my address", text: "221B Baker Street" }],
     history: "week",
   },

@@ -108,7 +108,7 @@ export interface FlowBridge {
   /** A chord, as ["ctrl", "z"], its last key pressed `times` times. */
   keys(keys: string[], times?: number): Promise<Guarded<void>>;
   /** The selection in the app in front through the accessibility API alone
-   *  (OpenLive's own page directly): "" for none, null where it cannot be read
+   *  (Imperial Daily's own page directly): "" for none, null where it cannot be read
    *  that way, as on Wayland. Never copies. */
   accessibleSelection(): Promise<Guarded<string | null>>;
   /** The focused element: whether it takes typed text (absent when the platform or the app will not say),
@@ -140,7 +140,7 @@ export interface FlowBridge {
   /** Whether the orb window is on screen now, for a renderer that may have
    *  missed the `onShown` that put it there. */
   visible?(): Promise<boolean>;
-  /** Bring the OpenLive window up on Flow, from the orb's full-screen control,
+  /** Bring the Imperial Daily window up on Flow, from the orb's full-screen control,
    *  or on the settings page where a failure's fix lives. */
   expand(to?: `${FlowSettingsPage}-settings` | `${FlowSettingsPage}-settings#${string}`): void;
   /** The main window's side of `expand`: show Flow, because that is where the

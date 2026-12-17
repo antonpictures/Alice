@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { homedir } from "node:os";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { cleanAssistantName, DEFAULT_ASSISTANT_NAME } from "@companion/shared";
+import { cleanAssistantName, DEFAULT_ASSISTANT_NAME, parseCallLines, withMissingDefaults } from "@companion/shared";
 import { listWslDistros } from "@companion/shared/node";
 import { getAllSettings, getSetting, listProviders, setSetting } from "@companion/db";
 import { isLoopbackUrl, normalizeOllamaUrl, resolveApiMode } from "@companion/harness/registry";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 // Provider + model are chosen live in Settings; nothing hardcoded. Live effort
 // defaults to "auto" (lowest the model supports → smoothest voice).
 const DEFAULTS = { liveEffort: "auto", assistantName: DEFAULT_ASSISTANT_NAME };
-const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "agentCwd", "workspaceRoot", "customInstructions", "assistantName", "displayName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro", "showReasoning", "hostedBrains", "siteFreeName", "callLines", "callLine"];
+const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "nousBaseUrl", "agentCwd", "workspaceRoot", "customInstructions", "assistantName", "displayName", "narrateProgress", "proactivePresence", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro", "showReasoning", "hostedBrains", "siteFreeName", "providerDisplayNames", "characterVoices", "callLines", "callLine"];
 
 /** Alice's default working folder (~/Documents/Alice). Reported, never created
  *  here: the agent creates it on first use. `workspaceRootDefault` rides along
@@ -71,7 +71,20 @@ function confirmedByPerson(req: Request): boolean {
   return secret.length > 0 && sent.length === secret.length && timingSafeEqual(sent, secret);
 }
 
-export function GET() {
+/** One-time heal, stored in this store itself: a Cast list saved before a default
+ *  line existed (Maria Nvidia, Radius…) gains the missing defaults once, and the
+ *  merged list is written back — so the next reload shows them from the store,
+ *  not from a browser merge that vanishes. After this runs, the saved list is
+ *  the whole truth again: a row removed in Cast and saved stays removed. */
+const CALL_LINES_SEEDED = "callLinesSeededV4";
+async function ensureCallLinesSeeded(): Promise<void> {
+  if (getSetting(CALL_LINES_SEEDED) === "1") return;
+  await setSetting("callLines", JSON.stringify(withMissingDefaults(parseCallLines(getSetting("callLines")))));
+  await setSetting(CALL_LINES_SEEDED, "1");
+}
+
+export async function GET() {
+  await ensureCallLinesSeeded();
   return NextResponse.json({ ...DEFAULTS, ...exposedSettings(), workspaceRoot: effectiveWorkspaceRoot(), workspaceRootDefault: workspaceRootDefault() });
 }
 
@@ -122,12 +135,22 @@ export async function PUT(req: Request) {
       if (!url) return NextResponse.json({ error: "Enter an http:// or https:// address, like http://localhost:11434." }, { status: 400 });
       // Re-saving the address already stored exposes nothing new.
       if (!isLoopbackUrl(url) && url !== normalizeOllamaUrl(getSetting(k) ?? "") && !confirmedByPerson(req)) {
-        return NextResponse.json({ error: "An address off this computer has to be confirmed in the OpenLive desktop app." }, { status: 403 });
+        return NextResponse.json({ error: "An address off this computer has to be confirmed in the Imperial Daily desktop app." }, { status: 403 });
       }
+      await setSetting(k, url);
+      continue;
+    }
+    // The Nous proxy is a loopback helper (Hermes' subscription proxy); pointing
+    // inference anywhere else under this key would send the proxy token there.
+    if (k === "nousBaseUrl" && v.trim()) {
+      const url = normalizeOllamaUrl(v);
+      if (!url || !isLoopbackUrl(url)) return NextResponse.json({ error: "The Nous proxy address must be on this computer, like http://127.0.0.1:8645." }, { status: 400 });
       await setSetting(k, url);
       continue;
     }
     await setSetting(k, v);
   }
+  // A Cast save is authoritative from here on: never re-seed over it.
+  if (typeof body.callLines === "string") await setSetting(CALL_LINES_SEEDED, "1");
   return NextResponse.json({ ...DEFAULTS, ...exposedSettings(), workspaceRoot: effectiveWorkspaceRoot(), workspaceRootDefault: workspaceRootDefault() });
 }

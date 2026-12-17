@@ -1,6 +1,6 @@
 # Closer to Nora — research notes (2026-12-09)
 
-Question: what new research/code gets OpenLive closer to Nora AI tech,
+Question: what new research/code gets Imperial Daily closer to Nora AI tech,
 without breaking the working orb?
 
 ## What Nora actually is
@@ -53,7 +53,7 @@ from parts — only consumed as a cloud API if access is granted.**
    32 GB; CC BY-NC = non-commercial), AVTR-1 (open weights incl. a
    listening-track stream, but CUDA/TensorRT only).
 
-## Ranked paths for OpenLive (orb stays default/working throughout)
+## Ranked paths for Imperial Daily (orb stays default/working throughout)
 
 | Path | What | Effort/risk |
 |---|---|---|

@@ -182,6 +182,40 @@ export const BUILTIN_PROVIDERS: BuiltinProvider[] = [
     envKeys: ["NVIDIA_API_KEY", "NGC_API_KEY"],
     catalogId: "nvidia",
   },
+  {
+    // Radius (Radium): OpenAI-compatible inference with a Bearer key. The
+    // marketing site is radius.earendil.com; the API lives at api.radium.cloud.
+    // Tycho 1.0 is the cheapest row and the zero-click default; the picker
+    // fills the rest live from /v1/models.
+    id: "radius",
+    name: "Radius",
+    protocol: "openai-chat",
+    baseURL: "https://api.radium.cloud/v1",
+    envKeys: ["RADIUS_API_KEY"],
+  },
+  {
+    // Inception: Mercury diffusion LLMs over the OpenAI-compatible chat
+    // completions dialect. One Bearer key (INCEPTION_API_KEY) runs the chat
+    // models; Mercury Decide and Edit use their own non-chat endpoints and
+    // are not offered here. The picker fills the rest live from /v1/models.
+    id: "inception",
+    name: "Inception",
+    protocol: "openai-chat",
+    baseURL: "https://api.inceptionlabs.ai/v1",
+    envKeys: ["INCEPTION_API_KEY"],
+    catalogId: "inception",
+    quirks: { maxCompletionTokens: true },
+  },
+  {
+    // Nous Portal: Hermes' own inference gateway, OpenAI-compatible. The
+    // Hermes agent authenticates with OAuth (`hermes auth add nous`); this
+    // row takes a Portal API key (NOUS_API_KEY) for call-line inference.
+    id: "nous",
+    name: "Nous Portal",
+    protocol: "openai-chat",
+    baseURL: "https://inference-api.nousresearch.com/v1",
+    envKeys: ["NOUS_API_KEY"],
+  },
 ]
 
 /** A sane default model id for a provider when the user hasn't picked one — the
@@ -190,6 +224,14 @@ export const BUILTIN_PROVIDERS: BuiltinProvider[] = [
  *  it the model id is "" and every provider 400s. */
 export function defaultModel(providerId: string): string {
   return MODEL_SNAPSHOT[providerId]?.[0] ?? ""
+}
+
+/** The model an automatic provider line runs on before the owner picks one:
+ *  the curated live recommendation (the same one a new call defaults to), or
+ *  the snapshot fallback. Keeps an API-key character answerable immediately. */
+export function providerLineModel(providerId: string): string {
+  const recs = liveRecsFor(providerId);
+  return (recs.find((r) => r.default) ?? recs[0])?.model ?? defaultModel(providerId);
 }
 
 /** Small offline snapshot so the /model picker always has options (overridden by models.dev). */
@@ -202,7 +244,7 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   // ponytail: guesses so the picker has a default before /v1/models loads. Local
   // depends on what you've pulled; cloud ids carry the `-cloud` suffix. Live fetch
   // corrects both the moment the server/key is reachable.
-  ollama: ["llama3.2", "qwen3", "gemma3"],
+  ollama: ["Gemma4-E2B-Uncensored-A8F4-128K:latest", "qwen3", "gemma3"],
   "ollama-cloud": ["gpt-oss:120b-cloud", "qwen3-coder:480b-cloud", "deepseek-v3.1:671b-cloud"],
   // ponytail: one sane default each so chat works pre-live-fetch; the picker
   // fills the real list from /v1/models. Ids drift — treat as seeds, not truth.
@@ -224,6 +266,15 @@ export const MODEL_SNAPSHOT: Record<string, string[]> = {
   "opencode-zen": ["iceman-free", "deepseek-v4.1-flash-free", "glm-5.3-flash"],
   // The 30B MoE leads (better answers, still fast); the 4B and the vision model follow.
   nvidia: ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"],
+  // Cheapest first: Tycho 1.0 is the zero-click default; the rest are the live
+  // /v1/models rows, newest Hal after it.
+  radius: ["tycho-1.0", "hal-2.0", "hal-1.0", "clarke-1.0", "hal-2.0-preview"],
+  // Mercury chat rows the key can call. Mercury 3 is the zero-click default.
+  // Mercury Decide/Edit live on other endpoints; Mercury Voice is enterprise-only
+  // and its API model id is not published, so none of them are offered here.
+  inception: ["mercury-3", "mercury-2.5", "mercury-2"],
+  // Hermes' own default on Nous Portal (its config.yaml `model.default`).
+  nous: ["upstage/solar-mini-4-5:free", "upstage/solar-mini-4.5"],
 }
 
 /** Where a local Ollama listens unless the `ollamaBaseUrl` setting says otherwise. */
@@ -258,12 +309,18 @@ export function isLoopbackUrl(input: string): boolean {
 }
 
 /** The settings that change how a built-in provider is reached. */
-export interface ProviderSettings { ollamaBaseUrl?: string }
+export interface ProviderSettings { ollamaBaseUrl?: string; nousBaseUrl?: string }
 
-/** A built-in provider as this install reaches it: local Ollama at the configured address. */
+/** A built-in provider as this install reaches it: local Ollama at the configured
+ *  address; Nous at the Portal, or at Hermes' local subscription proxy when
+ *  `nousBaseUrl` points there (127.0.0.1:8645 by the owner's choice). */
 export function withSettings<P extends ProviderInfo>(p: P, s: ProviderSettings): P {
-  if (p.id !== "ollama") return p
-  return { ...p, baseURL: `${normalizeOllamaUrl(s.ollamaBaseUrl ?? "") ?? DEFAULT_OLLAMA_URL}/v1` }
+  if (p.id === "ollama") return { ...p, baseURL: `${normalizeOllamaUrl(s.ollamaBaseUrl ?? "") ?? DEFAULT_OLLAMA_URL}/v1` }
+  if (p.id === "nous" && s.nousBaseUrl?.trim()) {
+    const root = s.nousBaseUrl.trim().replace(/\/+$/, "").replace(/\/v1$/, "")
+    return { ...p, baseURL: `${root}/v1` }
+  }
+  return p
 }
 
 /** The address to name in an error: what the person typed, not the API path under it. */

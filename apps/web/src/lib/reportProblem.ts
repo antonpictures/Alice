@@ -34,7 +34,7 @@ export function reportProblemUrl(f: ProblemFacts = {}): string {
     "",
     "**Environment**",
     `- OS and version: ${[os, os && major].filter(Boolean).join(" ")}`,
-    `- OpenLive version: ${f.appVersion && VERSION.test(f.appVersion) ? f.appVersion : ""}`,
+    `- Imperial Daily version: ${f.appVersion && VERSION.test(f.appVersion) ? f.appVersion : ""}`,
     `- Model provider: ${brainIdOf(f.brainId) ?? ""}`,
     ...(lastFailure ? [`- Last failure: ${lastFailure}`] : []),
     "",

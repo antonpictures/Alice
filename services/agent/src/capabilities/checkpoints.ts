@@ -11,7 +11,7 @@ import type { Tool, ToolCtx, ToolResult } from "./types.js";
 // Every write_file and edit_file keeps the file as it was, so it can be undone.
 // One folder per workspace under cache/checkpoints: blobs/<sha256> holds each
 // pre-image once, journal.json lists the edits oldest first. Only edits made
-// through OpenLive's own file tools are here; a coding agent's own edits and
+// through Imperial Daily's own file tools are here; a coding agent's own edits and
 // shell commands never pass through them.
 
 const KEEP_EDITS = 200;
@@ -156,9 +156,9 @@ export function pick(edits: Edit[], sel: { id?: string; rel?: string }, platform
   if (sel.id?.trim()) return edits.find((e) => e.id === sel.id!.trim()) ?? fail(`No edit has id ${sel.id}. list_edits shows the recent ones.`);
   if (sel.rel) {
     const k = relKey(sel.rel, platform);
-    return edits.findLast((e) => relKey(e.path, platform) === k) ?? fail(`No edit to ${sel.rel} was made through OpenLive's file tools.`);
+    return edits.findLast((e) => relKey(e.path, platform) === k) ?? fail(`No edit to ${sel.rel} was made through Imperial Daily's file tools.`);
   }
-  return edits.at(-1) ?? fail("No edits were made through OpenLive's file tools in this workspace yet.");
+  return edits.at(-1) ?? fail("No edits were made through Imperial Daily's file tools in this workspace yet.");
 }
 
 /** Refuses an undo that would throw away a later change, unless forced. */
@@ -210,7 +210,7 @@ const hasWorkspace = (s: { workspace?: () => string }) => !!s.workspace;
 const baseOf = (ws: string) => confine(ws, "") ?? fail("The workspace folder could not be read.");
 const when = (at: string) => spokenTime(Date.parse(at), Date.now(), localZone());
 const line = (e: Edit) => `- ${e.id}: ${e.path}, ${when(e.at)}, ${e.tool === "undo_edit" ? `undo of ${e.undoOf}, ` : ""}${summary(e)}`;
-const SCOPE = "Only edits made through OpenLive's write_file and edit_file are kept, not a coding agent's own edits or shell commands.";
+const SCOPE = "Only edits made through Imperial Daily's write_file and edit_file are kept, not a coding agent's own edits or shell commands.";
 
 const listEdits: Tool<{ limit?: number }, { edits: Edit[] }> = {
   name: "list_edits",
@@ -222,7 +222,7 @@ const listEdits: Tool<{ limit?: number }, { edits: Edit[] }> = {
   async execute(args, ctx) {
     const n = Math.min(50, Math.max(1, Math.floor(Number(args?.limit) || 10)));
     const edits = editsIn(baseOf(root(ctx))).slice(-n).reverse();
-    return text(edits.length ? edits.map(line).join("\n") : "No edits were made through OpenLive's file tools in this workspace yet.", { edits });
+    return text(edits.length ? edits.map(line).join("\n") : "No edits were made through Imperial Daily's file tools in this workspace yet.", { edits });
   },
 };
 

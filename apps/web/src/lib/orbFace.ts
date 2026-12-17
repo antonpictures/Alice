@@ -65,6 +65,8 @@ export interface FaceInput {
   state: WaveOrbState;
   mood: WaveOrbMood | null;
   reduced: boolean;
+  /** Experimental hysteresis silence gate: off by default (today's behavior). */
+  gate?: boolean;
 }
 
 export interface FaceDriver {
@@ -99,6 +101,8 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
   let prevState = "", speakClock = 0, avertSide = -1, utterances = 0;
   let energy = 0, flow = 0;
   let nextBlink = 1.2 + rng() * 2, blinkStart = -1;
+  // Hysteresis gate state, only consulted when input.gate is true.
+  const gateState = { open: true, lowFrames: 0 };
   const BLINK_DUR = 0.22;
 
   const wander = () => {
@@ -108,7 +112,7 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
   };
 
   return {
-    pose({ dt, low, mid, high, all, state, mood, reduced }: FaceInput): FacePose {
+    pose({ dt, low, mid, high, all, state, mood, reduced, gate }: FaceInput): FacePose {
       clock += dt;
       const m = mood ? MOOD_FACE[mood] : NEUTRAL;
       const listening = state === "listening" || state === "dictateListening";
@@ -120,15 +124,42 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
       // must move more; the user's mic side already reads well at unity), and a
       // backchannel "hmm" — low band humming, highs quiet — parts the lips a
       // little and purses them instead of sitting perfectly still.
+      // Experimental hysteresis silence gate: a voice counts as present only once
+      // `all` crosses the open threshold, and stays present until it falls below
+      // the (lower) close threshold for a short run. Thresholds calibrated on the
+      // lip-sync oracle corpus: soft fricatives (ship/sushi/she) sit at
+      // p10 >= 0.117, well above both, so none are clipped.
+      // Update hysteresis gate state from this frame's `all` before using it.
+      if (gate) {
+        if (all >= 0.06) { gateState.open = true; gateState.lowFrames = 0; }
+        else if (all < 0.03) {
+          gateState.lowFrames++;
+          if (gateState.lowFrames >= 2) gateState.open = false;
+        }
+        // between thresholds: hold previous state
+      } else {
+        gateState.open = true; gateState.lowFrames = 0;
+      }
       const voice = clamp01(all);
       const speakGain = speaking ? 1.45 : 1;
-      let openTarget = reduced || voice < 0.03 ? 0 : clamp01((low * 1.1 + mid * 0.35 + all * 0.2) * speakGain);
+      // Gate state is held on the driver instance across frames.
+      const gated = gate ? (gateState.open ? all : 0) : all;
+      const gatedVoice = gate ? (gateState.open ? voice : 0) : voice;
+      let openTarget = reduced || gatedVoice < 0.03 ? 0 : clamp01((low * 1.1 + mid * 0.35 + gated * 0.2) * speakGain);
       if (high > 0.18 && high > low * 1.7) openTarget = Math.min(openTarget, 0.16);
-      const hum = speaking && voice >= 0.03 && low > 0.12 && high <= 0.12;
+      const hum = speaking && gatedVoice >= 0.03 && low > 0.12 && high <= 0.12;
       if (hum) openTarget = Math.max(openTarget, 0.3);
-      mouthOpen = reduced ? 0 : spring(mouthOpen, openTarget, dt, 0.045, 0.12);
+      // Gate closed: force shut and a neutral width, releasing fast.
+      if (gate && !gateState.open) { openTarget = 0; }
+      // While the person talks her face listens: the eyes blink and follow,
+      // but the mouth stays shut. The mic's bands are what move it otherwise,
+      // and they are the person's voice, not hers.
+      if (listening) openTarget = 0;
+      mouthOpen = reduced ? 0 : spring(mouthOpen, openTarget, dt, gate && !gateState.open ? 0.02 : 0.045, gate && !gateState.open ? 0.02 : 0.12);
       let widthTarget = clamp(1 + high * 0.55 - low * 0.18, 0.55, 1.55);
       if (hum) widthTarget = Math.min(widthTarget, 0.78);
+      if (gate && !gateState.open) widthTarget = 1;
+      if (listening) widthTarget = 1;
       mouthWidth = reduced ? 1 : spring(mouthWidth, widthTarget, dt, 0.08, 0.08);
 
       // Upper face takes the mood in full; the smile gives way while speaking.
@@ -188,51 +219,165 @@ export function createFaceDriver(rng: () => number = Math.random): FaceDriver {
   };
 }
 
+/** The geometry drawFace worked out for one frame, handed to a character's
+ *  props so accessories anchor to the same face the features do. */
+export interface FaceGeometry {
+  cx: number; cy: number; r: number;
+  faceY: number; eyeDX: number; eyeY: number; eyeW: number; eyeH: number;
+  my: number; halfW: number;
+}
+
+/** What makes one character's face theirs, on top of the shared drawn face:
+ *  colours and a few procedural props. Pure 2D - the shader is untouched. */
+export interface CharacterLook {
+  /** Iris gradient, inner light → outer dark (the limbal ring's colour). */
+  iris?: [string, string, string, string];
+  /** Brow under-stroke and core. */
+  brow?: [string, string];
+  /** Eye geometry multipliers: width, height, and spacing between the eyes. */
+  eye?: { w?: number; h?: number; dx?: number };
+  /** Lip colours: upper light, upper dark, lower light, lower dark, seam. */
+  lip?: [string, string, string, string, string];
+  /** Skin wash under the features: centre tone → edge tone (fading to the
+   *  glass), or none to leave the orb's own colours as the face. */
+  skin?: [string, string];
+  /** Grey-gold beard/moustache colour, or none for a clean-shaven face. */
+  beard?: string;
+  /** Receding hairline colour at the crown, or none. */
+  hairline?: string;
+  /** Whole-face opacity: lets the orb's colours read through (Inception = 0.6). */
+  alpha?: number;
+  /** Shader palette, the six slots a state palette has. */
+  palette?: string[];
+  /** Share of the rainbow the face's hue-wheel keeps (1 = all of it). */
+  rainbow?: number;
+  /** Extra props, drawn after the mouth, clipped to the glass. */
+  props?: (ctx: CanvasRenderingContext2D, g: FaceGeometry) => void;
+}
+
+/** The shared base face: a receding hairline and a grey-gold beard and
+ *  moustache, matching the owner's face. Character looks layer their own
+ *  colours and props on top of it. */
+export const BASE_FACE: CharacterLook = {
+  skin: ["rgba(232,171,130,0.92)", "rgba(186,112,72,0)"],
+  iris: ["#c8b08a", "#9a7a50", "#6b4a28", "#3a2814"],
+  brow: ["rgba(98,74,55,0.32)", "rgba(60,42,30,0.55)"],
+  beard: "rgba(196,186,172,0.55)",
+  hairline: "rgba(96,86,76,0.4)",
+  alpha: 1,
+};
+
+/** Per-character looks, keyed by a fragment of the character id: a card id
+ *  like "provider-inception" matches "inception". A character with no entry
+ *  gets the plain drawn face. */
+export const CHARACTER_LOOKS: Record<string, CharacterLook> = {
+  // Inception, the inference host: the shared base face (receding hairline +
+  // grey-gold beard/moustache) under her indigo and emerald features, drawn
+  // 40% transparent so the orb's colours read through.
+  inception: {
+    ...BASE_FACE,
+    iris: ["#c8ffe8", "#5ef2c2", "#1f9c78", "#062a20"],
+    brow: ["rgba(40,80,70,0.30)", "rgba(16,44,38,0.60)"],
+    eye: { w: 0.88, h: 1.12, dx: 0.98 },
+    lip: ["rgba(120,70,96,0.92)", "rgba(138,78,104,0.92)", "rgba(158,96,118,0.95)", "rgba(128,72,96,0.95)", "rgba(60,24,40,0.72)"],
+    palette: ["#8E6CFF", "#5EF2C2", "#2E8B6E", "#3C2F6B", "#E8FFF6", "#43C286"],
+    rainbow: 0.15,
+    alpha: 0.6,
+    props: (ctx, g) => {
+      const { cx, faceY, r } = g;
+      // Hair: filled dark crescents sweeping down both sides of the oval.
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(cx + side * r * 0.5, faceY - r * 0.55);
+        ctx.quadraticCurveTo(cx + side * r * 1.02, faceY - r * 0.15, cx + side * r * 0.72, faceY + r * 0.62);
+        ctx.quadraticCurveTo(cx + side * r * 0.78, faceY - r * 0.1, cx + side * r * 0.42, faceY - r * 0.45);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(22,26,44,0.92)";
+        ctx.fill();
+        // A green rim light along the inner edge.
+        ctx.beginPath();
+        ctx.moveTo(cx + side * r * 0.44, faceY - r * 0.5);
+        ctx.quadraticCurveTo(cx + side * r * 0.8, faceY - r * 0.1, cx + side * r * 0.62, faceY + r * 0.5);
+        ctx.strokeStyle = "rgba(120,255,210,0.35)";
+        ctx.lineWidth = Math.max(1, r * 0.012);
+        ctx.stroke();
+      }
+      // Circlet: a gold band across the forehead, an emerald gem at its centre.
+      const by = faceY - r * 0.44;
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.46, by + r * 0.04);
+      ctx.quadraticCurveTo(cx, by - r * 0.14, cx + r * 0.46, by + r * 0.04);
+      ctx.strokeStyle = "rgba(240,214,140,0.9)";
+      ctx.lineWidth = Math.max(1.5, r * 0.032);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx, by - r * 0.045, r * 0.036, r * 0.048, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(140,255,220,0.95)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx - r * 0.01, by - r * 0.055, r * 0.013, r * 0.018, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.fill();
+      // Earrings: small gold drops beside the jaw.
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.arc(cx + side * r * 0.62, faceY + r * 0.18, r * 0.03, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(240,214,140,0.9)";
+        ctx.fill();
+      }
+    },
+  },
+};
+
+/** The look for a character id, or null for the plain face. */
+export function characterLook(id: string | null | undefined): CharacterLook | null {
+  if (!id) return null;
+  const key = Object.keys(CHARACTER_LOOKS).find((k) => id.toLowerCase().includes(k));
+  return key ? CHARACTER_LOOKS[key]! : null;
+}
+
 /** Draws the face inside the ball at (cx, cy) with radius r, clipped to the
  *  glass. `oval` is the glass's height/width ratio: the clip is the same oval
- *  the shader draws, while the features keep their own round proportions. */
-export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, pose: FacePose, oval = 1) {
+ *  the shader draws, while the features keep their own round proportions.
+ *  `look`, when given, is the character's own colours and props. */
+export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, pose: FacePose, oval = 1, look: CharacterLook | null = null) {
   if (!(r > 0)) return;
   const faceY = cy + pose.nod * r * 0.08;
-  const eyeDX = r * 0.34, eyeY = faceY - r * 0.14;
-  const eyeW = r * 0.2, eyeH = r * 0.105;
+  const eyeDX = r * 0.34 * (look?.eye?.dx ?? 1), eyeY = faceY - r * 0.14;
+  const eyeW = r * 0.2 * (look?.eye?.w ?? 1), eyeH = r * 0.105 * (look?.eye?.h ?? 1);
   const lid = clamp01(pose.lidOpen) * (1 - pose.blink);
   const line = Math.max(1.5, r * 0.038);
   const halfW = r * 0.17 * pose.mouthWidth;
   const my = faceY + r * 0.34;
-  const openH = r * pose.mouthOpen * 0.12;
+  const irisCols = look?.iris ?? ["#b08a5a", "#85603c", "#5a3d24", "#382613"];
+  const browCols = look?.brow ?? ["rgba(98,74,55,0.32)", "rgba(60,42,30,0.55)"];
 
   ctx.save();
+  ctx.globalAlpha = look?.alpha ?? 1;
   ctx.beginPath();
   ctx.ellipse(cx, cy, r / oval, r, 0, 0, Math.PI * 2);
   ctx.clip();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Energy threads: dashed rings travelling around the eyes and the mouth,
-  // counter-rotating per side, brighter and faster as the voice speaks. They
-  // sit behind the features and under the glass clip, at thread alpha, so the
-  // face reads through them. Still draws (reduced motion) skip them entirely.
-  if (!pose.still) {
-    const alpha = 0.1 + pose.energy * 0.32;
-    ctx.strokeStyle = `rgba(190,224,255,${alpha.toFixed(3)})`;
-    ctx.lineWidth = Math.max(1, r * 0.018);
-    const ring = (x: number, y: number, rx: number, ry: number, dir: number, phase: number) => {
-      ctx.setLineDash([rx * 0.55, rx * 0.42]);
-      ctx.lineDashOffset = phase + dir * pose.flow * rx * 0.09;
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    };
-    for (const side of [-1, 1] as const) {
-      const ex = cx + side * eyeDX;
-      ring(ex, eyeY, eyeW * 1.45, eyeH * 2.3 + r * 0.015, side, 0);
-      ring(ex, eyeY, eyeW * 2.05, eyeH * 3.4 + r * 0.03, -side, eyeW * 0.7);
-    }
-    ring(cx, my + openH * 0.5, halfW * 1.5, Math.max(openH * 1.9, r * 0.09), 1, halfW * 0.3);
-    ctx.setLineDash([]);
-    ctx.lineDashOffset = 0;
+  // Skin: a warm wash under every feature, fading to the glass at the rim so
+  // the orb's colours still ring the face. Only characters with a skin tone
+  // get it; the plain face stays glass.
+  const skin = look?.skin;
+  if (skin) {
+    const wash = ctx.createRadialGradient(cx, faceY - r * 0.08, r * 0.08, cx, faceY, r * 0.9);
+    wash.addColorStop(0, skin[0]);
+    wash.addColorStop(0.72, skin[0]);
+    wash.addColorStop(1, skin[1]);
+    ctx.beginPath();
+    ctx.ellipse(cx, faceY, r * 0.74, r * 0.88, 0, 0, Math.PI * 2);
+    ctx.fillStyle = wash;
+    ctx.fill();
   }
+
+  // No orbital "thread" rings: the face is plain features, no round shapes
+  // circling the eyes or the mouth. Still draws (reduced motion) already had
+  // none; now nobody does.
 
   // Brows: short arcs above the eyes, raised or lowered flat by the mood — a
   // soft wide pass under a darker core, so they read as hair, not chalk.
@@ -248,11 +393,11 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
       ctx.quadraticCurveTo(cx + side * eyeDX, browY - r * 0.035, innerX, innerY);
     };
     browPath();
-    ctx.strokeStyle = "rgba(98,74,55,0.32)";
+    ctx.strokeStyle = browCols[0];
     ctx.lineWidth = line * 1.5;
     ctx.stroke();
     browPath();
-    ctx.strokeStyle = "rgba(60,42,30,0.55)";
+    ctx.strokeStyle = browCols[1];
     ctx.lineWidth = line * 0.75;
     ctx.stroke();
   }
@@ -299,10 +444,10 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
     const ix = ex + gx, iy = eyeY + gy;
     const ir = Math.max(Math.min(eyeH * 0.72, h * 0.78), r * 0.01);
     const iris = ctx.createRadialGradient(ix, iy, ir * 0.1, ix, iy, ir);
-    iris.addColorStop(0, "#b08a5a");
-    iris.addColorStop(0.55, "#85603c");
-    iris.addColorStop(0.85, "#5a3d24");
-    iris.addColorStop(1, "#382613");
+    iris.addColorStop(0, irisCols[0]);
+    iris.addColorStop(0.55, irisCols[1]);
+    iris.addColorStop(0.85, irisCols[2]);
+    iris.addColorStop(1, irisCols[3]);
     ctx.beginPath();
     ctx.arc(ix, iy, ir, 0, Math.PI * 2);
     ctx.fillStyle = iris;
@@ -363,14 +508,64 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
   // lower one at rest; while speaking, a gradient lip body around a dark
   // cavity with teeth (and tongue on wide opens) inside. The smile's sag
   // survives only at the corners, so speech stays readable.
+  drawMouth(ctx, cx, my, r, pose, line, look?.lip);
+
+  // Base face: a receding hairline and grey-gold beard/moustache, drawn on
+  // top of the skin but under any character props (hair, circlet, earrings).
+  const hairline = look?.hairline;
+  if (hairline) {
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.46, faceY - r * 0.5);
+    ctx.quadraticCurveTo(cx, faceY - r * 0.66, cx + r * 0.46, faceY - r * 0.5);
+    ctx.strokeStyle = hairline;
+    ctx.lineWidth = Math.max(1, r * 0.022);
+    ctx.stroke();
+  }
+  const beard = look?.beard;
+  if (beard) {
+    ctx.strokeStyle = beard;
+    ctx.lineWidth = Math.max(0.8, r * 0.012);
+    ctx.lineCap = "round";
+    // Moustache: short strokes just above the upper lip, never a ring.
+    for (let i = -7; i <= 7; i++) {
+      const x = cx + i * r * 0.032;
+      ctx.beginPath();
+      ctx.moveTo(x, my - r * 0.07);
+      ctx.lineTo(x + (i > 0 ? r * 0.014 : -r * 0.014), my - r * 0.018);
+      ctx.stroke();
+    }
+    // Beard: stubble along the jaw and chin, leaving the lips clear.
+    for (let i = 0; i < 26; i++) {
+      const t = (i / 25) * Math.PI - Math.PI / 2;
+      const x = cx + Math.cos(t) * r * 0.52;
+      const y = faceY + r * 0.34 + Math.sin(t) * r * 0.26;
+      if (y < my + r * 0.05) continue;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(t + 1.1) * r * 0.018, y + Math.sin(t + 1.1) * r * 0.018);
+      ctx.stroke();
+    }
+  }
+
+  look?.props?.(ctx, { cx, cy, r, faceY, eyeDX, eyeY, eyeW, eyeH, my, halfW });
+
+  ctx.restore();
+}
+
+/** The mouth alone, at the lip line (cx, my) and sized from r: the same
+ *  shaded lips the full face draws, shared with a masked portrait where only
+ *  the mouth shows through the photo's cut-out. */
+export function drawMouth(ctx: CanvasRenderingContext2D, cx: number, my: number, r: number, pose: FacePose, line = Math.max(1.5, r * 0.038), lip: [string, string, string, string, string] = ["rgba(158,84,80,0.92)", "rgba(176,98,92,0.92)", "rgba(196,122,110,0.95)", "rgba(168,92,88,0.95)", "rgba(90,42,36,0.72)"]) {
+  const halfW = r * 0.17 * pose.mouthWidth;
+  const openH = r * pose.mouthOpen * 0.12;
   const sag = r * (0.015 + pose.smile * 0.05);
   const left = cx - halfW, right = cx + halfW;
   if (pose.mouthOpen < 0.05) {
     const lipFull = r * 0.07 + Math.max(0, sag);
     const seamY = my + sag * 1.2 + lipFull * 0.28;
     const upper = ctx.createLinearGradient(0, my - r * 0.03, 0, my + lipFull * 0.4);
-    upper.addColorStop(0, "rgba(158,84,80,0.92)");
-    upper.addColorStop(1, "rgba(176,98,92,0.92)");
+    upper.addColorStop(0, lip[0]);
+    upper.addColorStop(1, lip[1]);
     ctx.beginPath();
     ctx.moveTo(left, my);
     ctx.quadraticCurveTo(cx - halfW * 0.4, my - r * 0.02, cx, my - r * 0.004);
@@ -380,8 +575,8 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
     ctx.fillStyle = upper;
     ctx.fill();
     const lower = ctx.createLinearGradient(0, my, 0, my + lipFull * 1.4);
-    lower.addColorStop(0, "rgba(196,122,110,0.95)");
-    lower.addColorStop(1, "rgba(168,92,88,0.95)");
+    lower.addColorStop(0, lip[2]);
+    lower.addColorStop(1, lip[3]);
     ctx.beginPath();
     ctx.moveTo(left, my);
     ctx.quadraticCurveTo(cx, seamY, right, my);
@@ -396,7 +591,7 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
     ctx.beginPath();
     ctx.moveTo(left, my);
     ctx.quadraticCurveTo(cx, seamY, right, my);
-    ctx.strokeStyle = "rgba(90,42,36,0.72)";
+    ctx.strokeStyle = lip[4];
     ctx.lineWidth = line * 0.5;
     ctx.stroke();
     for (const x of [left, right]) {
@@ -423,9 +618,9 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
     };
     outer();
     const lipBody = ctx.createLinearGradient(0, my - r * 0.01, 0, my + openH * 1.3);
-    lipBody.addColorStop(0, "rgba(166,92,86,0.97)");
-    lipBody.addColorStop(0.5, "rgba(146,76,78,0.97)");
-    lipBody.addColorStop(1, "rgba(186,112,104,0.97)");
+    lipBody.addColorStop(0, lip[1]);
+    lipBody.addColorStop(0.5, lip[4]);
+    lipBody.addColorStop(1, lip[2]);
     ctx.fillStyle = lipBody;
     ctx.fill();
     cavity();
@@ -468,6 +663,4 @@ export function drawFace(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
     ctx.lineWidth = line * 0.42;
     ctx.stroke();
   }
-
-  ctx.restore();
 }

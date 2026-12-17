@@ -32,21 +32,29 @@ export interface ChatReadiness {
   fix: () => void;
 }
 
-/** Whether the microphone was refused. Never asks: a call asks when it starts. */
+/** Whether the microphone or camera was refused. Never asks: a call asks when it starts. */
 function useMicRefused(): boolean {
   const desktop = useFlowCapabilities().caps?.permissions?.microphone;
-  const [browser, setBrowser] = useState<PermissionState | null>(null);
+  const [denied, setDenied] = useState(false);
   useEffect(() => {
     if (flowBridge() || !navigator.permissions?.query) return;
-    let status: PermissionStatus | null = null;
-    void navigator.permissions.query({ name: "microphone" as PermissionName }).then((s) => {
-      status = s;
-      setBrowser(s.state);
-      s.onchange = () => setBrowser(s.state);
-    }, () => {});
-    return () => { if (status) status.onchange = null; };
+    const statuses: PermissionStatus[] = [];
+    let stopped = false;
+    const recompute = () => { if (!stopped) setDenied(statuses.some((s) => s.state === "denied")); };
+    (async () => {
+      for (const name of ["microphone", "camera"] as const) {
+        try {
+          const s = await navigator.permissions.query({ name: name as PermissionName });
+          if (stopped) continue;
+          statuses.push(s);
+          s.onchange = recompute;
+        } catch { /* unsupported name here */ }
+      }
+      recompute();
+    })();
+    return () => { stopped = true; for (const s of statuses) s.onchange = null; };
   }, []);
-  return desktop === "denied" || desktop === "restricted" || browser === "denied";
+  return desktop === "denied" || desktop === "restricted" || denied;
 }
 
 export function useChatReadiness(): ChatReadiness {
@@ -79,11 +87,11 @@ export function useChatReadiness(): ChatReadiness {
   const size = aboutSize(plan?.bytes ?? null);
 
   switch (gap) {
-    case "agent_install": return { gap, loading: false, label: `Install ${name}`, tip: `Chat answers with ${name}, which isn't installed yet`, fix: () => open("agents") };
-    case "agent_signin": return { gap, loading: false, label: `Sign in to ${name}`, tip: `${name} needs you to sign in`, fix: () => open("agents") };
-    case "models": return { gap, loading: false, label: size ? `Download voice models, ${size}` : "Download voice models", tip: "Speech recognition and voice run on this device once they're downloaded", fix: () => open("engine", { anchor: "set-engine-stage-stt" }) };
+    case "agent_install": return { gap, loading: false, label: `Install ${name}`, tip: `Chat answers with ${name}, which isn't installed yet`, fix: () => open("models") };
+    case "agent_signin": return { gap, loading: false, label: `Sign in to ${name}`, tip: `${name} needs you to sign in`, fix: () => open("models") };
+    case "models": return { gap, loading: false, label: size ? `Download voice models, ${size}` : "Download voice models", tip: "Speech recognition and voice run on this device once they're downloaded", fix: () => open("voice", { anchor: "set-engine-stage-stt" }) };
     case "mic": return {
-      gap, loading: false, label: "Allow microphone", tip: flowBridge() ? "Chat hears you through the microphone" : "Allow the microphone in your browser's site settings",
+      gap, loading: false, label: "Allow mic & camera", tip: flowBridge() ? "Chat hears and sees you through the microphone and camera" : "Allow the microphone and camera in your browser's site settings",
       // Refused once, the OS no longer asks, so the fix is its settings page where it has one.
       fix: () => { const b = flowBridge(); if (b) void (desktopPlatform === "linux" ? b.request("microphone", "other") : b.openSettings("microphone")); },
     };

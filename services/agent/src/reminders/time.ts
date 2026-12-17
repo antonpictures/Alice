@@ -137,7 +137,7 @@ export function parseAt(at: string, now: number, tz: string): Parsed {
     t = Date.parse(`${offset[1]}T${offset[2]}${zone}`);
     if (!Number.isFinite(t)) return { ok: false, error: `"${at}" is not a real date and time.` };
   } else {
-    return { ok: false, error: `"${at}" is not a time OpenLive reads. Use a local date and time like 2026-10-01T18:00, a clock time like 18:00, or a duration with "in".` };
+    return { ok: false, error: `"${at}" is not a time Imperial Daily reads. Use a local date and time like 2026-10-01T18:00, a clock time like 18:00, or a duration with "in".` };
   }
   if (t <= now) return { ok: false, error: `${spokenTime(t, now, tz)} has already passed. It is now ${spokenTime(now, now, tz)}.` };
   if (t - now > MAX_AHEAD_MS) return { ok: false, error: "That is more than ten years away." };

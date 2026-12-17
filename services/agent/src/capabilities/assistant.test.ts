@@ -104,6 +104,19 @@ describe("bring_character", () => {
     expect(r.ids()).toEqual(["alice", "carlton"]);
   });
 
+  it("brings the character, not a coding agent whose name shares the word", async () => {
+    // The real collision: the OpenCode agent's card is "OpenCode Cleopatra
+    // Free", the cast character is "Cleopatra starring Tiffany Rothman".
+    const r = fakeRoster(["radius"]);
+    r.roster.cast = () => [
+      { id: "radius", name: "Radius", desk: "Host", description: "" },
+      { id: "opencode", name: "OpenCode Cleopatra Free", aliases: ["Cleopatra"], desk: "Coding agent", description: "" },
+      { id: "cleopatra", name: "Cleopatra starring Tiffany Rothman", desk: "Acting", description: "" },
+    ];
+    expect(await run({ name: "Cleopatra" }, r)).toContain("Cleopatra starring Tiffany Rothman is joining");
+    expect(r.ids()).toEqual(["radius", "cleopatra"]);
+  });
+
   it("takes a guest off the call, and says so when they are not on it", async () => {
     const r = fakeRoster(["alice", "carlton", "nicole"]);
     expect(await run({ name: "Carlton", action: "remove" }, r)).toContain("Carlton is off the call");

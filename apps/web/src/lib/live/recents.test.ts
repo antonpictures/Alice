@@ -56,6 +56,6 @@ describe("recentsWhere", () => {
   });
 
   it("says so when a conversation has no folder", () => {
-    expect(recentsWhere("", "OpenLive", false)).toBe("No folder · OpenLive");
+    expect(recentsWhere("", "Imperial Daily", false)).toBe("No folder · Imperial Daily");
   });
 });

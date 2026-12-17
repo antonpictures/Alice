@@ -5,7 +5,7 @@ description: Use when the user wants to teach you a workflow, save how they like
 
 # Making a skill from what the user describes
 
-A skill is a short set of instructions any brain in OpenLive loads when a task
+A skill is a short set of instructions any brain in Imperial Daily loads when a task
 matches its description. You turn the user's workflow into one, show it, and
 save it with `save_skill` once they agree.
 

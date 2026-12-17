@@ -129,7 +129,7 @@ export function SurfaceSpeech({ id, surface, config, save }: { id: string; surfa
         <Devices flow={flow} config={config} save={save} />
         <Choice id={`${id}-stt`} label="Speech to text" name={name} own={stt.override}
           onChange={(override) => saveStt(override ? { override, variant: shared.stt.variant, whisperSize: shared.stt.whisperSize } : { ...stt, override })}
-          follows={<LinkRow label="Chat's choice" value={sttLine(shared)} onGo={() => go("engine", "set-engine-stage-stt")} />}>
+          follows={<LinkRow label="Chat's choice" value={sttLine(shared)} onGo={() => go("voice", "set-engine-stage-stt")} />}>
           {stale(stt.variant, shown.stt.variant)}
           <SttStage cfg={shown} scope={surface}
             update={(next) => { allowed(next); saveStt({ override: true, variant: next.stt.variant, whisperSize: next.stt.whisperSize }); }} />

@@ -29,7 +29,7 @@ vi.mock("@companion/shared/node", async (importOriginal) => {
 const wslFake = vi.hoisted(() => ({ host: null as { distro: string; path: string; bins: Record<string, string> } | null, mirrored: false, untranslatable: false }));
 const adapter = vi.hoisted(() => ({ command: undefined as string | undefined, off: undefined as string | undefined, wsl: undefined as string | undefined }));
 
-const { AcpAgent, blindViewNote, commandsFromAcp, flattenSelect, isAdvertised, optionFromAcp, sessionsFromAcp } = await import("./acp-agent.ts");
+const { AcpAgent, blindViewNote, commandsFromAcp, flattenSelect, isAdvertised, noFrameNote, optionFromAcp, sessionsFromAcp } = await import("./acp-agent.ts");
 
 const cwd = mkdtempSync(join(tmpdir(), "acp-agent-test-"));
 const live: { dispose(): Promise<void> }[] = [];
@@ -191,7 +191,7 @@ function fakeWslExe(body = "") {
 const posixTest = test.skipIf(process.platform === "win32");
 const hostOf = (distro = "Ubuntu") => ({ distro, path: "/home/x/.nvm/bin:/usr/bin", bins: { [process.execPath]: process.execPath } });
 
-posixTest("a WSL agent launches through wsl.exe with the distro's PATH and no shell, in UTF-8, and gets no OpenLive tools on NAT networking", async () => {
+posixTest("a WSL agent launches through wsl.exe with the distro's PATH and no shell, in UTF-8, and gets no Imperial Daily tools on NAT networking", async () => {
   const wsl = fakeWslExe();
   try {
     wslFake.host = hostOf();
@@ -205,7 +205,7 @@ posixTest("a WSL agent launches through wsl.exe with the distro's PATH and no sh
   } finally { wsl.restore(); }
 }, 20_000);
 
-posixTest("a WSL agent keeps OpenLive's tools under mirrored networking", async () => {
+posixTest("a WSL agent keeps Imperial Daily's tools under mirrored networking", async () => {
   const wsl = fakeWslExe();
   try {
     wslFake.host = hostOf();
@@ -306,7 +306,7 @@ test("a toolless session starts with the registry's no-tools launch and none of 
   assert.deepEqual(await said(toolless, { text: "[mcp]" }), []);
 }, 20_000);
 
-test("OpenLive's tools go to an agent that is silent about http MCP, and are held back, with their preamble, from one that says it takes none", async () => {
+test("Imperial Daily's tools go to an agent that is silent about http MCP, and are held back, with their preamble, from one that says it takes none", async () => {
   const silent = agent({ mcpServers: [hosted], preamble: "[HOSTED TOOLS]" }).a;
   await silent.start(new AbortController().signal);
   assert.match((await said(silent, { text: "hello" }))[0]!, /^\[HOSTED TOOLS\]/);
@@ -319,7 +319,7 @@ test("OpenLive's tools go to an agent that is silent about http MCP, and are hel
   assert.deepEqual(await said(refuses, { text: "[mcp]" }), []);
 }, 20_000);
 
-test("with OpenLive's tools attached, each spoken turn opens with the local time, and a slash command stays first", async () => {
+test("with Imperial Daily's tools attached, each spoken turn opens with the local time, and a slash command stays first", async () => {
   const { a } = agent({ mcpServers: [hosted], preamble: "[HOSTED TOOLS]" });
   await a.start(new AbortController().signal);
   assert.match((await said(a, { text: "hello" }))[0]!, /^\[HOSTED TOOLS\]\n\nIt is now \d{1,2}:\d\d [AP]M on .+\)\.\n\nhello$/);
@@ -343,6 +343,11 @@ test("a blind agent gets the Mirage reading instead of a refusal", () => {
   assert.match(blindViewNote("screen", "screen first", "MIRAGE-DESC"), /MIRAGE-DESC/);
   assert.match(blindViewNote("screen", "screen first", "MIRAGE-DESC"), /vision reader described/);
   assert.match(blindViewNote("screen", "screen first", "  "), /can't see it/);
+});
+
+test("a frameless turn to a blind agent forbids invented share-state claims", () => {
+  assert.match(noFrameNote(), /No camera or screen frame came with this message/);
+  assert.match(noFrameNote(), /Don't say anything about pictures, sharing, or seeing/);
 });
 
 test("a model list given as session state fills the picker and is set with session/set_model", async () => {

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { LOCAL_OWNER, getMemory, updateMemory } from "@companion/db";
-import { cleanNote, noteCost, noteKey, NOTES_BUDGET_CHARS, NOTES_MAX, type MemoryWire } from "@companion/shared";
+import { cleanNote, nameFromFact, noteCost, noteKey, NOTES_BUDGET_CHARS, NOTES_MAX, type MemoryWire } from "@companion/shared";
 
 // The notes behind the `remember` tool: one JSON array in memory.json, oldest
 // first. Every brain's prompt reads it through notesInUse.
@@ -63,11 +63,8 @@ export const notesInUse = (owner: string = LOCAL_OWNER): Note[] => budgeted(prom
 /** The user's name, read from a stored fact rather than guessed from the camera. Newest first. */
 export function rememberedName(owner: string = LOCAL_OWNER): string | null {
   for (const note of [...promptNotes(owner)].reverse()) {
-    const t = note.text;
-    const named = t.match(/\b(?:my|their|the user'?s?)\s+name\s+is\s+([A-Z][\w'-]+)/i)
-      ?? t.match(/\bname\s*[:=]\s*([A-Z][\w'-]+)/)
-      ?? t.match(/^([A-Z][a-z][\w'-]*)\s*,\s*\d{1,3}\s*years?\s+old\b/);
-    if (named) return named[1]!;
+    const name = nameFromFact(note.text);
+    if (name) return name;
   }
   return null;
 }
@@ -132,7 +129,7 @@ export const ownerNameFrom = (text: string): string | null => {
  *  the old name instead of piling a second one beside it. */
 export const rememberOwnerName = (name: string, owner: string = LOCAL_OWNER): Promise<void> => mutate((notes) => {
   const text = `My name is ${name}.`;
-  const i = notes.findIndex((n) => /\b(?:my|the user'?s?) name is\b/i.test(n.text));
+  const i = notes.findIndex((n) => /\b(?:my|their|the\s+user'?s?|user'?s?)\s+name\s+is\b/i.test(n.text));
   if (i >= 0) notes[i] = { ...notes[i]!, text };
   else if (notes.length < NOTES_MAX) notes.push({ id: randomUUID(), text, at: Date.now() });
   return undefined;

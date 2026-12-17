@@ -14,7 +14,6 @@ import { deviceOptions } from "./devices";
 import { VoiceEngine, type EnginePhase } from "./voiceEngine";
 import { loadPipelineConfig } from "./pipelineConfig";
 import { resolveSpeakerVoice } from "./voiceEngine";
-import { familyInfo } from "./pipelineConfig";
 import { placeTurn } from "./turnRoute";
 import { browserVoiceAvailable, speakBrowserReply, stopBrowserVoice } from "./browserVoice";
 import { labelJudgment } from "./addressee";
@@ -34,12 +33,13 @@ import { useUi } from "../uiStore";
 import { telemetry } from "../telemetry";
 import { MIC_COPY } from "./micCopy";
 import { shareReannounce } from "./shareAnnounce";
+import { lineEchoFor } from "./castPick";
 import { agentPrefsOf, chatPrefsOf, setAgentPrefs, setChatPrefs, useSessionPrefs } from "../prefs";
 import { captionWords, heardText, wordsHeard } from "@companion/shared/speech/timing";
 
 const NO_BANDS = [0, 0, 0, 0, 0];
 
-const SCREEN_PERM_COPY = "Screen Recording is not granted to this dev app. In the macOS prompt or System Settings → Privacy & Security → Screen & System Audio Recording, enable the app named there (Electron or the terminal that launched it), then quit and reopen OpenLive.";
+const SCREEN_PERM_COPY = "Screen Recording is not granted to this dev app. In the macOS prompt or System Settings → Privacy & Security → Screen & System Audio Recording, enable the app named there (Electron or the terminal that launched it), then quit and reopen Imperial Daily.";
 
 /** Electron grants screen capture through macOS TCC. When it is off, desktopCapturer
  *  returns no source and getDisplayMedia rejects as cancelled — say what actually
@@ -103,6 +103,26 @@ export function setConversationResume(chatId: string, sessionId: string) {
 // The live client of the ACTIVE session, so top-bar controls (rendered outside the
 // hook) can switch the agent's model/mode mid-call. Single session at a time.
 let activeLiveClient: LiveClient | null = null;
+
+// Clone voices run on the one Chatterbox worker in the agent (cold load ~2.6 s
+// plus reference embedding). Warm the selected speaker's profile BEFORE the
+// first real sentence so sentence one is clean — without this the first line
+// after choosing a cloned line (SpaceX Free, Carlton, Cleopatra, Radius, Codex)
+// glitches while the worker and voice cache are still loading. One warm per
+// profile a minute; the warm-up "Hi." is never played.
+const warmedCloneAt = new Map<string, number>();
+const CLONE_WARM_FRESH_MS = 60_000;
+function warmCloneVoice(profileId: string | null | undefined): void {
+  if (!profileId) return;
+  const now = Date.now();
+  if (now - (warmedCloneAt.get(profileId) ?? -Infinity) < CLONE_WARM_FRESH_MS) return;
+  warmedCloneAt.set(profileId, now);
+  void fetch("/api/voice/tts", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "Hi.", profileId }),
+  }).then((r) => r.arrayBuffer()).catch(() => {});
+}
 
 // An agent only reveals its models/modes over ACP once it connects, so we cache the
 // last-seen set per agent — the pre-call pickers populate from this, and the choice
@@ -182,6 +202,10 @@ export function useLiveSession(chatId: string) {
   const lastTurn = useRef<{ key: string; at: number } | null>(null); // one utterance reported twice must print/send once (chatStore.isRepeatTurn)
   const lastPreview = useRef({ text: "", at: 0 }); // predictive warm-up throttle
   const cwdHealTried = useRef(false); // one self-heal re-bind per session when the server lost the folder
+  // The first line_changed on a fresh socket can be the server's boot default,
+  // before it processes the line the app already sent. Only that echo may be
+  // ignored with one re-send; every later echo is the server's truth.
+  const awaitingFirstLine = useRef(false);
   const tornDown = useRef(false);
   const micFailAt = useRef(0); // last mic-fallback attempt: a reopen that fails reports its own failure, which must not re-trigger the fallback in a loop
   const fallBackMicRef = useRef<() => Promise<void>>(async () => {}); // the fallback below, reachable from handlers created before it
@@ -224,10 +248,15 @@ export function useLiveSession(chatId: string) {
   // printed a guest's greeting inside the host's bubble — she read as
   // "thinking" while the guest never visibly spoke.
   const serverTurn = useRef<string | null>(null);
+  // `done` can arrive before the voice has revealed the last words (TTS plays
+  // behind generation). The message stays the reveal target, but the next event
+  // after that is a NEW remark and must open its own message.
+  const serverTurnDone = useRef(false);
   const serverMsg = useCallback(() => {
-    const p = placeTurn({ turnless: true, serverTurnId: serverTurn.current, assistantId: assistantId.current });
+    const p = placeTurn({ turnless: true, serverTurnId: serverTurn.current, serverTurnDone: serverTurnDone.current, assistantId: assistantId.current });
     if (p.openNew || !serverTurn.current) {
       serverTurn.current = chatStore.liveServerTurn(chatId);
+      serverTurnDone.current = false;
       assistantId.current = serverTurn.current;
     }
     return serverTurn.current;
@@ -288,6 +317,7 @@ export function useLiveSession(chatId: string) {
   const teardown = useCallback((endedBy: CallEndedBy = "other") => {
     if (tornDown.current) return;
     tornDown.current = true;
+    awaitingFirstLine.current = false;
     // No Start, no call: leaving the lobby or a chat that never began reports nothing.
     if (fact.current.startedAt) {
       telemetry.fact("call_renderer", callFactProps(fact.current, endedBy, !!useLiveStore.getState().boundCwd, speechFacts(fact.current.mark)));
@@ -311,6 +341,7 @@ export function useLiveSession(chatId: string) {
     useLiveStore.getState().pickScreen?.(null); // a share picker left open resolves dismissed, never hangs
     if (assistantId.current) { chatStore.liveFinish(chatId, assistantId.current); assistantId.current = null; }
     serverTurn.current = null;
+    serverTurnDone.current = false;
     // The on-device voice worker is left running on purpose — kept warm for the
     // tab's lifetime so reopening Live is instant (no re-download / shader recompile).
     client.current = null; engine.current = null; camRef.current = null; screenRef.current = null;
@@ -357,6 +388,11 @@ export function useLiveSession(chatId: string) {
         }
         set({ phase: engine.current?.currentPhase() ?? "idle", error: undefined, warming: true });
         const st = useLiveStore.getState(); client.current?.bind(st.boundAgent, st.boundCwd, readResume(chatId) || undefined);
+        // Apply the preselected Cast line BEFORE sending the roster: otherwise
+        // the server briefly treats the line's operator as a newcomer on the
+        // old Alice line and arms a stale "Guest and Alice" greeting.
+        awaitingFirstLine.current = true;
+        if (st.activeLine) client.current?.setLine(st.activeLine);
         // The fresh server session starts with screenOn/cameraOn false, and
         // share state is otherwise announced only at toggle time — so a
         // reconnect silently blinded `look` while the preview stayed on.
@@ -364,37 +400,31 @@ export function useLiveSession(chatId: string) {
         for (const a of shareReannounce(st)) client.current?.control(a);
         // Same for the cast: a fresh server session starts with the host alone.
         client.current?.setParticipants(st.participants);
+        // Warm the line lead's cloned voice while connecting, before their first sentence.
+        const lead = st.lines?.find((l) => l.id === st.activeLine)?.operator ?? st.activeSpeaker;
+        const leadCard = st.cast.find((c) => c.id === lead);
+        if (leadCard?.ttsEngine === "clone") warmCloneVoice(leadCard.ttsVoice);
       },
       onSpeaker: (id, voice, speakerEngine) => {
         set({ activeSpeaker: id });
         const st = useLiveStore.getState();
-        const name = id === "alice" ? st.assistantName : st.cast.find((c) => c.id === id)?.name ?? st.assistantName;
+        const hostId = st.participants[0];
+        const lineName = st.lines?.find((l) => l.id === st.activeLine)?.name;
+        const operatorLineName = st.lines?.find((l) => l.operator === id)?.name;
+        const name = id === hostId && lineName ? lineName : operatorLineName ?? (id === "alice" ? st.assistantName : st.cast.find((c) => c.id === id)?.name ?? st.assistantName);
         // A reply to something you said lands in the turn you opened. A
         // server-initiated turn (a guest's greeting) has none open — it gets
         // its own message, so it never renames or overwrites the last reply.
         if (turnOpen.current) { if (assistantId.current) chatStore.setSpeakerName(chatId, assistantId.current, name); }
         else chatStore.setSpeakerName(chatId, target(true), name);
-        // The reply's voice follows the speaker's card — its own engine when
-        // the card names one (a guest's clone plays whatever the user's engine
-        // is), a stock id only the user's engine family lists, else the user's
-        // own configured voice instead of breaking audio.
-        // A clone profile only speaks where the clone engine runs (the
-        // desktop app). On the website it is not speakable, so a male card
-        // speaks in a stock male voice and a female card in a stock female one
-        // instead of going silent — never the visitor's own voice for a guest.
-        const card = useLiveStore.getState().cast.find((c) => c.id === id);
-        let v = voice, e = speakerEngine;
-        if (e === "clone" && voice) {
-          const { tts } = loadPipelineConfig();
-          const fam = familyInfo("tts", tts.family);
-          if (!fam?.voices?.some((x: { id: string }) => x.id === voice)) {
-            const male = /\bmale\b/i.test(card?.voice ?? "") && !/\bfemale\b/i.test(card?.voice ?? "");
-            const stock = male ? ["am_michael", "am_eric", "am_liam", "bm_george", "bm_lewis"] : ["af_bella", "af_sarah", "bf_emma", "bf_isabella", "af_heart"];
-            const pick = stock.find((x: string) => fam?.voices?.some((y: { id: string }) => y.id === x));
-            if (pick) { v = pick; e = undefined; } else { v = undefined; e = undefined; }
-          }
-        }
-        engine.current?.setReplyVoice(resolveSpeakerVoice(v, e));
+        // The reply's voice follows the speaker's card: a clone profile is
+        // synthesized by the agent service wherever this browser runs
+        // (models.ts cloneTts via /api/voice/tts), so it passes through
+        // untouched — never swapped for a stock voice. A stock id only the
+        // user's engine family lists, else the user's own configured voice.
+        const speakerCard = st.cast.find((c) => c.id === id);
+        engine.current?.setReplyVoice(resolveSpeakerVoice(voice, speakerEngine, speakerCard?.ttsSpeed));
+        if (speakerEngine === "clone") warmCloneVoice(voice);
       },
       // The server brought someone onto the call (her tool): take the roster
       // as authoritative, keeping the speaker only if they are still on it.
@@ -402,23 +432,38 @@ export function useLiveSession(chatId: string) {
       // them — their first line then speaks at once instead of cold-starting.
       // The line changed: the chip and the lead follow it, the thread stays.
       onLineChanged: (line) => {
-        useLiveStore.setState({ activeLine: line.lineId, activeSpeaker: line.operator });
+        // A lobby pick sent on open can cross the server's boot echo of its
+        // default line — re-apply it once for that first echo. An in-call pick
+        // has no stale echo: bouncing its confirmation back to the old line
+        // left the cast checkmark on Alice while the brain ran Radius's model.
+        const echo = lineEchoFor(awaitingFirstLine.current, useLiveStore.getState().activeLine, line.lineId);
+        awaitingFirstLine.current = false;
+        if (echo.resend) { client.current?.setLine(echo.resend); return; }
+        // The roster follows the lead: a new operator hosts alone (Alice
+        // leaves unless re-added); a reconnect on the same host keeps guests.
+        const st = useLiveStore.getState();
+        const roster = st.participants[0] && st.participants[0] !== line.operator
+          ? [line.operator]
+          : [line.operator, ...st.participants.filter((id) => id !== line.operator)];
+        useLiveStore.setState({ activeLine: line.lineId, activeSpeaker: line.operator, participants: roster });
+        // The lead's own voice from the first moment — her first listening
+        // cue and reply must not borrow the previous speaker's voice while
+        // waiting for a speaker_changed that only rides her first turn.
+        const opCard = st.cast.find((c) => c.id === line.operator);
+        engine.current?.setReplyVoice(resolveSpeakerVoice(opCard?.ttsVoice, opCard?.ttsEngine, opCard?.ttsSpeed));
+        if (opCard?.ttsEngine === "clone") warmCloneVoice(opCard.ttsVoice);
       },
       onParticipants: (ids) => {
         const st = useLiveStore.getState();
         const before = new Set(st.participants);
         useLiveStore.setState({
           participants: ids,
-          ...(ids.includes(st.activeSpeaker) ? {} : { activeSpeaker: HOST_ID }),
+          ...(ids.includes(st.activeSpeaker) ? {} : { activeSpeaker: ids[0] ?? HOST_ID }),
         });
         for (const id of ids) {
           if (before.has(id)) continue;
           const card = useLiveStore.getState().cast.find((c) => c.id === id);
-          if (card?.ttsEngine === "clone" && card.ttsVoice) {
-            void fetch("/api/voice/tts", { method: "POST", headers: { "content-type": "application/json" },
-              body: JSON.stringify({ text: "Hi.", profileId: card.ttsVoice }) })
-              .then((r) => r.arrayBuffer()).catch(() => {});
-          }
+          if (card?.ttsEngine === "clone" && card.ttsVoice) warmCloneVoice(card.ttsVoice);
         }
       },
       onReconnecting: () => {
@@ -566,13 +611,14 @@ export function useLiveSession(chatId: string) {
             notifyDesktop(agentLabel(useLiveStore.getState().boundAgent), "Finished and ready when you are.");
           }
           turnStartedAt.current = 0;
-          // Finish the spoken turn but KEEP assistantId pointing at it, so any
-          // trailing event still attaches. It rolls forward on the next user turn
-          // (handleUserText) and is finalized on teardown. A server-initiated
-          // turn is finished and released instead: anything still trailing it
-          // would be a new server turn, and must not reopen a finished bubble.
+          // Finish the spoken turn but KEEP assistantId pointing at it, so the
+          // voice still revealing its last words (done can outrun the TTS queue)
+          // has a message to print into. A server-initiated turn marks its
+          // message finished instead of releasing it: the next server event
+          // opens a fresh one (placeTurn), so trailing words never reopen a
+          // finished bubble as if it were a new remark.
           if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
-          if (turnless) { serverTurn.current = null; assistantId.current = null; }
+          if (turnless) serverTurnDone.current = true;
           // A text-only call has no voice loop: the OS voice reads the finished
           // reply aloud (zero download), when the toggle is on.
           if (useLiveStore.getState().textOnly && useLiveStore.getState().browserVoice && textBuf.current.trim()) {
@@ -593,6 +639,13 @@ export function useLiveSession(chatId: string) {
         if (e.type === "tool_done") {
           set({ toolStatus: "" });
           if (assistantId.current) chatStore.liveEvent(chatId, assistantId.current, e);
+          return;
+        }
+        // A file delivered by a tool: a visible clickable link/card in the
+        // reply itself, outside the folded work block — every line, every
+        // character. Never voiced (not a text_delta).
+        if (e.type === "file_link") {
+          chatStore.liveEvent(chatId, target(turnless), e);
           return;
         }
         // Rich ACP tool calls (coding agents): same live-cue treatment as
@@ -648,13 +701,13 @@ export function useLiveSession(chatId: string) {
           // One perception or control call into the addon, in the envelope the
           // server's device port reads. The server answers the camera itself.
           if (op === "flow_device") {
-            if (!api?.flow?.device) { client.current?.toolBridgeResult(reqId, JSON.stringify({ error: "That's only available in the OpenLive desktop app." })); return; }
+            if (!api?.flow?.device) { client.current?.toolBridgeResult(reqId, JSON.stringify({ error: "That's only available in the Imperial Daily desktop app." })); return; }
             const { fn, args } = JSON.parse(arg ?? "{}") as { fn?: string; args?: unknown };
             const r = await api.flow.device(fn ?? "", args ?? {});
             client.current?.toolBridgeResult(reqId, JSON.stringify(r.ok ? { value: r.value } : { error: r.error }));
             return;
           }
-          if (!api?.bridge) { client.current?.toolBridgeResult(reqId, "That's only available in the OpenLive desktop app."); return; }
+          if (!api?.bridge) { client.current?.toolBridgeResult(reqId, "That's only available in the Imperial Daily desktop app."); return; }
           client.current?.toolBridgeResult(reqId, await api.bridge(op, arg));
         } catch (e: any) { client.current?.toolBridgeResult(reqId, `Couldn't do that: ${String(e?.message ?? e)}`); }
       },
@@ -694,7 +747,12 @@ export function useLiveSession(chatId: string) {
     // re-reading the saved picks at Start raced it: a pick saved under another chatId
     // clobbered the store with "", the change-effect re-bound with no folder, and
     // the agent silently fell back — folder chip full, session empty.
-    set({ error: undefined, phase: "connecting", active: true, textOnly: false, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", toolStatus: "", permission: null, participants: ["alice"], activeSpeaker: "alice" });
+    // The roster starts from the selected line's operator — never Alice by
+    // default on someone else's line (her face would hold the orb while the
+    // host is thinking). Alice joins only when explicitly added.
+    const picked = useLiveStore.getState();
+    const host = picked.lines?.find((l) => l.id === picked.activeLine)?.operator ?? (picked.activeSpeaker !== "alice" ? picked.activeSpeaker : "alice");
+    set({ error: undefined, phase: "connecting", active: true, textOnly: false, downloadPct: 0, userCaption: "", userPartial: false, agentCaption: "", agentCaptionAt: [], agentCaptionStart: 0, agentCaptionMs: 0, toolStatus: "", permission: null, participants: [host, ...picked.participants.filter((id) => id !== host && id !== "alice")], activeSpeaker: host });
     // Unlock audio NOW, synchronously inside the click gesture. iOS Safari blocks
     // AudioContext playback that starts after an await, so priming here (before the
     // model download) is what lets the agent's voice actually play on iPhone.
@@ -728,7 +786,7 @@ export function useLiveSession(chatId: string) {
       const eng = new VoiceEngine({
         // Entering "listening" clears the previous answer's caption so the user
         // sees themselves (or "Listening…") the moment they start talking.
-        onPhase: (p: EnginePhase) => set(p === "listening" ? { phase: p, agentCaption: "", toolStatus: "" } : { phase: p }),
+        onPhase: (p: EnginePhase) => set(p === "listening" ? { phase: p, agentCaption: "", agentCaptionAt: [], agentCaptionStart: 0, agentCaptionMs: 0, toolStatus: "" } : { phase: p }),
         onPartial: (text) => {
           set({ userCaption: text, userPartial: true, warming: false });
           // Predictive warm-up: once the interim has a few words, let the
@@ -747,9 +805,9 @@ export function useLiveSession(chatId: string) {
         // subtitle (rolling 3-4 word window — VoiceBar reads agentCaption) AND the
         // chat transcript, which types this chunk word-by-word in lockstep with the
         // audio so the panel shows exactly what's been said (honest on barge-in).
-        onAgentText: (sentence, wordsAt) => {
+        onAgentText: (sentence, wordsAt, totalMs) => {
           const startedAt = performance.now();
-          set({ agentCaption: sentence, agentCaptionAt: wordsAt, agentCaptionStart: startedAt });
+          set({ agentCaption: sentence, agentCaptionAt: wordsAt, agentCaptionStart: startedAt, agentCaptionMs: totalMs ?? 0 });
           revealAt.current = wordsAt;
           revealStart.current = startedAt;
           const id = assistantId.current;
@@ -781,7 +839,7 @@ export function useLiveSession(chatId: string) {
           step();
         },
         // The chunk on screen, timed on its audio now that more of it is in.
-        onAgentTiming: (wordsAt) => { set({ agentCaptionAt: wordsAt }); revealAt.current = wordsAt; },
+        onAgentTiming: (wordsAt, totalMs) => { set({ agentCaptionAt: wordsAt, ...(totalMs !== undefined ? { agentCaptionMs: totalMs } : {}) }); revealAt.current = wordsAt; },
         // Barge-in: cancel the server turn AND drop the stale caption immediately,
         // so interrupting gives instant "I'm listening" feedback.
         onBargeIn: (spoken) => {
@@ -803,7 +861,7 @@ export function useLiveSession(chatId: string) {
           curChunk.current = null;
           // Clear any pending permission chip — the server cancels the ask on
           // barge-in, so a lingering approve/deny would just no-op if tapped.
-          set({ agentCaption: "", userCaption: "", userPartial: false, permission: null });
+          set({ agentCaption: "", agentCaptionAt: [], agentCaptionStart: 0, agentCaptionMs: 0, userCaption: "", userPartial: false, permission: null });
         },
         // While a permission ask OR an elicitation is pending, the user's speech IS
         // the answer — never a barge-in. Barging there cancelled the very ask being
@@ -922,7 +980,9 @@ export function useLiveSession(chatId: string) {
   // resolution as the overlay.
   useEffect(() => {
     useLiveStore.setState({ answerPermission, answerElicitation, interruptReply: () => engine.current?.dropReply(), sendParticipants: (ids: string[]) => client.current?.setParticipants(ids), sendLine: (id: string) => client.current?.setLine(id), hangUp: () => teardownRef.current("switched_chat") });
-    return () => { useLiveStore.setState({ answerPermission: undefined, answerElicitation: undefined, interruptReply: undefined, sendParticipants: undefined, hangUp: undefined }); };
+    // sendLine goes too: a stale one after hang-up made the Cast menu send a
+    // line to a closed call instead of picking it locally, so no row switched.
+    return () => { useLiveStore.setState({ answerPermission: undefined, answerElicitation: undefined, interruptReply: undefined, sendParticipants: undefined, sendLine: undefined, hangUp: undefined }); };
   }, [answerPermission, answerElicitation]);
 
 
@@ -989,7 +1049,8 @@ export function useLiveSession(chatId: string) {
     // hang over it until the next speaker_changed lands — or never, if this one
     // does not announce (a coding agent without a card, a server turn). Start
     // on the bound agent's card when there is one, else the host.
-    set({ userCaption: "", userPartial: false, agentCaption: "", activeSpeaker: boundCard?.id ?? HOST_ID });
+    const hostNow = useLiveStore.getState().lines?.find((l) => l.id === useLiveStore.getState().activeLine)?.operator ?? useLiveStore.getState().participants[0] ?? HOST_ID;
+    set({ userCaption: "", userPartial: false, agentCaption: "", agentCaptionAt: [], agentCaptionStart: 0, agentCaptionMs: 0, activeSpeaker: boundCard?.id ?? hostNow });
     if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
     serverTurn.current = null; // a server turn still open (greeting) ends at the user's line
     resetTranscript(); // new turn → the word reveal starts fresh (don't carry prior spoken text)
@@ -1004,7 +1065,10 @@ export function useLiveSession(chatId: string) {
     // was cleared as this turn opened, so this lands where onSpeaker would.
     if (bound) {
       chatStore.setSpeakerName(chatId, assistantId.current, agentLabel(bound));
-      if (boundCard) engine.current?.setReplyVoice(resolveSpeakerVoice(boundCard.ttsVoice, boundCard.ttsEngine));
+      if (boundCard) {
+        engine.current?.setReplyVoice(resolveSpeakerVoice(boundCard.ttsVoice, boundCard.ttsEngine, boundCard.ttsSpeed));
+        if (boundCard.ttsEngine === "clone") warmCloneVoice(boundCard.ttsVoice);
+      }
     }
   }, [chatId, set, answerModalByVoice]);
 
@@ -1068,7 +1132,7 @@ export function useLiveSession(chatId: string) {
     try {
       await eng.reopen();
     } catch (e) {
-      set({ error: (e as Error)?.name === "NotAllowedError" ? `${MIC_COPY.noOpen}. Allow it for OpenLive, then pick the mic again.` : "Couldn't switch microphone." });
+      set({ error: (e as Error)?.name === "NotAllowedError" ? `${MIC_COPY.noOpen}. Allow it for Imperial Daily, then pick the mic again.` : "Couldn't switch microphone." });
     }
   }, [set]);
 

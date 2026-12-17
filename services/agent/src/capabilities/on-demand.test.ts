@@ -47,7 +47,7 @@ const search = connectorTool({ id: "n", name: "Notion", slug: "notion", trustRea
 
 const TOOLS = [create, search, ...Array.from({ length: 198 }, (_, i) => fixture(i))];
 
-/** A registry with OpenLive's own tools and 200 connector tools. */
+/** A registry with Imperial Daily's own tools and 200 connector tools. */
 function withConnectors(tools: Tool[] = TOOLS) {
   const r = new ToolRegistry();
   r.register((s) => shared.tools(CHAT, s, "off").list as Tool[]);
@@ -95,7 +95,7 @@ describe("the mode", () => {
     } finally { await setOnDemandMode("auto"); }
   });
 
-  it("keeps OpenLive's own tools as real tools", () => {
+  it("keeps Imperial Daily's own tools as real tools", () => {
     const own = shared.tools(CHAT, session, "off").list.map((t) => t.name);
     const set = withConnectors().tools(CHAT, session, "on");
     expect(set.list.map((t) => t.name)).toEqual([...own, FIND_TOOLS, READ_TOOL, USE_TOOL]);
@@ -151,7 +151,7 @@ describe("use_tool", () => {
     asked.length = 0; calls.length = 0;
     const tallied: (string | null)[] = [];
     const [r] = await dispatchAll([call(USE_TOOL, { name: "notion__create_page", arguments: { title: "Plan" } })], set(), ctx(), { approve: approve(true), tally: (t) => tallied.push(t) });
-    expect(asked).toEqual(["OpenLive wants to use Notion: create_page. Allow it?"]);
+    expect(asked).toEqual(["Imperial Daily wants to use Notion: create_page. Allow it?"]);
     expect(r).toMatchObject({ name: "notion__create_page", isError: false });
     expect(calls).toEqual([{ tool: "create_page", args: { title: "Plan" } }]);
     expect(tallied).toEqual(["notion__create_page"]);
@@ -266,7 +266,7 @@ describe("the MCP server in on-demand mode", () => {
     expect((found.content as { text: string }[])[0]!.text).toContain("notion__create_page");
     const used = await client.callTool({ name: USE_TOOL, arguments: { name: "notion__create_page", arguments: { title: "Plan" } } });
     expect(used.isError).toBe(false);
-    expect(asked).toEqual(["OpenLive wants to use Notion: create_page. Allow it?"]);
+    expect(asked).toEqual(["Imperial Daily wants to use Notion: create_page. Allow it?"]);
     await client.close();
   });
 

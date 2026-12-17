@@ -291,7 +291,7 @@ function ConnectorRow({ c, put, refresh, onSignIn, waiting }: {
         <div id={bodyId} className="flex flex-col gap-3 px-card-x pb-3">
           {reviewing && c.status === "needs_consent" && c.transport.type === "stdio" && (
             <div className={inset}>
-              <p className="text-label text-foreground">OpenLive will start this program on your computer, with your access. Allow it only if you trust where it came from.</p>
+              <p className="text-label text-foreground">Imperial Daily will start this program on your computer, with your access. Allow it only if you trust where it came from.</p>
               <dl className="grid grid-cols-1 gap-2 text-label">
                 <Fact term="Command"><code className="break-all font-mono">{c.transport.command}</code></Fact>
                 <Fact term="Arguments">

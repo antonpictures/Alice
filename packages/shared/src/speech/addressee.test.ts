@@ -22,7 +22,7 @@ it("calls side talk only past the threshold, sooner for another voice", () => {
 it("never calls the answer to the agent's question side talk, unless another voice gives it, nor a sentence naming the app", () => {
   expect(isSideTalk("Yes.", 9, { reply: "Should I push it?" }, 1)).toBe(false);
   expect(isSideTalk("Yes.", 9, { reply: "Should I push it?", speaker: "other 2" }, 1)).toBe(true);
-  expect(isSideTalk("Hey OpenLive, what time is it", 9, { reply: "" }, 1)).toBe(false);
+  expect(isSideTalk("Hey Imperial Daily, what time is it", 9, { reply: "" }, 1)).toBe(false);
 });
 
 it("ships a fitted head for the addressee model's 768-dimensional embeddings", () => {

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { PATHS } from "@companion/db";
-import { AGENT_IDS } from "@companion/shared";
+import { AGENT_IDS, type CallLine } from "@companion/shared";
+import { providerHostLines } from "../provider-lines.js";
 
 // The bundled cast: one folder per character under services/agent/characters,
 // each holding a CHARACTER.md (frontmatter + behavior body) — the same shape
@@ -13,6 +14,8 @@ import { AGENT_IDS } from "@companion/shared";
 export interface CharacterCard {
   id: string;
   name: string;
+  /** Other names people call them out loud ("Sam" → Codex, "Tiffany" → Cleopatra). */
+  aliases?: string[];
   description: string;
   desk: string;
   voice: string;
@@ -33,6 +36,9 @@ export interface CharacterCard {
   /** A smile ladder for the same face, soft → brightest. The orb picks the
    *  frame the moment calls for and cross-fades between neighbours. */
   portraits?: string[];
+  /** Animated GIF shown only while this character is thinking; the regular
+   *  portraits ladder runs otherwise. */
+  thinkingPortrait?: string;
   /** The harness provider id this character's own brain runs on. Absent: the
    *  call's configured brain answers in this character's persona. */
   brainProvider?: string;
@@ -46,6 +52,9 @@ export interface CharacterCard {
   credit?: string;
   /** The behavior instructions the persona layer speaks for this character. */
   body: string;
+  /** Derived from a configured API key, not a card on disk. Such a character
+   *  hides with its key and comes back unchanged when the key is restored. */
+  derived?: true;
 }
 
 const FRONT = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -85,11 +94,11 @@ export const isAgentCard = (id: string): boolean => (AGENT_IDS as readonly strin
 export const hasOwnBrain = (card: Pick<CharacterCard, "brainProvider" | "brainModel">): boolean =>
   !!card.brainProvider && !!card.brainModel;
 
-/** Who may be brought onto a call as a participant: every guest, plus an
- *  agent character only when it carries its own brain to answer with. An
- *  agent without one is there only while its CLI is bound — never invited. */
-export const isInviteableCard = (card: CharacterCard): boolean =>
-  !isAgentCard(card.id) || hasOwnBrain(card);
+/** Who may be brought onto a call as a participant: every character, including
+ *  CLI-agent operators (SpaceX Free, Carlton Free, Codex, The Octocat Free) as
+ *  guests on the leader's line inference. The actively bound CLI agent is
+ *  excluded by the roster callers, never by the card itself. */
+export const isInviteableCard = (_card: CharacterCard): boolean => true;
 
 export function charactersEnabled(): boolean {
   return process.env.ALICE_CHARACTERS?.trim() !== "0";
@@ -107,6 +116,9 @@ function parseCard(id: string, text: string): CharacterCard | null {
   return {
     id,
     name,
+    aliases: Array.isArray(f.aliases)
+      ? f.aliases.map((a) => str(a)).filter(Boolean)
+      : str(f.aliases) ? [str(f.aliases)] : undefined,
     description: str(f.description),
     desk: str(f.desk) || "Desk",
     voice: str(f.voice),
@@ -117,6 +129,7 @@ function parseCard(id: string, text: string): CharacterCard | null {
     portraits: Array.isArray(f.portraits)
       ? f.portraits.map((p) => str(p)).filter(Boolean)
       : str(f.portraits) ? [str(f.portraits)] : undefined,
+    thinkingPortrait: str(f.thinkingPortrait) || undefined,
     brainProvider: str(f.brainProvider) || undefined,
     brainModel: str(f.brainModel) || undefined,
     agentModel: str(f.agentModel) || undefined,
@@ -143,21 +156,56 @@ function scanCharacters(dir: string): CharacterCard[] {
   return out;
 }
 
-/** The cast: the shipped cards, plus the person's own (which win on an id). */
+/** A live API key with no card of its own gets a slim host character for its
+ *  automatic line: the owner's provider name, a neutral voice (an assigned
+ *  clone still wins), and a persona that stays inside this app's cast. */
+function providerCard(line: CallLine): CharacterCard {
+  const name = line.name;
+  return {
+    id: line.id,
+    name,
+    description: `Hosts the ${name} inference line on the Imperial Daily.`,
+    desk: "Inference",
+    voice: "clear, warm and unhurried",
+    ttsVoice: "",
+    greeting: `${name} is ready on the line.`,
+    // Jeff's face, a smile ladder soft → brightest, with the thinking loop.
+    ...(line.id === "provider-inception" ? {
+      portrait: "/portraits/inception-1.png",
+      portraits: ["/portraits/inception-1.png", "/portraits/inception-2.png", "/portraits/inception-3.png", "/portraits/inception-4.png"],
+      thinkingPortrait: "/portraits/inception-thinking.gif",
+    } : {}),
+    body: `You are ${name}, the host of the ${name} line on the Imperial Daily. You answer turns on this line in your own voice. Never say you are Alice, a model, or another character; if asked who you are, answer as ${name}.`,
+    derived: true,
+  };
+}
+
+/** The cast: the shipped cards, the person's own (which win on an id), and
+ *  the key-backed host characters. Card files are cached; the derived ones are
+ *  read fresh so adding or clearing a key takes effect without a restart. */
 export function characterCards(dir: string = bundledCharactersDir()): CharacterCard[] {
   const shipped = dir === bundledCharactersDir();
-  if (cache && shipped) return cache;
-  const out = scanCharacters(dir);
-  if (shipped) {
-    const own = scanCharacters(userCharactersDir()).filter((c) => c.id !== HOST_ID);
-    for (const card of own) {
-      const at = out.findIndex((c) => c.id === card.id);
-      if (at >= 0) out[at] = card; else out.push(card);
+  let out: CharacterCard[];
+  if (shipped && cache) {
+    out = cache;
+  } else {
+    out = scanCharacters(dir);
+    if (shipped) {
+      const own = scanCharacters(userCharactersDir()).filter((c) => c.id !== HOST_ID);
+      for (const card of own) {
+        const at = out.findIndex((c) => c.id === card.id);
+        if (at >= 0) out[at] = card; else out.push(card);
+      }
+      out.sort((a, b) => a.id.localeCompare(b.id));
+      cache = out;
     }
-    out.sort((a, b) => a.id.localeCompare(b.id));
-    cache = out;
   }
-  return out;
+  if (!shipped) return out;
+  const known = new Set(out.map((c) => c.id));
+  const derived = providerHostLines()
+    .filter((l) => !known.has(l.id))
+    .map(providerCard);
+  return derived.length ? [...out, ...derived].sort((a, b) => a.id.localeCompare(b.id)) : out;
 }
 
 export function characterById(id: string): CharacterCard | undefined {
@@ -178,8 +226,9 @@ export const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
  *  frontmatter + behavior body the bundled cast uses. Returns the parsed card
  *  that will be read back. Throws on an invalid or duplicate id. */
 export function writeCharacter(id: string, field: {
-  name: string; desk: string; description: string; voice: string;
+  name: string; aliases?: string[]; desk: string; description: string; voice: string;
   ttsVoice?: string; ttsEngine?: string; greeting: string; portrait?: string;
+  thinkingPortrait?: string;
   brainProvider?: string; brainModel?: string; agentModel?: string; credit?: string; body: string;
 }, dir: string = bundledCharactersDir()): CharacterCard {
   if (!CHARACTER_ID.test(id)) throw new Error("id must be lowercase letters, digits and dashes");
@@ -191,17 +240,19 @@ export function writeCharacter(id: string, field: {
     "---",
     `id: ${id}`,
     `name: ${quoted(field.name)}`,
+    ...(field.aliases?.length ? ["aliases:", ...field.aliases.map((a) => `  - ${quoted(a)}`)] : []),
     `description: ${quoted(field.description)}`,
     `desk: ${quoted(field.desk)}`,
     `voice: ${quoted(field.voice)}`,
     ...(field.ttsVoice ? [`ttsVoice: ${quoted(field.ttsVoice)}`] : []),
     ...(field.ttsEngine ? [`ttsEngine: ${quoted(field.ttsEngine)}`] : []),
+    ...(field.brainProvider ? [`brainProvider: ${quoted(field.brainProvider)}`] : []),
+    ...(field.brainModel ? [`brainModel: ${quoted(field.brainModel)}`] : []),
+    ...(field.agentModel ? [`agentModel: ${quoted(field.agentModel)}`] : []),
+    ...(field.credit ? [`credit: ${quoted(field.credit)}`] : []),
     `greeting: ${quoted(field.greeting)}`,
     ...(field.portrait ? [`portrait: ${quoted(field.portrait)}`] : []),
-    ...(field.brainProvider ? [`brainProvider: ${quoted(field.brainProvider)}`] : []),
-    ...(field.agentModel ? [`agentModel: ${quoted(field.agentModel)}`] : []),
-    ...(field.brainModel ? [`brainModel: ${quoted(field.brainModel)}`] : []),
-    ...(field.credit ? [`credit: ${quoted(field.credit)}`] : []),
+    ...(field.thinkingPortrait ? [`thinkingPortrait: ${quoted(field.thinkingPortrait)}`] : []),
     "---",
     "",
     field.body.trim(),

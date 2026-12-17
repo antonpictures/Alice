@@ -102,6 +102,19 @@ export function TopBar() {
   const openSettings = useUi((s) => s.openSettings);
   const toggleHistory = useUi((s) => s.toggleHistory);
   const assistantName = useAssistantName();
+  // The title follows the line's operator: Radius leads his line under his
+  // own name; Alice (the default host) keeps the owner's rename. A non-Alice
+  // lead is named by the line the owner picked (Solar SIFTA Free), not the
+  // operator's card name (Hermes SIFTA Free) — one name per line, everywhere.
+  const lines = useLiveStore((s) => s.lines);
+  const activeLine = useLiveStore((s) => s.activeLine);
+  const cast = useLiveStore((s) => s.cast);
+  const activeLineRow = lines?.find((l) => l.id === activeLine);
+  const operator = activeLineRow?.operator;
+  const hostCard = operator && operator !== "alice" ? cast.find((c) => c.id === operator) : undefined;
+  // The Cast line name wins for every lead, Alice included (her line may be
+  // renamed in Cast); the owner's assistant rename is only the fallback.
+  const title = activeLineRow?.name ?? hostCard?.name ?? assistantName;
 
   return (
     // Three zones: [history + logo] · [centered agent cluster that grows outward] ·
@@ -127,7 +140,7 @@ export function TopBar() {
         )}
         <div className="flex min-w-0 items-center gap-2 px-2">
           <OpenLiveOrb size={26} />
-          <span className="truncate text-callout font-semibold tracking-tight">{assistantName}</span>
+          <span className="truncate text-callout font-semibold tracking-tight">{title}</span>
         </div>
         {!isHosted() && <ThreadPill className={cn("hidden md:flex", noDrag)} />}
       </div>

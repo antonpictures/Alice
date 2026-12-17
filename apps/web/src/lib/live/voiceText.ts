@@ -84,9 +84,28 @@ const HALLUCINATIONS = new Set(["", "you", "thank you", "thank you.", "thanks fo
 // One of these is a whole answer ("好", "네"); one Latin letter is noise.
 const SYLLABIC = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u;
 
+// Whisper's repetition loop on noise or a bad segment: one word or short
+// phrase over and over ("YEE-YEE-YEE…", "P-G-P-G-P-G…"). Deliberately
+// conservative: the repeated unit must come back at least 8 times and cover
+// 90% of the words, so an emphatic "no no no" or a list of numbers is never
+// dropped. Separators become spaces, so a hyphenated loop counts per syllable.
+export function isRepetitionLoop(text: string): boolean {
+  const w = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+  if (w.length < 8) return false;
+  for (let n = 1; n <= 4; n++) {
+    const counts = new Map<string, number>();
+    for (let i = 0; i + n <= w.length; i++) {
+      const unit = w.slice(i, i + n).join(" ");
+      counts.set(unit, (counts.get(unit) ?? 0) + 1);
+    }
+    for (const c of counts.values()) if (c >= 8 && (c * n) / w.length >= 0.9) return true;
+  }
+  return false;
+}
+
 export function isJunk(text: string): boolean {
   const t = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, "").trim();
-  return t.length < (SYLLABIC.test(t) ? 1 : 2) || HALLUCINATIONS.has(t);
+  return t.length < (SYLLABIC.test(t) ? 1 : 2) || HALLUCINATIONS.has(t) || isRepetitionLoop(text);
 }
 
 // Words that, at the very end of an utterance, usually mean "I'm not done yet".

@@ -1,4 +1,4 @@
-# OpenLive — agent notes
+# Imperial Daily — agent notes
 
 One repo, one rule above all: **never degrade current function or speed.**
 Every change is proven by the existing tests/benchmarks before it ships,

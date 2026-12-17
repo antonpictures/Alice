@@ -83,7 +83,7 @@ export function createBoundAgent(chatId: string, askPermission: AskPermission, h
   }), askPermission, { startMs: 60_000, ...AGENT_REGISTRY[id].acp.timeouts }, "call");
 }
 
-/** Flow's own folder under the OpenLive home, made on first use: where a
+/** Flow's own folder under the Imperial Daily home, made on first use: where a
  *  Flow-driven coding agent starts and where Flow's new files land. Flow has no
  *  chat to bind a project to, and should never need the person to pick one.
  *  Canonicalized as `agentCwd` is. */

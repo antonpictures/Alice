@@ -107,7 +107,7 @@ describe("the scheduler", () => {
   it("refuses past the cap, with what to do", async () => {
     vi.useFakeTimers({ now: NOW });
     const { s } = harness(Array.from({ length: PENDING_MAX }, (_, i) => item(`r${i}`, NOW + DAY + i)));
-    await expect(add(s, "one more", HOUR)).rejects.toThrow(`${PENDING_MAX} timers and reminders are already pending, the most OpenLive keeps. Cancel some first.`);
+    await expect(add(s, "one more", HOUR)).rejects.toThrow(`${PENDING_MAX} timers and reminders are already pending, the most Imperial Daily keeps. Cancel some first.`);
   });
 
   it("cancels one, re-arms for the next, and never fires the cancelled", async () => {

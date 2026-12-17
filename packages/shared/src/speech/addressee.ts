@@ -16,7 +16,7 @@ export interface Scene { reply: string; speaker?: string }
 // ignored two of the three there, at 1 one, as at 0.5 (tools/addressee, 2026-09-26).
 export const OTHER_SHIFT = 1;
 // The app's own name, said anywhere in the sentence.
-const NAMED = /open\s?live/i;
+const NAMED = /open\s?live|imperial\s?daily/i;
 
 /** The agent's reply ended on a question: the next sentence is its answer. */
 export const askedBack = (reply: string) => /[?？]["'”’)\]]*$/.test(reply.trim());

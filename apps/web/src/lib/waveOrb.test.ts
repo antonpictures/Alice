@@ -241,10 +241,13 @@ describe("drawPortrait", () => {
     expect(raw.globalAlpha).toBeCloseTo(0.5, 9);
   });
 
-  it("punches the cut-out mask from the photo, inside the same clip", () => {
+  it("never punches the live canvas with the mask, so the hole stays transparent", () => {
     const { ctx, calls } = stubCtx();
     const img = { naturalWidth: 703, naturalHeight: 956 } as unknown as CanvasImageSource;
     drawPortrait(ctx, 100, 100, 80, img, 1, img);
-    expect(calls).toEqual(["save", "ellipse 67.80x80.00", "clip", "draw", "gco destination-out", "draw", "gco source-over", "restore"]);
+    // The cut-out is composited offscreen: the caller's canvas only ever sees
+    // the finished portrait (a destination-out here would erase the animated
+    // mouth and the orb glass beneath the photo).
+    expect(calls).toEqual(["save", "ellipse 67.80x80.00", "clip", "draw", "restore"]);
   });
 });

@@ -6,9 +6,9 @@ import { Check, Download, Loader2, Mic, Pencil, Play, RotateCcw, Square, Trash2,
 import { stt, modelsReady, loadModels, downloadModel, agreeTo, ModelsNotDownloaded } from "@/lib/live/models";
 import type { WeightFile } from "@/lib/live/weights";
 import { DownloadOffer } from "@/components/live/DownloadOffer";
-import { loadPipelineConfig, savePipelineConfig, onPipelineConfig, chooseVariant, familyInfo, LANGUAGE_DEFAULTS } from "@/lib/live/pipelineConfig";
-import { AllowRestricted } from "./PipelineSettings";
+import { loadPipelineConfig, savePipelineConfig, onPipelineConfig, chooseVariant, LANGUAGE_DEFAULTS } from "@/lib/live/pipelineConfig";
 import { deferDelete, usePendingDeletes } from "@/lib/deferredDelete";
+import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { log } from "@/lib/log";
 import { cn } from "@/lib/cn";
@@ -19,9 +19,8 @@ import { AudioBar } from "./AudioBar";
 // Your voices, the cloning half of the Voice tab. Clone a voice from a short recording
 // and manage the results: record → listen back → transcript → save, then
 // preview with any text, rename, export/import, set as the speaking voice.
-// Synthesis runs in the local agent service (ZipVoice via sherpa-onnx; its weights
-// are restricted, so all of this waits for the user's OK, pipelineConfig.ts `restricted`);
-// nothing recorded or spoken ever leaves the machine.
+// Synthesis runs in the local agent service (Chatterbox-Turbo, MIT — open
+// weights, English); nothing recorded or spoken ever leaves the machine.
 
 export interface VoiceProfile { id: string; name: string; transcript: string; createdAt: string; seconds?: number }
 interface ModelState { installed: boolean; downloading: boolean; downloadBytes: number; diskBytes: number }
@@ -71,15 +70,8 @@ export function VoicesSettings() {
   const pending = usePendingDeletes((s) => s.keys);
   const profiles = allProfiles.filter((p) => !pending.has(`voice:${p.id}`));
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["voice-model"] }); void qc.invalidateQueries({ queryKey: ["voice-profiles"] }); };
-  const [cfg, setCfg] = useState(loadPipelineConfig);
-  useEffect(() => onPipelineConfig(setCfg), []);
-  const desc = <>A one-time, deletable download: ZipVoice (code Apache-2.0, weights unlicensed) running <span className="text-foreground">entirely on this machine</span>. English and Chinese. Only clone your own voice, or one you have clear permission to use.</>;
+  const desc = <>A one-time, deletable download: Chatterbox-Turbo (MIT, open weights) running <span className="text-foreground">entirely on this machine</span>. English. Only clone your own voice, or one you have clear permission to use.</>;
 
-  if (!cfg.allowRestricted) return (
-    <Section title="Cloning engine" desc={desc}>
-      <AllowRestricted family={familyInfo("tts", "clone")!} onAllow={() => setCfg(savePipelineConfig({ ...cfg, allowRestricted: true }))} />
-    </Section>
-  );
   return (
     <div className="flex flex-col gap-7">
       <Section title="Cloning engine" desc={desc}>
@@ -124,7 +116,7 @@ function ModelCard({ model, failed, onRetry, onChange }: { model?: ModelState; f
 
   if (!model && failed) return (
     <div className="flex items-center gap-3" role="alert">
-      <span className="text-label text-muted-foreground">Couldn&apos;t reach the voice engine. Is OpenLive&apos;s agent running?</span>
+      <span className="text-label text-muted-foreground">Couldn&apos;t reach the voice engine. Is Imperial Daily&apos;s agent running?</span>
       <Button size="sm" onClick={onRetry}><RotateCcw /> Retry</Button>
     </div>
   );
@@ -197,13 +189,34 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
 
   // A captured OR uploaded clip: enforce the length window, then auto-transcribe
   // with the on-device Whisper (editable afterwards). Shared by record + upload.
-  const acceptTake = (samples: Float32Array, sampleRate: number) => {
+  // An upload with an auto name creates the voice itself once transcribed
+  // (Undo in the toast removes it); a recording still reviews in step 2 first.
+  const acceptTake = (samples: Float32Array, sampleRate: number, autoName?: string) => {
     if (samples.length / sampleRate < MIN_SEC) { setBusy(null); toast(`Too short. It needs at least ${MIN_SEC} seconds.`); return; }
     const capped = samples.length / sampleRate > MAX_SEC ? samples.subarray(0, Math.floor(MAX_SEC * sampleRate)) : samples;
     setTake({ samples: capped, sampleRate });
-    void transcribe(capped, sampleRate);
+    void (async () => {
+      const text = await transcribe(capped, sampleRate);
+      if (!autoName || !text) return;
+      try {
+        const created = await postProfile(autoName, text, capped, sampleRate, true);
+        setTake(null); setTranscript(""); setName("");
+        onSaved();
+        toast(`“${created.name}” cloned and saved.`, "info", {
+          commit: () => {},
+          undo: () => {
+            void fetch(`/api/voice/profiles/${created.id}`, { method: "DELETE" }).catch(() => {}).then(() => {
+              onSaved();
+              toast(`Deleted “${created.name}”.`);
+            });
+          },
+        });
+      } catch (e) {
+        toast(`Couldn't auto-create the voice: ${String((e as Error)?.message ?? e)}. Check the transcript and save manually.`);
+      }
+    })();
   };
-  const transcribe = async (samples: Float32Array, sampleRate: number) => {
+  const transcribe = async (samples: Float32Array, sampleRate: number): Promise<string> => {
     setBusy("transcribe");
     setNeeds(null);
     try {
@@ -212,11 +225,25 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
       const out = new Float32Array(Math.floor(samples.length / ratio));
       for (let i = 0; i < out.length; i++) out[i] = samples[Math.floor(i * ratio)]!;
       const { text } = await stt(out, undefined, true);
-      if (text.trim()) setTranscript(text.trim());
+      if (text.trim()) { setTranscript(text.trim()); return text.trim(); }
+      return "";
     } catch (e) {
       if (e instanceof ModelsNotDownloaded) setNeeds(e.missing);
       else log.error("voice", "reference transcribe:", e);
+      return "";
     } finally { setBusy(null); }
+  };
+
+  /** POST one profile (manual save and upload auto-create share this). */
+  const postProfile = async (profileName: string, text: string, samples: Float32Array, sampleRate: number, ok: boolean): Promise<VoiceProfile> => {
+    const wav = encodeWav(samples, sampleRate);
+    const res = await fetch("/api/voice/profiles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: profileName.trim().slice(0, 60) || "My voice", transcript: text.trim().slice(0, 500), wavBase64: b64(wav), consent: ok }),
+    });
+    if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+    return (await res.json()) as VoiceProfile;
   };
 
   // Clone from an existing recording: decode any browser-supported audio file to
@@ -231,8 +258,9 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
       const data = Array.from({ length: ch }, (_, c) => audio.getChannelData(c));
       const mono = new Float32Array(n);
       for (let i = 0; i < n; i++) { let sum = 0; for (let c = 0; c < ch; c++) sum += data[c]![i]!; mono[i] = sum / ch; }
-      setTranscript(""); setName("");
-      acceptTake(mono, audio.sampleRate); // hands the busy state off to "transcribe"
+      const autoName = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 60) || "Cloned voice";
+      setTranscript(""); setName(autoName);
+      acceptTake(mono, audio.sampleRate, autoName); // hands the busy state off to "transcribe", then auto-creates
     } catch (e) { log.error("voice", "decode:", e); toast("Couldn't read that audio. Try a WAV, MP3, or M4A file."); setBusy(null); }
   };
 
@@ -267,13 +295,7 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
     if (!take) return;
     setBusy("save");
     try {
-      const wav = encodeWav(take.samples, take.sampleRate);
-      const res = await fetch("/api/voice/profiles", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || "My voice", transcript: transcript.trim(), wavBase64: b64(wav), consent }),
-      });
-      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+      await postProfile(name.trim() || "My voice", transcript, take.samples, take.sampleRate, consent);
       setTake(null); setTranscript(""); setName(""); setConsent(false);
       toast("Voice saved. Set it as the speaking voice below, or preview it first.");
       onSaved();
@@ -324,7 +346,7 @@ function Recorder({ onSaved }: { onSaved: () => void }) {
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
         <Button size="sm" onClick={() => fileInput.current?.click()} disabled={recording || busy !== null}>
           {busy === "decode" ? <Loader2 className="animate-spin" /> : <Upload />}
-          {busy === "decode" ? "Reading…" : "Upload an audio file"}
+          {busy === "decode" ? "Reading…" : "Import audio file to clone new voice"}
         </Button>
         <span className="text-caption text-faint">Have a clean {MIN_SEC}–{MAX_SEC}s clip already? WAV, MP3, or M4A.</span>
       </div>
@@ -390,6 +412,35 @@ function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onCh
     onChange();
     toast("Cloned voice active. It speaks from your next call.");
   };
+
+  // Per-character assignment: "Use this voice" asks who should speak with it —
+  // everyone (the global speaking voice above) or one character, stored as a
+  // characterVoices override the agent applies to that character's voice.
+  const [assignFor, setAssignFor] = useState<string | null>(null);
+  const { data: castData } = useQuery({ queryKey: ["characters"], queryFn: () => api.characters(), retry: 1 });
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
+  const voiceMap: Record<string, string> = (() => { try { return JSON.parse(settings?.characterVoices ?? "{}") as Record<string, string>; } catch { return {}; } })();
+  const assignToCharacter = async (p: VoiceProfile, characterId: string, characterName: string) => {
+    setAssignFor(null);
+    try {
+      await api.updateSettings({ characterVoices: JSON.stringify({ ...voiceMap, [characterId]: p.id }) });
+      void qc.invalidateQueries({ queryKey: ["settings"] });
+      void qc.invalidateQueries({ queryKey: ["characters"] });
+      toast(`${characterName} will now speak with “${p.name}”.`);
+    } catch { toast("Couldn't save that assignment. Try again."); }
+  };
+  const currentVoiceName = (c: { id: string; ttsVoice?: string }): string => {
+    const assigned = voiceMap[c.id];
+    if (assigned) return profiles.find((x) => x.id === assigned)?.name ?? assigned;
+    if (c.ttsVoice) return profiles.find((x) => x.id === c.ttsVoice)?.name ?? c.ttsVoice;
+    return "Card voice";
+  };
+  const [showAll, setShowAll] = useState(false);
+  // Latest clones first: the voice you just made is the one you want at hand.
+  const byNewest = [...profiles].sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+  const shownProfiles = showAll || byNewest.length <= 3
+    ? byNewest
+    : [...byNewest.slice(0, 3), ...(activeId && !byNewest.slice(0, 3).some((p) => p.id === activeId) ? byNewest.filter((p) => p.id === activeId) : [])];
 
   const preview = async (p: VoiceProfile) => {
     setBusy(`preview:${p.id}`);
@@ -465,7 +516,7 @@ function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onCh
 
       {profiles.length === 0 && <p className="text-label text-faint">No voices yet. Record one above, or import a profile.</p>}
 
-      {profiles.map((p) => (
+      {shownProfiles.map((p) => (
         <div key={p.id} className={cn("flex flex-col gap-2 rounded-xl bg-card p-3 shadow-card transition", p.id === activeId && "ring-2 ring-inset ring-accent")}>
           <div className="flex items-center gap-2">
             {renaming === p.id ? (
@@ -484,17 +535,30 @@ function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onCh
             <Button size="sm" onClick={() => preview(p)} disabled={busy !== null}>
               {busy === `preview:${p.id}` ? <Loader2 className="animate-spin" /> : <Play />} Preview
             </Button>
-            {p.id !== activeId && (
-              <Button variant="primary" size="sm" onClick={() => useVoice(p.id)}>
-                <Volume2 /> Use this voice
-              </Button>
-            )}
+            <Button variant="primary" size="sm" onClick={() => setAssignFor((cur) => (cur === p.id ? null : p.id))}>
+              <Volume2 /> Use this voice
+            </Button>
             <span className="mx-0.5 h-4 w-px bg-border" />
             <IconAction label="Play the original recording" onClick={() => listen(p)} busy={busy === `listen:${p.id}`} icon={Volume2} />
             <IconAction label="Rename" onClick={() => { setRenaming(p.id); setRenameTo(p.name); }} icon={Pencil} />
             <IconAction label="Export to a file" onClick={() => exportProfile(p)} icon={Download} />
             <IconAction label="Delete" onClick={() => remove(p)} icon={Trash2} danger />
           </div>
+          {assignFor === p.id && (
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface-raised/40 p-2">
+              <p className="px-1 pb-0.5 text-caption font-medium text-muted-foreground">Who should speak with “{p.name}”?</p>
+              <Button variant="ghost" size="sm" className="justify-start" onClick={() => { setAssignFor(null); useVoice(p.id); }}>
+                <Volume2 /> Everyone (speaking voice){p.id === activeId ? " · current" : ""}
+              </Button>
+              {(castData?.characters ?? []).map((c) => (
+                <Button key={c.id} variant="ghost" size="sm" className="justify-start" onClick={() => void assignToCharacter(p, c.id, c.name)}>
+                  <span className="min-w-0 flex-1 truncate text-left">{c.name}</span>
+                  <span className="shrink-0 text-faint">now: {currentVoiceName(c)}</span>
+                </Button>
+              ))}
+              {!castData && <p className="px-1 py-0.5 text-caption text-faint">Loading characters…</p>}
+            </div>
+          )}
           {clip?.id === p.id && (
             <div className="flex items-center gap-2">
               <AudioBar src={clip.url} autoPlay className="flex-1" />
@@ -503,6 +567,12 @@ function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onCh
           )}
         </div>
       ))}
+
+      {profiles.length > 3 && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show fewer" : `Show all (${profiles.length})`}
+        </Button>
+      )}
 
       <div>
         <input ref={fileInput} type="file" accept="application/json" className="hidden"

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createFaceDriver, drawFace, type FaceInput, type FacePose } from "./orbFace";
+import { CHARACTER_LOOKS, characterLook, createFaceDriver, drawFace, type FaceInput, type FacePose } from "./orbFace";
 
 const base: FaceInput = { dt: 1 / 60, low: 0, mid: 0, high: 0, all: 0, state: "speaking", mood: null, reduced: false };
 
@@ -21,12 +21,39 @@ describe("face driver: the mouth", () => {
     expect(loud.mouthOpen).toBeGreaterThan(0.35);
   });
 
+  it("keeps the mouth shut while the person talks, however loud the mic", () => {
+    const loudMic = { ...base, state: "listening" as const, low: 0.7, mid: 0.6, high: 0.5, all: 0.65 };
+    const pose = drive(createFaceDriver(seeded()), loudMic, 1);
+    expect(pose.mouthOpen).toBeLessThan(0.02);
+    expect(pose.mouthWidth).toBeCloseTo(1, 5);
+  });
+
   it("releases slowly after the voice stops, so words do not snap shut", () => {
     const d = createFaceDriver(seeded());
     const open = drive(d, { ...base, low: 0.5, mid: 0.4, high: 0.3, all: 0.45 }, 1);
     const after = drive(d, base, 0.06); // one frame-ish of silence
     expect(after.mouthOpen).toBeGreaterThan(open.mouthOpen * 0.4);
     expect(drive(d, base, 1).mouthOpen).toBeLessThan(0.05);
+  });
+
+  it("gate off (default): behaves exactly as before", () => {
+    const a = drive(createFaceDriver(seeded()), { ...base, low: 0.5, mid: 0.4, high: 0.3, all: 0.45 }, 1);
+    const b = drive(createFaceDriver(seeded()), { ...base, low: 0.5, mid: 0.4, high: 0.3, all: 0.45, gate: false }, 1);
+    expect(b.mouthOpen).toBeCloseTo(a.mouthOpen, 5);
+  });
+
+  it("gate on: a sustained silence closes the mouth faster than the default release", () => {
+    const d = createFaceDriver(seeded());
+    drive(d, { ...base, low: 0.5, mid: 0.4, high: 0.3, all: 0.45 }, 1);
+    // 8 frames of silence with gate on
+    let last = 0;
+    for (let i = 0; i < 8; i++) last = drive(d, { ...base, gate: true, low: 0, mid: 0, high: 0, all: 0 }, 1 / 60).mouthOpen;
+    expect(last).toBeLessThan(0.05);
+  });
+
+  it("gate on: a soft fricative (all ~0.2) is not clipped shut", () => {
+    const p = drive(createFaceDriver(seeded()), { ...base, gate: true, low: 0.12, mid: 0.05, high: 0.35, all: 0.2 }, 1);
+    expect(p.mouthOpen).toBeGreaterThan(0.1);
   });
 
   it("clamps the jaw on a hiss: high bands alone never gape", () => {
@@ -163,20 +190,33 @@ describe("drawFace", () => {
     expect(calls.filter((c) => c === "fill").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("orbits thread rings around the eyes and mouth while alive, and none when still", () => {
-    const alive = stubCtx();
-    drawFace(alive.ctx, 100, 100, 80, { ...neutral, energy: 0.8, flow: 2 });
-    const still = stubCtx();
-    drawFace(still.ctx, 100, 100, 80, { ...neutral, still: true });
-    const strokes = (s: ReturnType<typeof stubCtx>) => s.calls.filter((c) => c === "stroke").length;
-    expect(strokes(alive)).toBeGreaterThan(strokes(still) + 4); // 2 rings x 2 eyes + mouth ring
-    expect(alive.raw.setLineDash).toHaveBeenCalled();
-    expect(still.raw.setLineDash).not.toHaveBeenCalled();
+  it("draws no orbital rings around the eyes or the mouth", () => {
+    const { ctx, raw } = stubCtx();
+    drawFace(ctx, 100, 100, 80, { ...neutral, energy: 0.8, flow: 2 });
+    expect(raw.setLineDash).not.toHaveBeenCalled();
+  });
+
+  it("a character look draws its own props on top of the same face", () => {
+    const plain = stubCtx();
+    drawFace(plain.ctx, 100, 100, 80, neutral);
+    const themed = stubCtx();
+    drawFace(themed.ctx, 100, 100, 80, neutral, 1, CHARACTER_LOOKS.inception!);
+    const strokes = (s: ReturnType<typeof stubCtx>) => s.raw.stroke.mock.calls.length;
+    expect(strokes(themed)).toBeGreaterThan(strokes(plain)); // circlet + hair + earrings on top
+    expect(themed.raw.ellipse.mock.calls.length).toBeGreaterThan(plain.raw.ellipse.mock.calls.length);
   });
 
   it("does nothing for a degenerate radius", () => {
     const { ctx, raw } = stubCtx();
     drawFace(ctx, 100, 100, 0, neutral);
     expect(raw.beginPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("character looks", () => {
+  it("matches a card id to its look and leaves the rest plain", () => {
+    expect(characterLook("provider-inception")).toBe(CHARACTER_LOOKS.inception);
+    expect(characterLook("codex")).toBeNull();
+    expect(characterLook(null)).toBeNull();
   });
 });

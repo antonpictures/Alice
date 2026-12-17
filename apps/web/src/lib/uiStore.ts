@@ -42,7 +42,7 @@ interface UiState {
   setPaletteOpen: (v: boolean) => void;
   shortcutsOpen: boolean;
   setShortcutsOpen: (v: boolean) => void;
-  /** History's filter: every session, or only those started in OpenLive. */
+  /** History's filter: every session, or only those started in Imperial Daily. */
   sessionsFilter: "all" | "openlive";
   /** Chat's home is a phone: its recents are by date (newest first) or by name. */
   recentsSort: "date" | "name";
@@ -50,7 +50,7 @@ interface UiState {
   /** Set when a conversation is dialed (the phone home, the History drawer): the stage starts the call at once, unless something needs the person first. */
   autoStart: boolean;
   setAutoStart: (v: boolean) => void;
-  /** CLI sessions hidden from OpenLive, reversibly. Nothing on disk was deleted. Keys `<agent>:<id>`. */
+  /** CLI sessions hidden from Imperial Daily, reversibly. Nothing on disk was deleted. Keys `<agent>:<id>`. */
   hiddenExternal: readonly string[];
   hideExternal: (key: string) => void;   // hide one agent's session from this list
   unhideExternal: (key: string) => void; // bring it back
@@ -60,9 +60,9 @@ interface UiState {
   transcriptWidth: number;
 }
 
-export type AppMode = "chat" | "flow" | "dictate";
-export const APP_MODES: readonly AppMode[] = ["chat", "flow", "dictate"];
-export const MODE_LABEL: Record<AppMode, string> = { chat: "Chat", flow: "Flow", dictate: "Dictate" };
+export type AppMode = "chat" | "flow";
+export const APP_MODES: readonly AppMode[] = ["chat", "flow"];
+export const MODE_LABEL: Record<AppMode, string> = { chat: "Chat", flow: "Flow" };
 /** The conversation open in the lobby or a call, which no history prune or Clear all takes; "" with none. */
 export const chatOnScreen = (s: { liveOpen: boolean; activeChatId: string }): string => (s.liveOpen ? s.activeChatId : "");
 interface SettingsJump { anchor: string; reveal?: string }
@@ -85,10 +85,14 @@ function restore(f: Fields): Partial<UiState> {
   // stage is open. (The lobby and the home both offer a call, so restoring the
   // lobby was a second, duplicate front door.)
   const tab = resolveSettingsTab(typeof f.settings === "string" ? f.settings : null);
-  if (tab) Object.assign(out, { settingsOpen: true, settingsTab: tab, settingsShown: tab, settingsOrigin: out.liveOpen ? "OpenLive" : MODE_LABEL[out.mode ?? "chat"] });
-  // Sessions filter: OpenLive threads only, unless every session was asked for.
+  // The desktop app reopens where it was left, Settings included. The website
+  // always boots home: a tab closed mid-Settings must not greet the next visit
+  // with Settings again (the saved tab is kept for the next open, unopened).
+  if (tab && !isHosted()) Object.assign(out, { settingsOpen: true, settingsTab: tab, settingsShown: tab, settingsOrigin: out.liveOpen ? "Imperial Daily" : MODE_LABEL[out.mode ?? "chat"] });
+  else if (tab) out.settingsShown = tab;
+  // Sessions filter: Imperial Daily threads only, unless every session was asked for.
   // A saved "all" written by an older default applies only once it was chosen
-  // (marker below); otherwise the new OpenLive default holds.
+  // (marker below); otherwise the new Imperial Daily default holds.
   const filterMigrated = f.sessionsFilterV1 === true;
   if (f.sessionsFilter === "all" && filterMigrated) out.sessionsFilter = "all";
   else if (f.sessionsFilter === "openlive") out.sessionsFilter = "openlive";
@@ -106,7 +110,7 @@ function restore(f: Fields): Partial<UiState> {
 function settingsOrigin(s: UiState): string {
   if (s.settingsOpen) return s.settingsOrigin;
   if (useLiveStore.getState().active) return "call";
-  if (s.liveOpen) return "OpenLive";
+  if (s.liveOpen) return "Imperial Daily";
   return MODE_LABEL[s.mode];
 }
 

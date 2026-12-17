@@ -1,6 +1,6 @@
 // Actions for the Agents panel, driven by the shared registry (the single source
 // of agent identity/install/auth facts). Each agent runs on THIS machine with the
-// user's own login; OpenLive just reports status and can install/remove the CLI
+// user's own login; Imperial Daily just reports status and can install/remove the CLI
 // or open its sign-in/sign-out flow.
 
 import { AGENT_REGISTRY, isAgentId, type AgentDef } from "@companion/shared";
@@ -16,7 +16,7 @@ export function installHint(output: string, isWin: boolean): string | null {
   if (/exit code (1925|1603)|administrator|elevat/i.test(output))
     return "\n⚠ This installer needs administrator rights. Open PowerShell as administrator, run the command above, then hit Re-check.\n";
   if (/'?npm'? is not recognized|ENOENT/i.test(output))
-    return "\n⚠ npm wasn't found. Install Node.js from nodejs.org, restart OpenLive, then retry.\n";
+    return "\n⚠ npm wasn't found. Install Node.js from nodejs.org, restart Imperial Daily, then retry.\n";
   return null;
 }
 

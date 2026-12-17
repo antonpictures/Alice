@@ -28,8 +28,8 @@ const bridge = (): Bridge | undefined =>
 
 export const GLASS_REASON: Record<GlassReason, string> = {
   "reduce-transparency": "Glass is off because Reduce transparency is on. Turn it off in System Settings, Accessibility, Display. On Windows: Transparency effects.",
-  "no-gpu": "Glass needs graphics acceleration. It is off or unavailable on this computer, so OpenLive uses Flat.",
-  "unsupported-os": "Glass needs macOS or Windows 11. On Linux and Windows 10, OpenLive uses Flat.",
+  "no-gpu": "Glass needs graphics acceleration. It is off or unavailable on this computer, so Imperial Daily uses Flat.",
+  "unsupported-os": "Glass needs macOS or Windows 11. On Linux and Windows 10, Imperial Daily uses Flat.",
   slow: "Glass was turned off because this computer drew it slowly. Flat keeps calls smooth.",
 };
 

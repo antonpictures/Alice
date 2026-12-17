@@ -88,7 +88,7 @@ describe("asking per action", () => {
   it("asks before an action that changes something, naming it, and runs it on a yes", async () => {
     const a = vi.fn(async (_q: string, _s: AbortSignal) => true);
     expect(await askEach(a)({ tool: named("write_file"), args: { path: "notes.md", content: "hi" } }, signal())).toEqual({});
-    expect(a.mock.calls[0]![0]).toBe("OpenLive wants to create or overwrite notes.md (2 chars) in your workspace. Allow it?");
+    expect(a.mock.calls[0]![0]).toBe("Imperial Daily wants to create or overwrite notes.md (2 chars) in your workspace. Allow it?");
   });
 
   it("blocks only that call on a no, and says the tool still works", async () => {
@@ -96,7 +96,7 @@ describe("asking per action", () => {
     expect(verdict).toMatchObject({ block: true, reason: expect.stringContaining("The tool itself works") });
   });
 
-  it("never asks for a read, or for a tool that changes nothing outside OpenLive", async () => {
+  it("never asks for a read, or for a tool that changes nothing outside Imperial Daily", async () => {
     const a = vi.fn(async () => false);
     const quiet: Tool = { name: "remember", description: "", parameters: {}, async execute() { return { content: [], details: null }; } };
     for (const tool of [named("read_file"), named("list_dir"), named("clipboard_read"), named("clipboard_write"), quiet]) {

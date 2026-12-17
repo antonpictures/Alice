@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isHosted } from "@/lib/hosted";
 import { api } from "@/lib/api";
 import { ChevronRight, Layers, Loader2, Play } from "lucide-react";
 import {
@@ -18,17 +19,18 @@ import { Badge, Segmented, Slider, Switch, Button, linkClass, Tooltip, ListGroup
 import { DownloadOffer } from "@/components/live/DownloadOffer";
 import { agreeTo, ModelsNotDownloaded } from "@/lib/live/models";
 import type { WeightFile } from "@/lib/live/weights";
-import { LanguagePicker, Experimental, SAMPLE, playPreview, useNativeEngines, variantStatus } from "./PipelineSettings";
+import { LanguagePicker, Experimental, SAMPLE, playPreview, useNativeEngines, variantStatus, PipelineSettings } from "./PipelineSettings";
 import { VoicesSettings } from "./VoicesSettings";
 import { PronunciationSettings } from "./PronunciationSettings";
+import { LipSyncPreview } from "./LipSyncPreview";
 import { Section } from "./Section";
 import { useSettingsNav } from "./nav";
 import { OneLine } from "./common";
 
-// How OpenLive hears and speaks, set once for Chat, Flow and Dictate: the language first
+// How Imperial Daily hears and speaks, set once for Chat and Flow: the language first
 // (every stage follows it), then who speaks and how fast, then how long it
-// waits, then how words are said, then cloned voices. The engines behind all of
-// this live in Speech engine.
+// waits, then how words are said, then cloned voices, then the speech engine
+// itself at the bottom of this same Audio page.
 
 /** The pipeline config, kept in step with every other editor of it on the page. */
 function usePipeline(): [PipelineConfig, (c: PipelineConfig) => void] {
@@ -129,7 +131,7 @@ function VoicePicker() {
             })}
           </div>
         )}
-        <button type="button" onClick={() => go("engine", "set-engine-stage-tts")}
+        <button type="button" onClick={() => go("voice", "set-engine-stage-tts")}
           className="flex min-h-row w-full items-center gap-2.5 border-t border-border px-card-x py-2 text-left text-label text-link-foreground transition hover:text-foreground">
           <Layers aria-hidden className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 break-words">More voices come with other engines in Speech engine</span>
@@ -169,13 +171,15 @@ function NarrateToggle() {
   );
 }
 
-/** Speaking up unprompted about a changed shared screen. Off by default; the
- *  server enforces every rail (sharing, idle, changed view, cooldown). */
+/** Speaking up unprompted about a changed shared screen. On unless turned off;
+ *  the server enforces every rail (sharing, idle, changed view, cooldown). */
 function ProactiveToggle() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
-  const on = data?.proactivePresence === "1";
-  const flip = () => void api.updateSettings({ proactivePresence: on ? "" : "1" })
+  // On unless explicitly "0": mirrors proactiveEnabled() on the server, so the
+  // switch always shows what the call will actually do.
+  const on = data?.proactivePresence !== "0";
+  const flip = () => void api.updateSettings({ proactivePresence: on ? "0" : "1" })
     .then(() => qc.invalidateQueries({ queryKey: ["settings"] }))
     .catch(() => toast("Couldn't save that setting. Try again."));
   return (
@@ -203,10 +207,15 @@ function Conversation() {
             {preset === "custom" && (
               <p className="text-caption text-faint">
                 Custom: tuned by hand in{" "}
-                <button type="button" onClick={() => go("engine", "set-engine-stage-turn")} className={linkClass}>Speech engine, Turn-taking</button>.
+                <button type="button" onClick={() => go("voice", "set-engine-stage-turn")} className={linkClass}>Speech engine, Turn-taking</button>.
               </p>
             )}
           </div>
+        </ListRow>
+        <ListRow asLabel label={<span id="set-voice-lipsync" className="flex flex-wrap items-center gap-x-2 gap-y-1">Lip sync shaping <Experimental /></span>}
+          detail="Calls only, not Flow"
+          info="Shapes the orb's mouth from the words being spoken: rounding and puckering land, and a quiet mouth in silence. Off by default.">
+          <Switch on={cfg.lipsync} onFlip={() => save({ ...cfg, lipsync: !cfg.lipsync })} />
         </ListRow>
         <ListRow asLabel label={<span id="set-voice-listening-sounds" className="flex flex-wrap items-center gap-x-2 gap-y-1">Listening sounds <Experimental /></span>}
           detail="Calls only, not Flow"
@@ -216,11 +225,18 @@ function Conversation() {
         <NarrateToggle />
         <ProactiveToggle />
       </ListGroup>
+      <div className="mt-3">
+        <LipSyncPreview />
+      </div>
     </Section>
   );
 }
 
 export function VoiceSettings() {
+  // Turn-taking is how our calls run: the wait, the listening sounds, narrating
+  // an agent, speaking up on a shared screen. A visitor on the website is shown
+  // none of it — we set it, and it runs the same for them.
+  const hosted = isHosted();
   return (
     <div className="flex flex-col gap-7">
       <Section id="set-voice-language" title="Language" desc="Transcription, the voice and the reply follow it.">
@@ -230,11 +246,16 @@ export function VoiceSettings() {
       <Section id="set-voice-speaking" title="Speaking" desc="Applies to every voice.">
         <SpeakingSpeed />
       </Section>
-      <Conversation />
+      {!hosted && <Conversation />}
       <PronunciationSettings />
       <div id="set-voice-yours">
         <VoicesSettings />
       </div>
+      {!hosted && (
+        <Section id="set-engine" title="Speech engine" desc="Your whole voice pipeline runs on-device. Nothing here leaves your machine.">
+          <PipelineSettings />
+        </Section>
+      )}
     </div>
   );
 }

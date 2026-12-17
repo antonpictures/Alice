@@ -99,6 +99,6 @@ export function askEach(ask: (question: string, signal: AbortSignal) => Promise<
   return async ({ tool, args, ctx }, signal) => {
     if (!tool.confirm) return {};
     if (signal.aborted) return { block: true, reason: "cancelled" };
-    return (await ask(`OpenLive wants to ${tool.confirm(args, ctx)}. Allow it?`, signal)) ? {} : { block: true, reason: NOT_APPROVED };
+    return (await ask(`Imperial Daily wants to ${tool.confirm(args, ctx)}. Allow it?`, signal)) ? {} : { block: true, reason: NOT_APPROVED };
   };
 }

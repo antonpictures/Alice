@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import type { FlowConfig } from "@companion/flow-store";
 import { cn } from "@/lib/cn";
 import { desktopPlatform, isDesktop, isMacDesktop, isNonMacDesktop } from "@/lib/platform";
-import { keyName, liveKeys } from "@/lib/dictate/hotkey";
+import { keyName, liveKeys } from "@/lib/flow/hotkey";
 import { Button, linkClass } from "@/components/ui";
 import { OpenLiveOrb } from "@/components/OpenLiveOrb";
 import type { FlowConfigPatch } from "@/lib/flow/useFlowConfig";
@@ -27,7 +27,7 @@ function listensTo(config: FlowConfig | null): string {
   if (!config) return "Never listens to the keyboard beyond the keys that open Flow and Dictate, and push to talk's.";
   const k = liveKeys(config.talk);
   const name = (b: string) => keyName(b, desktopPlatform);
-  const keys = [`${name(k.flow)} for Flow`, ...(config.dictate.enabled ? [`${name(k.dictate)} for Dictate`] : []), ...(config.talk.mode === "ptt" ? [`${name(k.ptt)} to talk`] : [])];
+  const keys = [`${name(k.flow)} for Flow`, ...(config.talk.mode === "ptt" ? [`${name(k.ptt)} to talk`] : [])];
   return `Never listens to the keyboard beyond ${keys.length > 1 ? `${keys.slice(0, -1).join(", ")} and ${keys.at(-1)}` : keys[0]}.`;
 }
 
@@ -72,7 +72,7 @@ export function FlowOnboarding({ onDone, config, save }: {
         <VoiceModelsCard setup={voiceSetup} />
         <details className="group">
           <summary className={cn("cursor-pointer list-none text-label [&::-webkit-details-marker]:hidden", linkClass)}>
-            What OpenLive never does
+            What Imperial Daily never does
           </summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-label text-muted-strong">
             <li>{listensTo(config)}</li>

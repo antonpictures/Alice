@@ -54,9 +54,7 @@ void import("./voice/accel.js").then((a) => a.refreshDevice()).catch((e) => log.
 const { agentRoutes } = await import("./agents/models-route.js");
 app.route("/agents", agentRoutes);
 
-// Dictate's AI polish and command mode: one rewrite by whichever brain Dictate thinks with.
-const { dictateRoutes } = await import("./dictate/routes.js");
-app.route("/dictate", dictateRoutes);
+
 
 // MCP connectors: added once, offered to every brain in both modes through the registry.
 const { connectorRoutes } = await import("./connectors/routes.js");
@@ -76,7 +74,7 @@ try {
   }).unref();
 } catch (e) { log.warn("connectors", "cannot watch mcp.json; hand edits apply on the next connect:", e); }
 
-// Agent Skills: one folder OpenLive owns, offered to every brain the same way.
+// Agent Skills: one folder Imperial Daily owns, offered to every brain the same way.
 const { skillRoutes } = await import("./skills/routes.js");
 const { skillTools } = await import("./skills/tools.js");
 registry.register(skillTools());
@@ -86,11 +84,11 @@ app.route("/skills", skillRoutes);
 const { characterRoutes } = await import("./characters/routes.js");
 app.route("/characters", characterRoutes);
 
-// OpenLive's own tool groups, listed and switched from Settings.
+// Imperial Daily's own tool groups, listed and switched from Settings.
 const { capabilityRoutes } = await import("./capabilities/routes.js");
 app.route("/capabilities", capabilityRoutes);
 
-// The edits OpenLive's file tools made, listed and undone from Settings.
+// The edits Imperial Daily's file tools made, listed and undone from Settings.
 const { editRoutes } = await import("./capabilities/edit-routes.js");
 app.route("/edits", editRoutes);
 
@@ -103,7 +101,7 @@ const { computer } = await import("./computer/helper.js");
 const { computerRoutes } = await import("./computer/routes.js");
 app.route("/computer", computerRoutes());
 
-// Timers and reminders: re-armed from disk, so what came due while OpenLive was closed fires now, as missed.
+// Timers and reminders: re-armed from disk, so what came due while Imperial Daily was closed fires now, as missed.
 const { reminderRoutes } = await import("./reminders/routes.js");
 const { reminders } = await import("./reminders/tools.js");
 app.route("/reminders", reminderRoutes);
@@ -139,7 +137,7 @@ setTimeout(() => {
   }).catch(() => {});
 }, 30_000).unref?.();
 import("./memory/consolidate.js").then((m) => m.startConsolidator()).catch(() => {});
-console.log(`▸ OpenLive agent service listening on http://${host}:${port}`);
+console.log(`▸ Imperial Daily agent service listening on http://${host}:${port}`);
 
 server.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE") log.error("agent", `port ${port} is already in use — kill the old process or set AGENT_PORT.`);

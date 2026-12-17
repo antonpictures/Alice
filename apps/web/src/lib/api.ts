@@ -1,5 +1,6 @@
-import type { Provider, ChatMessage, HistoryWorkspace, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire, CharacterWire } from "@companion/shared";
+import type { Provider, ChatMessage, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire, CharacterWire } from "@companion/shared";
 import { providerKeyChanged, seedServerSettings, serverSettingsChanged } from "./settingChanges";
+import { getHistory } from "./historyConditional";
 
 export interface ModelInfo {
   id: string; display_name: string; created_at?: string;
@@ -8,6 +9,13 @@ export interface ModelInfo {
 }
 export interface AppSettings {
   liveModel?: string;
+  /** Per-provider display names visitors see (Settings > Models > Name), JSON: providerId -> name. */
+  providerDisplayNames?: string;
+  siteFreeName?: string;
+  /** The default call line id for new calls on the website. */
+  callLine?: string;
+  /** Per-character cloned voice overrides (JSON: characterId -> profileId). */
+  characterVoices?: string;
   liveProviderId?: string;
   liveEffort?: string;
   /** Where the local Ollama server listens. Unset is http://localhost:11434. */
@@ -25,7 +33,7 @@ export interface AppSettings {
   defaultAgentEffort?: string;
   /** Windows: the WSL2 distro coding agents run in when their CLI is installed there instead; unset is off. */
   wslDistro?: string;
-  /** How long OpenLive's own chats are kept (HistoryKeep); unset is forever. */
+  /** How long Imperial Daily's own chats are kept (HistoryKeep); unset is forever. */
   chatHistory?: string;
   /** "1" lets her notice a changed shared screen during quiet and remark once. */
   proactivePresence?: string;
@@ -33,7 +41,7 @@ export interface AppSettings {
 
 export interface AgentStatus { id: string; label: string; installed: boolean; credState: "ready" | "login_required" | "unknown"; version?: string; authDetail?: string; wizard: boolean; loginCommand: string; canInstall: boolean; installCommand?: string; canUninstall: boolean; canLogout: boolean; canUpdate: boolean; /** Set when the agent is installed in the WSL distro `distro` names: its install, sign-in and sessions live there, out of reach of the Windows-side actions. */ host?: "wsl"; distro?: string; hidden: boolean; sessions: string; home: string }
 
-/** The computer-use helper's own grants, separate from OpenLive's: macOS asks for them by its name. */
+/** The computer-use helper's own grants, separate from Imperial Daily's: macOS asks for them by its name. */
 export interface ComputerGrant { id: "accessibility" | "screenRecording"; granted: boolean; settingsUrl?: string; detail?: string }
 export interface ComputerStatus { available: boolean; grants: ComputerGrant[]; error?: string }
 
@@ -74,8 +82,8 @@ export const api = {
   updateSettings: (b: Record<string, string>) =>
     fetch("/api/settings", { method: "PUT", headers: JSON_TYPE, body: JSON.stringify(b) }).then(j<AppSettings & Record<string, string>>).then(serverSettingsChanged),
   /** `open` is the conversation on screen, which pruning to Settings > Chat's keep never takes. */
-  history: (open = "") => fetch(`/api/history${open ? `?open=${encodeURIComponent(open)}` : ""}`).then(j<HistoryWorkspace[]>),
-  /** Every OpenLive chat but `open`. Agents' own CLI sessions are never touched. */
+  history: getHistory,
+  /** Every Imperial Daily chat but `open`. Agents' own CLI sessions are never touched. */
   clearChats: (open = "") => fetch(`/api/history${open ? `?open=${encodeURIComponent(open)}` : ""}`, { method: "DELETE" }).then(j<{ deleted: number }>),
   messages: (id: string) => fetch(`/api/chats/${id}`).then(j<ChatMessage[]>),
   deleteChat: (id: string) => fetch(`/api/chats/${id}`, { method: "DELETE", keepalive: true }).then(j),
@@ -135,7 +143,7 @@ export const api = {
   removeSkill: (name: string) => fetch(`/api/skills/skill/${encodeURIComponent(name)}`, { method: "DELETE" }).then(j),
   revealSkills: () => fetch("/api/skills/reveal", { method: "POST" }).then(j<{ path: string }>),
   /** The bundled cast a call can bring in (Alice + her desks), picker rows only. */
-  characters: () => fetch("/api/characters").then(j<{ enabled: boolean; characters: CharacterWire[]; lines?: { id: string; name: string; operator: string; hasBrain: boolean }[] }>),
+  characters: () => fetch("/api/characters").then(j<{ enabled: boolean; characters: CharacterWire[]; lines?: { id: string; name: string; operator: string; hasBrain: boolean; provider?: string; model?: string }[] }>),
   skillImports: () => fetch("/api/skills/import").then(j<{ sources: SkillImportSource[] }>).then((r) => r.sources),
   importSkills: (items: { source: string; name: string }[]) =>
     fetch("/api/skills/import", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ items }) })
@@ -161,7 +169,7 @@ export const api = {
   /** Pending timers and reminders, soonest first. Cancelling answers with the rest. */
   reminders: () => fetch("/api/reminders").then(j<RemindersWire>),
   cancelReminder: (id: string) => fetch(`/api/reminders/${encodeURIComponent(id)}`, { method: "DELETE" }).then(j<RemindersWire>),
-  /** Recent edits OpenLive's file tools made, newest first. Undoing answers with the new list. */
+  /** Recent edits Imperial Daily's file tools made, newest first. Undoing answers with the new list. */
   edits: () => fetch("/api/edits").then(j<EditsWire>),
   undoEdit: (id: string) => fetch(`/api/edits/${encodeURIComponent(id)}/undo`, { method: "POST", headers: JSON_TYPE, body: "{}" }).then(j<EditsWire>),
 };

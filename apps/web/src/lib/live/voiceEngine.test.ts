@@ -47,7 +47,7 @@ vi.mock("./tapeSpeech", () => ({
   speechFrom: async () => vad.from,
 }));
 const { VoiceEngine, resolveSpeakerVoice } = await import("./voiceEngine");
-const { DEFAULT_PIPELINE_CONFIG } = await import("./pipelineConfig");
+const { DEFAULT_PIPELINE_CONFIG, savePipelineConfig } = await import("./pipelineConfig");
 
 // Between two words, or in a pause a voice keeps inside a line, the output is
 // silent while the line is still playing.
@@ -470,6 +470,25 @@ it("the thinking stall speaks in the pending guest's voice, not the host's", asy
     expect(played).toHaveLength(1);
     expect(tts.opts[before]).toMatchObject({ engine: "clone", voice: "guest-profile" });
   } finally { vi.useRealTimers(); }
+});
+
+it("listening cues speak in the current speaker's voice, across turns", async () => {
+  const played: unknown[] = [];
+  const eng: any = new VoiceEngine({ onPhase() {}, onAgentText() {} } as never, playNow as never);
+  Object.assign(eng, { cuePlayer: { play: (a: unknown) => { played.push(a); } } });
+  Object.assign(eng, { player: { playing: () => false } });
+  const before = tts.opts.length;
+  eng.setReplyVoice({ voice: "guest-profile", engine: "clone" });
+  // Let the speaker's cues render, then simulate the turn committing
+  // (pendingVoice consumed) — the cues must still be hers, not the global voice's.
+  await vi.waitFor(() => {
+    const sets = [...eng.cues.values()] as unknown[][];
+    expect(sets.some((s) => s.length > 0)).toBe(true);
+  });
+  eng.pendingVoice = null;
+  eng.cue("I was walking through the office this morning and thinking about the roadmap for next quarter", 48000);
+  expect(played).toHaveLength(1);
+  expect(tts.opts.slice(before)).toEqual(expect.arrayContaining([expect.objectContaining({ engine: "clone", voice: "guest-profile" })]));
 });
 
 it("an interim caption that lands after its segment ended decides nothing", async () => {
@@ -1441,6 +1460,13 @@ describe("resolveSpeakerVoice", () => {
     expect(resolveSpeakerVoice("af_heart", undefined)).toEqual({ voice: "af_heart" });
   });
 
+  it("scales the app's speed by the character's own rate, and leaves it alone at 1", () => {
+    expect(resolveSpeakerVoice("af_heart", undefined, 1.13)).toEqual({ voice: "af_heart", speed: 1.13 });
+    expect(resolveSpeakerVoice("af_heart", undefined, 1)).toEqual({ voice: "af_heart" });
+    expect(resolveSpeakerVoice("8705a7b7-4032-4067-bdd6-e270bdf18183", "clone", 1.13))
+      .toEqual({ voice: "8705a7b7-4032-4067-bdd6-e270bdf18183", engine: "clone", speed: 1.13 });
+  });
+
   it("refuses a voice no engine here speaks", () => {
     expect(resolveSpeakerVoice("not-a-voice", undefined)).toBeNull();
     expect(resolveSpeakerVoice("abc123", "not-an-engine")).toBeNull();
@@ -1449,5 +1475,15 @@ describe("resolveSpeakerVoice", () => {
   it("routes a guest's cloned voice to the clone engine whatever the user's is", () => {
     expect(resolveSpeakerVoice("8705a7b7-4032-4067-bdd6-e270bdf18183", "clone"))
       .toEqual({ voice: "8705a7b7-4032-4067-bdd6-e270bdf18183", engine: "clone" });
+  });
+
+  it("keeps a Kokoro card voice on Kokoro under a cloned global, never the global's voice", () => {
+    try {
+      savePipelineConfig({ ...DEFAULT_PIPELINE_CONFIG, tts: { ...DEFAULT_PIPELINE_CONFIG.tts, family: "clone", variant: "clone", voice: "some-male-profile" } });
+      expect(resolveSpeakerVoice("af_heart", undefined)).toEqual({ voice: "af_heart", engine: "kokoro" });
+      expect(resolveSpeakerVoice("not-a-voice", undefined)).toBeNull();
+    } finally {
+      savePipelineConfig(DEFAULT_PIPELINE_CONFIG);
+    }
   });
 });

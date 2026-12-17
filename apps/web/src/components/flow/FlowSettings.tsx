@@ -14,7 +14,7 @@ import { useWindowShown } from "@/lib/windowShown";
 import { effectiveWait } from "@/lib/flow/wait";
 import { dndNote } from "@/lib/flow/quiet";
 import { keyListenerNote } from "@/lib/flow/failure";
-import { hotkeyKeys, keyName, liveKeys, silenceLabel, type Talk } from "@/lib/dictate/hotkey";
+import { hotkeyKeys, keyName, liveKeys, silenceLabel, type Talk } from "@/lib/flow/hotkey";
 import { loadPipelineConfig, onPipelineConfig, turnPresetOf, TURN_PRESETS } from "@/lib/live/pipelineConfig";
 import { api, type ComputerGrant, type ComputerStatus } from "@/lib/api";
 import { Section } from "@/components/settings/Section";
@@ -206,7 +206,7 @@ export function AccessRows({ config, save, askedFrom = "flow_settings" }: { conf
         state={inputOk ? "Allowed" : "Not allowed"}
         action={{ label: "Allow", run: ask("accessibility") }} settings={settings("accessibility")} />
       <Status label="Screen" ok={screenOk}
-        state={!perms?.screenRecording ? "Not allowed" : caps?.report?.capture === false ? "Reopen OpenLive to use it" : "Allowed"}
+        state={!perms?.screenRecording ? "Not allowed" : caps?.report?.capture === false ? "Reopen Imperial Daily to use it" : "Allowed"}
         action={perms?.screenRecording ? undefined : { label: "Allow", run: ask("screen") }} settings={settings("screen")} />
       {computer.status?.available && computer.status.grants.map((g) => (
         <Status key={g.id} label={`Computer use: ${g.id === "accessibility" ? "Accessibility" : "Screen"}`} ok={g.granted}

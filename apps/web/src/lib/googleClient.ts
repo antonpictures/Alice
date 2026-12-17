@@ -2,4 +2,4 @@
 // in the sign-in page): knowing it grants nothing, the ID token it mints still
 // has to verify against Google's keys and audience on the server (lib/auth.ts).
 export const GOOGLE_CLIENT_ID =
-  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "224061404297-25hrltckq22n7prp1pi6ajjd7lvb860f.apps.googleusercontent.com";
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "224061404297-fosrqhchqm3kpqv9ovfvevkn6ii0ocvm.apps.googleusercontent.com";

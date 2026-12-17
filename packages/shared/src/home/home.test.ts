@@ -289,7 +289,7 @@ describe("moving into the home", () => {
 describe("wipeRefusal", () => {
   const mac = { platform: "darwin", homedir: "/Users/me" };
   const win = { platform: "win32", homedir: "C:\\Users\\me" };
-  it("lets OpenLive's own folders through, wherever they sit", () => {
+  it("lets Imperial Daily's own folders through, wherever they sit", () => {
     expect(wipeRefusal("/Users/me/.openlive", mac)).toBeNull();
     expect(wipeRefusal("/Users/me/code/openlive/data", mac)).toBeNull();
     expect(wipeRefusal("/srv/openlive", mac)).toBeNull();

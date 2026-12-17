@@ -6,7 +6,7 @@ import { setConversationBind, setConversationFolder, setConversationResume } fro
 import type { AgentId } from "./liveClient";
 
 // Opening a conversation, from the History drawer or Chat's home: reopen an
-// OpenLive chat, or make a fresh one that loads the agent's own CLI session.
+// Imperial Daily chat, or make a fresh one that loads the agent's own CLI session.
 // Both surfaces land in the same place — agent and folder set on the chat — so
 // the stage shows the right setup and pre-connects the agent either way.
 

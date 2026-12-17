@@ -132,7 +132,7 @@ export function visitorCard(owner: string): string {
   const name = rememberedName(owner);
   const beats = notesInUse(owner)
     .map((n) => n.text)
-    .filter((t) => !/\b(?:my|the user'?s?) name is\b/i.test(t));
+    .filter((t) => !/\b(?:my|their|the\s+user'?s?|user'?s?)\s+name\s+is\b/i.test(t));
   if (!name || beats.length < 2) return "";
   return `\n\n---\nYOUR VISITOR, ${name.toUpperCase()}: this is the person on the call — not a stranger, a regular taking shape. What is known: ${beats.slice(-5).join(" | ")}. Play to it the way a good host plays to a regular: their beats, their words, no re-introductions.`;
 }

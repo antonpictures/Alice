@@ -17,14 +17,14 @@ import { processingHold, stripWords } from "@/lib/dictate/strip";
 // Flow's orb, in its own always-on-top window over the dock. It is voice, so it
 // shows one thing: whether Flow is listening, thinking, speaking or doing
 // something to the machine. Everything said is in the transcript, in the
-// OpenLive window, and nothing is duplicated here. The orb only ever grows for
+// Imperial Daily window, and nothing is duplicated here. The orb only ever grows for
 // something that needs the person: a question to answer, a reason Flow cannot
 // work, or an action running on their machine while they watch.
 //
 // Everything it shows arrives over IPC from the owner renderer; every control
 // sends a command back. It decides nothing.
 //
-// The same window also carries a live OpenLive call while the main window is
+// The same window also carries a live Imperial Daily call while the main window is
 // minimised or hidden: the main process sends it, and a summoned Flow replaces
 // it until Flow closes.
 
@@ -403,7 +403,7 @@ export function FlowOrb() {
         <div data-hit className="relative flow-root">
           <Orb phase={orbPhase(s)} getLevels={() => ({ mic: 0, agent: bands.current.agentLevel })} getBands={() => bands.current} size={ORB_SIZE} />
         </div>
-        <Control label="Open OpenLive" shown={hovered} onClick={() => flowBridge()?.expand()} side="right"><Maximize2 className="size-4" /></Control>
+        <Control label="Open Imperial Daily" shown={hovered} onClick={() => flowBridge()?.expand()} side="right"><Maximize2 className="size-4" /></Control>
       </div>
     </div>
   );
@@ -437,7 +437,7 @@ function CallOrb({ call }: { call: CallOrbState }) {
   const elapsed = `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(sec).padStart(2, "0")}`;
   const btn = "grid size-9 shrink-0 place-items-center rounded-full transition [-webkit-app-region:no-drag]";
   return (
-    <div data-hit role="group" aria-label="OpenLive call"
+    <div data-hit role="group" aria-label="Imperial Daily call"
       className={cn("flex max-w-full shrink-0 items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5", PANEL)}>
       <span className={cn("size-2 shrink-0 rounded-full", call.muted ? "bg-faint" : "bg-success motion-safe:animate-pulse")} aria-hidden />
       <span className="min-w-0 truncate text-label font-medium">{call.muted ? "Muted" : "In call"}</span>
@@ -448,8 +448,8 @@ function CallOrb({ call }: { call: CallOrbState }) {
           {call.muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
         </button>
       </Tooltip>
-      <Tooltip label="Open OpenLive" className="shrink-0">
-        <button type="button" onClick={() => cmd("expand")} aria-label="Open OpenLive"
+      <Tooltip label="Open Imperial Daily" className="shrink-0">
+        <button type="button" onClick={() => cmd("expand")} aria-label="Open Imperial Daily"
           className={cn(btn, "bg-card text-muted-strong hover:bg-foreground/10 hover:text-foreground")}>
           <Maximize2 className="size-[15px]" />
         </button>

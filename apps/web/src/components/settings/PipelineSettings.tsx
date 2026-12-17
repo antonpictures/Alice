@@ -467,7 +467,7 @@ function LicenseNote({ family, variant }: { family: EngineFamilyInfo; variant: s
 
 /** The inline OK a restricted model needs before it can be picked: what its
  *  license limits, a link to it, and an explicit Allow. The choice is saved in
- *  the pipeline config; OpenLive still never picks a restricted model itself. */
+ *  the pipeline config; Imperial Daily still never picks a restricted model itself. */
 export function AllowRestricted({ family, onAllow, onCancel }: { family: EngineFamilyInfo; onAllow: () => void; onCancel?: () => void }) {
   return (
     <div role="group" aria-label={`Allow ${family.name}`} className={cn(notice(), "flex-col")}>

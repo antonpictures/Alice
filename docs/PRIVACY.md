@@ -1,8 +1,8 @@
-# OpenLive privacy policy
+# Imperial Daily privacy policy
 
 Last updated: 2026-11-04.
 
-This page covers the anonymous usage data the OpenLive desktop app can send to the project. It is written to be read, not skimmed past. The exact list of every event and field is in [docs/TELEMETRY.md](TELEMETRY.md), and the two pages are kept in step.
+This page covers the anonymous usage data the Imperial Daily desktop app can send to the project. It is written to be read, not skimmed past. The exact list of every event and field is in [docs/TELEMETRY.md](TELEMETRY.md), and the two pages are kept in step.
 
 ```
  your machine                                   the project
@@ -15,7 +15,7 @@ This page covers the anonymous usage data the OpenLive desktop app can send to t
 
 ## The short version
 
-- OpenLive shares anonymous usage: which features get used, what fails and how fast things run.
+- Imperial Daily shares anonymous usage: which features get used, what fails and how fast things run.
 - It never shares what you say or type, your files, names, window titles, keys, model ids or error text.
 - It is on by default, with a notice the first time you see the app. Nothing is sent before you have seen that notice.
 - You can turn it off in one click. After that, nothing is sent at all, apart from one last event saying you turned it off.
@@ -40,14 +40,14 @@ Every field is a label from a fixed list, true or false, a capped number or an a
 - Window titles, app names Flow works in, names, email addresses, API keys.
 - Model ids, error messages, stack traces, logs.
 - Your location. See [Location](#location).
-- Anything that would identify you as a person, such as an account, because OpenLive has no account.
+- Anything that would identify you as a person, such as an account, because Imperial Daily has no account.
 
 ## The microphone and your selection
 
-These stay on your computer whatever the sharing setting, and are here so you know when OpenLive reads them.
+These stay on your computer whatever the sharing setting, and are here so you know when Imperial Daily reads them.
 
 - **The microphone** is open only while Flow or a call is. In Push to talk (Settings > General > How you talk) it is open only while you hold the key or the Hold to talk button, and every track is stopped when you let go, so the system's microphone indicator is off between holds. Hands-free, it stays open while the session does.
-- **Selected text**, for editing it by voice, is read through the system's accessibility API only. OpenLive never copies a selection to read it, so your clipboard is not touched for it. Where an app does not share its selection that way, your words are typed instead.
+- **Selected text**, for editing it by voice, is read through the system's accessibility API only. Imperial Daily never copies a selection to read it, so your clipboard is not touched for it. Where an app does not share its selection that way, your words are typed instead.
 
 ## Why
 
@@ -57,7 +57,7 @@ To improve the product: to see which features are used and which are not, what b
 
 Where the law asks for one (the EU and UK GDPR, for example), the basis is legitimate interest: the project has a real interest in knowing whether its software works, the data is small and anonymous in design, and opting out is one click and is honored completely.
 
-Under the EU view, a random install ID is a pseudonymous identifier, which still counts as personal data. So OpenLive treats it that way and gives you the rights that come with it: to see what is held, to have it deleted, and to object. See [Your rights](#your-rights) and [Contact](#contact).
+Under the EU view, a random install ID is a pseudonymous identifier, which still counts as personal data. So Imperial Daily treats it that way and gives you the rights that come with it: to see what is held, to have it deleted, and to object. See [Your rights](#your-rights) and [Contact](#contact).
 
 ## Where it is stored
 
@@ -67,7 +67,7 @@ Like any internet request, yours travels through the networks between you and th
 
 ## Location
 
-OpenLive does not ask for your location and the project does not store one. Each event carries a placeholder address (`127.0.0.1`) in place of your IP address, so the analytics server records no country, city, region or coordinates for you.
+Imperial Daily does not ask for your location and the project does not store one. Each event carries a placeholder address (`127.0.0.1`) in place of your IP address, so the analytics server records no country, city, region or coordinates for you.
 
 ## How long it is kept
 
@@ -98,12 +98,12 @@ Opting out does not delete events already sent. Ask for that with the contact be
 
 ## Your rights
 
-Under laws such as the EU and UK GDPR and the California CCPA you may ask to see the data held about you, to have it deleted, and to object to it being collected. Here is how each works for OpenLive:
+Under laws such as the EU and UK GDPR and the California CCPA you may ask to see the data held about you, to have it deleted, and to object to it being collected. Here is how each works for Imperial Daily:
 
 - **Object, or stop it.** Turn sharing off, as above. It takes effect at once and nothing more is sent. This is your objection, and it is honored completely.
 - **Access.** Ask the contact below and you get a copy of the events held under your anonymous name.
 - **Deletion.** Ask the contact below and every event and the profile under that name are deleted from the analytics server.
-- **No account, so no other data.** OpenLive holds no name, email address, location or account for you. The only things tied to you are the events sent under your random install ID and anonymous name.
+- **No account, so no other data.** Imperial Daily holds no name, email address, location or account for you. The only things tied to you are the events sent under your random install ID and anonymous name.
 
 The data is pseudonymous: nothing in it says who you are, so the project cannot work out which events are yours. It can only find them if you send your anonymous name (Settings > Privacy > Your anonymous name). Without it there is no way to tell your events from anyone else's, and the project will not ask you for more identifying information to find them.
 
@@ -111,23 +111,23 @@ Nothing here is sold or shared, so there is nothing to opt out of selling. If yo
 
 ## Feedback prompts
 
-Now and then the app shows a small card in the main window asking how a session went, or how likely you are to recommend OpenLive to a friend. It is rare (at most one prompt a week, the 0 to 10 question at most once a quarter, never in your first two days), never appears during a session, takes one tap, has no text box and goes away by itself. Answers are the fixed choices above and nothing you type. Nothing is asked while sharing is off. The details and exact limits are in [docs/TELEMETRY.md](TELEMETRY.md#feedback-prompts).
+Now and then the app shows a small card in the main window asking how a session went, or how likely you are to recommend Imperial Daily to a friend. It is rare (at most one prompt a week, the 0 to 10 question at most once a quarter, never in your first two days), never appears during a session, takes one tap, has no text box and goes away by itself. Answers are the fixed choices above and nothing you type. Nothing is asked while sharing is off. The details and exact limits are in [docs/TELEMETRY.md](TELEMETRY.md#feedback-prompts).
 
 ## Crash and bug detail
 
-OpenLive has no crash reporter and never uploads logs. The crash events only count that a crash happened. If you want to give detail, Settings > Privacy > Report a problem opens a GitHub issue that you write and submit yourself. It is prefilled with only your OpenLive version, your OS name and version, the provider id and the last Flow failure code. Nothing is sent until you submit it, and GitHub's own privacy policy then applies to the issue.
+Imperial Daily has no crash reporter and never uploads logs. The crash events only count that a crash happened. If you want to give detail, Settings > Privacy > Report a problem opens a GitHub issue that you write and submit yourself. It is prefilled with only your Imperial Daily version, your OS name and version, the provider id and the last Flow failure code. Nothing is sent until you submit it, and GitHub's own privacy policy then applies to the issue.
 
 ## What this policy does not cover
 
 The words you say and the frames you share go to the model provider or coding agent you chose, under their terms, and nowhere else. Choose a local model and they stay on your machine. The project does not see them and this page does not govern them.
 
-Chat's conversations and Flow's sessions, with the screenshots Flow took, have the same History choice, in Settings > Chat and Settings > Flow: keep them for a day, a week, a month, forever (the default for both), or not past the end of each, and Clear all. A conversation or session still open is never deleted, and Chat's never touches the sessions coding agents keep in their own CLIs. Deleting removes it from disk: a Flow session's file and screenshots are deleted, and a conversation's words are overwritten in OpenLive's database rather than only unlisted.
+Chat's conversations and Flow's sessions, with the screenshots Flow took, have the same History choice, in Settings > Chat and Settings > Flow: keep them for a day, a week, a month, forever (the default for both), or not past the end of each, and Clear all. A conversation or session still open is never deleted, and Chat's never touches the sessions coding agents keep in their own CLIs. Deleting removes it from disk: a Flow session's file and screenshots are deleted, and a conversation's words are overwritten in Imperial Daily's database rather than only unlisted.
 
-Everything else OpenLive keeps on your machine (chats, memory, settings, saved keys, and what the app remembers between launches, like the mode and chat you left open) is in one folder, `~/.openlive` (`%USERPROFILE%\.openlive` on Windows), shown in Settings > About. Reset local data there erases all of it, along with the app's browser storage, and starts again fresh. If you turned usage data off, it stays off after a reset, and Open at login keeps your setting.
+Everything else Imperial Daily keeps on your machine (chats, memory, settings, saved keys, and what the app remembers between launches, like the mode and chat you left open) is in one folder, `~/.openlive` (`%USERPROFILE%\.openlive` on Windows), shown in Settings > About. Reset local data there erases all of it, along with the app's browser storage, and starts again fresh. If you turned usage data off, it stays off after a reset, and Open at login keeps your setting.
 
 ## Children
 
-OpenLive is not directed at children under 13, or under 16 where local law sets that age, and does not knowingly collect personal data from them. The analytics cannot tell a child from an adult and holds no name, age or account. If you believe a child's install has been counted, use the contact below and the events under its anonymous name will be deleted.
+Imperial Daily is not directed at children under 13, or under 16 where local law sets that age, and does not knowingly collect personal data from them. The analytics cannot tell a child from an adult and holds no name, age or account. If you believe a child's install has been counted, use the contact below and the events under its anonymous name will be deleted.
 
 ## Changes to this policy
 
@@ -135,7 +135,7 @@ The policy lives in the repository as `docs/PRIVACY.md`, so every change is a pu
 
 ## Contact
 
-The responsible party is Yashwanth Reddy Katipally, maintainer of OpenLive.
+The responsible party is Yashwanth Reddy Katipally, maintainer of Imperial Daily.
 
 Email [privacy@openlive.dev](mailto:privacy@openlive.dev) for any privacy question or request.
 

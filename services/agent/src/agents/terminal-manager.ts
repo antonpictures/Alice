@@ -5,7 +5,7 @@ import { killTree, track } from "./proc.js";
 import { log } from "../log.js";
 
 // Client-hosted ACP terminals (terminal/create … terminal/release): the agent
-// runs its shell commands THROUGH OpenLive, so output streams live into the tool
+// runs its shell commands THROUGH Imperial Daily, so output streams live into the tool
 // card, cancel actually kills the command, and exit codes are ours to report.
 // Plain child_process — ACP terminals are command execution + output capture,
 // not an interactive pty.

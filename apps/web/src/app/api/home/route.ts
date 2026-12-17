@@ -4,7 +4,7 @@ import { resolveHome } from "@companion/shared/home";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// The folder OpenLive keeps everything in, for Settings > About to show. The
+// The folder Imperial Daily keeps everything in, for Settings > About to show. The
 // desktop shell hands the servers OPENLIVE_HOME, so this is the folder "Open"
 // shows too.
 export function GET() {

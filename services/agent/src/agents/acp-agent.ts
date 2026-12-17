@@ -36,7 +36,7 @@ import { readPictures } from "../tool-images.js";
 // NO fs/terminal capabilities: a voice app isn't an editor, so the agent uses its
 // own file access and asks us (via request_permission) before doing anything risky.
 //
-// Which adapter each agent uses (and the claude version PIN OpenLive relies
+// Which adapter each agent uses (and the claude version PIN Imperial Daily relies
 // on) lives in the shared AGENT_REGISTRY; overridable per-agent via the
 // `acpCommand:<id>` setting so an ecosystem package rename doesn't strand a user.
 
@@ -70,7 +70,13 @@ export function blindViewNote(sources: string, orderNote: string, mirageText: st
     : `[The user is sharing their ${sources}, but you can't view images here — and nothing readable came out of the picture, so it was not sent. Say plainly you can't see it, and ask them to describe what they're showing.]`;
 }
 
-/** A call's preamble once OpenLive's tools ride along, with what `remember` kept so
+/** No frame rode this turn to a blind agent. Without this the model invents
+ *  share state ("no picture this turn", "the screen isn't sending a picture")
+ *  on ordinary turns — a claim about a picture that was never promised. */
+export const noFrameNote = (): string =>
+  `[No camera or screen frame came with this message. Don't say anything about pictures, sharing, or seeing unless he asks — just answer him.]`;
+
+/** A call's preamble once Imperial Daily's tools ride along, with what `remember` kept so
  *  the agent knows it too, as the built-in brain does. */
 export function callPreamble(hosted: string[]): string {
   return `${preamble()}
@@ -79,12 +85,12 @@ export function callPreamble(hosted: string[]): string {
 
 // Claude's adapter accepts Agent-SDK options via `_meta.claudeCode.options` on
 // session/new AND session/load. Two things ride on it:
-//   • persistSession — belt-and-braces so OpenLive sessions ALWAYS land in
+//   • persistSession — belt-and-braces so Imperial Daily sessions ALWAYS land in
 //     ~/.claude/projects/<cwd-slug>/ where `claude --resume` finds them.
 //   • systemPrompt append — the voice-call context goes into the system prompt
 //     instead of polluting the first user message of the saved transcript.
-//   • allowedTools: a server OpenLive hosts carries its own tools, which run
-//     on OpenLive's terms as they do for the built-in brain, so no agent-side ask.
+//   • allowedTools: a server Imperial Daily hosts carries its own tools, which run
+//     on Imperial Daily's terms as they do for the built-in brain, so no agent-side ask.
 // Other agents have no such channel, so they keep the first-turn preamble.
 // A toolless session (Dictate's rewrite) gets no built-in tool (`tools: []`), no MCP
 // server but the ones passed (none), and is not saved for `claude --resume`
@@ -108,7 +114,7 @@ export interface AcpOpts {
   onReplay?: (messages: ReplayMessage[]) => void; // prior turns recovered from session/load
   askElicitation?: (req: { mode: "url" | "form"; message: string; url?: string; schema?: unknown; elicitationId?: string; requestScoped?: boolean }) => Promise<{ action: "accept" | "decline" | "cancel"; content?: Record<string, unknown> }>;
   completeElicitation?: (elicitationId: string) => void; // URL elicitation finished agent-side
-  // Servers OpenLive hosts itself, handed to the agent whatever it does with the
+  // Servers Imperial Daily hosts itself, handed to the agent whatever it does with the
   // project's own .mcp.json. Flow publishes its tool set here so a coding-agent
   // brain gets exactly the tools the built-in brain has.
   mcpServers?: McpServerWire[];
@@ -206,7 +212,7 @@ export class AcpAgent implements Agent {
   private meta: AgentMeta = { models: [], currentModelId: null, modes: [], currentModeId: null, options: [], commands: [], resumeAcrossRestart: true };
   private modelConfigId: string | null = null; // the ACP config option id for model selection
   private legacyModels = false;  // models arrived as session state (`models`), set with session/set_model
-  private hosted: McpServerWire[] = []; // the servers OpenLive hosts that this agent can actually reach
+  private hosted: McpServerWire[] = []; // the servers Imperial Daily hosts that this agent can actually reach
   private wsl = false; // running inside WSL (the `wslDistro` setting)
   private booleanIds = new Set<string>(); // config options set with a typed boolean, not a value id
   private caps: AgentCapabilities = {};
@@ -259,7 +265,7 @@ export class AcpAgent implements Agent {
 
   toolsChanged(names: string[]) {
     this.toolsNote = this.hosted.length
-      ? `[OpenLive's own tools changed. They are now: ${names.join(", ")}. If your list of the "${MCP_SERVER_NAME}" server's tools is older than this, list them again before you call one.]\n\n`
+      ? `[Imperial Daily's own tools changed. They are now: ${names.join(", ")}. If your list of the "${MCP_SERVER_NAME}" server's tools is older than this, list them again before you call one.]\n\n`
       : "";
   }
 
@@ -311,7 +317,7 @@ export class AcpAgent implements Agent {
         // Per-agent env quirks live in the registry. Claude's entry:
         // CLAUDE_CODE_ENTRYPOINT="claude-vscode" — the CLI's /resume picker HIDES
         // sessions stamped with an SDK entrypoint, and "claude-vscode" is the
-        // "IDE front-end sharing sessions with the CLI" contract, so OpenLive
+        // "IDE front-end sharing sessions with the CLI" contract, so Imperial Daily
         // sessions show in /resume and are genuinely shared both ways
         // (verified 2026-09-27 against claude 2.1.283 / adapter 0.81.2).
         ...(AGENT_REGISTRY[this.id].acp.env ?? {}),
@@ -368,7 +374,7 @@ export class AcpAgent implements Agent {
       // event — give the exit a moment, and if the child is dead tell the actionable
       // story (exit + stderr + per-agent hint), not the transport's.
       const dead = await Promise.race([died.catch(() => true), new Promise<false>((r) => setTimeout(() => r(false), 500))]);
-      // ACP's auth_required: the agent runs but has no login. OpenLive signs agents in
+      // ACP's auth_required: the agent runs but has no login. Imperial Daily signs agents in
       // through their own CLI, never through `authenticate`. Gemini reports a refused personal account as an ACP error, not on stderr, so both are read.
       const said = e instanceof AgentStartError ? stderr : `${stderr}\n${extractAcpError(e)}`;
       const reason = startReason(said, exitCode);
@@ -394,7 +400,7 @@ export class AcpAgent implements Agent {
       protocolVersion: PROTOCOL_VERSION,
       // fs stays false by design (no editor = no unsaved buffers to serve), but
       // we DO host terminals (registry-gated per agent): commands run through
-      // OpenLive, so output streams live into the tool card and cancel actually
+      // Imperial Daily, so output streams live into the tool card and cancel actually
       // kills the process tree.
       clientCapabilities: {
         fs: { readTextFile: false, writeTextFile: false },
@@ -406,7 +412,7 @@ export class AcpAgent implements Agent {
         // Boolean config options (fast mode and the like) render as a switch.
         session: { configOptions: { boolean: {} } },
       },
-      clientInfo: { name: "openlive", title: "OpenLive", version: CLIENT_VERSION },
+      clientInfo: { name: "openlive", title: "Imperial Daily", version: CLIENT_VERSION },
     });
     this.caps = init.agentCapabilities ?? {};
     if (this.opts.connectOnly) return;
@@ -420,7 +426,7 @@ export class AcpAgent implements Agent {
     // Hosted servers listen on Windows' 127.0.0.1, which a WSL2 agent reaches only under mirrored networking.
     const asked = this.wsl && !wslMirrored() ? [] : this.opts.mcpServers ?? [];
     this.hosted = asked.filter((s) => !("type" in s) || this.caps.mcpCapabilities?.[s.type] !== false);
-    if (this.hosted.length < asked.length) log.warn(`agent:${this.id}`, "it accepts no MCP over http, so OpenLive's tools are not attached");
+    if (this.hosted.length < asked.length) log.warn(`agent:${this.id}`, "it accepts no MCP over http, so Imperial Daily's tools are not attached");
     // Claude gets the voice context through its system prompt (buildClaudeMeta), so the
     // first user message stays clean; everyone else gets the PREAMBLE prepended.
     const meta = quirks.preamble === "systemPrompt" ? buildClaudeMeta(this.preambleText(), this.hosted.map((s) => s.name), this.opts.toolless) : undefined;
@@ -685,7 +691,7 @@ export class AcpAgent implements Agent {
       .onRequest(methods.client.session.requestPermission, async ({ params: req }) => {
         // The agent only asks when its own ACP mode requires it (the user picks that
         // mode before the call — e.g. "always ask" vs "accept edits" vs "bypass"), so
-        // OpenLive just relays the ask. ALL options pass through with their real
+        // Imperial Daily just relays the ask. ALL options pass through with their real
         // optionId + kind (allows first, rejects last); the client uses kind for
         // voice yes/no mapping + styling, and toolCallId interleaves the ask on
         // that tool's card in the activity panel.
@@ -702,7 +708,7 @@ export class AcpAgent implements Agent {
         // one it already sent with the tool call.
         const named = req.toolCall?.title || (toolCallId ? this.turnTools.get(toolCallId)?.title : "") || "";
         // A hosted tool's card is hidden and its title is a namespaced id, so name the tool itself.
-        const shown = this.isHosted(named) ? `OpenLive's ${named.split(/__|\./).pop()!.replace(/_/g, " ")}` : named;
+        const shown = this.isHosted(named) ? `Imperial Daily's ${named.split(/__|\./).pop()!.replace(/_/g, " ")}` : named;
         const title = shown ? ` ${shown}.` : "";
         const choice = await this.askPermission(`${labelFor(this.id)} wants permission:${title} Allow it?`, options, toolCallId);
         // Barge-in / interrupt resolves any pending ask with this sentinel — ACP
@@ -836,7 +842,7 @@ export class AcpAgent implements Agent {
     }
   }
 
-  /** The agent's call of a tool OpenLive hosts for it, which OpenLive reports itself. */
+  /** The agent's call of a tool Imperial Daily hosts for it, which Imperial Daily reports itself. */
   private isHosted(title: string): boolean {
     return !!title && this.hosted.some((s) => hostedBy(title, s.name));
   }
@@ -891,10 +897,12 @@ export class AcpAgent implements Agent {
         // honest note stands, never a guessed description.
         let mirageText = "";
         try {
-          mirageText = await readPictures(shownFrames.map((f) => ({ data: f.data, mime: f.mime })), true);
+          mirageText = await readPictures(shownFrames.map((f) => ({ data: f.data, mime: f.mime, label: frameLabel(f) })), true);
         } catch { mirageText = ""; }
         userText += `\n\n${blindViewNote(sources, frameOrderNote(shownFrames), mirageText)}`;
       }
+    } else if (!this.supportsImages) {
+      userText += `\n\n${noFrameNote()}`;
     }
     const body = this.seedText + this.cutNote + this.toolsNote + userText;
     this.seedText = "";

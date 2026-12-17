@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-// The skills OpenLive ships: where they are found in each kind of build, how
+// The skills Imperial Daily ships: where they are found in each kind of build, how
 // they parse, that they are locked, and save_skill, which writes beside them.
 
 const tmp = mkdtempSync(join(tmpdir(), "ol-bundled-"));
@@ -27,7 +27,7 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-const SHIPPED = ["computer-use", "connector-setup", "finance", "flow", "research", "skill-creator", "voice-clone", "whatsapp"];
+const SHIPPED = ["computer-use", "connector-setup", "finance", "flow", "research", "skill-creator", "user-name", "voice-clone", "whatsapp"];
 const repoSkills = fileURLToPath(new URL("../../skills/", import.meta.url));
 const md = (name: string, description: string, body = "Mine.") => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`;
 const call = async (method: string, path: string, body?: unknown) => {
@@ -101,7 +101,7 @@ describe("built-in skills in the catalog", () => {
     const text = (await call("GET", "/skill/research")).json.text;
     const put = await call("PUT", "/skill/research", { text });
     expect(put.status).toBe(403);
-    expect(put.json.error).toContain("built into OpenLive");
+    expect(put.json.error).toContain("built into Imperial Daily");
     const del = await call("DELETE", "/skill/research");
     expect(del.status).toBe(403);
     expect(del.json.error).toContain("Turn it off instead");
@@ -128,7 +128,7 @@ describe("built-in skills in the catalog", () => {
     mkdirSync(join(src, "research"), { recursive: true });
     writeFileSync(join(src, "research", "SKILL.md"), md("research", "Theirs."));
     const [preview] = previewSkills([{ id: "claude-code", label: "Claude Code", path: src }]);
-    expect(preview!.skills).toEqual([expect.objectContaining({ name: "research", duplicateOf: "OpenLive's built-in skills" })]);
+    expect(preview!.skills).toEqual([expect.objectContaining({ name: "research", duplicateOf: "Imperial Daily's built-in skills" })]);
   });
 });
 
@@ -165,7 +165,7 @@ describe("save_skill", () => {
 
   it("refuses a built-in name, unless the user wants theirs to replace it", async () => {
     const [refused] = await run({ ...good, name: "research" });
-    expect(refused!.content[0]).toMatchObject({ text: expect.stringContaining("built into OpenLive") });
+    expect(refused!.content[0]).toMatchObject({ text: expect.stringContaining("built into Imperial Daily") });
     const over = { ...good, name: "research", replace_built_in: true };
     expect(saveSkill.confirm!(over)).toContain("replaces the built-in one");
     const [r] = await run(over);

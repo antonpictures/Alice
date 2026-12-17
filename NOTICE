@@ -1,12 +1,28 @@
-Companion
+Imperial Daily (#SIFTA SuperIntelligence)
 
-Based on OpenLive by Yashwanth Reddy Katipally
-(https://github.com/katipally/openlive), Copyright 2026 Yashwanth
-Reddy Katipally, licensed under the Apache License, Version 2.0
-(see LICENSE). Heavily modified: renamed, its packages
-re-namespaced, and given a configurable assistant identity
-(Settings → General). The internal storage identity (data home,
-Electron profile name) is intentionally unchanged so existing
-installs keep their data where it is.
+Copyright 2026 Ioan George Anton.
+Licensed under the MIT License (see LICENSE).
 
-Code adapted from other projects is credited in THIRD_PARTY_NOTICES.
+Imperial Daily is its own product, not a fork of OpenLive or of any other
+single project. It was built with, and adapts code from, several open-source
+projects. The ones whose code is in this repository are credited here and in
+THIRD_PARTY_NOTICES; each keeps its own license for the code that came from it.
+
+OpenLive (https://github.com/katipally/openlive)
+Copyright 2026 Yashwanth Reddy Katipally
+Licensed under the Apache License, Version 2.0.
+
+Portions of this repository were adapted from OpenLive and remain under
+Apache-2.0; this notice is kept as that license requires. The code has since
+been heavily modified: renamed, re-namespaced, restructured and extended in
+many ways, and the internal storage identity (data home, Electron profile
+name) is intentionally unchanged so existing installs keep their data where
+it is.
+
+OpenCode (https://github.com/sst/opencode)
+MIT License, Copyright its authors.
+Ported into native/alice-actions (the edit matcher) and native/alice-harness
+(context handling), and integrated as a coding agent.
+
+Every other adapted project - voice models and runtimes, computer-use, UI
+libraries - is credited with its license in THIRD_PARTY_NOTICES.

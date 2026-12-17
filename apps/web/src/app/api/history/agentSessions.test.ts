@@ -12,7 +12,7 @@ describe("mergeListed", () => {
 
   it("falls back to the disk title, then the agent name, for a missing or boilerplate title", () => {
     const disk = [s("a", "Fix login", "2026-09-01T00:00:00.000Z")];
-    const listed = [s("a", "[You're being used through OpenLive...", ""), s("b", "", "2026-09-02T00:00:00.000Z")];
+    const listed = [s("a", "[You're being used through Imperial Daily...", ""), s("b", "", "2026-09-02T00:00:00.000Z")];
     const out = mergeListed(disk, listed, "Codex session");
     expect(out.map((x) => [x.id, x.title, x.updatedAt])).toEqual([
       ["b", "Codex session", "2026-09-02T00:00:00.000Z"],

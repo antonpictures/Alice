@@ -146,6 +146,8 @@ importers:
 
   native/ol-input: {}
 
+  native/ol-tts: {}
+
   native/openlive-cu: {}
 
   packages/db:

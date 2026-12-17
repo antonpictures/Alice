@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Bell, Blocks, BookOpen, Folder, Globe, Monitor, Plug, Search, ShieldQuestion, Sparkles, SquareTerminal, Type, Undo2, Zap, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, Blocks, BookOpen, Folder, Globe, MessageCircle, Monitor, Plug, Search, ShieldQuestion, Sparkles, SquareTerminal, Type, Undo2, Zap, type LucideIcon } from "lucide-react";
 import { ToolGlyph } from "@/components/live/ToolGlyph";
 import type { CapabilitiesWire, EditWire, OnDemandMode, ReminderWire, ToolGroupWire } from "@companion/shared";
 import { api } from "@/lib/api";
@@ -16,7 +16,7 @@ import { BuiltInBadge, NoMatch, OneLine, QueryState, card, grid2, msg, tile } fr
 export const capabilitiesQuery = { queryKey: ["capabilities"], queryFn: api.capabilities };
 
 // The agent names an icon; one it does not know yet still draws.
-const ICONS: Record<string, LucideIcon> = { monitor: Monitor, folder: Folder, globe: Globe, type: Type, sparkles: Sparkles, terminal: SquareTerminal, bell: Bell, search: Search, undo: Undo2, book: BookOpen, plug: Plug, alarm: AlarmClock };
+const ICONS: Record<string, LucideIcon> = { monitor: Monitor, folder: Folder, globe: Globe, type: Type, sparkles: Sparkles, terminal: SquareTerminal, bell: Bell, search: Search, undo: Undo2, book: BookOpen, plug: Plug, alarm: AlarmClock, "message-circle": MessageCircle };
 // Chips a card shows before "+N": about two short lines at the card's narrowest.
 const CHIPS = 4;
 // Upcoming timers and reminders the Reminders card lists before "and N more".
@@ -56,7 +56,7 @@ function useSetOnDemand() {
   };
 }
 
-/** OpenLive's own tools, in the groups they switch in. */
+/** Imperial Daily's own tools, in the groups they switch in. */
 export function ToolsSettings() {
   const { data, isLoading, error, refetch, isFetching } = useQuery({ ...capabilitiesQuery, retry: 1, refetchOnWindowFocus: true });
   const flip = useFlipGroup();
@@ -110,7 +110,7 @@ function GroupCard({ g, onFlip }: { g: ToolGroupWire; onFlip: () => void }) {
           </span>
           <OneLine text={g.description} className="text-label text-muted-foreground" />
         </div>
-        <Tooltip label="Switches OpenLive's own tools only: a coding agent keeps its built-in ones. Applies from the next turn.">
+        <Tooltip label="Switches Imperial Daily's own tools only: a coding agent keeps its built-in ones. Applies from the next turn.">
           <label className="flex cursor-pointer items-center">
             <span className="sr-only">Use {g.name}</span>
             <Switch on={g.enabled} onFlip={onFlip} />
@@ -176,7 +176,7 @@ function Upcoming() {
 
 const folderOf = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
 
-/** The last few edits OpenLive's file tools made, kept even with the group off, each with Undo. */
+/** The last few edits Imperial Daily's file tools made, kept even with the group off, each with Undo. */
 function RecentEdits() {
   const qc = useQueryClient();
   const { data } = useQuery({ ...editsQuery, refetchOnWindowFocus: true });
@@ -187,7 +187,7 @@ function RecentEdits() {
   return (
     <div className="flex flex-col gap-1.5 border-t border-border pt-2.5">
       <span className="text-caption text-muted-foreground">Recent edits</span>
-      {data.items.length === 0 && <OneLine text="None yet. Changes OpenLive makes to your workspace files show here, ready to undo." className="text-label text-faint" />}
+      {data.items.length === 0 && <OneLine text="None yet. Changes Imperial Daily makes to your workspace files show here, ready to undo." className="text-label text-faint" />}
       {data.items.slice(0, RECENT).map((e) => (
         <div key={e.id} className="flex min-w-0 items-center gap-2">
           <span className="flex min-w-0 flex-1 flex-col">

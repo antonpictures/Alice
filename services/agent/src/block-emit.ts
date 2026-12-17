@@ -29,6 +29,13 @@ export function foldBlock(blocks: MessageBlock[], e: SseEvent, ctx?: FoldCtx): v
       if (t && t.type === "tool") t.detail = e.detail;
       break;
     }
+    case "file_link": {
+      // One entry per link in a turn: repeated tool retries don't stack copies.
+      if (!blocks.some((b) => b.type === "file" && b.url === e.url)) {
+        blocks.push({ type: "file", url: e.url, name: e.name, ...(e.mime && { mime: e.mime }), ...(e.bytes !== undefined && { bytes: e.bytes }) });
+      }
+      break;
+    }
     case "acp_tool_call": {
       // Upsert: an agent may re-send a full snapshot for an id it already opened.
       for (let i = blocks.length - 1; i >= 0; i--) {

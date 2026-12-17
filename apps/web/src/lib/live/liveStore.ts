@@ -38,6 +38,7 @@ interface LiveState {
   agentCaption: string;
   agentCaptionAt: number[]; // each caption word's onset (ms after agentCaptionStart): paces the word-by-word caption reveal
   agentCaptionStart: number; // performance.now() when the current agent chunk began voicing
+  agentCaptionMs: number; // synthesized duration of the current chunk (ms), for word-span ends
   toolStatus: string; // the running tool in words ("" when none), drives the live "Searching the web…" cue
   holdUntil: number | null; // mid-thought pause held: epoch-ms when it auto-sends (drives "waiting for you… tap to send")
   pttActive: boolean;       // push-to-talk currently held (the global key, or the on-screen button)
@@ -62,7 +63,7 @@ interface LiveState {
   /** Tell the server who is on the call — installed by useLiveSession while live. */
   sendParticipants?: (ids: string[]) => void;
   /** The call lines the site offers, and the one this thread runs on. */
-  lines?: { id: string; name: string; operator: string; hasBrain: boolean }[];
+  lines?: { id: string; name: string; operator: string; hasBrain: boolean; provider?: string; model?: string }[];
   activeLine?: string;
   sendLine?: (id: string) => void;
   todos: { text: string; done: boolean }[]; // the agent's working plan/checklist (ACP plan / update_todos)
@@ -140,6 +141,7 @@ export const useLiveStore = create<LiveState>((set) => ({
   agentCaption: "",
   agentCaptionAt: [],
   agentCaptionStart: 0,
+  agentCaptionMs: 0,
   toolStatus: "",
   holdUntil: null,
   pttActive: false,

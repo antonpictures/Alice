@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { createWaveOrb, micGate, voiceBands, WAVE_ORB_RADIUS, type WaveOrb, type WaveOrbMood, type WaveOrbState } from "@/lib/waveOrb";
+import { createWaveOrb, micGate, ORB_OVAL, voiceBands, WAVE_ORB_RADIUS, type WaveOrb, type WaveOrbMood, type WaveOrbState } from "@/lib/waveOrb";
 import { ORB_FACE_MIN_SIZE } from "@/lib/orbFace";
 import { keyPortrait } from "@/lib/portraitFrames";
+import type { MouthSpan } from "@companion/shared/speech/mouth";
 
-// The OpenLive mark: a glass orb with a spectral wave inside (lib/waveOrb). ONE
+/** How opaque a thinking GIF is over the glass: 0.85 leaves it 15%
+ *  transparent, so the orb's colours faintly read through the face. */
+const THINKING_ALPHA = 0.85;
+
+// The Imperial Daily mark: a glass orb with a spectral wave inside (lib/waveOrb). ONE
 // component everywhere: the live in-call and Flow orbs, the live home mark
 // (`pulse`), and small static marks, which draw one frame and then cost nothing.
 // Without a phase it is the logo (the `mark` state).
@@ -14,7 +19,7 @@ import { keyPortrait } from "@/lib/portraitFrames";
 // rides the AGENT's voice, and only those two read audio at all. Big orbs also
 // grow a face (lib/orbFace): the orb blinks, follows its mood, and its mouth
 // rides the same voice bands as the wave.
-export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, size = 240, pulse = false, paused = false, face, portrait, portraits }: {
+export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, size = 240, pulse = false, paused = false, face, portrait, portraits, thinkingPortrait, warming = false, mouthSpans, mouthStart, lipSync, character }: {
   phase?: WaveOrbState;
   mood?: WaveOrbMood | null;
   getLevels?: () => { mic: number; agent: number };
@@ -25,6 +30,12 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
   face?: boolean; // eyes and mouth inside the glass; defaults on at ORB_FACE_MIN_SIZE and up
   portrait?: string | null; // the floor-holder's photo; the orb cross-fades it over the drawn face
   portraits?: string[] | null; // their smile ladder (soft → brightest); overrides `portrait`
+  thinkingPortrait?: string | null; // animated GIF played in the face oval only while thinking
+  warming?: boolean; // show it while the voice stack warms up too
+  mouthSpans?: MouthSpan[]; // word spans for lip sync shaping (experimental)
+  mouthStart?: number; // performance.now() when the current chunk began voicing
+  lipSync?: boolean; // experimental toggle
+  character?: string | null; // the speaker's character card id: their own look
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const orb = useRef<WaveOrb | null>(null);
@@ -46,7 +57,11 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
 
   useEffect(() => { orb.current?.setState(phase); }, [phase]);
   useEffect(() => { orb.current?.setMood(mood); }, [mood]);
+  useEffect(() => { orb.current?.setCharacter(character ?? null); }, [character]);
   useEffect(() => { orb.current?.setFace(showFace); }, [showFace]);
+  useEffect(() => { orb.current?.setMouth(mouthSpans ?? []); }, [mouthSpans]);
+  useEffect(() => { orb.current?.setMouthClock(mouthStart ?? 0); }, [mouthStart]);
+  useEffect(() => { orb.current?.setLipSync(!!lipSync); }, [lipSync]);
   // The floor-holder's photo: loaded once per URL, handed to the orb to
   // cross-fade over the drawn face; cleared the moment they yield the floor.
   // The cut-out mask rides alongside by file convention (`carlton.png` looks
@@ -68,7 +83,16 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
       void Promise.all(portraits.map(load)).then((frames) => {
         const ready = frames.filter((f): f is CanvasImageSource => f !== null);
         if (!live || !ready.length) return;
-        orb.current?.setPortraitFrames(ready);
+        // Shared cut-out mask by convention (<first>-mask.png): punched from
+        // every ladder frame, the animated drawn mouth/eyes show through.
+        const maskUrl = portraits[0]!.replace(/(\.[a-z0-9]+)?([?#].*)?$/i, "-mask$1$2");
+        if (maskUrl === portraits[0]) { orb.current?.setPortraitFrames(ready); return; }
+        const mask = new Image();
+        mask.onload = () => { if (live) orb.current?.setPortraitFrames(ready, mask); };
+        mask.onerror = () => { if (live) orb.current?.setPortraitFrames(ready); };
+        // Versioned probe: a mask file deleted after being cached (Maria's
+        // blacked-out eyes) must never be served back from HTTP cache.
+        mask.src = `${maskUrl}${maskUrl.includes("?") ? "&" : "?"}v=3`;
       });
       return () => { live = false; };
     }
@@ -84,7 +108,7 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
       const mask = new Image();
       mask.onload = () => { if (live) orb.current?.setPortrait(img, mask); };
       mask.onerror = () => { if (live) orb.current?.setPortrait(img); };
-      mask.src = maskUrl;
+      mask.src = `${maskUrl}${maskUrl.includes("?") ? "&" : "?"}v=3`;
     });
     return () => { live = false; };
   }, [portrait, portraits]);
@@ -112,10 +136,20 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
   }, [voice, animated, listening]);
 
   // The canvas is wider than the ball to leave room for its glow; the negative
-  // margin keeps the layout footprint at exactly `size`.
+  // margin keeps the layout footprint at exactly `size`. The animated thinking
+  // GIF rides over the face oval (same session/cover oval) only while the model
+  // is thinking, so the regular smile ladder owns every other phase.
   const box = size / WAVE_ORB_RADIUS;
+  const showThinking = (phase === "thinking" || !!warming) && !!thinkingPortrait && !paused;
   return (
-    <canvas ref={canvas} aria-hidden
-      style={{ display: "block", width: box, height: box, margin: (size - box) / 2, pointerEvents: "none", flexShrink: 0 }} />
+    <span className="relative inline-block shrink-0 align-middle" style={{ width: size, height: size, pointerEvents: "none" }}>
+      <canvas ref={canvas} aria-hidden
+        style={{ display: "block", width: box, height: box, margin: (size - box) / 2, pointerEvents: "none" }} />
+      {showThinking && (
+        <img src={thinkingPortrait} alt="" aria-hidden draggable={false}
+          className="animate-fade-in pointer-events-none absolute left-1/2 top-1/2 rounded-full object-cover"
+          style={{ width: size / ORB_OVAL, height: size, transform: "translate(-50%, -50%)", opacity: THINKING_ALPHA }} />
+      )}
+    </span>
   );
 }

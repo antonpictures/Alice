@@ -10,7 +10,8 @@ process.env.OPENLIVE_HOME = mkdtempSync(join(tmpdir(), "openlive-settings-"));
 const SECRET = "per-launch-secret";
 process.env.OPENLIVE_SETTINGS_SECRET = SECRET;
 const { GET, PUT } = await import("./route");
-const { getSetting, upsertProviderByKind } = await import("@companion/db");
+const { getSetting, setSetting, upsertProviderByKind } = await import("@companion/db");
+const { DEFAULT_CALL_LINES } = await import("@companion/shared");
 
 const put = (body: Record<string, string>, headers: Record<string, string> = {}) =>
   PUT(new Request("http://x/api/settings", { method: "PUT", body: JSON.stringify(body), headers }));
@@ -21,7 +22,7 @@ describe("ollamaBaseUrl", () => {
     const res = await put({ ollamaBaseUrl: " http://192.168.1.20:11434/v1/ " }, confirmed);
     expect(res.status).toBe(200);
     expect(getSetting("ollamaBaseUrl")).toBe("http://192.168.1.20:11434");
-    expect(((await GET().json()) as Record<string, string>).ollamaBaseUrl).toBe("http://192.168.1.20:11434");
+    expect(((await (await GET()).json()) as Record<string, string>).ollamaBaseUrl).toBe("http://192.168.1.20:11434");
   });
 
   it("refuses an address that is not http(s), and keeps the one it had", async () => {
@@ -102,7 +103,7 @@ describe("displayName", () => {
   it("saves your name and reads it back, so the transcript and the boot screen agree", async () => {
     expect((await put({ displayName: "Ada" })).status).toBe(200);
     expect(getSetting("displayName")).toBe("Ada");
-    expect(((await GET().json()) as Record<string, string>).displayName).toBe("Ada");
+    expect(((await (await GET()).json()) as Record<string, string>).displayName).toBe("Ada");
     await put({ displayName: "" });
   });
 });
@@ -112,7 +113,7 @@ describe("workspaceRoot", () => {
 
   it("reports ~/Documents/Alice until one is picked, and names that default", async () => {
     await put({ workspaceRoot: "" });
-    const got = (await GET().json()) as Record<string, string>;
+    const got = (await (await GET()).json()) as Record<string, string>;
     expect(got.workspaceRoot).toBe(defaultRoot);
     expect(got.workspaceRootDefault).toBe(defaultRoot);
   });
@@ -120,14 +121,14 @@ describe("workspaceRoot", () => {
   it("stores a picked folder as the absolute path it means, and reads it back", async () => {
     expect((await put({ workspaceRoot: "~/MyWork" })).status).toBe(200);
     expect(getSetting("workspaceRoot")).toBe(join(homedir(), "MyWork"));
-    expect(((await GET().json()) as Record<string, string>).workspaceRoot).toBe(join(homedir(), "MyWork"));
+    expect(((await (await GET()).json()) as Record<string, string>).workspaceRoot).toBe(join(homedir(), "MyWork"));
     await put({ workspaceRoot: "Work" });
     expect(getSetting("workspaceRoot")).toBe(join(homedir(), "Work"));
   });
 
   it("goes back to the default when cleared", async () => {
     await put({ workspaceRoot: "" });
-    expect(((await GET().json()) as Record<string, string>).workspaceRoot).toBe(defaultRoot);
+    expect(((await (await GET()).json()) as Record<string, string>).workspaceRoot).toBe(defaultRoot);
   });
 
   it("refuses a path with line breaks, and keeps the one it had", async () => {
@@ -135,6 +136,29 @@ describe("workspaceRoot", () => {
     expect((await put({ workspaceRoot: "~/a\nb" })).status).toBe(400);
     expect(getSetting("workspaceRoot")).toBe(join(homedir(), "Kept"));
     await put({ workspaceRoot: "" });
+  });
+});
+
+describe("callLines seeding", () => {
+  it("heals a pre-seed saved list once, persists it, and never resurrects a later deletion", async () => {
+    const mine = [
+      { id: "alice", name: "Alice of SIFTA Free", operator: "alice", provider: "ollama", model: "bonsai-2:27b" },
+      { id: "hermes", name: "Solar SIFTA Free", operator: "hermes", provider: "nous", model: "upstage/solar-mini-4-5:free" },
+    ];
+    await setSetting("callLines", JSON.stringify(mine));
+    await setSetting("callLinesSeededV4", "");
+    const got = (await (await GET()).json()) as Record<string, string>;
+    const healed = JSON.parse(got.callLines!) as { name: string; operator: string }[];
+    expect(healed.slice(0, 2).map((l) => l.name)).toEqual(["Alice of SIFTA Free", "Solar SIFTA Free"]);
+    expect(healed.map((l) => l.operator)).toContain("maria");
+    expect(healed.map((l) => l.operator)).toContain("radius");
+    expect(healed).toHaveLength(DEFAULT_CALL_LINES.length);
+    // Persisted in the store itself, so the next load reads it from there.
+    expect(JSON.parse(getSetting("callLines")!)).toHaveLength(DEFAULT_CALL_LINES.length);
+    // A deletion saved afterwards sticks.
+    await put({ callLines: JSON.stringify(mine) });
+    const after = (await (await GET()).json()) as Record<string, string>;
+    expect(JSON.parse(after.callLines!).map((l: { operator: string }) => l.operator)).toEqual(["alice", "hermes"]);
   });
 });
 

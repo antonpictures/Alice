@@ -34,7 +34,7 @@ describe("a new skill", () => {
 describe("import picks", () => {
   const sources: SkillImportSource[] = [
     { source: "codex", label: "Codex", path: "/h/.codex/skills", found: true, problems: [], skills: [
-      { name: "pdf", description: "", warnings: [] }, { name: "notes", description: "", warnings: [], duplicateOf: "your OpenLive skills" },
+      { name: "pdf", description: "", warnings: [] }, { name: "notes", description: "", warnings: [], duplicateOf: "your Imperial Daily skills" },
     ] },
     { source: "agents", label: "Shared", path: "/h/.agents/skills", found: true, problems: [], skills: [{ name: "pdf", description: "", warnings: [], duplicateOf: "Claude Code" }] },
   ];
@@ -48,7 +48,7 @@ describe("import picks", () => {
 });
 
 describe("built-in and your own skills", () => {
-  it("lets only OpenLive's own folder be edited or removed", () => {
+  it("lets only Imperial Daily's own folder be edited or removed", () => {
     expect(skillRole("user")).toEqual({ builtIn: false, own: true });
     expect(skillRole("workspace")).toEqual({ builtIn: false, own: false });
     expect(skillRole("bundled")).toEqual({ builtIn: true, own: false });

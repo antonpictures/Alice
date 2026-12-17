@@ -147,7 +147,7 @@ function SkillRow({ s, workspace, put, refresh }: { s: SkillWire; workspace: str
   );
 }
 
-/** SKILL.md as written, editable for OpenLive's own skills and read-only for the rest. */
+/** SKILL.md as written, editable for Imperial Daily's own skills and read-only for the rest. */
 function Editor({ s, workspace, onSaved, onClose }: { s: SkillWire; workspace: string; onSaved: (s: SkillWire) => void; onClose: () => void }) {
   const { builtIn, own } = skillRole(s.source);
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -178,7 +178,7 @@ function Editor({ s, workspace, onSaved, onClose }: { s: SkillWire; workspace: s
             spellCheck={false} className="font-mono text-label" />
         </label>
       )}
-      {!own && <p className="text-caption text-muted-foreground">{builtIn ? "Built into OpenLive. Turn it off if you don't want it." : "Read from the project folder. Edit it there."}</p>}
+      {!own && <p className="text-caption text-muted-foreground">{builtIn ? "Built into Imperial Daily. Turn it off if you don't want it." : "Read from the project folder. Edit it there."}</p>}
       {problem && <p role="alert" className="break-words text-label text-destructive">{problem}</p>}
       <span className="flex flex-wrap gap-1.5">
         {own && <Button variant="primary" size="sm" onClick={() => void save()} disabled={busy || text == null}>{busy && <Loader2 className="animate-spin" />} Save</Button>}
@@ -277,7 +277,7 @@ function ImportPanel({ onDone, onCancel }: { onDone: () => void; onCancel: () =>
 
   return (
     <div className={panel}>
-      <OneLine className="text-label text-foreground" text="Skills found in the other tools on this computer. Each one is copied into OpenLive's folder; the original stays where it is." />
+      <OneLine className="text-label text-foreground" text="Skills found in the other tools on this computer. Each one is copied into Imperial Daily's folder; the original stays where it is." />
       <QueryState loading={isLoading} error={error} retrying={isFetching} onRetry={() => void refetch()} what="look for skills" />
       {withSkills.map((s) => <ImportSource key={s.source} s={s} picks={picks} flip={flip} />)}
       {sources && !withSkills.length && <p className="text-label text-muted-foreground">No skills found.</p>}

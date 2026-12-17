@@ -140,7 +140,7 @@ path A (gaze/behaviour on the existing orb) — cheap, no lip-sync moonshot.
   review flow.
 - **No real-person clones.** Original characters only; voice cloning needs
   documented consent (the Nora doc flags biometric-voice terms — read
-  before touching ZipVoice-style cloning, whose license is unstated).
+  before touching voice cloning; Chatterbox-Turbo (MIT) is the engine).
 - **Accuracy is the brand.** A newspaper that hallucinates is done;
   every desk cites sources, Nicole's whole job is saying "unverified."
 - **Intent over script.** Nothing user-facing is a canned line. The

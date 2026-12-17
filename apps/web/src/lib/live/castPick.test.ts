@@ -1,0 +1,74 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_CALL_LINES } from "@companion/shared";
+import { castPick, checkedLineIdFor, lineChoiceWrites, lineEchoFor } from "./castPick";
+
+describe("castPick", () => {
+  it("sends to the server only in a live call, for every default line", () => {
+    for (const l of DEFAULT_CALL_LINES) {
+      expect(castPick(true, l)).toEqual({ server: l.id, local: null });
+    }
+  });
+
+  it("picks locally after hang-up / in the lobby, for every default line", () => {
+    for (const l of DEFAULT_CALL_LINES) {
+      expect(castPick(false, l)).toEqual({ server: null, local: { activeLine: l.id, activeSpeaker: l.operator } });
+    }
+  });
+
+  it("checks exactly one line: the pick wins over a coincidental provider match", () => {
+    // Regression: Alice picked in the lobby while liveProviderId resolved to
+    // Nvidia's default model (Jensen's line) showed two checkmarks.
+    expect(checkedLineIdFor("alice", "nvidia", "alice")).toBe("alice");
+    expect(checkedLineIdFor(undefined, "nvidia", "alice")).toBe("nvidia");
+    expect(checkedLineIdFor(undefined, undefined, "alice")).toBe("alice");
+    expect(checkedLineIdFor(undefined, undefined, undefined)).toBeUndefined();
+  });
+
+  it("clears sendLine on teardown, so a stale sender can never swallow a pick", () => {
+    const src = readFileSync(new URL("./useLiveSession.ts", import.meta.url), "utf8");
+    expect(src).toContain("sendLine: undefined");
+  });
+});
+
+describe("lineChoiceWrites", () => {
+  it("writes nothing on the website: a visitor's pick belongs to the visit", () => {
+    expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia" }, { hosted: true, inCall: false })).toEqual({});
+  });
+
+  it("a provider line becomes the API-mode choice and clears an agent bind", () => {
+    expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia", model: "row-model" }, { hosted: false, inCall: false, savedModel: "saved-model" }))
+      .toEqual({ bind: null, settings: { liveProviderId: "nvidia", liveModel: "saved-model" } });
+    // No saved row: the live row's own model still applies.
+    expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia", model: "row-model" }, { hosted: false, inCall: false }))
+      .toEqual({ bind: null, settings: { liveProviderId: "nvidia", liveModel: "row-model" } });
+  });
+
+  it("an agent line binds that agent", () => {
+    expect(lineChoiceWrites({ id: "cursor", operator: "cursor" }, { hosted: false, inCall: false })).toEqual({ bind: "cursor" });
+  });
+
+  it("any other line in the lobby becomes the saved default; mid-call nothing is saved", () => {
+    expect(lineChoiceWrites({ id: "custom", operator: "alice" }, { hosted: false, inCall: false })).toEqual({ settings: { callLine: "custom" } });
+    expect(lineChoiceWrites({ id: "custom", operator: "alice" }, { hosted: false, inCall: true })).toEqual({});
+  });
+});
+
+describe("lineEchoFor", () => {
+  it("accepts an in-call switch instead of bouncing it back to the old line", () => {
+    // Regression: picking Radius mid-call sent set_line(radius), but the
+    // echo was treated as a stale lobby pick and reverted to Alice.
+    expect(lineEchoFor(false, "alice", "radius")).toEqual({ apply: true, resend: null });
+  });
+
+  it("re-applies a lobby pick once over the server's boot echo", () => {
+    expect(lineEchoFor(true, "radius", "alice")).toEqual({ apply: false, resend: "radius" });
+    // The echoed pick (or a rejected fallback) lands with no further re-send.
+    expect(lineEchoFor(false, "radius", "radius")).toEqual({ apply: true, resend: null });
+    expect(lineEchoFor(false, "radius", "alice")).toEqual({ apply: true, resend: null });
+  });
+
+  it("accepts the server's line when nothing was preselected", () => {
+    expect(lineEchoFor(true, undefined, "alice")).toEqual({ apply: true, resend: null });
+  });
+});

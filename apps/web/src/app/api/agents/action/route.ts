@@ -29,9 +29,9 @@ Or install Node via Homebrew or nvm, which use a user-writable prefix.
 const terminalHelp = (display?: string) => `
 ⚠ Couldn't open your terminal automatically.
 ${process.platform === "darwin"
-  ? "macOS may be blocking automation: System Settings → Privacy & Security → Automation → allow OpenLive to control Terminal."
+  ? "macOS may be blocking automation: System Settings → Privacy & Security → Automation → allow Imperial Daily to control Terminal."
   : process.platform === "win32"
-    ? "Your system blocked launching a terminal window from OpenLive."
+    ? "Your system blocked launching a terminal window from Imperial Daily."
     : "No terminal emulator was found. Install one (e.g. gnome-terminal, konsole, xterm) or just run the command below."}
 ${display ? `Run this yourself in any terminal, then hit Re-check:\n  ${display}\n` : ""}`;
 

@@ -17,6 +17,9 @@ export type Part = (
   | { kind: "reasoning"; text: string }
   | { kind: "tool"; id?: string; tool: string; summary?: string; detail?: string; done: boolean }
   // Rich ACP tool call (coding agents) — status/kind/diffs/terminal/raw input.
+  // A downloaded file delivered in this turn: shown as a clickable link/card
+  // directly in the reply, never hidden inside a folded work block.
+  | { kind: "file"; url: string; name: string; mime?: string; bytes?: number }
   | { kind: "acp_tool"; call: ToolCallState }
 ) & { at?: number };
 
@@ -147,7 +150,12 @@ export const chatStore = {
   },
   // Fold a tool event into the assistant turn (ordered where it happened).
   liveEvent(chatId: string, id: string, e: SseEvent) {
-    if (e.type === "tool_start") {
+    if (e.type === "file_link") {
+      patch(chatId, id, (m) => m.parts.some((p) => p.kind === "file" && p.url === e.url) ? m : {
+        ...m,
+        parts: [...m.parts, { kind: "file", url: e.url, name: e.name, ...(e.mime && { mime: e.mime }), ...(e.bytes !== undefined && { bytes: e.bytes }), at: Date.now() }],
+      });
+    } else if (e.type === "tool_start") {
       patch(chatId, id, (m) => ({ ...m, parts: [...m.parts, { kind: "tool", id: e.id, tool: e.tool, summary: e.summary, done: false, at: Date.now() }] }));
     } else if (e.type === "tool_done") {
       patch(chatId, id, (m) => ({
@@ -178,7 +186,7 @@ export const chatStore = {
   },
   // Seed the transcript from saved messages (resuming a conversation), preserving
   // the order text and tools appeared in.
-  preload(chatId: string, messages: Array<{ id: string; role: string; content: Array<{ type: string; text?: string; wordsAt?: number[]; speaker?: string; typed?: boolean; speakerName?: string; tool?: string; call?: ToolCallState }> }>) {
+  preload(chatId: string, messages: Array<{ id: string; role: string; content: Array<{ type: string; text?: string; wordsAt?: number[]; speaker?: string; typed?: boolean; speakerName?: string; tool?: string; url?: string; name?: string; mime?: string; bytes?: number; call?: ToolCallState }> }>) {
     const msgs: ChatMsg[] = [];
     for (const m of messages) {
       if (m.role !== "user" && m.role !== "assistant") continue;
@@ -196,6 +204,10 @@ export const chatStore = {
           else parts.push({ kind: "text", text: b.text });
         } else if (b.type === "tool") {
           parts.push({ kind: "tool", tool: b.tool ?? "", done: true });
+        } else if (b.type === "file" && b.url) {
+          if (!parts.some((p) => p.kind === "file" && p.url === b.url)) {
+            parts.push({ kind: "file", url: b.url, name: b.name ?? "file", ...(b.mime && { mime: b.mime }), ...(b.bytes !== undefined && { bytes: b.bytes }) });
+          }
         } else if (b.type === "acp_tool" && b.call) {
           parts.push({ kind: "acp_tool", call: b.call });
         }
@@ -208,7 +220,7 @@ export const chatStore = {
   // Like preload, but ONLY if the transcript is still empty. Used by a session/load
   // reload_history refetch: the empty-check + replace is synchronous, so it can't
   // clobber a live turn the user started while the async refetch was in flight.
-  preloadIfEmpty(chatId: string, messages: Array<{ id: string; role: string; content: Array<{ type: string; text?: string; tool?: string; call?: ToolCallState }> }>) {
+  preloadIfEmpty(chatId: string, messages: Array<{ id: string; role: string; content: Array<{ type: string; text?: string; tool?: string; url?: string; name?: string; mime?: string; bytes?: number; call?: ToolCallState }> }>) {
     if ((useChatState.getState().byChat[chatId] ?? []).length > 0) return;
     this.preload(chatId, messages);
   },

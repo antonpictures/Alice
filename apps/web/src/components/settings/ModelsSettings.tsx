@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Brain, Zap, AlertTriangle, KeyRound } from "lucide-react";
 // Pure subpaths only — the barrel pulls in catalog/models (node:fs), which can't
@@ -11,9 +12,10 @@ import { modelVision } from "@companion/shared";
 import { api, type ModelInfo } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { ProviderKeyField } from "./ProviderKeyField";
+import { AgentsSettings, AgentsRecheck } from "./AgentsSettings";
+import { Cast } from "./Cast";
 import { EmptyState, LoadingRows, StatusDot } from "./common";
-import { useSettingsNav } from "./nav";
-import { Segmented, Button, Notice, SearchSelect, ListGroup, ListRow, type SearchOption } from "@/components/ui";
+import { Segmented, Notice, SearchSelect, Input, ListGroup, ListRow, type SearchOption } from "@/components/ui";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { Section } from "./Section";
 import { useDefaultBrain, WhoAnswers } from "./WhoAnswers";
@@ -47,7 +49,6 @@ function ModelBadges({ providerId, m }: { providerId: string; m?: ModelInfo }) {
 
 export function ModelsSettings() {
   const { model: fallbackModel, providerId, usable, loading } = useApiModeChoice();
-  const go = useSettingsNav();
   const qc = useQueryClient();
   const { data: providers = [] } = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
@@ -58,13 +59,14 @@ export function ModelsSettings() {
   const saveSetting = useMutation({
     mutationFn: (b: Record<string, string>) => api.updateSettings(b),
     // Flow's brainReady is derived from the chosen provider, so it goes stale here.
-    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["flow-config"] }); },
+    // Renaming a provider renames its automatic Cast character too.
+    onSuccess: (s, b) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["flow-config"] }); if ("providerDisplayNames" in b) void qc.invalidateQueries({ queryKey: ["characters"] }); },
     onError: () => toast("Couldn’t save that choice. Try again."),
   });
 
   const provider = PROVIDERS.find((p) => p.id === providerId);
   const model = models.find((m) => m.id === settings?.liveModel);
-  const efforts = ["auto", ...allowedEfforts(provider?.protocol, model?.reasoning ?? true)];
+  const efforts = ["auto", ...allowedEfforts(provider?.protocol, model?.reasoning ?? true, providerId)];
   const effort = settings?.liveEffort ?? "auto";
 
   const options: SearchOption[] = models.map((m) => {
@@ -81,9 +83,23 @@ export function ModelsSettings() {
     hint: p.keyless ? "local, no key" : providers.some((r) => r.kind === p.id && r.hasKey) ? "key saved" : "needs a key",
   }));
 
+  // One name per provider: the box always shows the selected provider's own
+  // saved name ("" to fall back to the provider's name), never the last one typed.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const providerDisplayNames: Record<string, string> = (() => {
+    try { return JSON.parse(settings?.providerDisplayNames ?? "{}") as Record<string, string>; } catch { return {}; }
+  })();
+  const savedName = providerDisplayNames[providerId] ?? "";
+  const shownName = nameDraft ?? savedName;
+
+  const saveName = (name: string) => {
+    const next = { ...providerDisplayNames, [providerId]: name.trim() };
+    saveSetting.mutate({ providerDisplayNames: JSON.stringify(next) });
+  };
+
   const changeModel = (id: string) => {
     const m = models.find((x) => x.id === id);
-    const eff = ["auto", ...allowedEfforts(provider?.protocol, m?.reasoning ?? true)];
+    const eff = ["auto", ...allowedEfforts(provider?.protocol, m?.reasoning ?? true, providerId)];
     const patch: Record<string, string> = { liveModel: id };
     if (effort !== "auto" && !eff.includes(effort)) patch.liveEffort = "auto";
     saveSetting.mutate(patch);
@@ -93,18 +109,30 @@ export function ModelsSettings() {
 
   return (
     <div className="flex flex-col gap-7">
-      <Section id="set-models-default" title="Who answers you" desc="New chats, Flow and Dictate's AI polish start with this one.">
-        <WhoAnswers id="default" label="Who answers you" value={answers.brain} onPick={answers.pick} />
+      <Section id="set-models-default" title="Who answers new calls" desc="New calls only. Calls already open keep what they picked in their top bar.">
+        <WhoAnswers id="default" label="Who answers new calls" value={answers.brain} onPick={answers.pick} />
       </Section>
 
-      <Section id="set-models-key" title="Your API key" desc="The provider and model your key runs.">
+      <Section id="set-models-key" title="Model" desc="The provider and model your key runs. The Name is what visitors see when they pick this provider.">
         <div className="flex flex-col gap-4">
           {!usable && answers.brain?.kind === "api" && (
-            <EmptyState icon={KeyRound} actions={<Button size="sm" onClick={() => go("agents")}>Open Agents</Button>}>
-              No key yet. Paste one below, or use a coding agent instead.
+            <EmptyState icon={KeyRound}>
+              No key yet. Paste one below, or pick an Agent instead.
             </EmptyState>
           )}
           <ListGroup>
+            <ListRow label="Name" detail="Shown to users when they pick this provider">
+              <div className="min-w-0 flex-1 basis-56">
+                <Input
+                  value={shownName}
+                  onChange={(e) => setNameDraft(e.currentTarget.value)}
+                  onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== savedName) saveName(v); setNameDraft(null); }}
+                  placeholder={provider?.name ? `Shown as ${provider.name}` : "Name you serve this provider as"}
+                  maxLength={60}
+                  aria-label="Name shown to users for this provider"
+                />
+              </div>
+            </ListRow>
             <div id="set-models-provider">
               <ListRow label="Provider" detail="One provider at a time">
                 <div className="min-w-0 flex-1 basis-56">
@@ -146,6 +174,13 @@ export function ModelsSettings() {
           </ListGroup>
         </div>
       </Section>
+
+      <Section id="set-agents-list" title="Agents" desc="Coding agents on this machine: install, sign in, set up.">
+        <div className="flex justify-end pb-2"><AgentsRecheck /></div>
+        <AgentsSettings />
+      </Section>
+
+      <Cast />
     </div>
   );
 }

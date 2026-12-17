@@ -72,7 +72,8 @@ vi.mock("../turn.js", async (importOriginal) => ({
     return { text, reasoning: "", toolCalls: [{ id: `c${asked.length}`, name: "look", arguments: "{}" }], usage: { input: 1, output: 1 } };
   },
 }));
-vi.mock("../providers.js", () => ({
+vi.mock("../providers.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../providers.js")>()),
   resolveLive: () => ({ provider: { keyless: true, protocol }, model: "m", apiKey: null }),
   liveReasoning: () => ({}),
 }));

@@ -6,7 +6,7 @@ import { PATHS } from "./paths";
 // Which skills are switched off, by where each comes from and its name, so
 // turning off a project's skill leaves your own of the same name on. The skills
 // themselves are folders on disk (skillsDir()); this choice is the only skill
-// state OpenLive keeps.
+// state Imperial Daily keeps.
 
 const SKILLS = join(PATHS.state, "skills.json");
 const SOURCES: readonly SkillSource[] = ["user", "workspace", "bundled"];

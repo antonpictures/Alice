@@ -72,11 +72,11 @@ export interface ActionResult { action: ActionReport; state?: Snapshot; stateErr
 
 /**
  * Where the helper is, or null where there is none to run. Packaged, Electron
- * main names it in OPENLIVE_CU_HELPER, and OPENLIVE_CU_OWN_ROOT (OpenLive's
+ * main names it in OPENLIVE_CU_HELPER, and OPENLIVE_CU_OWN_ROOT (Imperial Daily's
  * install) rides along in the inherited env; set but empty, there is none,
  * which is how tests and anyone who wants ol-input's tools turn it off.
  * Otherwise it is the dev build in native/openlive-cu/dist, run without
- * disclaiming (see disclaim.rs), with the repo as OpenLive's own root: the dev
+ * disclaiming (see disclaim.rs), with the repo as Imperial Daily's own root: the dev
  * Electron runs from its node_modules, so its windows are never the default target.
  */
 export function locateHelper(env: NodeJS.ProcessEnv = process.env, platform = process.platform): Launch | null {
@@ -327,7 +327,7 @@ export interface MainPort {
 
 /**
  * Windows refuses SetForegroundWindow to a process that is not in front, and
- * OpenLive's own window usually is when Chat drives another app. Electron main
+ * Imperial Daily's own window usually is when Chat drives another app. Electron main
  * owns that window, so it lets the helper raise one (AllowSetForegroundWindow).
  * The grant lapses at the next input, so it is asked for before every request,
  * and the request waits for main's answer, or `timeoutMs` at most. Without a

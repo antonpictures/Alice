@@ -35,7 +35,8 @@ vi.mock("../turn.js", async (importOriginal) => ({
     return { text: "Done now.", reasoning: "", toolCalls: [] as never[], usage };
   },
 }));
-vi.mock("../providers.js", () => ({
+vi.mock("../providers.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../providers.js")>()),
   resolveLive: () => ({ provider: { keyless: true, protocol: "anthropic" }, model: "m", apiKey: null }),
   liveReasoning: () => ({}),
 }));

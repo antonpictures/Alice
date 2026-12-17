@@ -105,7 +105,7 @@ export function missingEngines(c: PipelineConfig, catalog?: NativeCatalog): { st
  *  undefined. A measured real-time factor (the agent's benchmark, 1 or more is
  *  slower than the audio) decides alone; with none, a cloned voice on a low
  *  tier machine and a browser voice without WebGPU are marked from what is
- *  known of them (ZipVoice and Supertonic ran 10 to 100 s to a first sentence on a 2-core CPU, #18).
+ *  known of them (a cloned voice and Supertonic ran 10 to 100 s to a first sentence on a 2-core CPU, #18).
  *  Marked, never blocked: the pick stays the user's. Pure. */
 export function slowHere(family: string, here: { rtf?: number; tier?: "low" | "mid" | "high"; inBrowser: boolean; webgpu: boolean }): string | undefined {
   if (here.rtf !== undefined) return here.rtf >= 1 ? `Slower than real time here (RTF ${here.rtf})` : undefined;

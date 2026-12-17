@@ -45,7 +45,7 @@ export function exposedNames(rows: readonly Pick<ConnectorRow, "slug" | "tools">
 
 const text = (t: string): TextPart => ({ type: "text", text: t });
 
-/** A server's result as OpenLive's: text and pictures, everything else spelled out, all of it capped. */
+/** A server's result as Imperial Daily's: text and pictures, everything else spelled out, all of it capped. */
 export function toResult(r: CallToolResult): ToolResult<{ structured?: unknown }> {
   const parts: (TextPart | ImagePart)[] = [];
   let images = 0;

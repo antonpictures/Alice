@@ -59,7 +59,7 @@ export function buildFlowPrompt(p: { tools: readonly Tool[]; lang?: LanguageCode
  *
  * An ACP agent keeps its own system prompt, so Flow's rules can only ride in as
  * a session preamble. Without one it inherits the preamble written for a call
- * in the OpenLive window and answers as if it were in that product: it tells
+ * in the Imperial Daily window and answers as if it were in that product: it tells
  * the user to share their screen, because in Chat a frame is attached to the
  * message, and here it is a tool it could have called.
  */

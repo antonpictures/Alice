@@ -1,6 +1,6 @@
 # Chat
 
-Talk to your AI in a call, inside the OpenLive window. You speak, it answers out
+Talk to your AI in a call, inside the Imperial Daily window. You speak, it answers out
 loud, and it can see your camera or screen when you turn them on. Whoever
 answers is your API key's model or a coding agent you already use, driven
 locally under your own login. The listening and speaking run on this machine.
@@ -126,9 +126,9 @@ anything more downloads.
   checklist, and a context and cost chip. Export the transcript to Markdown
   from its header.
 - **Permission asks**: when a coding agent wants to run a command or edit a
-  file, OpenLive says the question. Answer "yes" or "no", or tap.
+  file, Imperial Daily says the question. Answer "yes" or "no", or tap.
 - **Narrate agent progress** (Settings > Voice): while a coding agent works in
-  silence, OpenLive says its plan steps out loud.
+  silence, Imperial Daily says its plan steps out loud.
 - Minimise the window and the call rides on the orb above the dock (mute,
   open, end).
 
@@ -177,17 +177,17 @@ history** opens the drawer.
 
 - Every conversation, newest first, grouped by project folder, with a search
   over titles and folders.
-- **All** or **OpenLive**: all sessions, including ones made in the agents' own
+- **All** or **Imperial Daily**: all sessions, including ones made in the agents' own
   CLIs, or only those started here.
 - Each row: **Resume**, **Rename**, **Delete**, and **Delete all** for its
   folder. Delete hides the row at once and offers **Undo** on a toast for a
   few seconds before it's gone. **Delete all** asks first.
 
-**Retention.** Settings > Chat > **History** sets how long OpenLive's own
+**Retention.** Settings > Chat > **History** sets how long Imperial Daily's own
 conversations stay: **Keep nothing** (each goes once it ends), 1 day, 7 days,
 30 days, or **Keep forever** (the default). It's applied when History is read
 and as a call starts. **Clear all** asks to confirm, then deletes every kept
-conversation, and is turned off when the open one is all that's left. Both only touch conversations started in OpenLive: the
+conversation, and is turned off when the open one is all that's left. Both only touch conversations started in Imperial Daily: the
 conversation open now is never deleted, and the agents' own CLI sessions
 (Claude Code's `~/.claude/projects/…` and the like) are never touched.
 
@@ -236,9 +236,9 @@ call setup, per call, so they have no setting here.
 | The line under **New Call** says **Add an API key** | Add one in Settings > Models, or pick a coding agent in **Who answers**. |
 | **Install** or **Sign in to** an agent | Settings > Agents installs it and opens its sign-in. If the terminal can't open, it shows the exact command. |
 | **Download voice models** | Press the line, or **Download models now** in Settings > Speech engine. Both name the size and ask first. |
-| **Allow microphone** | Turn the microphone on for OpenLive in the system's privacy settings, then come back. On the web, allow it in the browser's site settings. |
+| **Allow microphone** | Turn the microphone on for Imperial Daily in the system's privacy settings, then come back. On the web, allow it in the browser's site settings. |
 | **The microphone went away. Switched to the default mic.** | The mic was unplugged or lost its access mid-call. Pick another in the call setup next time. |
 | **Couldn't open the microphone** | Another app may hold it, or access is off. Check the system's privacy settings. |
 | Start stays greyed out | Read the line above it: a missing folder, key or agent. |
 | A banner says **Reconnecting...** or **You are offline** | Your chat is safe and on-device voice keeps working. It reconnects on its own; if it stays, quit from the tray and open the app again. |
-| A conversation is missing from History | Check **All** vs **OpenLive**, and Settings > Chat > History: it may have been kept for less time. |
+| A conversation is missing from History | Check **All** vs **Imperial Daily**, and Settings > Chat > History: it may have been kept for less time. |

@@ -32,7 +32,8 @@ vi.mock("../turn.js", async (importOriginal) => ({
     return { text, reasoning: "", toolCalls: [] as never[], usage: { input: 1, output: 1 } };
   },
 }));
-vi.mock("../providers.js", () => ({
+vi.mock("../providers.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../providers.js")>()),
   resolveLive: () => ({ provider: { keyless: true, protocol: "anthropic" }, model: "m", apiKey: null }),
   resolveLiveFor: (providerId: string, model: string) => providerId === "opencode-go" && model === "iceman-contributor-free"
     ? { provider: { id: "opencode-go", name: "OpenCode Go", protocol: "openai-chat", baseURL: "https://opencode.ai/inference/go/openai/v1" }, model, apiKey: "test-go-key" }
@@ -81,10 +82,10 @@ test("a named guest answers in character; unnamed turns stick to her", async () 
   runner.setParticipants(["alice", "maria", "bogus-id"]);
   const maria = await ask(runner, "Maria, check that number.");
   expect(maria).toContain("SYSTEM");
-  expect(maria).toContain("answering this one reply as Maria");
+  expect(maria).toContain("answering this one reply as Jensen's Girlfriend Free");
   expect(maria).toContain("mother of the creator");
   const sticky = await ask(runner, "and the second figure?");
-  expect(sticky).toContain("answering this one reply as Maria");
+  expect(sticky).toContain("answering this one reply as Jensen's Girlfriend Free");
   expect(speakers).toEqual(["maria", "maria"]);
 });
 
@@ -93,12 +94,12 @@ test("a character with its own brain answers on it; the host stays on the config
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
   runner.setParticipants(["alice", "opencode"]);
   const oc = await ask(runner, "OpenCode, say hello");
-  expect(oc).toContain("answering this one reply as OpenCode");
+  expect(oc).toContain("answering this one reply as Cleopatra OC Free");
   expect(askedProviders[0]?.id).toBe("opencode-go");
   expect(asked[0]?.model).toBe("iceman-contributor-free");
   expect(asked[0]?.sessionId).toBeTruthy();
   const host = await ask(runner, "Alice, back to you");
-  expect(host).not.toContain("answering this one reply as OpenCode");
+  expect(host).not.toContain("answering this one reply as Cleopatra OC Free");
   expect(askedProviders[0]?.id).not.toBe("opencode-go");
   expect(asked[0]?.model).toBe("m");
   expect(speakers).toEqual(["opencode", "alice"]);
@@ -112,8 +113,8 @@ test("the host chairs with a roster note; removing guests restores solo", async 
   const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
   runner.setParticipants(["alice", "maria"]);
   const host = await ask(runner, "Alice, back to you");
-  expect(host).toContain("Also on this call: Maria (Family desk)");
-  expect(host).not.toContain("answering this one reply as Maria");
+  expect(host).toContain("Also on this call: Jensen's Girlfriend Free (Family desk)");
+  expect(host).not.toContain("answering this one reply as Jensen's Girlfriend Free");
   runner.setParticipants(["alice"]);
   expect(await ask(runner, "Maria, check that number.")).toBe("SYSTEM");
   expect(speakers).toEqual(["alice", "alice"]);
@@ -146,10 +147,10 @@ test("a forced speaker answers whatever the words say, once", async () => {
   runner.setParticipants(["alice", "maria"]);
   runner.speakNextAs("maria");
   const forced = await ask(runner, "thanks all, moving on");
-  expect(forced).toContain("answering this one reply as Maria");
+  expect(forced).toContain("answering this one reply as Jensen's Girlfriend Free");
   // One-shot: the next unnamed turn falls back to the sticky addressee.
   const after = await ask(runner, "and then?");
-  expect(after).toContain("answering this one reply as Maria");
+  expect(after).toContain("answering this one reply as Jensen's Girlfriend Free");
   expect(speakers).toEqual(["maria", "maria"]);
 });
 
@@ -160,7 +161,7 @@ test("forcing the host chairs instead of answering for the guest", async () => {
   runner.speakNextAs("alice");
   const host = await ask(runner, "welcome Maria");
   expect(host).toContain("Also on this call");
-  expect(host).not.toContain("answering this one reply as Maria");
+  expect(host).not.toContain("answering this one reply as Jensen's Girlfriend Free");
   expect(speakers).toEqual(["alice"]);
 });
 
@@ -169,11 +170,25 @@ test("a solo call with a roster knows the cast by name", async () => {
   const runner = new LiveTurnRunner(look, { callRoster: roster } as never, { approve: allowAll });
   const sys = await ask(runner, "bring Carlton on");
   expect(sys).toContain("Cast you can bring on with bring_character");
-  expect(sys).toContain("Carlton (Finance desk)");
-  // An agent without a brain of its own is never cast to bring on (Kiro is
-  // bound or absent); OpenCode carries Iceman, so she waits to be invited.
-  expect(sys).not.toContain("Kiro (Coding desk)");
-  expect(sys).toContain("OpenCode (Coding desk)");
+  // Every character -- including CLI-line operators -- can be brought on as a
+  // guest on the leader's line.
+  expect(sys).toContain("Carlton Free (Coding desk)");
+  expect(sys).toContain("SpaceX Free (Coding desk)");
+  expect(sys).toContain("Jensen's Girlfriend Free (Family desk)");
+  expect(sys).toContain("Cleopatra OC Free (Coding desk)");
+});
+
+test("a non-Alice line's operator hosts solo, in her own name and persona", async () => {
+  const speakers: string[] = [];
+  const runner = new LiveTurnRunner(look, {}, { approve: allowAll, onSpeaker: (id) => speakers.push(id) });
+  runner.setParticipants(["alice", "maria"]);
+  runner.setLine("copilot");
+  // The new host leads alone: Alice (and guests) leave until re-added.
+  expect(runner.participantIds()).toEqual(["copilot"]);
+  const sys = await ask(runner, "Hey — what can you do here?");
+  expect(sys).toContain("You are The Octocat Free, the Coding desk of the Imperial Daily, hosting this call yourself.");
+  expect(sys).toContain("Never say you are Alice");
+  expect(speakers).toEqual(["copilot"]);
 });
 
 test("with no roster (chat, Flow) the prompt names nobody", async () => {
