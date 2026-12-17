@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { animate, motion, stagger } from "motion/react";
-import { ChevronLeft, Settings2, SlidersHorizontal, Waves, AudioWaveform, MessageSquare, Info, Search, Link2, ShieldCheck, Blocks, Brain } from "lucide-react";
+import { ChevronLeft, Settings2, SlidersHorizontal, Computer, AudioWaveform, MessageSquare, Info, Search, Link2, ShieldCheck, Blocks, Brain } from "lucide-react";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
 import { useAppVersion } from "@/lib/useAppVersion";
@@ -31,7 +31,7 @@ import { capabilityTab, resolveSettingsTab, searchSettings, SETTINGS_INDEX, type
 const SECTIONS = [
   { id: "general", label: "General", icon: Settings2, Comp: GeneralSettings },
   { id: "chat", label: "Chat", sub: "Who answers, history", desc: modeCopy("chat").tagline, icon: MessageSquare, Comp: ChatSettings, group: "Modes" },
-  { id: "flow", label: "Computer Use", sub: "Trigger, who answers", desc: modeCopy("flow").tagline, icon: Waves, Comp: FlowSettings, group: "Modes" },
+  { id: "flow", label: "Computer Use", sub: "Trigger, who answers", desc: modeCopy("flow").tagline, icon: Computer, Comp: FlowSettings, group: "Modes" },
   { id: "models", label: "Cortex", sub: "Model, Agent, API key", desc: "Who answers you, the model your own key runs, and your agents.", icon: SlidersHorizontal, Comp: ModelsSettings, group: "Intelligence", shared: true },
   { id: "capabilities", label: "Capabilities", sub: "Tools, skills, connectors", desc: "What whoever answers can use, your API key's model and coding agents alike.", icon: Blocks, Comp: CapabilitiesSettings, group: "Intelligence", shared: true, wide: true },
   { id: "memory", label: "Memory & People", sub: "Facts and people", desc: "Facts and people carried into every conversation, whoever answers.", icon: Brain, Comp: MemorySettings, Action: MemoryClearAll, group: "Intelligence", shared: true, wide: true },

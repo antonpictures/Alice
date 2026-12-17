@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { Mic, MessageSquare, Waves } from "lucide-react";
+import { Mic, MessageSquare, Computer } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { MODE_LABEL, useUi, type AppMode } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
@@ -34,7 +34,7 @@ const COPY = {
 
 const MODES = ([
   { id: "chat" as const, label: MODE_LABEL.chat, icon: MessageSquare },
-  { id: "flow" as const, label: MODE_LABEL.flow, icon: Waves },
+  { id: "flow" as const, label: MODE_LABEL.flow, icon: Computer },
 ]).map((m) => ({ ...m, ...COPY[m.id], title: `${m.label}: ${COPY[m.id].tagline}` }));
 export const modeCopy = (id: AppMode) => COPY[id];
 
