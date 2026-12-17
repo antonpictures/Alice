@@ -41,6 +41,9 @@ voice on their own turns, and the host never answers for them. Each character
 is a folder with a `CHARACTER.md` — frontmatter for face, voice and brain, a
 body for behaviour.
 
+One line is one inference: every character on the call is served by it, so a
+guest is a mask on the same mind, not a second model.
+
 ## The cast
 
 | Character | Desk | What they are |
@@ -60,14 +63,16 @@ body for behaviour.
 | Line | Operator | Inference |
 |---|---|---|
 | Alice of SIFTA Free | Alice | local Ollama |
-| Solar SIFTA Free | Hermes | OpenRouter |
+| Solar SIFTA Free | Hermes | Nous Portal (`upstage/solar-mini-4-5:free`) |
 | Jensen's Girlfriend Free | Maria | NVIDIA |
 | Radius | Radius | `tycho-1.0` |
-| Cleopatra OC Free | Cleopatra | her own brain (Iceman) |
+| Cleopatra starring Tiffany Rothman | Cleopatra | OpenCode Go (`iceman-contributor-free`) |
+| Jeff's Inception Free | Inception | an automatic line, from its saved key |
 | Carlton / Codex / SpaceX / Octocat | the agent | the bound CLI agent |
 
 A CLI line runs on the agent binary you already installed. Bring your own
-provider key and any line can use it.
+provider key and any line can use it; a provider with a saved key and no line of
+its own gets an automatic one.
 
 ## On a call, she
 
@@ -82,6 +87,22 @@ provider key and any line can use it.
 - **Writes code.** Persistent allowlisted shell, fuzzy edit ladder,
   read-before-edit guard, completeness tripwire — and she proves it works
   before claiming done.
+
+## Computer Use
+
+Double-tap **Control** anywhere and Computer Use opens: a hands-free voice mode
+that acts on the computer in front of you, not inside one window. It opens
+apps, clicks, types, scrolls, reads the screen, runs commands, draws on the
+screen (rings, labels, arrows, scores), and can keep a task ticking (a clock's
+seconds hand) until stopped. It asks once for permission to act, then asks
+again, by name, before something that cannot be taken back: sending, paying,
+deleting.
+
+With **Live stream** on, the screen is sampled a few times a second into a
+bounded in-memory buffer, so a look or the state after an action needs no fresh
+capture. Frames are never written to disk. Files the assistant makes for you
+land in your own folder, browsed by the **Files** tile: folders, open,
+download, delete.
 
 Everything outside "your AI" runs locally: voice, vision preprocessing,
 memory, tools. Keys are encrypted in `~/.openlive`; only what you send to your
@@ -137,7 +158,7 @@ pnpm dev              # or browser at localhost:3000
 
 The first call asks before downloading voice models from Hugging Face (with
 size), then caches them. Paste a model key, or pick the agent you already use
-(Settings → Agents), and start a call. Verify with `pnpm test` and
+(Settings → Inference Providers), and start a call. Verify with `pnpm test` and
 `pnpm typecheck`.
 
 ## Repo layout
