@@ -15,6 +15,9 @@ export type CredProbe =
   | { kind: "json"; path: string; rule: "nonEmptyObject" | { hasKey: string } | { anyNonEmptyArrayUnder: string } }
   | { kind: "fileMatch"; path: string; pattern: string } // any line matches the regex (multiline) → signed in
   | { kind: "keychain"; service: string }               // macOS login keychain (exit code only — never reads the secret)
+  // A read-only SQLite query: a row → signed in, none → not. For stores too large
+  // to read into a string (OpenCode's opencode.db passed 500 MB).
+  | { kind: "sqlite"; path: string; query: string }
   | { kind: "anyOf"; probes: CredProbe[] };
 
 /** Shell recipes per action. `npm` means global npm install/uninstall of that
@@ -186,13 +189,15 @@ export const AGENT_REGISTRY: Record<AgentId, AgentDef> = {
     sessionParser: "opencode-sqlite",
     externalDeletable: false,
     // V1 keeps a JSON auth file; V2 (the ~/.opencode/bin binary) keeps
-    // credentials in the credential table of its sqlite store — the
-    // integration ids land in the file as plain text when rows exist.
+    // credentials in the credential table of its sqlite store. That store grows
+    // without bound (past 500 MB here), so it is QUERIED read-only, never read
+    // into a string: a fileMatch on it fails past Node's string limit and the
+    // signed-in CLI then shows as "Sign in needed".
     credProbe: {
       kind: "anyOf",
       probes: [
         { kind: "json", path: "~/.local/share/opencode/auth.json", rule: "nonEmptyObject" },
-        { kind: "fileMatch", path: "~/.local/share/opencode/opencode.db", pattern: "(google|opencode|subq)" },
+        { kind: "sqlite", path: "~/.local/share/opencode/opencode.db", query: "SELECT 1 FROM credential WHERE active = 1 LIMIT 1" },
       ],
     },
     // OPENCODE_PERMISSION merges into its permission config; with every one denied

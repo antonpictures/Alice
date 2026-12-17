@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { terminalCommand } from "./agent-node";
+import { DatabaseSync } from "node:sqlite";
+import { evalCredProbe, terminalCommand } from "./agent-node";
 
 const realPlatform = process.platform;
 const realPath = process.env.PATH;
@@ -43,5 +44,35 @@ describe("terminalCommand", { timeout: 20_000 }, () => {
     expect(cmd).toBe("konsole");
     // "-e" then a login shell that stays open so the user can read the result.
     expect(args).toEqual(["-e", "bash", "-lc", "opencode auth login; exec bash"]);
+  });
+});
+
+// A temp SQLite store shaped like OpenCode's: a `credential` table with an
+// `active` flag. The probe must answer from rows, not from the file's bytes.
+function credentialDb(rows: { active: number }[]): string {
+  const path = join(mkdtempSync(join(tmpdir(), "ol-cred-")), "opencode.db");
+  const db = new DatabaseSync(path);
+  db.exec("CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, active INTEGER)");
+  const add = db.prepare("INSERT INTO credential (id, integration_id, active) VALUES (?, 'opencode', ?)");
+  rows.forEach((r, i) => add.run(`c${i}`, r.active));
+  db.close();
+  return path;
+}
+
+describe("evalCredProbe: sqlite", () => {
+  const query = "SELECT 1 FROM credential WHERE active = 1 LIMIT 1";
+
+  it("is ready with an active credential row, signed out with none", async () => {
+    expect(await evalCredProbe({ kind: "sqlite", path: credentialDb([{ active: 1 }]), query })).toBe("ready");
+    expect(await evalCredProbe({ kind: "sqlite", path: credentialDb([{ active: 0 }]), query })).toBe("login_required");
+    expect(await evalCredProbe({ kind: "sqlite", path: credentialDb([]), query })).toBe("login_required");
+  });
+
+  it("says login_required when the store is missing, and unknown when it is not a database", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ol-cred-"));
+    expect(await evalCredProbe({ kind: "sqlite", path: join(dir, "nope.db"), query })).toBe("login_required");
+    const junk = join(dir, "junk.db");
+    writeFileSync(junk, "not a database");
+    expect(await evalCredProbe({ kind: "sqlite", path: junk, query })).toBe("unknown");
   });
 });

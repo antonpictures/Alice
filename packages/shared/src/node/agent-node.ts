@@ -122,6 +122,19 @@ export async function evalCredProbe(probe: CredProbe): Promise<CredState> {
         if (!existsSync(path)) return "login_required";
         return new RegExp(probe.pattern, "m").test(readFileSync(path, "utf8")) ? "ready" : "login_required";
       }
+      case "sqlite": {
+        const path = expandHome(probe.path);
+        if (!existsSync(path)) return "login_required";
+        // node:sqlite is built into Node ≥22.13 (the same one packages/db uses),
+        // loaded lazily so nothing else pays for it. Read-only: the agent's live
+        // store is never written from here. The query is the registry's own fixed
+        // string, never user input.
+        const { DatabaseSync } = await import("node:sqlite");
+        const db = new DatabaseSync(path, { readOnly: true });
+        try {
+          return db.prepare(probe.query).get() ? "ready" : "login_required";
+        } finally { db.close(); }
+      }
       case "keychain": {
         if (process.platform !== "darwin") return "unknown";
         // Exit code only — never reads the secret (no -w).

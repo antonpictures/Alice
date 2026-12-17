@@ -53,9 +53,22 @@ test("cred probes are well-formed (paths ~-relative, anyOf non-empty, patterns c
     if (p.kind === "anyOf") { assert.ok(p.probes.length > 0); p.probes.forEach(check); return; }
     if (p.kind === "keychain") { assert.ok(p.service.trim()); return; }
     if (p.kind === "fileMatch") assert.doesNotThrow(() => new RegExp(p.pattern, "m"));
+    if (p.kind === "sqlite") assert.match(p.query, /^\s*SELECT\b/i, "a sqlite probe is a read-only SELECT");
     assert.ok(p.path.startsWith("~"), `probe paths must be home-relative: ${p.path}`);
   };
   for (const a of AGENT_LIST) check(a.credProbe);
+});
+
+test("opencode's cred probe queries its store, never reads it whole", () => {
+  // Regression: a fileMatch over ~/.local/share/opencode/opencode.db failed once
+  // the store passed Node's string limit, so a signed-in CLI read as signed out.
+  const probe = AGENT_REGISTRY.opencode.credProbe;
+  assert.ok(probe.kind === "anyOf");
+  const sqlite = probe.probes.find((p) => p.kind === "sqlite");
+  assert.ok(sqlite && sqlite.kind === "sqlite");
+  assert.ok(sqlite.path.endsWith("opencode.db"));
+  assert.match(sqlite.query, /FROM credential/i);
+  assert.ok(!probe.probes.some((p) => p.kind === "fileMatch" && p.path.endsWith("opencode.db")));
 });
 
 test("hermes cred patterns match real setups and reject pre-setup defaults", () => {
